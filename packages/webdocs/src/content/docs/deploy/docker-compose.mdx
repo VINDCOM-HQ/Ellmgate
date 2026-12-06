@@ -13,11 +13,10 @@ This is the supported way to install Ellmgate: one host, the repository's `docke
 | ---------------------------------------- | --------------------------------------- |
 | `docker compose up -d`                   | `admin-console`, `postgres`, `redis`    |
 | `docker compose --profile gateway up -d` | The above, plus `gateway` and `searxng` |
+| `docker compose --profile webui up -d`   | The core services, plus `webui`         |
 | `docker compose --profile all up -d`     | Everything above                        |
 
-The gateway sits behind a profile on purpose. It refuses to start until it has the config-signing pin from a running console, so you start it after first-run setup.
-
-The WebUI is not in the Compose file. Build and run it separately; see [Add the WebUI](#add-the-webui).
+The gateway sits behind a profile on purpose. It refuses to start until it has the config-signing pin from a running console, so you start it after first-run setup. The WebUI is optional; see [Add the WebUI](#add-the-webui).
 
 ---
 
@@ -30,7 +29,9 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-You need `docker-compose.yml`, `docker-compose.release.yml`, `docker/init-databases.sh` and `docker/searxng/settings.yml` from the checkout. The images come from Docker Hub.
+You need `docker-compose.yml`, `docker-compose.release.yml`, `docker/init-databases.sh` and `docker/searxng/settings.yml` from the checkout.
+
+PostgreSQL, Redis and SearXNG come from their public images. The Admin Console, gateway and WebUI images come from your organisation's registry, or you build them from this checkout. To build them, follow [Server Images](/build/server-images) alongside this page: it changes steps 2 and 4.
 
 ---
 
@@ -38,7 +39,7 @@ You need `docker-compose.yml`, `docker-compose.release.yml`, `docker/init-databa
 
 Compose refuses to start while a required value is empty, even for a service whose profile you have not started.
 
-1. Set `DOCKER_TAG` to the release version you are installing. There is no default and no `latest`.
+1. Set `DOCKER_TAG` to the release version you are installing. There is no default and no `latest`. For images you build yourself, also set the `DOCKER_IMAGE_*` names; see [Server Images](/build/server-images#1-fill-in-env).
 2. Generate the secrets:
 
    ```bash
@@ -125,6 +126,8 @@ docker compose pull
 docker compose up -d
 docker compose ps
 ```
+
+With images you built yourself, replace `docker compose pull` with `docker compose --profile all pull --ignore-buildable`, and add `--no-build --pull never` to this and every later `up` command. See [Server Images](/build/server-images#4-start-without-pulling).
 
 On first start PostgreSQL runs `docker/init-databases.sh`, which creates:
 
@@ -266,3 +269,4 @@ Ellmgate does not ship a supported Docker Swarm or Kubernetes stack for the cons
 - [Backup and Restore](/deploy/backup-and-restore) -- What to back up before you go live
 - [Troubleshooting](/deploy/troubleshooting) -- Start-up problems and their fixes
 - [Environment Variables](/reference/environment-variables) -- Every setting, per service
+- [Server Images](/build/server-images) -- Building the console, gateway and WebUI images yourself

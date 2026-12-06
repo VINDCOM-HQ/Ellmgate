@@ -81,6 +81,8 @@ After you sign in, four items appear at the left of the status bar.
 | Licence                   | Your edition with a tick when the licence is valid, a warning in the grace period, or **Not activated**, **Expired**, **Suspended** or **Revoked** on a red background | Opens the admin console when blocked |
 | Sync                      | **Synced**, **Syncing** or **Sync Failed**                                                                                                                             |                                      |
 
+While you are signed out, a single **Ellmgate: Sign in** item shows there instead. Click it to sign in; see [Sign In](/vscode/enterprise-login#sign-in).
+
 Configuration changes from the admin console take effect without reloading VS Code.
 
 VS Code notifications you may see:
@@ -94,6 +96,7 @@ VS Code notifications you may see:
 | `Enterprise authentication expired. Please re-authenticate.`                                                         | Your sign-in ended. **Re-authenticate** shows the sign-in screen                                                                                    |
 | `No AI providers or models are configured. An administrator must configure at least one model in the Admin Console.` | Your administrator has not enabled a model yet                                                                                                      |
 | `Your organisation revoked this device's enrolment. Ask IT for a new enrolment link, then enrol again.`              | Enrol again with a new link from IT                                                                                                                 |
+| `The Ellmgate chat did not load because VS Code could not start its webview. ...`                                    | VS Code could not start the chat. See [The Chat Stays Blank](/vscode/troubleshooting#the-chat-stays-blank)                                          |
 
 These messages read the same on Community Edition. When the licence check blocks use, the chat shows the reason in a banner, new prompts and TUI terminals are refused, and open TUI terminals are closed. A renewal is picked up without restarting VS Code.
 

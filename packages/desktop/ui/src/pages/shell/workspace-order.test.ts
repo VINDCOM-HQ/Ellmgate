@@ -3,6 +3,7 @@ import {
   arrangeWorkspaces,
   ownerOf,
   pickStartupProject,
+  startupDestination,
   expandedWorkspaceDirs,
   moveWorkspace,
   orderWithCreated,
@@ -109,5 +110,17 @@ describe("pickStartupProject", () => {
     const list = [{ worktree: "/a" }, { worktree: "/b" }]
     expect(pickStartupProject(list, "/b", "/home")).toBe("/b")
     expect(pickStartupProject(list, "/zzz", "/home")).toBe("/a")
+  })
+})
+
+describe("startupDestination", () => {
+  test("starts the app in a new chat in the start-up project, not in a remembered session", () => {
+    const list = [{ worktree: "/a" }, { worktree: "/b" }]
+    expect(startupDestination(list, "/b", "/home")).toEqual({ directory: "/b", newSession: true })
+    expect(startupDestination([], undefined, "/home")).toEqual({ directory: "/home", newSession: true })
+  })
+
+  test("has no destination when there is no project and no home folder", () => {
+    expect(startupDestination([], undefined, "")).toBeUndefined()
   })
 })

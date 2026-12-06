@@ -101,12 +101,17 @@ fn reference((provider, model): &(String, String)) -> String {
 
 impl AppState {
     pub fn model_availability_shown(&self) -> bool {
-        self.model_availability
-            .as_ref()
-            .is_some_and(|notice| !notice.dismissed)
+        !self.config_state.blocks_ui()
+            && self
+                .model_availability
+                .as_ref()
+                .is_some_and(|notice| !notice.dismissed)
     }
 
     pub fn model_availability_view(&self) -> Option<ModelAvailabilityView> {
+        if self.config_state.blocks_ui() {
+            return None;
+        }
         let notice = self.model_availability.as_ref().filter(|n| !n.dismissed)?;
         let suggestions = self
             .offered_suggestions()

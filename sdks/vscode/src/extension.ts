@@ -33,6 +33,8 @@ function panelCommands(panel: PanelController): vscode.Disposable[] {
     ["ellmgate.focusPanel", () => panel.reveal()],
     ["ellmgate.openInEditor", () => panel.openInEditor()],
     ["ellmgate.newSession", () => panel.newSession()],
+    ["ellmgate.signIn", () => panel.signInFromCommand()],
+    ["ellmgate.signOut", () => panel.signOut()],
     ["ellmgate.addSelectionToChat", () => panel.addSelectionToChat()],
     ["ellmgate.attachCurrentFile", () => panel.attachCurrentFile()],
     ["ellmgate.attachSelection", () => panel.attachSelection()],
@@ -71,6 +73,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
 function registerSurfaces(context: vscode.ExtensionContext, build: ReleasePolicy.Build, showLog: () => void): Boot {
   const panelHandle = latch<PanelController>()
+  const bootHandle = latch<Boot>()
   ClientAudit.outbox.bind(async () => (await panelHandle.ready).engineConnection())
   registerEnrollment(context, {
     connection: async () => (await panelHandle.ready).engineConnection(),
@@ -79,6 +82,7 @@ function registerSurfaces(context: vscode.ExtensionContext, build: ReleasePolicy
       await (await panelHandle.ready).signOutEngine().catch(() => undefined)
       await gate.endSession()
     },
+    enrolled: () => void bootHandle.ready.then((started) => started.retry()),
   })
 
   const enterprise = () => runtime.enterprise
@@ -109,6 +113,7 @@ function registerSurfaces(context: vscode.ExtensionContext, build: ReleasePolicy
     {
       onSessionExpired: closeTuiTerminals,
       onAccountSwitched: accountSwitched,
+      onSignedOut: accountSwitched,
       onSignedIn: signedIn,
       onBootRetry: () => void boot.retry(),
       onShowLog: showLog,
@@ -141,6 +146,7 @@ function registerSurfaces(context: vscode.ExtensionContext, build: ReleasePolicy
     },
     settled: signedIn,
   })
+  bootHandle.settle(boot)
   return boot
 }
 

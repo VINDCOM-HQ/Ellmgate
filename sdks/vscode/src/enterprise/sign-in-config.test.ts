@@ -28,6 +28,20 @@ const google: SignInSettings.Document = {
 }
 
 describe("SignInConfig.fromSettings", () => {
+  it("keeps a Community console on localhost as a local password sign-in in a development build", () => {
+    const loopback: SignInSettings.Document = {
+      consoleUrl: "http://localhost:5000",
+      edition: "community",
+      provider: "local",
+      issuer: "http://localhost:5000",
+      clientIds: { desktop: "ellmgate-desktop", tui: "ellmgate-tui", vscode: "ellmgate-vscode" },
+      scopes: ["openid", "profile", "email", "groups", "offline_access"],
+      apiAudience: "ellmgate-gateway",
+      tokenExchange: null,
+    }
+    expect(SignInConfig.fromSettings(loopback, "development")?.idpType).toBe("local")
+  })
+
   it("signs in to the console local issuer with the VS Code client", () => {
     expect(SignInConfig.fromSettings(local, "release")).toEqual({
       tenantId: "",

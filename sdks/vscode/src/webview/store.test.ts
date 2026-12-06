@@ -2,7 +2,7 @@ import { describe, it, expect } from "bun:test"
 import { parseEventData } from "../panel/engine-events"
 import { messagePageFrom } from "../panel/agent-wire"
 import { parseHostMessage } from "../panel/protocol"
-import { reduce, initialState, COMPACTED_NOTICE, type ChatState } from "./store"
+import { bootScreen, reduce, initialState, COMPACTED_NOTICE, type ChatState } from "./store"
 import contextPolicyFixtures from "../../../../packages/platform-core/src/schemas/context-policy-fixtures.json"
 import promptHeader from "../../../../packages/sdk/contract/v1/fixtures/SessionMessage.prompt-header.json"
 import replyFrame from "../../../../packages/sdk/contract/v1/fixtures/EventFrame.message.changed.json"
@@ -143,6 +143,46 @@ describe("reduce — control messages", () => {
     expect(next.loginStep).toBe("credentials")
     expect(next.loginNotice).toBeUndefined()
     expect(next.loginError).toBeUndefined()
+  })
+
+  it("keeps the sign-in form when the engine connection changes", () => {
+    const signingIn = [
+      { type: "connection.status.changed", state: "starting" },
+      { type: "connection.status.changed", state: "ready" },
+      { type: "sign_in.required", method: "password" },
+      { type: "panel.initialised", mode: "community", licenseBlocked: false },
+    ].reduce(apply, initialState)
+    for (const state of ["ready", "restarting", "starting", "failed"] as const) {
+      const next = apply(signingIn, { type: "connection.status.changed", state })
+      expect(next.loginRequired).toBe(true)
+      expect(next.loginMethod).toBe("password")
+      expect(bootScreen(next)).toBe("chat")
+    }
+  })
+
+  it("shows the sign-in form whichever order the boot messages arrive in", () => {
+    const orders = [
+      ["starting", "required", "initialised", "ready"],
+      ["starting", "ready", "required", "initialised"],
+      ["required", "initialised", "starting", "ready"],
+    ]
+    const messages = new Map<string, unknown>([
+      ["starting", { type: "connection.status.changed", state: "starting" }],
+      ["ready", { type: "connection.status.changed", state: "ready" }],
+      ["required", { type: "sign_in.required", method: "browser" }],
+      ["initialised", { type: "panel.initialised", mode: "enterprise", licenseBlocked: false }],
+    ])
+    for (const order of orders) {
+      const state = order.map((name) => messages.get(name)).reduce(apply, initialState)
+      expect(state.loginRequired).toBe(true)
+      expect(state.loginMethod).toBe("browser")
+    }
+  })
+
+  it("stops the sign-in spinner when the engine connection fails", () => {
+    const pending = { ...initialState, loginRequired: true, loginPending: true }
+    expect(apply(pending, { type: "connection.status.changed", state: "failed" }).loginPending).toBe(false)
+    expect(apply(pending, { type: "connection.status.changed", state: "ready" }).loginPending).toBe(true)
   })
 
   it("submit starts streaming and clears context", () => {

@@ -20,6 +20,20 @@ suite("Ellmgate extension", () => {
     assert.ok(commands.includes("ellmgate.addFilepathToTerminal"), "ellmgate.addFilepathToTerminal is registered")
   })
 
+  test("registers Sign In and Sign Out, which work without the chat webview", async () => {
+    const ext = vscode.extensions.getExtension(EXTENSION_ID)
+    await ext?.activate()
+    const commands = await vscode.commands.getCommands(true)
+    assert.ok(commands.includes("ellmgate.signIn"), "ellmgate.signIn is registered")
+    assert.ok(commands.includes("ellmgate.signOut"), "ellmgate.signOut is registered")
+    const manifest = ext?.packageJSON as
+      | { contributes?: { commands?: Array<{ command?: string; title?: string }> } }
+      | undefined
+    const titles = new Map((manifest?.contributes?.commands ?? []).map((entry) => [entry.command, entry.title]))
+    assert.strictEqual(titles.get("ellmgate.signIn"), "Ellmgate: Sign In")
+    assert.strictEqual(titles.get("ellmgate.signOut"), "Ellmgate: Sign Out")
+  })
+
   test("registers the MCP commands", async () => {
     const ext = vscode.extensions.getExtension(EXTENSION_ID)
     await ext?.activate()

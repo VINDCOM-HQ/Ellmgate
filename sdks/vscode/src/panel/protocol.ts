@@ -24,7 +24,7 @@ export type PermissionReply = z.infer<typeof PermissionReply>
 const NO_NULL_BYTE = /^[^\u0000]*$/
 export const SIGN_IN_LIMITS = { email: 320, password: 1024, passwordRule: 512 } as const
 export const SignInEmail = z.string().trim().min(3).max(SIGN_IN_LIMITS.email).email()
-const SignInSecret = z.string().min(1).max(SIGN_IN_LIMITS.password).regex(NO_NULL_BYTE)
+export const SignInSecret = z.string().min(1).max(SIGN_IN_LIMITS.password).regex(NO_NULL_BYTE)
 
 export const SignInMethod = z.enum(["password", "browser"])
 export type SignInMethod = z.infer<typeof SignInMethod>

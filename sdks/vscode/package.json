@@ -42,6 +42,14 @@
         "icon": "$(add)"
       },
       {
+        "command": "ellmgate.signIn",
+        "title": "Ellmgate: Sign In"
+      },
+      {
+        "command": "ellmgate.signOut",
+        "title": "Ellmgate: Sign Out"
+      },
+      {
         "command": "ellmgate.openInEditor",
         "title": "Ellmgate: Open Chat in Editor",
         "icon": "$(link-external)"
@@ -194,6 +202,16 @@
           "group": "sessionExport@1"
         },
         {
+          "command": "ellmgate.signIn",
+          "when": "view == ellmgate.chatView",
+          "group": "account@1"
+        },
+        {
+          "command": "ellmgate.signOut",
+          "when": "view == ellmgate.chatView",
+          "group": "account@2"
+        },
+        {
           "command": "ellmgate.mcp.refresh",
           "when": "view == ellmgate.mcpView",
           "group": "navigation@1"
@@ -322,6 +340,7 @@
     "undici": "6.29.1"
   },
   "devDependencies": {
+    "@happy-dom/global-registrator": "21.0.4",
     "@types/mocha": "10.0.10",
     "@types/node": "20.19.9",
     "@types/vscode": "1.94.0",

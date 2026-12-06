@@ -176,8 +176,7 @@ function reduceHost(state: ChatState, message: HostToWebviewMessage): ChatState 
         connection: message.state,
         connectionReason: message.code === undefined ? undefined : connectionReasonText(message.code),
         streaming: message.state === "failed" ? false : state.streaming,
-        loginRequired: false,
-        loginPending: false,
+        loginPending: message.state === "failed" ? false : state.loginPending,
       }
     case "boot.progress":
       return { ...state, initialised: false, bootStage: message.stage, bootProblem: undefined }

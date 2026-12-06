@@ -127,7 +127,9 @@ export class EllmgateAuthProvider implements vscode.AuthenticationProvider, vsco
 
   async clearStoredTokens(): Promise<void> {
     await this._context.secrets.delete(SECRETS_TOKEN_KEY)
+    const removed = this._currentSession
     this._currentSession = null
+    if (removed) this._onDidChangeSessions.fire({ added: [], removed: [removed], changed: [] })
   }
 
   async clearIfPreviousLaunch(): Promise<void> {
@@ -302,7 +304,7 @@ export class EllmgateAuthProvider implements vscode.AuthenticationProvider, vsco
   }
 }
 
-async function showSignInInput(request: CommunitySignIn.InputRequest): Promise<string | undefined> {
+export async function showSignInInput(request: CommunitySignIn.InputRequest): Promise<string | undefined> {
   const validate = request.validate
   return vscode.window.showInputBox({
     title: request.title,

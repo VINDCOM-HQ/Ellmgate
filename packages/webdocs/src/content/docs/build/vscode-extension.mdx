@@ -1,0 +1,42 @@
+---
+title: "VS Code Extension"
+description: "Build the Ellmgate VS Code extension as a VSIX from the repository and install it with code --install-extension beside a self-built Ellmgate package."
+---
+
+The VS Code extension is the editor front end only. It carries no engine: it runs the engine from the Ellmgate package installed on the machine. Build and install that package first; see [Linux Packages](/build/linux-packages) or [Desktop App](/build/desktop).
+
+The extension builds on Windows, macOS or Linux with Bun 1.4.3 and Node.js 22.
+
+---
+
+## Build
+
+From the repository root, with the product version set as in [The Product Version](/build#the-product-version):
+
+```bash
+bun install --frozen-lockfile
+cd sdks/vscode
+bun install --frozen-lockfile
+bun run package:vsix
+```
+
+The extension has its own lockfile, so it needs its own install. `package:vsix` type-checks and lints the extension, makes the release build and packs it with `vsce`. It writes `sdks/vscode/out/ellmgate-<version>.vsix` and fails if the VSIX carries any binary or a version other than the product version.
+
+---
+
+## Install
+
+```bash
+code --install-extension sdks/vscode/out/ellmgate-<version>.vsix
+```
+
+Add `--force` to replace an installed copy. In VS Code, **Install from VSIX...** in the Extensions view does the same.
+
+Keep the extension and the Ellmgate package on the same release. When they differ, the engine refuses the connection and the chat shows **Agent unavailable**. [VS Code Installation](/vscode/installation) covers the checks the extension makes before it starts the engine, remote windows and uninstalling.
+
+---
+
+## See Also
+
+- [VS Code Installation](/vscode/installation) -- Requirements, updates and uninstalling
+- [Enrol and First Run](/build/first-run) -- Enrol the machine and sign in

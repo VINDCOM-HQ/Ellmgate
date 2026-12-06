@@ -5,7 +5,7 @@ description: "For administrators: build and host the WebUI image, connect it to 
 
 This page is for the administrators who host the WebUI. People who use it start at [Getting Started](/webui/getting-started).
 
-The WebUI is a static web application served by a small web server container on port `8080`. It talks only to your gateway, for chat, and to your admin console, for sign-in and settings. It never connects to an engine on anyone's computer. Its settings are fixed when the image is built.
+The WebUI is a static web application served by a small web server container on port `8080`. It talks only to your gateway, for chat, and to your admin console, for sign-in and settings. It never connects to an engine on anyone's computer. It reads its settings when the container starts, so one image serves any deployment.
 
 ---
 
@@ -17,6 +17,19 @@ The WebUI is a static web application served by a small web server container on 
 4. **Single sign-on (Enterprise Edition only).** Register the WebUI as its own single-page application with your identity provider, with the redirect URI `https://<webui-host>/auth/callback`, and enter its client ID as **WebUI client ID** on the admin console's Identity Provider page. See [WebUI app registration](/platform/identity-and-sso#webui-app-registration). Enterprise Edition is launching soon.
 
 With Community Edition, people sign in with their Ellmgate accounts in the WebUI's own form. The WebUI asks the admin console which sign-in mode it uses, so there is nothing extra to set up.
+
+---
+
+## Build the Image
+
+The image builds from `packages/webui/Dockerfile` with the repository root as its context. In a checkout with `.env` filled in as described in [Server Images](/build/server-images#1-fill-in-env):
+
+```bash
+docker compose --profile webui build \
+  --build-arg ELLMGATE_VERSION="$(bun --print "require('./release/version.json').product")" webui
+```
+
+Compose tags the image with `DOCKER_IMAGE_WEBUI` and `DOCKER_TAG`. Start it with `docker compose --profile webui up -d --no-build --pull never`. [Server Images](/build/server-images) has the `docker build` form for other hosts and registries.
 
 ---
 
@@ -38,7 +51,7 @@ Set these in the WebUI container's environment, for example in Docker Compose's 
 | `ELLMGATE_WEBUI_CONNECT_SRC`      | Optional. Extra `https` origins the browser may call, for an identity provider whose token endpoint is on a different host from its discovery document. |
 | `ELLMGATE_WEBUI_HSTS`             | Optional. `auto` (default), `always` or `off`. See [Security headers](#security-headers).                                                               |
 
-Every address must use `https`. Plain `http` is accepted only for a loopback address in development. Any other value stops the image build with an error naming the setting.
+Every address must use `https`. Plain `http` is accepted only for a loopback address in development. Any other value stops the container at start with an error naming the setting.
 
 Display names on the sign-in page can be changed with `VITE_ELLMGATE_WEBUI_APP_NAME`, `VITE_ELLMGATE_WEBUI_APP_PRODUCT_NAME` and `VITE_ELLMGATE_WEBUI_APP_TAGLINE`. The logo in the sidebar comes from the admin console [Branding](/admin-console/branding) page.
 
@@ -69,7 +82,7 @@ The container serves plain HTTP behind your TLS proxy, so it cannot see the clie
 
 ## Updating
 
-Build and deploy a new image. The page itself is never cached, so people get the new version the next time they load or reload the WebUI.
+Build a new image from the new release, as in [Build the Image](#build-the-image), and restart the container with it. The page itself is never cached, so people get the new version the next time they load or reload the WebUI.
 
 ---
 

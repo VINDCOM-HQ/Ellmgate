@@ -62,6 +62,11 @@ import { EngineStartError } from "./engine-start"
 import { errorName } from "./boot"
 import { PasswordSignIn } from "./password-sign-in"
 import { SignInQueue } from "./sign-in-queue"
+import { CommandSignIn } from "./command-sign-in"
+import { WebviewWatchdog } from "./webview-watchdog"
+import { WebviewStall } from "./webview-stall"
+import { showSignInInput } from "../enterprise/auth-provider"
+import { SignInStatus } from "./sign-in-status"
 import { ReleaseExecutable } from "@vindcom/platform-core/security/release-executable"
 
 const AGENT_REFRESH_INTERVAL_MS = 60_000
@@ -70,9 +75,22 @@ const SIGN_IN_SETTINGS_TIMEOUT_MS = 30_000
 export type PanelHooks = {
   readonly onSessionExpired?: () => void
   readonly onAccountSwitched?: () => void
+  readonly onSignedOut?: () => void
   readonly onSignedIn?: (state: EnterpriseState) => void | Promise<void>
   readonly onBootRetry?: () => void
   readonly onShowLog?: () => void
+}
+
+const SIGN_IN_INCOMPLETE = "Sign-in did not complete. Try again."
+const NOT_STARTED = "Ellmgate has not started, so you cannot sign in yet. Open the Ellmgate log to see why."
+const NOT_SIGNED_IN = "You are not signed in to Ellmgate."
+const SIGNED_OUT = "You are signed out of Ellmgate."
+const SIGN_IN_FIRST = "Sign in to Ellmgate to start a chat."
+const SIGN_IN_ACTION = "Sign In"
+
+function signedInText(state: EnterpriseState): string {
+  const who = state.userEmail || state.userDisplayName
+  return who ? `You are already signed in to Ellmgate as ${who}.` : "You are already signed in to Ellmgate."
 }
 
 export type PanelOptions = {
@@ -117,6 +135,9 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
   private readonly mcp: McpTreeProvider
   private readonly sessionExports: SessionExportCommands
   private readonly _webviews = new Set<vscode.Webview>()
+  private readonly _watchdogs = new Map<vscode.Webview, WebviewWatchdog.Watch>()
+  private _stallReported = false
+  private _signInStatus: SignInStatus.Indicator | undefined
   private _gateSettled: Latch<void> = latch<void>()
   private _booting = true
   private _bootStage: BootStage = "starting_engine"
@@ -161,13 +182,22 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
 
   register(): void {
     this._diffBridge = new DiffBridge()
+    const statusItem = vscode.window.createStatusBarItem("ellmgate.signIn", vscode.StatusBarAlignment.Left, 100)
+    statusItem.name = SignInStatus.TOOLTIP
+    this._signInStatus = new SignInStatus.Indicator(statusItem)
     this._disposables.push(
+      statusItem,
       this._diffBridge,
       this.mcp,
       ...this.mcp.register(),
       gate.onLicenseUpdated(() => this.applyLicense()),
       gate.onSignInRequested(() => this.showSignIn()),
-      gate.onSignedInElsewhere((state) => void this._signIns.after(() => this.finishSignIn(state))),
+      gate.onSignedInElsewhere(
+        (state) =>
+          void this._signIns.after(async () => {
+            await this.finishSignIn(state)
+          }),
+      ),
       gate.onAccountSwitched(() => this.resetForNewAccount()),
       this.sessionExports,
       ...this.sessionExports.register(),
@@ -198,16 +228,48 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     return this._bridge.revokeMcpCredential(name)
   }
 
-  attachWebview(webview: vscode.Webview, onDidDispose: vscode.Event<void>): void {
+  attachWebview(
+    webview: vscode.Webview,
+    onDidDispose: vscode.Event<void>,
+    surface: WebviewWatchdog.Surface = WebviewWatchdog.ALWAYS_VISIBLE,
+  ): void {
     this._webviews.add(webview)
+    this._watchdogs.set(
+      webview,
+      WebviewWatchdog.watch(surface, () => this.reportStalledWebview()),
+    )
     const subscription = webview.onDidReceiveMessage((raw) => {
       const message = parseWebviewMessage(raw)
       if (message) void this.handleMessage(message, webview)
     })
     onDidDispose(() => {
       this._webviews.delete(webview)
+      this._watchdogs.get(webview)?.dispose()
+      this._watchdogs.delete(webview)
       subscription.dispose()
     })
+  }
+
+  private reportStalledWebview(): void {
+    if (this._stallReported) return
+    this._stallReported = true
+    extensionLog().warn(WebviewStall.LOG_LINE)
+    void WebviewStall.notify({
+      signInPending: () => gate.signInRequired() !== null,
+      show: (message, ...actions) => vscode.window.showWarningMessage(message, ...actions),
+      signIn: () => this.signInFromCommand(),
+      reload: async () => {
+        await vscode.commands.executeCommand("workbench.action.reloadWindow")
+      },
+      openGuide: async (url) => {
+        await vscode.env.openExternal(vscode.Uri.parse(url, true))
+      },
+    })
+  }
+
+  private markWebviewReady(webview: vscode.Webview): void {
+    this._watchdogs.get(webview)?.ready()
+    this._stallReported = false
   }
 
   async reveal(): Promise<void> {
@@ -229,7 +291,10 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
       this._editorPanel = undefined
     })
     const rendered = configureWebview(panel.webview, this.extensionUri)
-    this.attachWebview(panel.webview, panel.onDidDispose)
+    this.attachWebview(panel.webview, panel.onDidDispose, {
+      visible: () => panel.visible,
+      onVisibilityChanged: (listener) => panel.onDidChangeViewState(() => listener()),
+    })
     await rendered
   }
 
@@ -244,6 +309,10 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
   async newSession(): Promise<void> {
     await this.reveal()
     await this.gateSettled()
+    if (gate.signInRequired()) {
+      this.offerSignIn()
+      return
+    }
     await this.ensureStarted()
     this._bridge?.newSession()
     this.post({ type: "session.reset" })
@@ -253,6 +322,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
   async handleMessage(message: WebviewToHostMessage, source: vscode.Webview): Promise<void> {
     switch (message.type) {
       case "webviewReady":
+        this.markWebviewReady(source)
         await this.onWebviewReady(source)
         return
       case "submitPrompt":
@@ -285,7 +355,9 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
         await this.openFile(message.path)
         return
       case "signIn":
-        await this.exclusiveSignIn(() => this.doSignIn())
+        await this.exclusiveSignIn(async () => {
+          await this.doSignIn()
+        })
         return
       case "signIn.password":
         await this.exclusiveSignIn(() =>
@@ -325,6 +397,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     this._booting = true
     this._startupProblem = undefined
     this._startFailure = undefined
+    this._signInStatus?.update(false)
     this.setBootStage("starting_engine")
     void this.mcp.refresh()
   }
@@ -373,9 +446,95 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     this.hooks.onAccountSwitched?.()
   }
 
-  private async doSignIn(): Promise<void> {
+  private async doSignIn(): Promise<boolean> {
+    if (gate.signInRequired()?.method === "password") {
+      this.showSignIn()
+      return false
+    }
     this.post({ type: "sign_in.started" })
-    await this.finishSignIn(await gate.signIn().catch(() => null))
+    return this.finishSignIn(await gate.signIn().catch(() => null))
+  }
+
+  async signInFromCommand(): Promise<void> {
+    await this.gateSettled()
+    const pending = gate.signInRequired()
+    if (!pending) {
+      this.explainNoSignIn()
+      return
+    }
+    await this.exclusiveSignIn(async () => {
+      if (pending.method === "browser") {
+        await this.doSignIn()
+        return
+      }
+      await this.commandPasswordSignIn()
+    })
+  }
+
+  private offerSignIn(): void {
+    void vscode.window.showInformationMessage(SIGN_IN_FIRST, SIGN_IN_ACTION).then((choice) => {
+      if (choice === SIGN_IN_ACTION) void this.signInFromCommand()
+    })
+  }
+
+  private explainNoSignIn(): void {
+    if (this._enterprise) {
+      void vscode.window.showInformationMessage(signedInText(this._enterprise))
+      return
+    }
+    void vscode.window.showWarningMessage(NOT_STARTED, "Show Log").then((choice) => {
+      if (choice) this.hooks.onShowLog?.()
+    })
+  }
+
+  private async commandPasswordSignIn(): Promise<void> {
+    const config = gate.passwordSignInConfig()
+    if (!config) return
+    this._passwordSignIn.reset()
+    const result = await CommandSignIn.password({
+      ask: showSignInInput,
+      password: (email, password) => this._passwordSignIn.password(config, email, password),
+      newPassword: (password) => this._passwordSignIn.newPassword(config, password),
+    })
+    if (result.kind === "cancelled") return
+    if (result.kind === "refused") {
+      void vscode.window.showErrorMessage(result.text)
+      return
+    }
+    this.post({ type: "sign_in.started" })
+    const signedIn = await this.finishSignIn(await gate.completePasswordSignIn(result.tokens).catch(() => null))
+    if (!signedIn) void vscode.window.showErrorMessage(SIGN_IN_INCOMPLETE)
+  }
+
+  async signOut(): Promise<void> {
+    await this.gateSettled()
+    if (!this._enterprise) {
+      void vscode.window.showInformationMessage(NOT_SIGNED_IN)
+      return
+    }
+    await this._signIns.after(async () => {
+      await this.signOutEngine().catch(() => undefined)
+      await gate.endSession()
+      this.releaseSignedInAgent()
+      this._enterprise = null
+      this.post({ type: "session.reset" })
+      this.post({ type: "session.list.changed", sessions: [] })
+      this.post({ type: "agent.list.changed", agents: [] })
+      this.post({ type: "device_reports.changed", reports: [] })
+      this.hooks.onSignedOut?.()
+      gate.requestSignIn()
+      void this.mcp.refresh()
+    })
+    void vscode.window.showInformationMessage(SIGNED_OUT)
+  }
+
+  private releaseSignedInAgent(): void {
+    this.stopAgentRefreshTimer()
+    this._bridge?.dispose()
+    this._bridge = undefined
+    void this.sessionExports.refreshGate(undefined)
+    this._auth?.dispose()
+    this._auth = undefined
   }
 
   private async doPasswordSignIn(
@@ -395,11 +554,12 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     await this.finishSignIn(await gate.completePasswordSignIn(outcome.tokens).catch(() => null))
   }
 
-  private async finishSignIn(state: EnterpriseState | null): Promise<void> {
+  private async finishSignIn(state: EnterpriseState | null): Promise<boolean> {
     if (!state) {
       this.post({ type: "sign_in.failed", code: "sign_in_incomplete" })
-      return
+      return false
     }
+    this.refreshSignInStatus()
     try {
       await this.setEnterprise(state)
       await this.hooks.onSignedIn?.(state)
@@ -407,17 +567,23 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
       await Promise.all(
         [...this._webviews].map((webview) => this.initialiseWebview((message) => this.postTo(webview, message))),
       )
+      return true
     } catch {
       this.post({ type: "sign_in.failed", code: "sign_in_incomplete" })
+      return false
     }
   }
 
   private showSignIn(): void {
     const pending = gate.signInRequired()
+    this.refreshSignInStatus()
     if (!pending) return
     this._passwordSignIn.reset()
     this.post({ type: "sign_in.required", method: pending.method })
-    void this.reveal()
+  }
+
+  private refreshSignInStatus(): void {
+    this._signInStatus?.update(gate.signInRequired() !== null)
   }
 
   async attachCurrentFile(): Promise<void> {
@@ -643,6 +809,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
 
   markGateSettled(): void {
     this._booting = false
+    this.refreshSignInStatus()
     this._gateSettled.settle()
     void this.mcp.refresh()
   }
@@ -973,6 +1140,8 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
 
   dispose(): void {
     this.stopAgentRefreshTimer()
+    for (const watch of this._watchdogs.values()) watch.dispose()
+    this._watchdogs.clear()
     for (const disposable of this._disposables.splice(0)) disposable.dispose()
   }
 }

@@ -1,0 +1,54 @@
+---
+title: "Enrol and First Run"
+description: "A self-built Ellmgate client enrols, signs in and takes its configuration from your Admin Console in exactly the same way as a packaged one. What to check before the first start."
+---
+
+A client you build yourself is a release build. It enrols with your Admin Console, signs in and applies the console's configuration exactly as a packaged client does. There is no separate path for self-built clients and no setting that skips enrolment.
+
+---
+
+## Before the First Start
+
+1. **The server is running.** The Admin Console and gateway are up, a licence is active, and your devices can reach both addresses. See [Install with Docker Compose](/deploy/docker-compose), or [Server Images](/build/server-images) for self-built images.
+2. **The client is installed from its package.** The MSI on Windows, the `ellmgate` deb or rpm on Linux, plus `ellmgate-desktop` for the Desktop app on Debian and Ubuntu. A client run from a build folder refuses to start its engine. See [Engine and TUI](/build/engine-and-tui#run-them).
+3. **Server and clients are the same release.** Build them from the same checkout. An older client shows "Update Ellmgate on this device".
+4. **You have a way to enrol.** An enrolment token or link from the console's **Device Enrolment** page, or machine policy from your device management. See [Device Enrolment](/admin-console/device-enrollment).
+
+---
+
+## Enrol and Sign In
+
+Follow [Enrolment and Sign-in](/getting-started/enrol-and-sign-in). In short:
+
+1. Start the Desktop app, run `ellmgate-tui`, or open the Ellmgate view in VS Code.
+2. Enter the console address and the enrolment token, or open the enrolment link.
+3. Check the console address and the deployment fingerprint against the **This deployment** card on the console, then confirm.
+4. Sign in with your Ellmgate account.
+
+One enrolment covers every client on the machine, so the Desktop app, the TUI and the VS Code extension share it.
+
+---
+
+## Rolling Out to Many Machines
+
+The packages you build have the same names, install folders and machine policy as packaged releases, so [MDM Deployment](/admin-console/mdm-deployment) applies to them unchanged. Check each file against the `.sha256` file written beside it before you upload it to your device management tool.
+
+---
+
+## If It Does Not Start
+
+| Symptom                                                 | Where to look                                                                      |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| "missing or not protected by an administrator"          | Install from the package; see [Engine and TUI](/build/engine-and-tui#run-them)     |
+| The engine will not start on macOS                      | Expected for a self-built Mac package; see [Desktop App](/build/desktop#macos-pkg) |
+| The client says the device is not enrolled              | [Enrolment and Sign-in](/getting-started/enrol-and-sign-in)                        |
+| The gateway refuses model calls with `license_required` | [Licensing and Activation](/platform/licensing-and-activation)                     |
+| Anything else                                           | [General Troubleshooting](/getting-started/troubleshooting)                        |
+
+---
+
+## See Also
+
+- [Enrolment and Sign-in](/getting-started/enrol-and-sign-in) -- How enrolment and sign-in work
+- [Device Enrolment](/admin-console/device-enrollment) -- Tokens and enrolled devices on the console
+- [MDM Deployment](/admin-console/mdm-deployment) -- Machine policy and fleet installs

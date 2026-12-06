@@ -9,10 +9,13 @@ import { usePreferences } from "@/context/preferences/preferences"
 import { tryDecodeBase64 } from "@/utils/safe-base64"
 import { collectOpenProjectDeepLinks, deepLinkEvent, drainPendingDeepLinks } from "./deep-links"
 import type { LayoutPageStore } from "./page-store"
-import { pickStartupProject } from "./workspace-order"
+import { startupDestination } from "./workspace-order"
 import { SIDEBAR_RAIL_WIDTH } from "./sidebar-frame"
 
-type Opener = { openProject: (directory: string, focus?: boolean) => void; goToProject: (directory: string) => void }
+type Opener = {
+  openProject: (directory: string, focus?: boolean) => void
+  goToProject: (directory: string, options?: { newSession?: boolean }) => void
+}
 
 export function useProjectAutoselect(deps: {
   pageReady: Accessor<boolean>
@@ -34,11 +37,11 @@ export function useProjectAutoselect(deps: {
       () => ({ ready: deps.pageReady() && deps.layoutReady(), dir: route.dir, list: panes.projects.list() }),
       ({ ready, dir, list }) => {
         if (!ready || dir || !pending()) return
-        const target = pickStartupProject(list, servers.projects.last(), synced.data.path.homePath)
-        if (!target) return
+        const destination = startupDestination(list, servers.projects.last(), synced.data.path.homePath)
+        if (!destination) return
         setPending(false)
-        deps.nav.openProject(target, false)
-        deps.nav.goToProject(target)
+        deps.nav.openProject(destination.directory, false)
+        deps.nav.goToProject(destination.directory, { newSession: destination.newSession })
       },
     ),
   )

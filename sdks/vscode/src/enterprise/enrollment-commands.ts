@@ -17,6 +17,7 @@ export type EngineHost = {
   readonly connection: () => Promise<AgentConnection>
   readonly restartEngine: () => Promise<void>
   readonly endSession: () => Promise<void>
+  readonly enrolled?: () => void
 }
 
 const CONTINUE = "Continue"
@@ -105,7 +106,11 @@ export function registerEnrollment(context: vscode.ExtensionContext, host: Engin
     endSession: host.endSession,
   })
 
-  const enrol = async (input: EnrollmentFlow.Input) => report(await enrollment.enrol(input))
+  const enrol = async (input: EnrollmentFlow.Input) => {
+    const outcome = await enrollment.enrol(input)
+    await report(outcome)
+    if (outcome.kind === "enrolled" && !outcome.restartRequired) host.enrolled?.()
+  }
 
   context.subscriptions.push(
     vscode.commands.registerCommand("ellmgate.enrollment.enrol", async () => {

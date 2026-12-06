@@ -1,0 +1,135 @@
+---
+title: "Desktop App"
+description: "Build the Ellmgate Desktop app as a Windows MSI with its engine, terminal client and helpers staged as sidecars, or as a universal macOS pkg, and what a self-built macOS package can and cannot do."
+---
+
+The Desktop app is a Tauri v2 application. On Windows and macOS its installer also carries the engine, the terminal client and their helpers, so one package installs every client program. On Linux the Desktop is the separate `ellmgate-desktop` deb; see [Linux Packages](/build/linux-packages).
+
+Set up the tools and the product version first. See [Build from Source](/build).
+
+---
+
+## Windows MSI
+
+Build on Windows x64 in PowerShell, from the repository root.
+
+1. Set the version:
+
+   ```powershell
+   $env:ELLMGATE_RELEASE = "1"
+   $env:ELLMGATE_VERSION = bun --print "require('./release/version.json').product"
+   ```
+
+2. Build the engine, terminal client, network proxy and sandbox helper:
+
+   ```powershell
+   cargo build --release --locked --manifest-path packages/ellmgate-engine/Cargo.toml -p ellmgate-engine --bin ellmgate-engine
+   cargo build --release --locked --manifest-path packages/ellmgate-tui/Cargo.toml -p ellmgate-tui --bin ellmgate-tui
+   cargo build --release --locked --manifest-path packages/sandbox-netproxy/Cargo.toml -p ellmgate-netproxy
+   cargo build --release --locked --manifest-path packages/sandbox-win/Cargo.toml -p ellmgate-sandbox-win
+   ```
+
+3. Stage them as sidecars. Tauri bundles a sidecar only under a name that ends in the Rust target:
+
+   ```powershell
+   $sidecars = "packages/desktop/src-tauri/sidecars"
+   $target = "x86_64-pc-windows-msvc"
+   New-Item -ItemType Directory -Force $sidecars | Out-Null
+   Copy-Item packages/ellmgate-engine/target/release/ellmgate-engine.exe "$sidecars/ellmgate-engine-$target.exe"
+   Copy-Item packages/ellmgate-tui/target/release/ellmgate-tui.exe "$sidecars/ellmgate-tui-$target.exe"
+   Copy-Item packages/sandbox-netproxy/target/release/ellmgate-netproxy.exe "$sidecars/ellmgate-netproxy-$target.exe"
+   Copy-Item packages/sandbox-win/target/release/ellmgate-sandbox.exe "$sidecars/ellmgate-sandbox-$target.exe"
+   ```
+
+4. Build the MSI:
+
+   ```powershell
+   bun packaging/tools/build-msi.ts --arch x64 --out dist/packages
+   ```
+
+   The script checks that every sidecar reports the package version, builds the Desktop web UI and app with Tauri, and writes `Ellmgate-<version>-windows-x64.msi` and its `.sha256` file to `dist/packages`. The first MSI build downloads WiX 3.14 unless it is installed.
+
+5. Install it from an administrator prompt, or open the file:
+
+   ```powershell
+   msiexec /i dist\packages\Ellmgate-<version>-windows-x64.msi
+   ```
+
+The MSI installs to `C:\Program Files\Ellmgate`, locks the folder to administrators, and creates the sandbox accounts and firewall component, the same as a packaged install. See [Desktop Installation](/desktop/installation).
+
+---
+
+## macOS pkg
+
+:::caution
+A self-built macOS package cannot run its engine. The release Desktop app, TUI and VS Code extension start only an engine signed with Ellmgate's Apple Developer ID, and use only a keychain helper signed the same way. There is no setting that turns this check off. Signing and notarising your own macOS release needs your own Apple Developer Program membership and certificates, and is your responsibility; these pages do not cover it. Build the pkg here only to inspect or test the installer. To run Ellmgate from source on a Mac, use a development build from [`DEVELOPMENT.md`](https://github.com/VINDCOM-HQ/ellmgate/blob/main/DEVELOPMENT.md), or the WebUI.
+:::
+
+The pkg holds a universal app and universal binaries, for Apple silicon and Intel. Build on a Mac with the Xcode command-line tools and both Rust targets, from the repository root.
+
+1. Set the version as in [The Product Version](/build#the-product-version).
+
+2. Build each program for both architectures:
+
+   ```bash
+   for target in aarch64-apple-darwin x86_64-apple-darwin; do
+     cargo build --release --locked --manifest-path packages/ellmgate-engine/Cargo.toml -p ellmgate-engine --bin ellmgate-engine --target "$target"
+     cargo build --release --locked --manifest-path packages/ellmgate-tui/Cargo.toml -p ellmgate-tui --bin ellmgate-tui --target "$target"
+     cargo build --release --locked --manifest-path packages/sandbox-netproxy/Cargo.toml -p ellmgate-netproxy --target "$target"
+     cargo build --release --locked --manifest-path packages/logdir-rs/Cargo.toml -p ellmgate-logdir --target "$target"
+   done
+   ```
+
+3. Merge each pair into a universal binary:
+
+   ```bash
+   mkdir -p dist/macos/bin
+   for pair in ellmgate-engine:ellmgate-engine ellmgate-tui:ellmgate-tui \
+     sandbox-netproxy:ellmgate-netproxy logdir-rs:ellmgate-logdir; do
+     dir="${pair%%:*}"; name="${pair##*:}"
+     lipo -create -output "dist/macos/bin/$name" \
+       "packages/$dir/target/aarch64-apple-darwin/release/$name" \
+       "packages/$dir/target/x86_64-apple-darwin/release/$name"
+   done
+   ```
+
+4. Build the keychain helper, which is Swift, for both architectures and merge it:
+
+   ```bash
+   for arch in arm64 x86_64; do
+     ELLMGATE_HELPER_ARCH="$arch" bash packages/keychain-helper/build.sh "dist/macos/helper/$arch/ellmgate-keychain-helper"
+   done
+   lipo -create -output dist/macos/bin/ellmgate-keychain-helper \
+     dist/macos/helper/arm64/ellmgate-keychain-helper dist/macos/helper/x86_64/ellmgate-keychain-helper
+   ```
+
+5. Build the universal app:
+
+   ```bash
+   (cd packages/desktop && bun run tauri build --ci --config src-tauri/tauri.prod.conf.json \
+     --bundles app --target universal-apple-darwin)
+   ```
+
+6. Build the pkg:
+
+   ```bash
+   mkdir -p dist/packages
+   sh packaging/macos/build-pkg.sh \
+     --app packages/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/Ellmgate.app \
+     --engine dist/macos/bin/ellmgate-engine \
+     --tui dist/macos/bin/ellmgate-tui \
+     --netproxy dist/macos/bin/ellmgate-netproxy \
+     --keychain-helper dist/macos/bin/ellmgate-keychain-helper \
+     --logdir-helper dist/macos/bin/ellmgate-logdir \
+     "$ELLMGATE_VERSION" "dist/packages/Ellmgate-$ELLMGATE_VERSION-macos.pkg"
+   ```
+
+For one architecture, build only its target in step 2 and its helper in step 4, skip `lipo`, pass that target to `tauri build`, and give `build-pkg.sh` the single-architecture files. The installer still accepts both kinds of Mac, so install such a pkg only on matching Macs.
+
+---
+
+## See Also
+
+- [Engine and TUI](/build/engine-and-tui) -- The programs the installers carry
+- [Desktop Installation](/desktop/installation) -- What the installer puts on the machine
+- [Enrol and First Run](/build/first-run) -- Connect the app to your console

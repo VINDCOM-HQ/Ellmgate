@@ -3,7 +3,7 @@ title: "Installation"
 description: "Where the ellmgate-tui terminal client comes from on Windows, macOS and Linux, what it needs, how it is updated and how to remove it."
 ---
 
-There is no separate download for the terminal client. It comes in the Ellmgate package your IT team gives you, together with the engine (and, on Windows and macOS, the Desktop app), and every install is enrolled with your organisation's admin console.
+There is no separate download for the terminal client. It comes in the Ellmgate package your IT team gives you, together with the engine (and, on Windows and macOS, the Desktop app), and every install is enrolled with your organisation's admin console. Without a ready-made package, build one from the repository; see [Build from Source](/build).
 
 ---
 
@@ -112,7 +112,9 @@ Your sessions, history and drafts stay in your user folders after the package is
 
 ## Building from Source
 
-Developers can build the client from the repository. From `packages/ellmgate-tui`, `bun run dev` builds the engine for the checked-out edition and starts the client against it. A development build accepts settings that installed builds ignore, such as `ELLMGATE_SSO_FLOW`.
+To build the release client and its package yourself, follow [Engine and TUI](/build/engine-and-tui), then [Linux Packages](/build/linux-packages) or [Desktop App](/build/desktop) for the Windows MSI. Install the result like a package from IT.
+
+Developers working on Ellmgate run a development build instead. From `packages/ellmgate-tui`, `bun run dev` builds the engine for the checked-out edition and starts the client against it. A development build accepts settings that installed builds ignore, such as `ELLMGATE_SSO_FLOW`.
 
 ---
 

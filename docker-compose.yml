@@ -1,6 +1,9 @@
 services:
   admin-console:
     image: ${DOCKER_IMAGE_ADMIN_CONSOLE:-vindcomofficial/ellmgate-admin-console}:${DOCKER_TAG:?DOCKER_TAG must be set (release version tag)}
+    build:
+      context: .
+      dockerfile: packages/admin-console/Dockerfile
     ports:
       - "${ADMIN_CONSOLE_PORT:-3000}:3000"
     environment:

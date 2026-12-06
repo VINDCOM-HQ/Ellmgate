@@ -13,7 +13,7 @@ The extension is the VS Code front end only. The engine, the terminal client and
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | VS Code             | 1.94 or later                                                                                                                                 |
 | Ellmgate package    | The same Ellmgate release as the extension, from your IT team                                                                                 |
-| Operating system    | One the Ellmgate package supports: see [Desktop installation](/desktop/installation)                                                     |
+| Operating system    | One the Ellmgate package supports: see [Desktop installation](/desktop/installation)                                                          |
 | Linux VS Code build | A build that is not sandboxed. Release builds refuse to start the engine inside a user namespace, so a Flatpak build of VS Code cannot run it |
 
 ---
@@ -28,11 +28,13 @@ The extension is the VS Code front end only. The engine, the terminal client and
 
 Before it starts the engine, the extension checks that the engine and its helpers (`ellmgate-netproxy`, and `ellmgate-sandbox.exe` on Windows) are in that folder and cannot be changed by ordinary users. On macOS it also checks that the engine is signed by the Ellmgate release team, and the engine uses the keychain helper the package installed. If a check fails, the chat shows **Agent unavailable** and **Open TUI in Terminal** reports `Install the Ellmgate package from your administrator.` See [Troubleshooting](/vscode/troubleshooting#the-engine-will-not-start).
 
+Without a ready-made package, build one from the repository: the MSI on Windows, the deb or rpm on Linux. See [Build from Source](/build). The macOS signature check means a self-built macOS package cannot run the engine.
+
 ---
 
 ## 2. Install the Extension
 
-The extension's id is `vindcom.ellmgate`. IT gives you a file named `ellmgate-<version>.vsix`, or installs it for you. It is not on the Visual Studio Marketplace.
+The extension's id is `vindcom.ellmgate`. IT gives you a file named `ellmgate-<version>.vsix`, or installs it for you. It is not on the Visual Studio Marketplace. To build the file yourself, see [VS Code Extension](/build/vscode-extension).
 
 To install the file yourself:
 

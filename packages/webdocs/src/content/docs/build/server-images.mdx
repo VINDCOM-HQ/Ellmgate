@@ -1,0 +1,119 @@
+---
+title: "Server Images"
+description: "Build the Admin Console, gateway and WebUI container images from the repository and run the Docker Compose install with them, without pulling Ellmgate images from a registry."
+---
+
+The Admin Console, gateway and WebUI images build from the Dockerfiles in the repository. Each build runs inside a build container, so the host needs only Docker with the Compose plugin, or Podman. PostgreSQL, Redis and SearXNG still come from their public images, pinned by digest in `docker-compose.yml`.
+
+Read [Install with Docker Compose](/deploy/docker-compose) first. This page changes how you follow it: you set local image names, build the images, and start the services without pulling them.
+
+---
+
+## What Gets Built
+
+| Image         | Dockerfile                          | What the build does                                                        |
+| ------------- | ----------------------------------- | -------------------------------------------------------------------------- |
+| Admin Console | `packages/admin-console/Dockerfile` | Installs the workspace with Bun 1.4.3 and builds the SvelteKit server      |
+| Gateway       | `packages/gateway/Dockerfile`       | Builds the gateway with Rust 1.93 and copies the binary to a small image   |
+| WebUI         | `packages/webui/Dockerfile`         | Builds the static WebUI and its start-up helper and serves them with nginx |
+
+Each build uses the repository root as its context. `.dockerignore` keeps `.env` files, keys, `node_modules` and build folders out of it.
+
+The images are built and tested for `linux/amd64`. The gateway build is the slowest; allow several minutes and a few gigabytes of memory for it.
+
+---
+
+## 1. Fill In `.env`
+
+Follow steps 1 and 2 of [Install with Docker Compose](/deploy/docker-compose): copy `.env.example` to `.env`, set the addresses and generate the secrets. Compose checks the required values for every command, including `build`, so fill them in before you build.
+
+Then give the three images local names and a tag:
+
+```bash
+DOCKER_IMAGE_ADMIN_CONSOLE=localhost/ellmgate-admin-console
+DOCKER_IMAGE_GATEWAY=localhost/ellmgate-gateway
+DOCKER_IMAGE_WEBUI=localhost/ellmgate-webui
+DOCKER_TAG=1.0.0
+```
+
+Use the `product` version from `release/version.json` as the tag. A name that starts with `localhost/` can never be pulled from Docker Hub by mistake, and Podman uses the same prefix for local builds.
+
+---
+
+## 2. Build the Images
+
+```bash
+docker compose --profile all build \
+  --build-arg ELLMGATE_VERSION="$(bun --print "require('./release/version.json').product")"
+```
+
+Compose builds `admin-console`, `gateway` and `webui` and tags each with the name and tag from `.env`. `ELLMGATE_VERSION` sets each image's version label, the version the console reports and the version stamped into the gateway. Without it the images carry no version label and the gateway reports `<version>+local`.
+
+To build one image, name its service, for example `docker compose --profile all build gateway`. Keep `--profile all`: the gateway and WebUI services sit behind profiles.
+
+### With `docker build` or Podman
+
+The same builds without Compose:
+
+```bash
+VERSION="$(bun --print "require('./release/version.json').product")"
+docker build -f packages/admin-console/Dockerfile --build-arg ELLMGATE_VERSION="$VERSION" \
+  -t "localhost/ellmgate-admin-console:$VERSION" .
+docker build -f packages/gateway/Dockerfile --build-arg ELLMGATE_VERSION="$VERSION" \
+  -t "localhost/ellmgate-gateway:$VERSION" .
+docker build -f packages/webui/Dockerfile --build-arg ELLMGATE_VERSION="$VERSION" \
+  -t "localhost/ellmgate-webui:$VERSION" .
+```
+
+With Podman, run `podman build` with the same arguments.
+
+---
+
+## 3. Pull the Other Images
+
+```bash
+docker compose --profile all pull --ignore-buildable
+```
+
+This pulls PostgreSQL, Redis and SearXNG and skips the three images you built.
+
+---
+
+## 4. Start Without Pulling
+
+Continue with step 3 of [Install with Docker Compose](/deploy/docker-compose), and add `--no-build --pull never` to every `up` command:
+
+| Install step            | Command                                                          |
+| ----------------------- | ---------------------------------------------------------------- |
+| Start the core services | `docker compose up -d --no-build --pull never`                   |
+| Start the gateway       | `docker compose --profile gateway up -d --no-build --pull never` |
+| Add the WebUI           | `docker compose --profile webui up -d --no-build --pull never`   |
+
+Skip `docker compose pull` in step 4 of that page. `--no-build` stops Compose rebuilding an image on start, and `--pull never` stops it looking for your local names in a registry. If an image is missing, Compose says so instead of fetching something else.
+
+The setup code, licence activation, gateway pin and reverse proxy steps are unchanged.
+
+---
+
+## Updating
+
+1. Fetch the release you are moving to and check it out.
+2. Set `DOCKER_TAG` in `.env` to its version.
+3. Build again with the command in step 2.
+4. Start each profile you run with `up -d --no-build --pull never`, as in step 4.
+
+Read [Upgrades](/deploy/upgrades) before you upgrade; back up first.
+
+---
+
+## Pinned Release Images
+
+`docker-compose.release.yml` replaces the console and gateway images with registry references pinned by digest, and always pulls them. A local build has no registry digest, so do not use that file with local images. If you push your builds to your own registry, use the digests it reports, as described in [Pinned Release Images](/deploy/docker-compose#pinned-release-images).
+
+---
+
+## See Also
+
+- [Install with Docker Compose](/deploy/docker-compose) -- The full install
+- [Deploying the WebUI](/webui/deployment) -- WebUI settings and security headers
+- [Upgrades](/deploy/upgrades) -- Moving to a new release

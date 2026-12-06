@@ -11,13 +11,15 @@ Ellmgate is a single-tenant, self-hosted deployment. One deployment serves one o
 
 | Component     | Image                                                         | Needed for                                                      | Edition    |
 | ------------- | ------------------------------------------------------------- | --------------------------------------------------------------- | ---------- |
-| Admin Console | `vindcomofficial/ellmgate-admin-console`                      | Configuration, sign-in, device enrolment, audit                 | Community  |
-| Gateway       | `vindcomofficial/ellmgate-gateway`                            | Every model request, quotas and budgets, MCP tool calls         | Community  |
+| Admin Console | Built from `packages/admin-console/Dockerfile`                | Configuration, sign-in, device enrolment, audit                 | Community  |
+| Gateway       | Built from `packages/gateway/Dockerfile`                      | Every model request, quotas and budgets, MCP tool calls         | Community  |
 | PostgreSQL    | `pgvector/pgvector:pg17` (pinned digest)                      | The console and gateway databases                               | Community  |
 | Redis         | `redis:7-alpine` (pinned digest)                              | Console sessions, gateway rate limits, caches and replay data   | Community  |
 | SearXNG       | `searxng/searxng` (pinned digest)                             | The search index behind AI web search; only the gateway uses it | Community  |
 | WebUI         | Built from `packages/webui/Dockerfile`                        | The browser chat client (optional)                              | Community  |
 | Bot hosts     | `vindcomofficial/ellmgate-engine-headless` and adapter images | Teams, Slack and Discord bots                                   | Enterprise |
+
+Use the Ellmgate images from your organisation's registry, or build them on the host from the repository; see [Server Images](/build/server-images). The builds run inside containers, so the host needs no compilers.
 
 Enterprise Edition is launching soon. Its services are described in these pages only where an operator needs to know they exist.
 
@@ -124,10 +126,13 @@ Generate each with `openssl rand -hex 32` and keep them in your secret store, no
 
 Every install is managed: it takes its configuration only from your Admin Console. See [Device Enrolment](/admin-console/device-enrollment) and [MDM Deployment](/admin-console/mdm-deployment).
 
+Without ready-made packages, build them from the repository: see [Build from Source](/build). Self-built Windows and Linux packages work like packaged ones. A self-built macOS package cannot start its engine; see [Desktop App](/build/desktop#macos-pkg).
+
 ---
 
 ## See Also
 
 - [Install with Docker Compose](/deploy/docker-compose) -- Step-by-step install
+- [Build from Source](/build) -- Building the images and client packages yourself
 - [Networking](/deploy/networking) -- Ports, flows and firewall rules
 - [Scaling and High Availability](/deploy/scaling-and-high-availability) -- Running more than one replica

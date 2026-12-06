@@ -1,0 +1,134 @@
+---
+title: "Linux Packages"
+description: "Build the ellmgate deb and rpm in an AlmaLinux 8 container for a glibc 2.28 baseline, build the Desktop binary on Ubuntu 22.04, package ellmgate-desktop as a deb, and install the result."
+---
+
+Linux has two packages. `ellmgate` holds the engine, terminal client, network proxy and log folder helper, and installs on Debian, Ubuntu and RHEL-family systems. `ellmgate-desktop` holds the Desktop app, as a deb for Debian and Ubuntu only. [Requirements](/deploy/requirements#client-devices) lists the supported releases.
+
+The steps below run on an x64 Debian or Ubuntu host with Docker or Podman, Bun, Rust 1.93 and the packages listed in [Build from Source](/build#debian-and-ubuntu). Run them from the repository root after `bun install`.
+
+---
+
+## 1. Set the Version
+
+```bash
+export ELLMGATE_RELEASE=1
+export ELLMGATE_VERSION="$(bun --print "require('./release/version.json').product")"
+```
+
+---
+
+## 2. Build the Engine, TUI and Network Proxy
+
+The binaries in `ellmgate` must run on glibc 2.28, the C library of RHEL 8. They build inside an AlmaLinux 8 container, which uses the Rust toolchain from your home folder.
+
+1. Add the two Linux targets to Rust 1.93. The log folder helper is a static musl binary.
+
+   ```bash
+   rustup toolchain install 1.93 --profile minimal \
+     --target x86_64-unknown-linux-gnu --target x86_64-unknown-linux-musl
+   ```
+
+2. Run the build script in the container:
+
+   ```bash
+   docker run --rm \
+     --volume "$PWD:$PWD" \
+     --volume "$HOME/.cargo:$HOME/.cargo" \
+     --volume "$HOME/.rustup:$HOME/.rustup" \
+     --workdir "$PWD" \
+     --env "CARGO_HOME=$HOME/.cargo" \
+     --env "RUSTUP_HOME=$HOME/.rustup" \
+     --env ELLMGATE_VERSION \
+     --env ELLMGATE_RELEASE \
+     almalinux:8.10 \
+     sh packaging/linux/build-cli.sh x86_64-unknown-linux-gnu "$PWD/dist/linux-cli"
+   ```
+
+`packaging/linux/build-cli.sh` installs the compilers and the SELinux policy tools in the container, then builds as the owner of the checkout, so the output is not owned by root. It fails if any binary needs a glibc newer than 2.28. `.github/workflows/desktop.yml` pins the exact AlmaLinux 8 image digest it uses.
+
+`dist/linux-cli` then holds `ellmgate-engine`, `ellmgate-tui`, `ellmgate-netproxy`, `ellmgate-logdir` and the SELinux module `ellmgate_logdir.pp`.
+
+---
+
+## 3. Package `ellmgate`
+
+```bash
+bun packaging/tools/build-linux.ts \
+  --engine dist/linux-cli/ellmgate-engine \
+  --tui dist/linux-cli/ellmgate-tui \
+  --netproxy dist/linux-cli/ellmgate-netproxy \
+  --logdir dist/linux-cli/ellmgate-logdir \
+  --selinux-module dist/linux-cli/ellmgate_logdir.pp \
+  --arch x64 --formats deb,rpm --packages base --out dist/packages
+```
+
+The script checks that each binary reports the package version, then writes `ellmgate_<version>_amd64.deb` and `ellmgate-<version>.x86_64.rpm` to `dist/packages`, each with a `.sha256` file. It uses `dpkg-deb` and `rpmbuild` from the host.
+
+---
+
+## 4. Build the Desktop Binary
+
+The Desktop app links against WebKitGTK 4.1 and must run on glibc 2.35, the C library of Ubuntu 22.04. Build it on Ubuntu 22.04; a binary built on a newer system runs only on systems at least as new.
+
+1. Create empty placeholders for the helper programs. On Linux the Desktop app runs the engine from the `ellmgate` package, but the Tauri configuration names the helpers and needs the files to exist:
+
+   ```bash
+   mkdir -p packages/desktop/src-tauri/sidecars
+   for helper in ellmgate-engine ellmgate-netproxy ellmgate-tui; do
+     touch "packages/desktop/src-tauri/sidecars/$helper-x86_64-unknown-linux-gnu"
+   done
+   ```
+
+2. Build the binary. Tauri builds the Desktop web UI first.
+
+   ```bash
+   (cd packages/desktop && bun run tauri build --ci --no-bundle \
+     --target x86_64-unknown-linux-gnu --config src-tauri/tauri.prod.conf.json)
+   ```
+
+3. Copy it out and check its glibc baseline:
+
+   ```bash
+   mkdir -p dist/linux-desktop
+   cp packages/desktop/src-tauri/target/x86_64-unknown-linux-gnu/release/Ellmgate dist/linux-desktop/ellmgate
+   sh packaging/linux/check-glibc.sh 2.35 dist/linux-desktop/ellmgate
+   ```
+
+---
+
+## 5. Package `ellmgate-desktop`
+
+```bash
+bun packaging/tools/build-linux.ts \
+  --desktop dist/linux-desktop/ellmgate \
+  --arch x64 --formats deb --packages desktop --out dist/packages
+```
+
+This writes `ellmgate-desktop_<version>_amd64.deb`. It depends on `ellmgate` of the same version.
+
+---
+
+## Install
+
+On Debian and Ubuntu:
+
+```bash
+sudo apt install ./dist/packages/ellmgate_<version>_amd64.deb ./dist/packages/ellmgate-desktop_<version>_amd64.deb
+```
+
+On RHEL 8, 9 and 10, AlmaLinux and Rocky Linux:
+
+```bash
+sudo dnf install ./dist/packages/ellmgate-<version>.x86_64.rpm
+```
+
+The packages install the same files as packaged releases. [TUI Installation](/tui/installation#linux) and [Desktop Installation](/desktop/installation) describe what goes where and what the host must allow. Then enrol the machine; see [Enrol and First Run](/build/first-run).
+
+---
+
+## See Also
+
+- [Engine and TUI](/build/engine-and-tui) -- The same binaries built on the host
+- [MDM Deployment](/admin-console/mdm-deployment) -- Rolling the packages out to many machines
+- [Desktop Installation](/desktop/installation#system-requirements) -- Linux sandbox requirements

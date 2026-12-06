@@ -385,3 +385,18 @@ fn with_no_model_chosen_the_configured_deployment_model_is_selected_first() {
         Some((String::from("openai"), String::from("gpt-a")))
     );
 }
+
+#[test]
+fn the_config_gate_hides_the_no_model_screen_so_only_one_dialog_shows() {
+    let mut app = AppState::new();
+    app.apply(AppEvent::Providers(empty()));
+    assert!(app.model_availability_view().is_some());
+    app.config_state = ConfigState::NoModels {
+        message: String::from("No AI models are configured for your account."),
+    };
+    assert!(!app.model_availability_shown());
+    assert!(app.model_availability_view().is_none());
+    app.config_state = ConfigState::Ready;
+    assert!(app.model_availability_shown());
+    assert!(app.model_availability_view().is_some());
+}

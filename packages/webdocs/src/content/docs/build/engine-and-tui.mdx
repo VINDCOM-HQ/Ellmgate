@@ -1,0 +1,75 @@
+---
+title: "Engine and TUI"
+description: "Build the release engine, terminal client, network proxy and Windows sandbox helper with Cargo, check their version and edition, and find where each binary lands."
+---
+
+The engine, the terminal client (`ellmgate-tui`) and the network proxy are Rust programs. Every client package contains them: the Desktop app and the VS Code extension run the same engine. Build them first, then package them for your platform.
+
+Set up the tools and the product version first. See [Build from Source](/build).
+
+---
+
+## Build
+
+From the repository root, in a shell where `ELLMGATE_RELEASE` and `ELLMGATE_VERSION` are set:
+
+```bash
+cargo build --release --locked --manifest-path packages/ellmgate-engine/Cargo.toml -p ellmgate-engine --bin ellmgate-engine
+cargo build --release --locked --manifest-path packages/ellmgate-tui/Cargo.toml -p ellmgate-tui --bin ellmgate-tui
+cargo build --release --locked --manifest-path packages/sandbox-netproxy/Cargo.toml -p ellmgate-netproxy
+```
+
+On Windows, also build the sandbox helper that runs Workspace commands:
+
+```powershell
+cargo build --release --locked --manifest-path packages/sandbox-win/Cargo.toml -p ellmgate-sandbox-win
+```
+
+`--locked` builds with the exact dependency versions in each `Cargo.lock`. The first engine build takes several minutes. Set `CARGO_BUILD_JOBS` to limit how many compiler processes run at once on a small machine.
+
+---
+
+## Where the Binaries Land
+
+| Binary                   | Path                                                         |
+| ------------------------ | ------------------------------------------------------------ |
+| Engine                   | `packages/ellmgate-engine/target/release/ellmgate-engine`    |
+| Terminal client          | `packages/ellmgate-tui/target/release/ellmgate-tui`          |
+| Network proxy            | `packages/sandbox-netproxy/target/release/ellmgate-netproxy` |
+| Sandbox helper (Windows) | `packages/sandbox-win/target/release/ellmgate-sandbox.exe`   |
+
+On Windows each name ends in `.exe`. With `--target <triple>`, the binaries land in `target/<triple>/release` instead, which is how the macOS universal build and the Linux container build lay them out.
+
+---
+
+## Check the Build
+
+```bash
+packages/ellmgate-engine/target/release/ellmgate-engine --version
+packages/ellmgate-engine/target/release/ellmgate-engine edition
+packages/ellmgate-tui/target/release/ellmgate-tui --version
+```
+
+Each `--version` prints the product version you set in `ELLMGATE_VERSION`. `edition` prints `community`.
+
+---
+
+## Run Them
+
+Install the binaries with a package; do not run them from `target/release`. A release terminal client starts only the engine installed beside it, and only from a folder that only administrators can change. Run from the build folder, it stops with "the Ellmgate engine installed for the terminal client is missing or not protected by an administrator". The packages also create what the engine expects around it: the machine log folder, the sandbox accounts and firewall component on Windows, and the AppArmor profile on Ubuntu.
+
+| Platform | Package                                   | Page                                      |
+| -------- | ----------------------------------------- | ----------------------------------------- |
+| Windows  | The MSI, which also holds the Desktop app | [Desktop App](/build/desktop#windows-msi) |
+| Linux    | The `ellmgate` deb or rpm                 | [Linux Packages](/build/linux-packages)   |
+| macOS    | The pkg, with the limits described there  | [Desktop App](/build/desktop#macos-pkg)   |
+
+The Windows MSI uses the binaries you build here. The Linux packages build them again inside an AlmaLinux 8 container, so that they run on every supported distribution, and the macOS pkg builds them for both Mac architectures.
+
+---
+
+## See Also
+
+- [Linux Packages](/build/linux-packages) -- The `ellmgate` and `ellmgate-desktop` packages
+- [Desktop App](/build/desktop) -- The Windows MSI and the macOS pkg
+- [TUI Installation](/tui/installation) -- What the installed client needs and where it lives

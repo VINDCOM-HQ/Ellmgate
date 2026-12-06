@@ -1,0 +1,135 @@
+---
+title: "Build from Source"
+description: "What you can build from the Ellmgate Community repository, the tools and pinned versions you need on Windows, macOS and Linux, the product version every build carries, and what to expect from unsigned builds."
+---
+
+Every part of Ellmgate Community Edition builds from the public repository. This section covers release builds: the same server images and client packages an organisation would otherwise receive ready-made. For day-to-day development with live reload, see [`DEVELOPMENT.md`](https://github.com/VINDCOM-HQ/ellmgate/blob/main/DEVELOPMENT.md) in the repository.
+
+---
+
+## What You Can Build
+
+| Artefact                                       | Built on                        | Page                                         |
+| ---------------------------------------------- | ------------------------------- | -------------------------------------------- |
+| Admin Console, gateway and WebUI images        | Any host with Docker or Podman  | [Server Images](/build/server-images)        |
+| Engine, terminal client and network proxy      | Windows, macOS or Linux         | [Engine and TUI](/build/engine-and-tui)      |
+| `ellmgate` deb and rpm, `ellmgate-desktop` deb | Linux x64 with Docker or Podman | [Linux Packages](/build/linux-packages)      |
+| Desktop MSI and macOS pkg                      | Windows x64, or a Mac           | [Desktop App](/build/desktop)                |
+| VS Code extension (VSIX)                       | Windows, macOS or Linux         | [VS Code Extension](/build/vscode-extension) |
+
+Self-built clients enrol and sign in like packaged ones. See [Enrol and First Run](/build/first-run).
+
+:::caution
+On macOS, release builds of the TUI, Desktop and VS Code extension start only an engine signed with Ellmgate's Apple Developer ID, so a self-built macOS package installs but its apps refuse to start the engine. Producing your own signed and notarised macOS release needs your own Apple Developer Program membership and certificates, and is your responsibility; these pages do not cover it. To run Ellmgate from source on a Mac, use a development build from [`DEVELOPMENT.md`](https://github.com/VINDCOM-HQ/ellmgate/blob/main/DEVELOPMENT.md), or the WebUI. Windows and Linux builds have no such check.
+:::
+
+---
+
+## Tools
+
+### Every Platform
+
+| Tool    | Version                                                                                                                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Git     | Any current version                                                                                                                                                             |
+| Bun     | 1.4.3, pinned in `packageManager` in the root `package.json`                                                                                                                    |
+| Rust    | 1.93, installed with rustup. `packages/ellmgate-engine/rust-toolchain.toml` and `packages/ellmgate-tui/rust-toolchain.toml` pin it; the other crates use your default toolchain |
+| Node.js | 22, for the VS Code extension only                                                                                                                                              |
+| Docker  | Docker Engine with the Compose plugin, or Podman, for the server images and the Linux packages                                                                                  |
+
+Install Rust 1.93 and make it the default, so every crate builds with the same compiler:
+
+```bash
+rustup toolchain install 1.93 --profile minimal
+rustup default 1.93
+```
+
+The gateway image does not use your toolchain. Its Dockerfile builds it with the pinned `rust:1.93` image.
+
+### Windows
+
+- Visual Studio 2022 Build Tools with the **Desktop development with C++** workload, which brings MSVC and the Windows SDK.
+- WiX Toolset 3.14, for the MSI. Tauri downloads it on the first MSI build; install it yourself for an offline build machine.
+- Git for Windows.
+- The Microsoft Edge WebView2 Runtime, which Windows 10 and 11 include, to run the Desktop app.
+
+### macOS
+
+- Xcode command-line tools: `xcode-select --install`. They provide `swiftc` for the keychain helper, and `lipo`, `pkgbuild` and `productbuild`.
+- Both Rust targets for a universal build: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+
+### Debian and Ubuntu
+
+- For the Desktop app, build on Ubuntu 22.04 with the WebKitGTK 4.1 and GTK 3 development packages:
+
+  ```bash
+  sudo apt-get install -y build-essential pkg-config patchelf librsvg2-dev libdbus-1-dev \
+    libgtk-3-dev libappindicator3-dev libwebkit2gtk-4.1-dev
+  ```
+
+- For the rpm, `rpmbuild`: `sudo apt-get install -y rpm`. `dpkg-deb` is already installed.
+- The engine, TUI and network proxy build inside an AlmaLinux 8 container, so they need only Docker or Podman on the host. See [Linux Packages](/build/linux-packages).
+
+---
+
+## Get the Source
+
+```bash
+git clone https://github.com/VINDCOM-HQ/ellmgate.git
+cd ellmgate
+bun install --frozen-lockfile
+```
+
+Build the server and the clients from the same checkout. A client older than the deployment it connects to shows "Update Ellmgate on this device".
+
+---
+
+## The Product Version
+
+Every artefact takes its version from `product` in `release/version.json`. Set it in the shell before you build a client, as the release builds do:
+
+```bash
+export ELLMGATE_RELEASE=1
+export ELLMGATE_VERSION="$(bun --print "require('./release/version.json').product")"
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$env:ELLMGATE_RELEASE = "1"
+$env:ELLMGATE_VERSION = bun --print "require('./release/version.json').product"
+```
+
+With `ELLMGATE_RELEASE=1`, a build stops if `ELLMGATE_VERSION` is missing. Without either setting, binaries and packages report `<version>+local`. The packaging scripts refuse a binary whose version differs from the package's, so build every binary in a client package from the same shell.
+
+The server images take the version as the `ELLMGATE_VERSION` build argument. See [Server Images](/build/server-images).
+
+---
+
+## Unsigned Builds
+
+Your builds carry no code signature. Nothing in this section signs them, and Ellmgate needs no signature to run on Windows or Linux.
+
+| Platform | What you see                                                                                                                                                                                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows  | The MSI's administrator prompt names an unknown publisher. If you copy the MSI to another machine through a browser or email, SmartScreen may show **Windows protected your PC**: choose **More info**, then **Run anyway**, or clear the download mark with `Unblock-File`. |
+| Linux    | `apt` installs a local deb without a signature. `dnf` installs a local rpm without one unless `localpkg_gpgcheck` is on in `/etc/dnf/dnf.conf`.                                                                                                                              |
+| macOS    | If you copy the pkg to another Mac through a browser or email, Gatekeeper blocks it; allow it under **System Settings → Privacy & Security → Open Anyway**. The engine check in the caution above still applies.                                                             |
+| VS Code  | `code --install-extension` installs a local VSIX without a signature.                                                                                                                                                                                                        |
+| Images   | Docker and Podman run local images without a signature.                                                                                                                                                                                                                      |
+
+---
+
+## Release and Development Builds
+
+Release builds, the subject of this section, behave like packaged installs: they read their configuration only from your Admin Console and ignore development settings such as `ELLMGATE_ADMIN_CONSOLE_URL`. They start only the engine installed beside them in a folder that only administrators can change, so you install them with the package for your platform rather than running them from the build folder.
+
+Development builds (`bun run dev`, `bun run dev:desktop`) read development settings and run from the checkout. They are for working on Ellmgate, not for rolling it out.
+
+---
+
+## See Also
+
+- [Server Images](/build/server-images) -- Build and run the server with Docker Compose
+- [Requirements](/deploy/requirements) -- Host sizing and what to prepare
+- [Enrol and First Run](/build/first-run) -- Connect a self-built client to your console

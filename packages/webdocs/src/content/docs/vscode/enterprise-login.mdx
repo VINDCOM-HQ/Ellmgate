@@ -51,7 +51,14 @@ Only enrol with a link or token that came from your own IT team, and only confir
 
 ## Sign In
 
-Open the chat (**Ctrl+Esc** / **Cmd+Esc**). If you are not signed in, it shows the **Sign in to Ellmgate** screen. Which form you see depends on how your organisation signs people in; the extension learns this from the admin console it is enrolled with.
+Open the chat (**Ctrl+Esc** / **Cmd+Esc**). If you are not signed in, it shows the **Sign in to Ellmgate** screen. Which form you see depends on how your organisation signs people in; the extension learns this from the admin console it is enrolled with. A Community Edition console always gets the password form, never the browser.
+
+While you are signed out, the status bar shows **Ellmgate: Sign in**. The extension does not open or focus the chat on its own when VS Code starts; it waits until you open it.
+
+You can also sign in without the chat: run **Ellmgate: Sign In** from the Command Palette, choose **Ellmgate: Sign in** in the status bar, or choose **Sign In** in the chat view's **...** menu. This is the way in if the chat stays blank (see [The Chat Stays Blank](/vscode/troubleshooting#the-chat-stays-blank)).
+
+- **Community Edition:** boxes at the top of the window ask for your email address, then your password (hidden as you type). If your password is temporary, two more boxes ask for a new password and ask you to type it again. The values are checked the same way as in the chat and are never written to the log.
+- **Enterprise Edition:** the same browser or one-time code sign-in as **Continue in browser** starts.
 
 ### Community Edition: your Ellmgate account
 
@@ -140,11 +147,7 @@ If the gateway still refuses your sign-in straight after you signed in again, a 
 
 ## Sign Out
 
-There is no sign-out command in the chat. To sign out:
-
-1. Open the **Accounts** menu at the bottom of the activity bar.
-2. Choose your Ellmgate account, then **Sign Out**.
-3. Run **Developer: Reload Window**. The chat shows the sign-in screen.
+Run **Ellmgate: Sign Out** from the Command Palette, or choose **Sign Out** in the chat view's **...** menu. The engine drops your sign-in, the stored tokens are deleted, the chat clears and shows the sign-in screen, and any TUI terminals the extension opened are closed. A notification says `You are signed out of Ellmgate.`
 
 Closing VS Code also ends your sign-in, because the next start asks you to sign in again. When you sign in as a different person, the extension clears the chat and closes any TUI terminals it opened.
 

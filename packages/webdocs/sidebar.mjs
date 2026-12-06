@@ -36,6 +36,19 @@ export const sidebar = [
     ],
   },
   {
+    label: "Build from Source",
+    collapsed: true,
+    items: [
+      page("build", "Overview and Prerequisites"),
+      page("build/server-images"),
+      page("build/engine-and-tui", "Engine and TUI"),
+      page("build/linux-packages"),
+      page("build/desktop", "Desktop App"),
+      page("build/vscode-extension", "VS Code Extension"),
+      page("build/first-run", "Enrol and First Run"),
+    ],
+  },
+  {
     label: "Admin Console",
     collapsed: true,
     items: [

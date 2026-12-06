@@ -68,3 +68,14 @@ export function pickStartupProject(list: readonly { worktree: string }[], last: 
   if (list.length === 0) return last || home
   return (list.find((entry) => entry.worktree === last) ?? list[0])?.worktree
 }
+
+export type StartupDestination = Readonly<{ directory: string; newSession: true }>
+
+export function startupDestination(
+  list: readonly { worktree: string }[],
+  last: string | undefined,
+  home: string,
+): StartupDestination | undefined {
+  const directory = pickStartupProject(list, last, home)
+  return directory ? { directory, newSession: true } : undefined
+}
