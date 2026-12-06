@@ -258,8 +258,6 @@ The script passes its arguments to Compose, adds `--no-build` to `up`, and also 
 
 Ellmgate does not ship a supported Docker Swarm or Kubernetes stack for the console and gateway. Run the Compose install, or translate it to your orchestrator and keep the same environment, roles and TLS settings. See [Scaling and High Availability](/deploy/scaling-and-high-availability).
 
-The repository also has package-level Compose files in `packages/admin-console`: `docker-compose.yml` and `docker-compose.swarm.yml`. They run the console alone, without the gateway, and are not the supported install. They set up the database and Redis the same way as this page: `docker/init-databases.sh` creates the `admin_console` role the console connects as, and Redis serves TLS only, with the certificates from step 3. The Swarm file delivers the init script and certificates as Swarm configs and the Redis key as a Swarm secret. Their settings are in `packages/admin-console/.env.example`.
-
 ---
 
 ## See Also
