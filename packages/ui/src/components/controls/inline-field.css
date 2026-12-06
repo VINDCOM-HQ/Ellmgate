@@ -1,0 +1,9 @@
+[data-component="inline-field"] {
+  min-width: 0;
+  padding: 0 4px;
+  border: 1px solid var(--ring);
+  border-radius: var(--radius-xs);
+  outline: none;
+  background: var(--card);
+  color: var(--foreground);
+}

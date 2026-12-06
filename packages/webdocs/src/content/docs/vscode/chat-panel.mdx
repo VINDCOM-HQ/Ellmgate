@@ -1,0 +1,218 @@
+---
+title: "Chat Panel"
+description: "Every part of the Ellmgate chat in VS Code: sending prompts and context, choosing an agent, sessions, approvals, questions, shell commands and notices."
+---
+
+import ScreenshotPlaceholder from "../../../components/ScreenshotPlaceholder.astro"
+
+The **Chat** view is where you work with the agent in VS Code. It talks to the Ellmgate engine the extension starts for this window, working in the folder you have open. This page covers every part of it. For a guided first run, see [Your First Session](/vscode/getting-started).
+
+---
+
+## Opening the Chat
+
+| Where      | How                                                                                                   |
+| ---------- | ----------------------------------------------------------------------------------------------------- |
+| Side bar   | Click the Ellmgate icon in the activity bar, or press **Ctrl+Esc** (**Cmd+Esc** on macOS)             |
+| Editor tab | The **Open Chat in Editor** button in the Chat view's title bar, or **Ellmgate: Open Chat in Editor** |
+
+The editor tab, titled **Ellmgate**, shows the same chat as the side bar: both follow the same session. Running the command again brings the existing tab forward. You can drag the Ellmgate container to the secondary side bar like any other VS Code view.
+
+The chat follows VS Code's colour theme, including the high contrast themes. The sign-in screen is always dark.
+
+While the engine starts, the chat shows **Starting Ellmgate** and the current step: starting the engine, then getting the sign-in settings from your admin console. It then shows the sign-in screen or your chat. If start-up fails, it shows a card that says what went wrong and what to do, the engine's own reason when the engine could not start, and buttons such as **Try again**, **Enrol Device** and **Show Log**. The messages are listed in [Troubleshooting](/vscode/troubleshooting#the-engine-will-not-start).
+
+:::note
+The engine works in the first folder of the workspace. In a multi-root workspace, open the folder you want the agent to work in as the first one. With no folder open, the engine works in an empty folder the extension keeps for this, so open your project folder first.
+:::
+
+---
+
+## The Parts of the Chat
+
+| Part               | What it does                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Header             | The Ellmgate logo with the connection dot, the session picker, your edition (`community` or `enterprise`) and the **+** (**New session**) button |
+| Start screen       | **What are we working on?** in a new session, before your first message                                                                          |
+| Transcript         | Your messages, the agent's replies, its thinking and each tool it runs                                                                           |
+| Banner             | A standing warning, such as a licence problem or **Agent unavailable**                                                                           |
+| Notices            | Short messages above the prompt box, closed with **×**                                                                                           |
+| Context pills      | Files and line ranges you added; **×** removes one                                                                                               |
+| Prompt box         | Where you type. Enter sends, Shift+Enter adds a line                                                                                             |
+| Agent picker       | The agent for your next message; hover for its description                                                                                       |
+| Send button        | Sends the message; becomes **Stop** while the agent is working, and **Run** for a shell command                                                  |
+| **Jump to latest** | Appears when you scroll up; brings you back to the newest message                                                                                |
+
+<ScreenshotPlaceholder shows="The Ellmgate chat panel in VS Code ready for a first message." />
+
+### The connection dot
+
+Hover over the dot beside the logo to see the engine's state.
+
+| State            | Meaning                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| **Starting**     | The extension is starting the engine                                                       |
+| **Connected**    | Ready                                                                                      |
+| **Reconnecting** | The engine restarted or the connection dropped; the extension is reconnecting              |
+| **Disconnected** | The engine could not be started or restarted, or your sign-in ended. The banner says which |
+| **Idle**         | The chat has not started the engine yet                                                    |
+
+When the engine stops on its own, the extension restarts it up to three times and reopens the session you were in.
+
+---
+
+## Sending a Message
+
+1. Click in the prompt box. It says **Ask Ellmgate anything, or type ! for a shell command**.
+2. Type your request. **Shift+Enter** starts a new line.
+3. Press **Enter** or the send button.
+
+The reply streams into the transcript. While the agent is working you cannot send another message; press **Stop** to end the turn. The agent keeps the work it has already done.
+
+The first message in a new session creates the session, and it appears in the session picker.
+
+### What the transcript shows
+
+- **Your messages**, as you typed them.
+- **Replies**, formatted as Markdown with code blocks.
+- **Thinking**, collapsed. Click it to read the model's reasoning, when the model provides it.
+- **Tool cards**, one for each tool the agent runs, with its name, a short title, any output (long output is cut after 4,000 characters) and a status: **pending**, **running**, **done** or **error**. A tool you refused shows **rejected by you**, with "Your reason:" and what you typed when you gave a reason. One your organisation's policy stopped shows **blocked by policy**, with "Reason:" and the reason the agent was given. A question you dismissed shows **dismissed**. Reasons are shown as plain text and cut after 400 characters.
+
+<ScreenshotPlaceholder shows="Tool steps in the VS Code chat panel as the agent reads and edits files." />
+
+---
+
+## Adding Context
+
+The agent can read files in your workspace by itself, but pointing it at the right lines saves time.
+
+<ScreenshotPlaceholder shows="Selected code added to the VS Code chat as context." />
+
+| Command                                                              | Effect                                                                                                                                                                      |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ellmgate: Add Selection to Chat** (**Ctrl+Alt+K** / **Cmd+Alt+K**) | Adds a pill such as `src/server.rs:37-42` for the selected lines. With nothing selected, it adds the whole file                                                             |
+| **Ellmgate: Explain Selection**                                      | Sends the selection straight away with a request to explain it                                                                                                              |
+| **Ellmgate: Fix Selection**                                          | Sends the selection straight away with a request to find and fix bugs, plus up to 20 problems VS Code reports for those lines (for the whole file when nothing is selected) |
+
+All three are on the editor's right-click menu when text is selected. Paths are relative to the workspace folder. Adding the same range twice keeps one pill.
+
+When you send, each pill is added to your message as a mention, for example `@src/server.rs#L37-42`, and the pills are cleared. The agent reads the file from disk, so save your changes first if you want it to see them.
+
+### Images and other attachments
+
+You can attach images (PNG, JPEG, GIF and WebP), PDFs and text files to a message:
+
+- Select the paperclip button under the prompt box and choose files.
+- Drag files onto the prompt box. Hold **Shift** while you drop, as VS Code asks for any view. Files from the Explorer work the same way.
+- Run **Ellmgate: Attach Current File to Chat** to attach the file you are editing, or **Ellmgate: Attach Selection to Chat** to attach the selected lines as a file such as `main-lines-10-20.rs`. Both are on the editor's right-click menu.
+
+Each file shows as a pill with its size; select the cross to remove it before sending. A message can carry up to 10 files, 10 MB each and 30 MB in total, with at most 2 MB of text. The panel says so before sending when you go over, and also when a file type cannot be sent. Your organisation's attachment policy, the model's accepted inputs and, with Enterprise, the attachment scanner can still refuse a file; the panel then shows why.
+
+Files you attached earlier stay in the conversation, so you can ask a follow-up question about an image without attaching it again. When a conversation holds more than the limits allow, the oldest files are left out of the request first, and the panel tells you how many were left out. Attach a file again if it is still needed.
+
+Pasting an image into the prompt box does not attach it; save it and attach the file, or use the [TUI terminal](/vscode/features-overview#the-tui-in-a-terminal), where **Ctrl+V** or `/paste-image` attach an image from the clipboard.
+
+---
+
+## Choosing an Agent
+
+The picker under the prompt box lists the primary agents your organisation allows you: the built-in agents and any [personas](/admin-console/personas) your administrator published. Your organisation's default agent comes first and is selected at the start. Hover over the picker to read the selected agent's description. Your choice applies to the next message you send.
+
+The list is refreshed every minute and whenever your configuration changes, so a new persona appears without reloading VS Code. When the agent switches itself into `plan`, `spec` or `harness`, or back out to the default agent, the picker follows, so your next message goes to the agent now in charge.
+
+[Agents](/configure/agents) explains what each built-in agent is for.
+
+### Models
+
+The chat panel has no model picker. Each message uses the model set for the agent, or your organisation's default model. [Models](/configure/models) explains which model a session uses. To choose a model yourself, use `/model` in the [TUI terminal](/vscode/features-overview#the-tui-in-a-terminal).
+
+---
+
+## Approving Tools and Edits
+
+Your organisation's [permission rules](/configure/permissions) decide which tool calls run without asking. When one needs your approval, VS Code shows a notification.
+
+**For an edit**, VS Code first opens a diff titled **Ellmgate proposes: _file_**, with the current file on the left and the proposed file on the right. The notification says **Ellmgate wants to edit _file_.**
+
+**For anything else**, such as a shell command, the notification says what the agent wants to do, for example **Ellmgate wants to bash.**
+
+| Choice                     | Effect                                                                                                                                                                                                                                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Approve**                | Allow this call once                                                                                                                                                                                                                                                                    |
+| **Allow for This Session** | Allow matching calls without asking again in this session. If your organisation requires approval every time, the call is allowed once and a message says `Your administrator requires approval every time for this action, so it was allowed once. You will be asked again next time.` |
+| **Reject**                 | Refuse it. A box asks **Optionally tell Ellmgate why you're rejecting this**; your reason goes back to the agent. Press **Esc** to skip it                                                                                                                                              |
+
+Closing the notification without choosing counts as **Reject**. The agent waits while a request is open, so if nothing seems to happen, check VS Code's notification centre (the bell in the status bar), especially with **Do Not Disturb** on.
+
+Shell commands and other tools run inside the engine's sandbox whatever you choose. See [Sandbox](/configure/sandbox).
+
+---
+
+## Answering Questions
+
+When the agent asks you something, VS Code shows a list at the top of the window titled **Ellmgate asks**, or **Ellmgate asks:** and a heading. With several questions, the title counts them, for example **(2 of 3)**.
+
+- Pick an option, or tick several when the question allows more than one, then press **Enter**.
+- Choose **Type my own answer** to write your own; a box opens for it.
+- Press **Esc** to dismiss. The agent is told you declined, and the remaining questions are dropped.
+
+The agent asks this way before it moves into `plan`, `spec` or `harness`, or back to your default agent.
+
+---
+
+## Running a Shell Command
+
+Begin a message with `!` and it runs as a command in the workspace instead of going to the agent, for example `!npm test`. The prompt box turns into shell mode: it shows **Shell · Enter to run** and the send button becomes **Run**. The command runs through the engine with the selected agent's permissions and inside the [sandbox](/configure/sandbox), and its output appears in the transcript, where the agent can see it on its next turn.
+
+---
+
+## Slash Commands and Skills
+
+In the chat panel, a message such as `/name arguments` runs a command only when the command comes from one of your organisation's [plugins](/admin-console/plugins). Any other message that starts with `/` is sent to the agent as ordinary text.
+
+To run the TUI's built-in commands, or the [commands](/configure/commands) and [skills](/configure/skills) your administrator publishes, open the [TUI terminal](/vscode/features-overview#the-tui-in-a-terminal) and type them there. The agent can still load a skill by itself when your request matches it.
+
+---
+
+## Sessions
+
+| Task                           | How                                                                                                            |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Start a new session            | **+** in the header, or **Ellmgate: New Session**. The picker shows **New chat** until you send a message      |
+| Reopen a session               | Choose it in the session picker in the header                                                                  |
+| Share a session                | **Ellmgate: Share Session**. See [Sharing a session](/vscode/features-overview#sharing-a-session)              |
+| Rename, fork, delete or export | Open the TUI terminal and use `/rename`, `/fork`, `/export`, or `/resume` (**F2** renames, **Ctrl+D** deletes) |
+| Undo the last turn             | `/undo` in the TUI terminal                                                                                    |
+| Free up context                | `/compact` in the TUI terminal                                                                                 |
+
+The picker lists this workspace's sessions by title; a session with no title yet shows **Untitled session**. Sessions a subagent works in are not listed. A TUI opened with **Open TUI in Terminal** uses the same engine, so the sessions you see there are the same ones. [Sessions](/configure/sessions) explains how sessions are stored.
+
+If a session cannot be opened, the transcript shows **The session could not be loaded.** with **New chat** and **Try again**.
+
+---
+
+## Notices
+
+The first five appear above the prompt box; the others appear as VS Code notifications.
+
+| Notice                                                                                 | Meaning                                                                                                                       |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `Earlier messages were summarised to make room.`                                       | The session grew too long, so the engine summarised the older part                                                            |
+| `n sensitive values were redacted by policy before this reached the model.`            | Your organisation's data protection policy removed values from your message (Enterprise)                                      |
+| `This message was not sent: a possible secret or restricted text was found on line n.` | Your organisation's secret scanning blocked the message. Remove the value and send again (Enterprise)                         |
+| `Check this message: a possible secret or restricted text was found on line n.`        | Secret scanning found something but let the message through (Enterprise)                                                      |
+| `The security policy could not be read, so this message was not sent.`                 | The engine could not load your security policy. Try again shortly                                                             |
+| `Ellmgate: Usage limit reached. Contact your administrator to continue.`               | A quota or budget is used up. When the limit has a reset time, the notice adds it, for example `Resets 2026-12-01 00:00 UTC.` |
+| `Ellmgate: Usage limit lifted. You can continue.`                                      | The limit no longer applies                                                                                                   |
+| A notice about `AGENTS.md`, sometimes with **Open backup folder**                      | Your organisation's project rules template was written to `AGENTS.md`; any file it replaced was backed up                     |
+
+Error messages are listed in [Troubleshooting](/vscode/troubleshooting).
+
+---
+
+## See Also
+
+- [Your First Session](/vscode/getting-started)
+- [Editor, Terminal and Sharing](/vscode/features-overview)
+- [Permissions](/configure/permissions)
+- [Tools](/configure/tools)

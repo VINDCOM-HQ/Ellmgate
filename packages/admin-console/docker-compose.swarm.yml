@@ -1,0 +1,247 @@
+services:
+  admin-console:
+    image: ${DOCKER_IMAGE:-vindcomofficial/ellmgate-admin-console}:${DOCKER_TAG:?DOCKER_TAG must be set}
+    ports:
+      - target: 3000
+        published: ${PORT:-3000}
+        protocol: tcp
+        mode: ingress
+    environment:
+      - DATABASE_URL=postgresql://admin_console:${POSTGRES_ADMIN_CONSOLE_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/admin_console
+      - REDIS_URL=rediss://redis:6380
+      - REQUIRE_REDIS_TLS=true
+      - NODE_EXTRA_CA_CERTS=/app/certs/deployment-ca.crt
+      - SSO_PROVIDER=${SSO_PROVIDER:-}
+      - SSO_CLIENT_ID=${SSO_CLIENT_ID:-}
+      - SSO_CLIENT_SECRET=${SSO_CLIENT_SECRET:-}
+      - SSO_TENANT_ID=${SSO_TENANT_ID:-}
+      - SSO_DOMAIN=${SSO_DOMAIN:-}
+      - SSO_DISCOVERY_URL=${SSO_DISCOVERY_URL:-}
+      - SSO_SCOPES=${SSO_SCOPES:-}
+      - SSO_CLAIM_USER_ID=${SSO_CLAIM_USER_ID:-}
+      - SSO_CLAIM_EMAIL=${SSO_CLAIM_EMAIL:-}
+      - SSO_CLAIM_GROUPS=${SSO_CLAIM_GROUPS:-}
+      - SSO_ADDITIONAL_AUDIENCES=${SSO_ADDITIONAL_AUDIENCES:-}
+      - SSO_AGENT_CLIENT_IDS=${SSO_AGENT_CLIENT_IDS:-}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:?ENCRYPTION_KEY must be set}
+      - ADMIN_CONSOLE_URL=${ADMIN_CONSOLE_URL:-http://localhost:3000}
+      - APP_NAME=${APP_NAME:-Ellmgate Admin Console}
+      - BRANDING_DIR=/app/branding
+      - BRANDING_CUSTOM=${BRANDING_CUSTOM:-}
+      - SECURE_COOKIES=${SECURE_COOKIES:-true}
+      - PASSWORD_BREACH_LOOKUP=${PASSWORD_BREACH_LOOKUP:-off}
+      - TLS_CERT=${TLS_CERT:-}
+      - TLS_KEY=${TLS_KEY:-}
+      - TLS_CA=${TLS_CA:-}
+      - BODY_SIZE_LIMIT=${BODY_SIZE_LIMIT:-512K}
+      - GATEWAY_TO_CONSOLE_TOKEN=${GATEWAY_TO_CONSOLE_TOKEN:-}
+      - CONSOLE_TO_GATEWAY_TOKEN=${CONSOLE_TO_GATEWAY_TOKEN:-}
+      - GATEWAY_URL=${GATEWAY_URL:?GATEWAY_URL must be set to the URL users devices use to reach the gateway}
+      - ADDITIONAL_CORS_ORIGINS=${ADDITIONAL_CORS_ORIGINS:-}
+      - ADDRESS_HEADER=${ADDRESS_HEADER:-}
+      - XFF_DEPTH=${XFF_DEPTH:-1}
+      - PROTOCOL_HEADER=${PROTOCOL_HEADER:-}
+      - HOST_HEADER=${HOST_HEADER:-}
+      - PORT_HEADER=${PORT_HEADER:-}
+      - ADMIN_CONSOLE_LOG_LEVEL=${ADMIN_CONSOLE_LOG_LEVEL:-info}
+      - COMPROMISED_PASSWORD_LIST_PATH=${COMPROMISED_PASSWORD_LIST_PATH:-}
+      - DATABASE_READ_URL=${DATABASE_READ_URL:-}
+      - ADMIN_SETUP_TOKEN=${ADMIN_SETUP_TOKEN:-}
+      - ADMIN_RLS_BYPASS_WINDOW_MINUTES=${ADMIN_RLS_BYPASS_WINDOW_MINUTES:-}
+      - KEY_PROVIDER=${KEY_PROVIDER:-}
+      - ENCRYPTION_KEY_PREVIOUS=${ENCRYPTION_KEY_PREVIOUS:-}
+      - DEK_CRYPTO_PERIOD_DAYS=${DEK_CRYPTO_PERIOD_DAYS:-}
+      - VAULT_ADDR=${VAULT_ADDR:-}
+      - VAULT_TOKEN=${VAULT_TOKEN:-}
+      - VAULT_TRANSIT_KEY=${VAULT_TRANSIT_KEY:-}
+      - AWS_KMS_KEY_ID=${AWS_KMS_KEY_ID:-}
+      - AWS_KMS_REGION=${AWS_KMS_REGION:-}
+      - AWS_KMS_ACCESS_KEY_ID=${AWS_KMS_ACCESS_KEY_ID:-}
+      - AWS_KMS_SECRET_ACCESS_KEY=${AWS_KMS_SECRET_ACCESS_KEY:-}
+      - AZURE_KEYVAULT_KEY_URL=${AZURE_KEYVAULT_KEY_URL:-}
+      - AZURE_KEYVAULT_TOKEN=${AZURE_KEYVAULT_TOKEN:-}
+      - OP_CONNECT_URL=${OP_CONNECT_URL:-}
+      - OP_CONNECT_TOKEN=${OP_CONNECT_TOKEN:-}
+      - OP_VAULT_ID=${OP_VAULT_ID:-}
+      - BWS_API_URL=${BWS_API_URL:-}
+      - BWS_ACCESS_TOKEN=${BWS_ACCESS_TOKEN:-}
+      - BWS_PROJECT_ID=${BWS_PROJECT_ID:-}
+      - UPDATE_CHECK_ENABLED=${UPDATE_CHECK_ENABLED:-}
+      - GITHUB_REPO=${GITHUB_REPO:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - MODELS_DEV_REFRESH_ENABLED=${MODELS_DEV_REFRESH_ENABLED:-}
+      - ELLMGATE_OUTBOUND_ALLOWLIST=${ELLMGATE_OUTBOUND_ALLOWLIST:-}
+      - OBSERVABILITY_RETENTION_ENABLED=${OBSERVABILITY_RETENTION_ENABLED:-}
+      - METRIC_ROLLUP_SCHEDULER_ENABLED=${METRIC_ROLLUP_SCHEDULER_ENABLED:-}
+      - METRIC_SAMPLE_RETENTION_DAYS=${METRIC_SAMPLE_RETENTION_DAYS:-}
+      - GATEWAY_REQUEST_LOG_ENABLED=${GATEWAY_REQUEST_LOG_ENABLED:-}
+      - GATEWAY_REQUEST_LOG_PURGE_ENABLED=${GATEWAY_REQUEST_LOG_PURGE_ENABLED:-}
+      - SESSION_EXPORT_PURGE_ENABLED=${SESSION_EXPORT_PURGE_ENABLED:-}
+      - SIEM_EXPORT_SCHEDULER_ENABLED=${SIEM_EXPORT_SCHEDULER_ENABLED:-}
+      - MCP_DISCOVERY_SCHEDULER_ENABLED=${MCP_DISCOVERY_SCHEDULER_ENABLED:-}
+      - WEB_THREAT_FEED_SCHEDULER_ENABLED=${WEB_THREAT_FEED_SCHEDULER_ENABLED:-}
+      - ENROLLMENT_RETENTION_ENABLED=${ENROLLMENT_RETENTION_ENABLED:-}
+    volumes:
+      - branding:/app/branding
+    configs:
+      - source: deployment_ca
+        target: /app/certs/deployment-ca.crt
+        mode: 0444
+    networks:
+      - backend
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 15s
+        order: start-first
+        failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        delay: 5s
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 5
+        window: 120s
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  postgres:
+    image: docker.io/pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: postgres
+      POSTGRES_ADMIN_CONSOLE_PASSWORD: ${POSTGRES_ADMIN_CONSOLE_PASSWORD:-}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    configs:
+      - source: postgres_init_databases
+        target: /docker-entrypoint-initdb.d/init-databases.sh
+        mode: 0555
+    networks:
+      - backend
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: docker.io/library/redis:7-alpine@sha256:6ab0b6e7381779332f97b8ca76193e45b0756f38d4c0dcda72dbb3c32061ab99
+    hostname: redis
+    command:
+      - redis-server
+      - --port
+      - "0"
+      - --tls-port
+      - "6380"
+      - --tls-cert-file
+      - /tls/redis.crt
+      - --tls-key-file
+      - /tls/redis.key
+      - --tls-ca-cert-file
+      - /tls/ca.crt
+      - --tls-auth-clients
+      - "no"
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --appendonly
+      - "yes"
+    volumes:
+      - redisdata:/data
+    configs:
+      - source: redis_cert
+        target: /tls/redis.crt
+        mode: 0444
+      - source: redis_ca
+        target: /tls/ca.crt
+        mode: 0444
+    secrets:
+      - source: redis_key
+        target: /tls/redis.key
+        uid: "999"
+        mode: 0400
+    networks:
+      - backend
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+        reservations:
+          cpus: "0.1"
+          memory: 64M
+    healthcheck:
+      test: ["CMD", "redis-cli", "--tls", "--cacert", "/tls/ca.crt", "-h", "redis", "-p", "6380", "PING"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  backend:
+    driver: overlay
+    attachable: true
+
+configs:
+  postgres_init_databases:
+    file: ../../docker/init-databases.sh
+  deployment_ca:
+    file: ${HOST_TRUST_CERTS_DIR:-../../certs/trust}/deployment-ca.crt
+  redis_cert:
+    file: ${HOST_REDIS_CERTS_DIR:-../../certs/redis}/redis.crt
+  redis_ca:
+    file: ${HOST_REDIS_CERTS_DIR:-../../certs/redis}/ca.crt
+
+secrets:
+  redis_key:
+    file: ${HOST_REDIS_CERTS_DIR:-../../certs/redis}/redis.key
+
+volumes:
+  pgdata:
+  redisdata:
+  branding:

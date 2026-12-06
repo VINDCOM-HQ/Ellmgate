@@ -1,0 +1,11 @@
+{
+  "event": "client.command.requested",
+  "workspace": "/abs/path",
+  "data": {
+    "target": "terminal_client",
+    "command": {
+      "kind": "append_prompt",
+      "text": "hi"
+    }
+  }
+}

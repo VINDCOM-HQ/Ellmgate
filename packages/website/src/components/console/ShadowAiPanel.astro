@@ -1,0 +1,40 @@
+---
+import PageHeader from "./PageHeader.astro"
+import MockTable from "./MockTable.astro"
+import type { MockCell } from "./pages"
+
+const cards = [
+  { label: "Agents Scanned", value: "30" },
+  { label: "Unique Tools Found", value: "3" },
+  { label: "Machines with Tools", value: "6" },
+]
+const tools: (readonly MockCell[])[] = [
+  ["AI code editor", "Vendor A", { badge: "editor", tone: "blue" }, "4"],
+  ["IDE extension", "Vendor B", { badge: "extension", tone: "green" }, "2"],
+  ["Desktop assistant", "Vendor C", { badge: "assistant", tone: "amber" }, "1"],
+]
+const findings: (readonly MockCell[])[] = [
+  ["Sam Engineer · sam@example.com", { mono: "laptop-a01" }, "macOS", "AI code editor, IDE extension", "2h ago"],
+  ["Jo Analyst · jo@example.com", { mono: "laptop-b02" }, "Windows", "Desktop assistant", "3h ago"],
+]
+---
+
+<PageHeader title="Shadow AI Discovery" desc="Detect unsanctioned AI coding tools installed on developer machines." />
+
+<div class="mb-5 grid grid-cols-3 gap-3">
+  {
+    cards.map((card) => (
+      <div class="cm-glass p-4">
+        <p class="mb-1.5 text-[11px] font-medium uppercase tracking-wider cm-muted">{card.label}</p>
+        <p class="text-xl font-bold cm-strong tabular-nums">{card.value}</p>
+      </div>
+    ))
+  }
+</div>
+
+<h4 class="mb-2 text-sm font-semibold cm-strong">Tool Breakdown</h4>
+<div class="mb-5">
+  <MockTable headers={["Tool", "Vendor", "Category", "Machines"]} rows={tools} minWidth="480px" />
+</div>
+<h4 class="mb-2 text-sm font-semibold cm-strong">Agent Findings</h4>
+<MockTable headers={["User", "Hostname", "Platform", "Detected Tools", "Last Scanned"]} rows={findings} minWidth="640px" />

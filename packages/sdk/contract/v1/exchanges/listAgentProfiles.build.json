@@ -1,0 +1,35 @@
+{
+  "operationId": "listAgentProfiles",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "name": "build",
+          "mode": "primary",
+          "native": true,
+          "toolRules": []
+        },
+        {
+          "name": "explore",
+          "mode": "subagent",
+          "native": true,
+          "readOnlyDelegation": true,
+          "toolRules": [
+            {
+              "permission": "edit",
+              "effect": "deny"
+            }
+          ],
+          "modelStrategy": "inherit"
+        }
+      ]
+    }
+  }
+}

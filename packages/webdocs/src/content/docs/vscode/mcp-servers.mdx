@@ -1,0 +1,117 @@
+---
+title: "MCP Servers"
+description: "See the MCP servers your organisation offers you in VS Code, sign in to the ones that act as you, and revoke that sign-in."
+---
+
+MCP servers give the agent tools for other systems, such as an issue tracker or a wiki. Your administrator chooses which servers you get, and every MCP call goes through your deployment's gateway. You cannot add a server in VS Code. [MCP Servers](/configure/mcp-servers) explains the concept; this page shows the VS Code view.
+
+---
+
+## Open the View
+
+The **MCP Servers** view sits under **Chat** in the Ellmgate container in the activity bar. It starts collapsed: click its title to expand it.
+
+- The text beside the title sums up your servers, for example `2 ready · 1 needs authorisation`.
+- A number on the view's title counts the servers waiting for your authorisation.
+- The refresh button in the title bar, or **Ellmgate: Refresh MCP Servers**, asks the engine again.
+
+The view also refreshes when it opens, when the engine reports an MCP change, and once a minute.
+
+---
+
+## What Each Row Shows
+
+Each server row shows its name, its state, its tool count and `human gate` when your organisation requires a person to approve its calls. Servers that need attention open automatically. Expand any server to see:
+
+- why it is in its state, and any reason the gateway gave;
+- **Authorise in your browser**, when it needs your sign-in;
+- its tools, each with the risk level your administrator set.
+
+| Risk level      | Meaning                                                             |
+| --------------- | ------------------------------------------------------------------- |
+| **read**        | Reads only                                                          |
+| **unknown**     | No risk level set; your organisation's usual permission rules apply |
+| **destructive** | Can change or delete things. An approval covers one call only       |
+| **forced**      | Always asks for your approval                                       |
+
+### States
+
+| State                   | Meaning                                                                    | What to do                                                                    |
+| ----------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **ready**               | Connected. Its tools are offered to the model                              | Nothing                                                                       |
+| **needs authorisation** | The server acts as you and needs your sign-in before its tools can be used | [Authorise it](#sign-in-to-a-server)                                          |
+| **unavailable**         | The gateway is not offering this server; expand it for the reason          | Ask your administrator                                                        |
+| **policy stale**        | The engine's MCP policy is past its age limit, so MCP calls are refused    | Refresh the view                                                              |
+| **status unknown**      | The engine has not answered                                                | Check the [connection dot](/vscode/chat-panel#the-connection-dot) in the chat |
+
+A state the extension does not recognise is shown as **unavailable**, never as **ready**. When MCP is stale or unknown, your file, search, edit and shell tools still work.
+
+With a current policy and no servers for you, the view says `No MCP servers are offered to this workspace.` Tools the gateway reports without a server are listed under **Tools with no listed server**.
+
+### Banners
+
+When the view cannot show the policy at all, a banner at the top says why:
+
+| Banner begins with                                          | Meaning                                                     | What to do             |
+| ----------------------------------------------------------- | ----------------------------------------------------------- | ---------------------- |
+| `MCP policy not loaded yet`                                 | The engine has not fetched the policy yet                   | Refresh the view       |
+| `MCP policy stale`                                          | The policy is older than its limit; the banner says how old | Refresh the view       |
+| `MCP access refused · sign in again`                        | The gateway no longer accepts your sign-in                  | Sign in again          |
+| `MCP access refused · no agent persona is available to you` | No agent persona is available to you                        | Ask your administrator |
+| `MCP access refused · ask your administrator`               | The gateway refused to list MCP servers for you             | Ask your administrator |
+| `MCP status unknown · the gateway could not be reached`     | The engine could not reach the gateway                      | Refresh to try again   |
+| `MCP status unknown · the engine has not answered`          | The engine is not running or not answering                  | Check the chat         |
+| `Waiting for the Ellmgate engine to start`                  | The engine is still starting                                | Wait; the view updates |
+| `Sign in to Ellmgate to see MCP servers`                    | The engine is running but you are not signed in             | Sign in in the chat    |
+
+Refreshing does not clear an access refused banner; the cause has to be fixed first.
+
+---
+
+## Sign In to a Server
+
+Some servers act on your behalf, so each person signs in to them once. You do this in VS Code; you never need the admin console for it.
+
+1. Find the server marked **needs authorisation**.
+2. Click the key button (**Authorise MCP Server**) on its row, or expand it and click **Authorise in your browser**.
+3. Your browser opens the service's own sign-in page. Sign in and approve access.
+4. Come back to VS Code. A notification says the sign-in page was opened and when the link expires. The view checks the server again after about 20 seconds; refresh it sooner if you like.
+
+The link is issued on demand, works once and expires ten minutes after it is issued. If you come back to it later, use **Authorise** again for a fresh one.
+
+| Message (after the server's name)                                                                                            | What to do                                |
+| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `VS Code could not open a browser, so the sign-in page was not shown. Check your default browser, then use Authorise again.` | Set a default browser, then try again     |
+| `Too many authorisation attempts in the last minute. Wait a minute, then use Authorise again.`                               | Wait a minute                             |
+| `Per-user sign-in is not set up for this server, so there is nothing to sign in to. Ask your administrator to configure it.` | Ask your administrator                    |
+| `You are not permitted to authorise this server. Ask your administrator for access.`                                         | Ask your administrator                    |
+| `Your Ellmgate session is no longer valid. Sign in to Ellmgate again, then use Authorise.`                                   | Sign in to Ellmgate again                 |
+| `The gateway could not be reached, so sign-in could not be started. ...`                                                     | Check your connection, then try again     |
+| `The service you are signing in to could not be reached, so its sign-in page was not opened. Try again shortly.`             | Try again later                           |
+| `This server does not need your authorisation. ...`                                                                          | Nothing; the row now shows its real state |
+
+If the agent tries to use a server you have not authorised yet, the call stops and the server's row changes to **needs authorisation**.
+
+---
+
+## Revoke Your Sign-In
+
+To stop a server acting as you, click the bin button (**Revoke My Sign-In for This MCP Server**) on its row (offered on **ready** and **unavailable** rows). VS Code asks `Revoke your stored sign-in for name? Every client you use loses access to it until you sign in again.` Choose **Revoke sign-in**.
+
+This deletes the credential Ellmgate holds for your account with that server, for every client you use, not only VS Code. To use the server again, authorise it again.
+
+---
+
+## Using MCP Tools
+
+You do not call MCP tools yourself. The agent uses them when your request needs them, and your organisation's [permission rules](/configure/permissions) decide whether you are asked first, under each tool's own name. Approvals appear as described in [Approving tools and edits](/vscode/chat-panel#approving-tools-and-edits).
+
+The view shows the same states and wording as the TUI's `/mcp` panel. Which servers you get is set in the admin console; VS Code has no switch to hide a server.
+
+---
+
+## See Also
+
+- [MCP Servers concepts](/configure/mcp-servers)
+- [Per-user MCP sign-in](/admin-console/mcp-per-user-oauth), for administrators
+- [Troubleshooting](/vscode/troubleshooting#mcp-servers)

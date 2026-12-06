@@ -1,0 +1,8 @@
+{
+  "signedIn": false,
+  "sessionAssurance": null,
+  "policyVerified": false,
+  "idleTimeoutMinutes": 30,
+  "absoluteTimeoutHours": 12,
+  "deploymentSessionAssurance": "idp_auth_time"
+}

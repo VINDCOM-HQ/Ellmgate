@@ -1,0 +1,56 @@
+---
+title: VS Code
+description: The Ellmgate extension for Visual Studio Code, what it adds to the editor, and where to start.
+---
+
+The Ellmgate extension adds an **Ellmgate** container to the VS Code activity bar with two views: **Chat** and **MCP Servers**. The chat runs the Ellmgate engine installed on your machine, in the folder you have open, so it uses the same agents, tools, permission rules and sessions as Desktop and the TUI. When you want the full terminal client, **Ellmgate: Open TUI in Terminal** opens `ellmgate-tui` beside your code, attached to the same engine.
+
+Everything the agent may do comes from your organisation's admin console. The extension has no provider keys, no model list of its own and no local configuration file. Model requests go through your deployment's gateway.
+
+---
+
+## Where to Start
+
+1. [Installation](/vscode/installation): the Ellmgate package from IT, then the extension.
+2. [Enrolment and Sign-In](/vscode/enterprise-login): connect this device to your organisation and sign in.
+3. [Your First Session](/vscode/getting-started): a short walkthrough from the first prompt to an approved edit.
+
+Then, as you need them:
+
+- [Chat Panel](/vscode/chat-panel): every part of the chat, sessions, agents, approvals and questions.
+- [Editor, Terminal and Sharing](/vscode/features-overview): selections, the TUI terminal, sharing a session and the status bar.
+- [MCP Servers](/vscode/mcp-servers): your organisation's MCP servers and signing in to them.
+- [Keyboard Shortcuts](/vscode/keybindings) and [Troubleshooting](/vscode/troubleshooting).
+
+---
+
+## At a Glance
+
+| Action                            | How                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Open the chat                     | **Ctrl+Esc** (Windows, Linux) or **Cmd+Esc** (macOS), or the Ellmgate icon in the activity bar   |
+| Add the selection to the chat     | **Ctrl+Alt+K** / **Cmd+Alt+K** in the editor, or right-click **Ellmgate: Add Selection to Chat** |
+| Explain or fix the selection      | Right-click **Ellmgate: Explain Selection** or **Ellmgate: Fix Selection**                       |
+| Run a shell command from the chat | Start the message with `!`, for example `!cargo test`                                            |
+| Start a new session               | The **+** button in the chat header, or **Ellmgate: New Session**                                |
+| Open the chat as an editor tab    | The **Open Chat in Editor** button in the Chat view's title bar                                  |
+| Use the terminal client           | **Ellmgate: Open TUI in Terminal**                                                               |
+| Share a session                   | **Ellmgate: Share Session**, when your administrator allows sharing                              |
+| Sign in to an MCP server          | **Authorise** on its row in the **MCP Servers** view                                             |
+
+---
+
+## What It Needs
+
+- The Ellmgate package from your IT team. It installs the engine and the terminal client in a folder only administrators can change. The extension carries no programs of its own and never runs one found on `PATH`.
+- An enrolled device. If it is not enrolled, run **Ellmgate: Enrol Device**.
+- An Ellmgate account: a local account on Community Edition, or your organisation's single sign-on with an Enterprise licence.
+- VS Code 1.94 or later.
+
+---
+
+## See Also
+
+- [Enrolment and sign-in for every client](/getting-started/enrol-and-sign-in)
+- [How configuration reaches devices](/getting-started/config)
+- [TUI](/tui)

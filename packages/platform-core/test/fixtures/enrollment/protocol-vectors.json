@@ -1,0 +1,113 @@
+{
+  "description": "Ellmgate enrolment protocol v1 test vectors. Generated with node:crypto; the TypeScript (WebCrypto) and Rust implementations must both reproduce every value.",
+  "encoding": {
+    "base64url": "RFC 4648 section 5, no padding",
+    "messageJoin": "fields are UTF-8 strings joined by a single LF (0x0A); no field may contain LF"
+  },
+  "token": {
+    "raw": "egt_3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+    "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+    "secret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+    "secretHex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "hkdf": {
+      "hash": "SHA-256",
+      "ikm": "secret decoded from base64url (32 bytes)",
+      "salt": "",
+      "info": "ellmgate-enrol-v1",
+      "length": 32
+    },
+    "enrollmentKeyHex": "1b0873e30dcb092d975a53d9591a4e857102563cb087216821297a35dd489d04"
+  },
+  "deviceKey": {
+    "seedHex": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+    "publicKey": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+    "thumbprintInput": "{\"crv\":\"Ed25519\",\"kty\":\"OKP\",\"x\":\"Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc\"}",
+    "thumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc"
+  },
+  "configSigningKey": {
+    "seedHex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+    "pkcs8": "MC4CAQAwBQYDK2VwBCIEIEBBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5f",
+    "kid": "k1_AzliGSN_daZPEq63",
+    "publicKey": "JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0"
+  },
+  "clientProof": {
+    "consoleUrl": "https://console.example.com",
+    "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+    "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+    "message": "c\nhttps://console.example.com\nYGFiY2RlZmdoaWprbG1ubw\nKay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+    "proof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc"
+  },
+  "serverProof": {
+    "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+    "deploymentId": "11111111-1111-4111-8111-111111111111",
+    "kid": "k1_AzliGSN_daZPEq63",
+    "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+    "consoleUrl": "https://console.example.com",
+    "message": "s\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\n11111111-1111-4111-8111-111111111111\nk1_AzliGSN_daZPEq63\nYGFiY2RlZmdoaWprbG1ubw\nhttps://console.example.com",
+    "proof": "m1QseqXM9utTPWHXDkudGkeoi4lDTW8thdlhkHXyeOI"
+  },
+  "deploymentFingerprint": {
+    "input": "11111111-1111-4111-8111-111111111111\nk1_AzliGSN_daZPEq63\nJUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0",
+    "fingerprint": "56e14d7e3cb7b2c63d511acf38704003"
+  },
+  "deviceProof": {
+    "purpose": "heartbeat",
+    "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+    "ts": 1800000000,
+    "nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+    "message": "ellmgate-device-proof-v1\nheartbeat\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\n1800000000\ncHFyc3R1dnd4eXp7fH1-fw",
+    "signature": "FRYUSDoIOW9OwKzPquNpVuTaz5DnfsaVKKchJPxteHJBlEGOp4hN9Ioaf4yMxftsizA6-82kLDj22RcSX931Cw"
+  },
+  "enrollmentRequest": {
+    "v": 1,
+    "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+    "consoleUrl": "https://console.example.com",
+    "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+    "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+    "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+    "reported": {
+      "hostname": "build-agent-07",
+      "platform": "linux",
+      "arch": "x64",
+      "agentVersion": "1.4.0"
+    }
+  },
+  "enrollmentResponse": {
+    "nowSeconds": 1800000005,
+    "rawBody": "{\"v\":1,\"enrollmentId\":\"6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\",\"deploymentId\":\"11111111-1111-4111-8111-111111111111\",\"consoleUrl\":\"https://console.example.com\",\"signingKey\":{\"kid\":\"k1_AzliGSN_daZPEq63\",\"publicKey\":\"JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0\"},\"chain\":[],\"issuedAt\":\"2027-01-15T08:00:00.000Z\",\"serverProof\":\"m1QseqXM9utTPWHXDkudGkeoi4lDTW8thdlhkHXyeOI\"}",
+    "envelope": {
+      "v": 2,
+      "alg": "Ed25519",
+      "typ": "enrollment",
+      "kid": "k1_AzliGSN_daZPEq63",
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+      "version": "enrollment-v1",
+      "iat": 1800000000,
+      "exp": 1800000300,
+      "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+      "aud": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+      "bodySha256": "368a8110075f8f7ef2f1a675bdca31a746565bb4fa0c7971023e3cfae7ed24f1"
+    },
+    "header": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoiZW5yb2xsbWVudCIsImtpZCI6ImsxX0F6bGlHU05fZGFaUEVxNjMiLCJ0ZW5hbnRJZCI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSIsInVzZXJJZCI6IjZmMWMyZDNlLTRiNWEtNGM2ZC05ZTdmLThhOWIwYzFkMmUzZiIsInZlcnNpb24iOiJlbnJvbGxtZW50LXYxIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsIm5vbmNlIjoiWUdGaVkyUmxabWRvYVdwcmJHMXVidyIsImF1ZCI6IkFrWElaRnpvbmI1OVptR3d5S2dpM0gzQndNaTZhbWV2cWRLUWlMWmhkdGMiLCJib2R5U2hhMjU2IjoiMzY4YTgxMTAwNzVmOGY3ZWYyZjFhNjc1YmRjYTMxYTc0NjU2NWJiNGZhMGM3OTcxMDIzZTNjZmFlN2VkMjRmMSJ9.ubmWd38VeE8kxtYG9bXfHE_Ccs3qv_P15Fur_SLIgnPLYmmtdf6F6xhADS3aikUob_FG0VGHQ9-6hNLaUuEWCw"
+  },
+  "revocationResponse": {
+    "nowSeconds": 1800000005,
+    "rawBody": "{\"v\":1,\"code\":\"enrollment_revoked\",\"enrollment\":{\"state\":\"revoked\",\"enrollmentId\":\"6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\"},\"revokedAt\":\"2027-01-15T07:00:00.000Z\"}",
+    "envelope": {
+      "v": 2,
+      "alg": "Ed25519",
+      "typ": "revocation",
+      "kid": "k1_AzliGSN_daZPEq63",
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+      "version": "revocation-v1",
+      "iat": 1800000000,
+      "exp": 1800000300,
+      "nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+      "aud": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+      "bodySha256": "66efbf213b4baac063cf14112f9e5fd158fb4a0673f2111e525a80f35e430931"
+    },
+    "header": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoicmV2b2NhdGlvbiIsImtpZCI6ImsxX0F6bGlHU05fZGFaUEVxNjMiLCJ0ZW5hbnRJZCI6IjExMTExMTExLTExMTEtNDExMS04MTExLTExMTExMTExMTExMSIsInVzZXJJZCI6IjZmMWMyZDNlLTRiNWEtNGM2ZC05ZTdmLThhOWIwYzFkMmUzZiIsInZlcnNpb24iOiJyZXZvY2F0aW9uLXYxIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsIm5vbmNlIjoiY0hGeWMzUjFkbmQ0ZVhwN2ZIMS1mdyIsImF1ZCI6IkFrWElaRnpvbmI1OVptR3d5S2dpM0gzQndNaTZhbWV2cWRLUWlMWmhkdGMiLCJib2R5U2hhMjU2IjoiNjZlZmJmMjEzYjRiYWFjMDYzY2YxNDExMmY5ZTVmZDE1OGZiNGEwNjczZjIxMTFlNTI1YTgwZjM1ZTQzMDkzMSJ9.v4MhcZaKtlpLYou-CRgKjFn3mu_YVl5kbLjrCr4PmE9WA91bASLVGH9L31XrF3J1LbK3TXuSTGpaBSTVEKyCAw"
+  }
+}

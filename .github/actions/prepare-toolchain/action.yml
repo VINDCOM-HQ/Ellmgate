@@ -1,0 +1,54 @@
+name: "Prepare Ellmgate toolchain"
+description: "Install the Bun release pinned in package.json and the locked workspace dependencies, plus an optional pinned Rust toolchain and Cargo cache"
+inputs:
+  dependencies:
+    description: "Install the workspace dependencies from bun.lock"
+    required: false
+    default: "true"
+  rust:
+    description: "Rust toolchain version to install; empty skips Rust"
+    required: false
+    default: ""
+  rust-targets:
+    description: "Extra Rust compilation targets"
+    required: false
+    default: ""
+  rust-components:
+    description: "Extra rustup components"
+    required: false
+    default: ""
+  bun-cache:
+    description: "Reuse the Bun download cache; release builds pass false"
+    required: false
+    default: "true"
+  cargo-cache:
+    description: "Cargo workspaces to cache, one per line; empty skips the cache"
+    required: false
+    default: ""
+runs:
+  using: "composite"
+  steps:
+    - name: Bun from the package.json pin
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        bun-version-file: package.json
+        no-cache: ${{ inputs.bun-cache != 'true' }}
+
+    - name: Workspace dependencies from the lockfile
+      if: inputs.dependencies == 'true'
+      shell: bash
+      run: bun install --frozen-lockfile
+
+    - name: Rust ${{ inputs.rust }}
+      if: inputs.rust != ''
+      uses: ./.github/actions/rust-toolchain
+      with:
+        toolchain: ${{ inputs.rust }}
+        targets: ${{ inputs.rust-targets }}
+        components: ${{ inputs.rust-components }}
+
+    - name: Cargo build cache
+      if: inputs.cargo-cache != ''
+      uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+      with:
+        workspaces: ${{ inputs.cargo-cache }}

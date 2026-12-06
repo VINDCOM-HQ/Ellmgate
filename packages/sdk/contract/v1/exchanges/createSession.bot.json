@@ -1,0 +1,51 @@
+{
+  "operationId": "createSession",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "bot/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fvar%2Flib%2Fellmgate%2Fbots%2Fworkspace",
+      "idempotency-key": "0192f1c2-7a4e-7b1d-9c3a-000000000004"
+    },
+    "body": {}
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "location": "/api/v1/sessions/sn_01jcz8k3m5n6p7q8r9s0t00001"
+    },
+    "body": {
+      "data": {
+        "id": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+        "workspaceId": "4f1c9a7e2b6d8c0e3a5f7b9d1c3e5a7b9d1f3c5e",
+        "workspacePath": "/var/lib/ellmgate/bots/workspace",
+        "slug": "brave-otter",
+        "title": "Fix the login redirect",
+        "engineVersion": "0.1.0",
+        "createdAt": "2024-11-14T02:06:40.000Z",
+        "updatedAt": "2024-11-14T02:07:40.000Z",
+        "changeSummary": {
+          "additions": 1,
+          "deletions": 1,
+          "files": 1,
+          "changes": [
+            {
+              "path": "src/app.ts",
+              "before": "export const a = 1\n",
+              "after": "export const a = 2\n",
+              "additions": 1,
+              "deletions": 1,
+              "status": "modified"
+            }
+          ]
+        },
+        "toolRules": [
+          {
+            "permission": "bash",
+            "pattern": "git *",
+            "effect": "ask"
+          }
+        ]
+      }
+    }
+  }
+}

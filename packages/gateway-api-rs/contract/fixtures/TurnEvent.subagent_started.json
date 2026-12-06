@@ -1,0 +1,9 @@
+{
+  "event": "subagent.started",
+  "data": {
+    "id": "call_3",
+    "subagentType": "general",
+    "description": "Find the release notes",
+    "prompt": "Locate the latest release notes"
+  }
+}

@@ -1,0 +1,102 @@
+:root[data-window-frame="custom"] {
+  --window-captions-width: 138px;
+  --window-chrome-top: 44px;
+}
+
+[data-component="window-captions"] {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 2147483000;
+  display: flex;
+  height: 44px;
+  pointer-events: auto;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+[data-component="window-captions"] [data-slot="caption-button"] {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  cursor: default;
+  transition:
+    background-color 90ms ease,
+    color 90ms ease;
+
+  &:hover,
+  &[data-hovered] {
+    background: var(--hover);
+  }
+
+  &:active,
+  &[data-pressed] {
+    background: var(--pressed);
+  }
+
+  &[data-action="close"]:hover,
+  &[data-action="close"][data-hovered] {
+    background: var(--destructive);
+    color: var(--destructive-foreground);
+  }
+
+  &[data-action="close"]:active {
+    background: color-mix(in srgb, var(--destructive) 85%, var(--background));
+    color: var(--destructive-foreground);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--ring);
+  }
+}
+
+[data-component="window-captions"] [data-slot="caption-glyph"] {
+  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+  font-size: 10px;
+  line-height: 1;
+}
+
+[data-component="window-captions"][data-inactive] [data-slot="caption-button"]:not(:hover, [data-hovered]) {
+  color: var(--muted-foreground);
+}
+
+[data-component="window-drag-strip"] {
+  position: fixed;
+  top: 0;
+  right: var(--window-captions-width, 0px);
+  left: 0;
+  z-index: 2147482999;
+  height: 44px;
+
+  &[data-while-overlaid] {
+    pointer-events: none;
+  }
+}
+
+:root:has([data-component="modal-scrim"], [data-component="lightbox"], [data-blocks-window-bar])
+  [data-component="window-drag-strip"][data-while-overlaid] {
+  pointer-events: auto;
+}
+
+@media (forced-colors: active) {
+  [data-component="window-captions"] [data-slot="caption-button"] {
+    color: ButtonText;
+
+    &:hover,
+    &[data-hovered],
+    &:active,
+    &[data-pressed],
+    &[data-action="close"]:hover,
+    &[data-action="close"][data-hovered] {
+      background: Highlight;
+      color: HighlightText;
+      forced-color-adjust: none;
+    }
+  }
+}

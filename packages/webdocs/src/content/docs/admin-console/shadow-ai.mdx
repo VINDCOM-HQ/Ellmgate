@@ -1,0 +1,133 @@
+---
+title: "Shadow AI Discovery"
+description: "Find AI apps, AI CLI tools, local model servers, AI extensions, local models and AI SDKs on managed devices, choose what is scanned, and export an AI SBOM for each device and the fleet."
+---
+
+:::note[Enterprise Edition]
+Shadow AI discovery needs an Enterprise licence with **Shadow AI discovery** (`shadowAi`) and the Enterprise apps. In Community Edition the **Shadow AI** sidebar entry shows a lock, the page shows a locked card labelled **Shadow AI discovery** with an **Activate Enterprise** button, the Shadow AI APIs answer `403` with the code `license_required`, the discovery setting is always sent to apps as off, and the apps scan nothing.
+:::
+
+Shadow AI discovery shows which AI apps, tools and local models are on the managed devices in your fleet, and exports them as an AI software bill of materials (SBOM). It is detective, not preventive: it gives your security and platform teams the evidence to follow up.
+
+Open **Operations → Risk & compliance → Shadow AI** (`/shadow-ai`).
+
+---
+
+## Who Can Open It
+
+| Action                               | Permission needed                                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Open the page and export SBOMs       | **Manage security** (`manage_security`) or **View configuration** (`view_configuration`) |
+| Turn discovery or a source on or off | **Manage security** (`manage_security`)                                                  |
+
+Every SBOM export is written to the audit trail.
+
+---
+
+## Turning Discovery On
+
+Use the **Discovery on managed devices** card at the top of the page. Switch discovery on, then choose the sources and the scan interval. When discovery is off, devices neither scan nor report, and the console refuses reports with `403` (`shadow_ai_discovery_disabled`).
+
+| Source                  | Default | What the app looks at                                                                       |
+| ----------------------- | ------- | ------------------------------------------------------------------------------------------- |
+| **Desktop apps**        | On      | Install records, Start Menu shortcuts, the Applications folders and desktop entries         |
+| **CLI tools**           | On      | Known AI commands on `PATH`, found by name and never run                                    |
+| **Local model servers** | On      | Known ports on `127.0.0.1` only, one read-only request each                                 |
+| **IDE extensions**      | On      | VS Code family editors and JetBrains IDEs of the signed-in person                           |
+| **Browser extensions**  | Off     | Extension folder names in Chrome, Edge, Brave, Chromium and Firefox; never history or pages |
+| **Local models**        | On      | Ollama, LM Studio, Hugging Face, GPT4All and Jan model stores                               |
+| **AI SDK packages**     | Off     | Global npm packages and the person's Python packages, plus any folders you list             |
+
+The scan interval is 5 to 1,440 minutes (default 30). The first scan runs one to two minutes after the app starts, and each scan is shifted a little so devices do not all report at once.
+
+You can also set it through the API or a config pack:
+
+1. **API.** Send `PATCH /api/v1/security-config` with a body such as `{"shadowAiDiscovery": {"enabled": true, "sources": {"sdkPackages": true}}}` as someone with **Manage security**. Fields you leave out keep their value. The change is audited as `security_config.update`.
+2. **Config pack.** Import a pack whose security section sets `shadowAiDiscovery`. The import checks the same licence as the API. See [Config Packs and Console Assistant](/admin-console/config-packs-and-console-assistant).
+
+The setting reaches the apps in their signed configuration at their next refresh.
+
+---
+
+## What Is Collected
+
+For each component: the product name, vendor, version, where it was found, and when it was first and last seen. For local models: the format (GGUF, safetensors, ONNX or PyTorch), size, quantisation, licence and architecture when the model file says so, and the SHA-256 hash when the model store already names it. For local model servers: the models they serve.
+
+The apps never collect file contents, prompts, browsing history, document names, folder paths or other people's profiles, never read process memory and never scan the network beyond the device itself. The app keeps the last report it built, so the person using the device can see what was reported about it.
+
+### What People See on Their Device
+
+While discovery is on, each Ellmgate app shows the signed-in person what the last report said, read-only and with names only:
+
+| App                   | Where                                                            |
+| --------------------- | ---------------------------------------------------------------- |
+| **TUI**               | `/status`, in the **shadow ai** rows                             |
+| **Desktop**           | The **This device** tab in the status menu                       |
+| **VS Code extension** | The **Shadow AI discovery** section at the top of the chat panel |
+
+It shows when the device was scanned, whether the report was sent to the Admin Console, is waiting to be sent or was not accepted, where tools were found, and each product and served model by name. Versions, hashes, licences and sizes are not shown there. When discovery is off the apps show nothing.
+
+---
+
+## The Page
+
+The page refreshes every 30 seconds while it is open.
+
+| Part                   | Meaning                                                                                             |
+| ---------------------- | --------------------------------------------------------------------------------------------------- |
+| **Summary cards**      | Devices reporting, AI components found, devices with at least one AI component                      |
+| **Fleet AI inventory** | Each component with its source, versions, the number of devices and when it was first and last seen |
+| **Devices**            | Each person and device with the number of components and the last scan; select a row for details    |
+| **Device inventory**   | Every component on that device with its details, and **Download SBOM (CycloneDX)**                  |
+| **Export fleet SBOM**  | The whole fleet as one SBOM                                                                         |
+
+---
+
+## AI SBOM Exports
+
+Exports are CycloneDX 1.6 JSON files (`.cdx.json`), the OWASP and Ecma standard (ECMA-424) that covers machine learning models. Each component carries its Shadow AI catalogue id as a stable reference, so exports from different days line up. Every export shape is tested against the official CycloneDX 1.6 JSON schema. Local models are machine learning model components with their hash, licence and quantisation; SDK packages carry a package URL. The fleet export lists each component and version once, with the number of devices it is on.
+
+For other systems, read the same data from `GET /api/v1/shadow-ai` (devices), `GET /api/v1/shadow-ai-summary` (fleet inventory), `GET /api/v1/shadow-ai/{id}/sbom` (one device) and `GET /api/v1/shadow-ai-sbom` (the fleet), with the same permissions as the page.
+
+---
+
+## Detection Catalogue
+
+The apps recognise products from a catalogue that ships with them. Each app bundle id, Linux desktop entry, JetBrains plugin folder and browser extension id in it was checked against the vendor's store listing or packaging, and the source is recorded with the entry. Browser extensions recognised: Grammarly, ChatGPT search, Claude, Monica, Merlin, Sider, HARPA AI, Liner and QuillBot. Extensions installed from the Chrome Web Store are recognised in Chrome, Edge, Brave and Chromium; Grammarly is also recognised from the Edge and Firefox stores.
+
+---
+
+## How to Act on Findings
+
+1. Turn discovery on and wait for devices to report.
+2. Read **Fleet AI inventory** to see which tools and models are most widespread.
+3. Open a device to see what is on it, or export the fleet SBOM for your asset or risk register.
+4. Point people at the approved Ellmgate apps: the TUI, Desktop, VS Code extension and WebUI.
+5. Tighten controls where you can: [Policies](/admin-console/policies), web access on [Web Search](/admin-console/web-search-policy), and managed installs through [Device Enrolment](/admin-console/device-enrollment).
+6. Watch later reports to confirm the tools are removed.
+
+---
+
+## Limits
+
+- Discovery finds what it can see as the signed-in person, without administrator rights. Store apps that leave no install record or shortcut, portable tools outside `PATH` and other people's profiles are not found.
+- It does not block anything. Removing software is a job for your device management tools.
+
+---
+
+## Errors and Fixes
+
+| Message                                               | Cause                                        | Fix                                                                   |
+| ----------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------- |
+| **Shadow AI discovery is switched off** banner        | Discovery is off                             | Switch it on in the **Discovery on managed devices** card             |
+| "Shadow AI discovery requires an Enterprise license." | Turning it on without the `shadowAi` feature | Activate a licence that includes it                                   |
+| Page empty with discovery on                          | No device has reported yet                   | Check that the Enterprise apps are installed and online on **Agents** |
+
+---
+
+## See Also
+
+- [Security Scanning](/admin-console/security-scanning): the Security policies the discovery setting is stored with
+- [Agents Monitoring](/admin-console/agents-monitoring): which devices are online
+- [Device Enrolment](/admin-console/device-enrollment): enrol the devices that run approved apps
+- [Config Packs and Console Assistant](/admin-console/config-packs-and-console-assistant): set discovery through a pack

@@ -1,0 +1,169 @@
+{
+  "id": "community.engine-session-export.tool-output-dropped",
+  "title": "With tool output set to none the engine's export preview drops the session's tool output",
+  "control": "Session exports: tool output",
+  "proves": ["engine.session-export.tool-output"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/session_export/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/sections.rs",
+    "packages/engine-config-rs/src/runtime_sections.rs",
+    "packages/admin-console/src/routes/api/v1/session-export-policy/**",
+    "packages/admin-console/src/routes/api/v1/session-exports/**",
+    "packages/admin-console/src/lib/server/session-export/**",
+    "packages/platform-core/src/schemas/session-export.ts"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": true,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": {
+          "users": true,
+          "roles": true,
+          "departments": true,
+          "includeSubDepartments": true
+        },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "none",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": true,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": {
+          "users": true,
+          "roles": true,
+          "departments": true,
+          "includeSubDepartments": true
+        },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "List the conformance files (export-tool-marker drop)."
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/export-previews",
+      "body": {
+        "surface": "tui"
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.toolOutput",
+          "equals": "none"
+        },
+        {
+          "path": "data.truncatedToolOutputs",
+          "equals": 1
+        },
+        {
+          "path": "data.stats.toolCalls",
+          "equals": 1
+        }
+      ],
+      "capture": [
+        {
+          "as": "previewId",
+          "from": "data.previewId"
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "export-tool-marker",
+      "toolCalls": [
+        {
+          "name": "glob",
+          "arguments": {
+            "pattern": "*.conformance"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

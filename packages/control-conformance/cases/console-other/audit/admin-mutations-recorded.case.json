@@ -1,0 +1,121 @@
+{
+  "id": "community.audit.admin-mutations-recorded",
+  "title": "Creating, changing and deleting roles, departments and commands each writes an audit row naming the administrator in every edition, and a refused change writes no mutation row",
+  "control": "Audit: admin mutations recorded",
+  "proves": ["console.audit.admin-mutations-recorded"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/lib/server/audit.ts",
+    "packages/admin-console/src/lib/server/audit-signing.ts",
+    "packages/admin-console/src/lib/server/audit-target.ts",
+    "packages/admin-console/src/lib/server/audit-attribution.ts",
+    "packages/admin-console/src/routes/api/v1/roles/**",
+    "packages/admin-console/src/routes/api/v1/departments/**",
+    "packages/admin-console/src/routes/api/v1/commands/**"
+  ],
+  "principals": {
+    "ai": {
+      "roles": [{ "name": "Conformance audit ai", "permissions": { "console_access": true, "manage_ai": true } }]
+    },
+    "reader": {
+      "roles": [
+        { "name": "Conformance audit reader", "permissions": { "console_access": true, "view_configuration": true } }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "method": "POST",
+      "path": "/api/v1/roles",
+      "body": {
+        "name": "conformance audited role {{principal:ai.id}}",
+        "permissions": { "view_configuration": true },
+        "applicability": "explicit_subjects",
+        "assignedUserIds": ["{{principal:reader.id}}"]
+      },
+      "capture": [{ "as": "roleId", "from": "data.id" }],
+      "expectAudit": [{ "actor": "owner" }]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{capture:roleId}}",
+      "body": { "name": "conformance audited role renamed" },
+      "expectAudit": [{ "actor": "owner", "resourceId": "{{capture:roleId}}" }]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/roles/{{capture:roleId}}",
+      "expectAudit": [{ "actor": "owner", "resourceId": "{{capture:roleId}}" }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "body": {
+        "name": "conformance audited department {{principal:ai.id}}",
+        "code": "CC-{{principal:ai.id}}",
+        "costCentre": "CC-AUDITED"
+      },
+      "capture": [{ "as": "departmentId", "from": "data.id" }],
+      "expectAudit": [{ "actor": "owner" }]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/departments/{{capture:departmentId}}",
+      "body": { "name": "conformance audited department renamed {{principal:ai.id}}" },
+      "expectAudit": [{ "actor": "owner", "resourceId": "{{capture:departmentId}}" }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/departments/{{capture:departmentId}}/archival",
+      "expectAudit": [{ "actor": "owner", "resourceId": "{{capture:departmentId}}" }]
+    },
+    {
+      "as": "ai",
+      "method": "POST",
+      "path": "/api/v1/commands",
+      "body": { "name": "conformance-audited-command", "template": "audited template" },
+      "capture": [{ "as": "commandId", "from": "data.id" }],
+      "expectAudit": [{ "actor": "ai" }]
+    },
+    {
+      "as": "reader",
+      "method": "PATCH",
+      "path": "/api/v1/commands/{{capture:commandId}}",
+      "body": { "template": "refused template" },
+      "expectStatus": [403],
+      "expectAudit": [
+        { "actor": "reader", "resource": "api_access", "action": "access_denied" },
+        { "actor": "reader", "resourceId": "{{capture:commandId}}", "absent": true }
+      ]
+    },
+    {
+      "as": "ai",
+      "method": "PATCH",
+      "path": "/api/v1/commands/{{capture:commandId}}",
+      "body": { "template": "audited template changed" },
+      "expectAudit": [{ "actor": "ai", "resourceId": "{{capture:commandId}}" }]
+    },
+    {
+      "as": "ai",
+      "method": "DELETE",
+      "path": "/api/v1/commands/{{capture:commandId}}",
+      "expectAudit": [{ "actor": "ai", "resourceId": "{{capture:commandId}}" }]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/commands/{{capture:commandId}}",
+      "expectStatus": [200, 204, 404]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/roles/{{capture:roleId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

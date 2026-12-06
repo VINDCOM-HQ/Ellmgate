@@ -1,0 +1,97 @@
+{
+  "id": "community.engine-licence.not-activated-blocks-turns",
+  "title": "With the deployment licence deactivated the engine is provisioned with no models, reports the licence block and refuses the turn before the provider",
+  "control": "Licence: activation",
+  "proves": ["engine.licence.not-activated-blocks-turns"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/heartbeat.rs",
+    "packages/admin-console/src/lib/server/agent-config/managed-config-builder.ts",
+    "packages/admin-console/src/routes/api/v1/license/**",
+    "packages/platform-core/src/schemas/license-blocked-reason.ts"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "steps": [
+    {
+      "engine": "GET",
+      "path": "/api/v1/providers",
+      "expectBody": [
+        {
+          "path": "data.0.id",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "licence": "deactivate",
+      "reason": "prove an unlicensed deployment hands the device no models and blocks its turns"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/refreshes",
+      "expectBody": [
+        {
+          "path": "data.licenseBlockedReason",
+          "equals": "license_not_activated"
+        },
+        {
+          "path": "data.approvedModelCount",
+          "equals": 0
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/providers",
+      "expectBody": [
+        {
+          "path": "data",
+          "length": 0
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [409],
+      "errorCode": "model_not_available",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [409],
+        "errorCode": "model_not_available",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+@import "@ellmgate-ai/ui/styles/brand";
+
+:root {
+  --type-sans: "Segoe UI Variable", "Segoe UI", var(--ellmgate-font-sans);
+  --type-sm: 14px;
+  --type-md: 15px;
+  --type-lg: 17px;
+  --type-xl: 22px;
+}
+
+body,
+body.type-body-sm {
+  font-family: var(--type-sans);
+  font-size: var(--type-sm);
+  line-height: 1.5;
+}

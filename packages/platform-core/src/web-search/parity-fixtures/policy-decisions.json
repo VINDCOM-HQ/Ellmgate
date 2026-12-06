@@ -1,0 +1,331 @@
+{
+  "policies": {
+    "blocklist": {
+      "enabled": true,
+      "mode": "blocklist",
+      "blockedDomains": [
+        "facebook.com",
+        "*.tracker.test",
+        " Example.NET ",
+        "example.org/",
+        "bücher.de",
+        "*.xn--mnchen-3ya.de",
+        "https://Scheme.Example/some/path",
+        "www.bare-www.test"
+      ],
+      "allowedDomains": ["safe.facebook.com"]
+    },
+    "allowlist": {
+      "enabled": true,
+      "mode": "allowlist",
+      "blockedDomains": [],
+      "allowedDomains": ["docs.rs", "www.rust-lang.org", "*.corp.example"]
+    },
+    "emptyAllowlist": {
+      "enabled": true,
+      "mode": "allowlist",
+      "blockedDomains": [],
+      "allowedDomains": []
+    },
+    "emptyBlocklist": {
+      "enabled": true,
+      "mode": "blocklist",
+      "blockedDomains": [],
+      "allowedDomains": []
+    },
+    "disabledBlocklist": {
+      "enabled": false,
+      "mode": "blocklist",
+      "blockedDomains": ["facebook.com"],
+      "allowedDomains": []
+    },
+    "disabledAllowlist": {
+      "enabled": false,
+      "mode": "allowlist",
+      "blockedDomains": [],
+      "allowedDomains": []
+    },
+    "modeAbsent": {
+      "enabled": true,
+      "blockedDomains": ["facebook.com"]
+    }
+  },
+  "cases": [
+    {
+      "description": "a blocklisted domain is blocked",
+      "policy": "blocklist",
+      "url": "https://facebook.com/x",
+      "blocked": true
+    },
+    {
+      "description": "the www prefix of a blocklisted domain is blocked",
+      "policy": "blocklist",
+      "url": "https://www.facebook.com/x",
+      "blocked": true
+    },
+    {
+      "description": "a subdomain of a blocklisted domain is blocked",
+      "policy": "blocklist",
+      "url": "https://m.facebook.com/x",
+      "blocked": true
+    },
+    {
+      "description": "host matching ignores case",
+      "policy": "blocklist",
+      "url": "https://FACEBOOK.COM/X",
+      "blocked": true
+    },
+    {
+      "description": "credentials and a port do not hide the host",
+      "policy": "blocklist",
+      "url": "https://user:pw@facebook.com:8443/",
+      "blocked": true
+    },
+    {
+      "description": "an allow exception inside blocklist mode wins",
+      "policy": "blocklist",
+      "url": "https://safe.facebook.com/x",
+      "blocked": false
+    },
+    {
+      "description": "an allow exception covers its own subdomains",
+      "policy": "blocklist",
+      "url": "https://deep.safe.facebook.com/",
+      "blocked": false
+    },
+    {
+      "description": "a lookalike domain sharing a suffix string is not blocked",
+      "policy": "blocklist",
+      "url": "https://notfacebook.com/",
+      "blocked": false
+    },
+    {
+      "description": "a blocklisted name used as a subdomain of another site is not blocked",
+      "policy": "blocklist",
+      "url": "https://facebook.com.evil.test/",
+      "blocked": false
+    },
+    {
+      "description": "a wildcard pattern does not match its base domain",
+      "policy": "blocklist",
+      "url": "https://tracker.test/",
+      "blocked": false
+    },
+    {
+      "description": "a wildcard pattern matches a subdomain",
+      "policy": "blocklist",
+      "url": "https://ads.tracker.test/",
+      "blocked": true
+    },
+    {
+      "description": "a wildcard pattern treats www as an ordinary subdomain",
+      "policy": "blocklist",
+      "url": "https://www.tracker.test/",
+      "blocked": true
+    },
+    {
+      "description": "a blocklist pattern is trimmed and lower-cased",
+      "policy": "blocklist",
+      "url": "https://api.example.net/",
+      "blocked": true
+    },
+    {
+      "description": "a blocklist pattern's trailing slash is ignored",
+      "policy": "blocklist",
+      "url": "https://example.org/",
+      "blocked": true
+    },
+    {
+      "description": "a blocklist pattern's scheme and path are ignored",
+      "policy": "blocklist",
+      "url": "https://scheme.example/",
+      "blocked": true
+    },
+    {
+      "description": "a subdomain of a pattern given with a scheme is blocked",
+      "policy": "blocklist",
+      "url": "https://api.scheme.example/x",
+      "blocked": true
+    },
+    {
+      "description": "a www blocklist pattern also blocks its bare domain",
+      "policy": "blocklist",
+      "url": "https://bare-www.test/",
+      "blocked": true
+    },
+    {
+      "description": "a www blocklist pattern does not reach sibling subdomains",
+      "policy": "blocklist",
+      "url": "https://other.bare-www.test/",
+      "blocked": false
+    },
+    {
+      "description": "a unicode pattern blocks the punycode host",
+      "policy": "blocklist",
+      "url": "https://xn--bcher-kva.de/",
+      "blocked": true
+    },
+    {
+      "description": "a unicode pattern blocks the unicode host",
+      "policy": "blocklist",
+      "url": "https://bücher.de/katalog",
+      "blocked": true
+    },
+    {
+      "description": "a unicode pattern blocks a subdomain of the punycode host",
+      "policy": "blocklist",
+      "url": "https://www.xn--bcher-kva.de/",
+      "blocked": true
+    },
+    {
+      "description": "a punycode wildcard pattern blocks a unicode subdomain",
+      "policy": "blocklist",
+      "url": "https://shop.münchen.de/",
+      "blocked": true
+    },
+    {
+      "description": "a punycode wildcard pattern does not block its unicode base",
+      "policy": "blocklist",
+      "url": "https://münchen.de/",
+      "blocked": false
+    },
+    {
+      "description": "an unlisted domain passes the blocklist",
+      "policy": "blocklist",
+      "url": "https://docs.rs/axum",
+      "blocked": false
+    },
+    {
+      "description": "an unparseable url is not blocked",
+      "policy": "blocklist",
+      "url": "not a url",
+      "blocked": false
+    },
+    {
+      "description": "a url with an empty host is not blocked",
+      "policy": "blocklist",
+      "url": "http://",
+      "blocked": false
+    },
+    {
+      "description": "an allowlisted domain passes",
+      "policy": "allowlist",
+      "url": "https://docs.rs/axum",
+      "blocked": false
+    },
+    {
+      "description": "the www prefix of an allowlisted domain passes",
+      "policy": "allowlist",
+      "url": "https://www.docs.rs/",
+      "blocked": false
+    },
+    {
+      "description": "a www allowlist pattern also permits its bare domain",
+      "policy": "allowlist",
+      "url": "https://rust-lang.org/",
+      "blocked": false
+    },
+    {
+      "description": "a www allowlist pattern does not widen to sibling subdomains",
+      "policy": "allowlist",
+      "url": "https://blog.rust-lang.org/",
+      "blocked": true
+    },
+    {
+      "description": "a subdomain of an allowlisted domain passes",
+      "policy": "allowlist",
+      "url": "https://api.docs.rs/",
+      "blocked": false
+    },
+    {
+      "description": "the www host of a www allowlist pattern passes",
+      "policy": "allowlist",
+      "url": "https://www.rust-lang.org/",
+      "blocked": false
+    },
+    {
+      "description": "a subdomain beneath a www allowlist pattern passes",
+      "policy": "allowlist",
+      "url": "https://static.www.rust-lang.org/",
+      "blocked": false
+    },
+    {
+      "description": "an unlisted domain is blocked in allowlist mode",
+      "policy": "allowlist",
+      "url": "https://github.com/",
+      "blocked": true
+    },
+    {
+      "description": "an allowlist wildcard does not permit its base domain",
+      "policy": "allowlist",
+      "url": "https://corp.example/",
+      "blocked": true
+    },
+    {
+      "description": "an allowlist wildcard permits a subdomain",
+      "policy": "allowlist",
+      "url": "https://wiki.corp.example/",
+      "blocked": false
+    },
+    {
+      "description": "an allowlist wildcard permits its www subdomain",
+      "policy": "allowlist",
+      "url": "https://www.corp.example/",
+      "blocked": false
+    },
+    {
+      "description": "an unparseable url is not blocked even in allowlist mode",
+      "policy": "allowlist",
+      "url": "not a url",
+      "blocked": false
+    },
+    {
+      "description": "an empty allowlist blocks everything",
+      "policy": "emptyAllowlist",
+      "url": "https://anything.example/",
+      "blocked": true
+    },
+    {
+      "description": "an empty blocklist blocks nothing",
+      "policy": "emptyBlocklist",
+      "url": "https://facebook.com/",
+      "blocked": false
+    },
+    {
+      "description": "a disabled blocklist blocks nothing",
+      "policy": "disabledBlocklist",
+      "url": "https://facebook.com/",
+      "blocked": false
+    },
+    {
+      "description": "a disabled allowlist blocks nothing",
+      "policy": "disabledAllowlist",
+      "url": "https://anything.example/",
+      "blocked": false
+    },
+    {
+      "description": "a trailing-dot hostname of a blocklisted domain is still blocked",
+      "policy": "blocklist",
+      "url": "https://facebook.com./",
+      "blocked": true
+    },
+    {
+      "description": "a trailing-dot hostname of an allowlisted domain is still allowed",
+      "policy": "allowlist",
+      "url": "https://docs.rs./axum",
+      "blocked": false
+    },
+    {
+      "description": "a policy without a mode behaves as a blocklist",
+      "policy": "modeAbsent",
+      "url": "https://www.facebook.com/",
+      "blocked": true
+    },
+    {
+      "description": "a policy without a mode lets unlisted domains through",
+      "policy": "modeAbsent",
+      "url": "https://docs.rs/",
+      "blocked": false
+    }
+  ]
+}

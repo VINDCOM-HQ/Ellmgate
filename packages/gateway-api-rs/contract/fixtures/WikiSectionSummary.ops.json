@@ -1,0 +1,24 @@
+{
+  "sectionId": "s-1",
+  "sectionKey": "onboarding/laptops",
+  "heading": "Laptops",
+  "pageSlug": "onboarding",
+  "pageDomain": "it",
+  "bodyMd": "Request a laptop through the service desk.",
+  "classification": "internal",
+  "maturity": "established",
+  "ownerGroup": "it-ops",
+  "evidenceCount": 3,
+  "updatedAt": "2026-10-01T00:00:00Z",
+  "revisionNo": 2,
+  "authorKind": "librarian",
+  "librarianMode": "deterministic",
+  "librarianModelId": "gpt-5",
+  "librarianPromptVersion": 4,
+  "trustDecision": "admit",
+  "trustRationale": "policy_satisfied",
+  "escalated": false,
+  "relatedHeadings": [
+    "Phones"
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "id": "community.console-sign-in.generic-failure",
+  "title": "A console sign-in with an unknown address or a wrong password gets the same generic refusal and no session",
+  "control": "Sign-in: one generic refusal for a wrong username or password",
+  "proves": ["console.signin.generic-failure"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/browser-sessions/**",
+    "packages/admin-console/src/lib/server/local-admin*.ts",
+    "packages/admin-console/src/lib/server/local-auth.ts"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "steps": [
+    {
+      "as": "anonymous",
+      "method": "POST",
+      "path": "/api/v1/browser-sessions",
+      "body": {
+        "grant": "password",
+        "email": "cc-nobody-{{synthetic:canary#mail}}@conformance.example.com",
+        "password": "{{synthetic:canary#pw}}A1"
+      },
+      "expectStatus": [401],
+      "expectBody": [
+        {
+          "path": "error.message",
+          "equals": "Invalid credentials"
+        }
+      ],
+      "expectHeaders": [
+        {
+          "name": "set-cookie",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "as": "anonymous",
+      "method": "POST",
+      "path": "/api/v1/browser-sessions",
+      "body": {
+        "grant": "password",
+        "email": "{{principal:member.email}}",
+        "password": "{{synthetic:canary#pw}}A1"
+      },
+      "expectStatus": [401],
+      "expectBody": [
+        {
+          "path": "error.message",
+          "equals": "Invalid credentials"
+        }
+      ],
+      "expectHeaders": [
+        {
+          "name": "set-cookie",
+          "absent": true
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

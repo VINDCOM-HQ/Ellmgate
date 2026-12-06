@@ -1,0 +1,59 @@
+{
+  "role": "assistant",
+  "id": "mg_02",
+  "sessionId": "sn_01",
+  "order": 2,
+  "createdAt": "2024-11-14T02:06:40.000Z",
+  "completedAt": "2024-11-14T02:06:49.000Z",
+  "parentId": "mg_01",
+  "providerId": "gateway",
+  "modelId": "m-1",
+  "mode": "build",
+  "agent": "build",
+  "workingDirectory": {
+    "cwd": "/w",
+    "root": "/w"
+  },
+  "isSummary": false,
+  "cost": 0.5,
+  "usage": {
+    "inputTokens": 120,
+    "outputTokens": 40,
+    "reasoningTokens": 5,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 10
+  },
+  "finishReason": "stop",
+  "error": {
+    "code": "cancelled",
+    "message": "Message for cancelled"
+  },
+  "blocks": [
+    {
+      "id": "bk_01",
+      "sessionId": "sn_01",
+      "messageId": "mg_01",
+      "order": 3,
+      "type": "step_started",
+      "snapshotRef": "abc123"
+    },
+    {
+      "id": "bk_01",
+      "sessionId": "sn_01",
+      "messageId": "mg_01",
+      "order": 3,
+      "type": "tool_call",
+      "callId": "call_1",
+      "toolName": "bash",
+      "executor": "engine",
+      "progress": {
+        "status": "running",
+        "input": {
+          "command": "ls"
+        },
+        "title": "ls",
+        "startedAt": "2024-11-14T02:06:40.000Z"
+      }
+    }
+  ]
+}

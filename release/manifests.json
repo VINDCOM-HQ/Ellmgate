@@ -1,0 +1,11 @@
+{
+  "manifests": [
+    { "path": "packages/desktop/package.json", "artefact": "Ellmgate Desktop" },
+    { "path": "sdks/vscode/package.json", "artefact": "Ellmgate VS Code extension" },
+    { "path": "packages/admin-console/package.json", "artefact": "Admin console image" },
+    { "path": "packages/webui/package.json", "artefact": "WebUI image" },
+    { "path": "packages/sdk/js/package.json", "artefact": "@ellmgate-ai/sdk" },
+    { "path": "packages/webdocs/package.json", "artefact": "Documentation site" },
+    { "path": "packages/website/package.json", "artefact": "Website" }
+  ]
+}

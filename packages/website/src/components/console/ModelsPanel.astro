@@ -1,0 +1,32 @@
+---
+import PageHeader from "./PageHeader.astro"
+import MockTable from "./MockTable.astro"
+import type { MockCell } from "./pages"
+
+const llm: MockCell = { badge: "LLM / Chat", tone: "blue" }
+const on: MockCell = { badge: "Enabled", tone: "green" }
+const configured: MockCell = { badge: "Configured", tone: "green" }
+const remove: MockCell = { actions: [{ label: "Delete", danger: true }] }
+const rows: (readonly MockCell[])[] = [
+  [llm, "anthropic", { mono: "claude-sonnet-4-5" }, configured, on, { lead: "$3 / $15", badge: "catalogue", tone: "gray" }, "All roles", "—", remove],
+  [llm, "openai", { mono: "gpt-5-mini" }, configured, on, { lead: "$0.2 / $1.6", badge: "override", tone: "blue" }, "Developer", "2", remove],
+  [{ badge: "Embedding", tone: "cyan" }, "openai", { mono: "text-embedding-3-small" }, configured, { badge: "Disabled", tone: "gray" }, { lead: "$0.02 / $0", badge: "catalogue", tone: "gray" }, "All roles", "—", remove],
+]
+---
+
+<PageHeader
+  title="Model Catalog"
+  desc="Configure model providers and credentials for agents and platform services. API keys set here are distributed to enterprise agents."
+  action="Add Model"
+/>
+<div class="cm-segmented mb-4">
+  <span class="cm-segmented-on">Configured models</span><span>Catalog</span><span>LLM Market</span>
+</div>
+<MockTable
+  headers={["Type", "Provider", "Model", "API Key", "Status", "Pricing (In/Out)", "Allowed Roles", "Options", "Actions"]}
+  rows={rows}
+  minWidth="980px"
+/>
+<p class="mt-3 text-xs cm-muted">
+  Prices are per million tokens, from the model catalogue unless overridden. Illustrative figures only.
+</p>

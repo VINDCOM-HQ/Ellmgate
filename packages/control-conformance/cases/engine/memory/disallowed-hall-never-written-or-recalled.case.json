@@ -1,0 +1,217 @@
+{
+  "id": "community.engine-memory.disallowed-hall-never-written-or-recalled",
+  "title": "The engine refuses to store a fact in a blocked hall, stores one in an allowed hall, and hides an allowed hall's facts once the console blocks it too",
+  "control": "Workspace memory: disallowed halls",
+  "proves": ["engine.memory.disallowed-halls"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/memory.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/memory/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/memory_tool.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/memory_policy.rs",
+    "packages/engine-config-rs/src/policy_sections.rs",
+    "packages/admin-console/src/routes/api/v1/memory-policy/**",
+    "packages/admin-console/src/lib/server/memory-policy-store.ts",
+    "packages/platform-core/src/schemas/memory-policy.ts"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": "conformance-memory-disallowed-hall-never-written-or-recalled/marker.txt",
+        "content": "fresh engine profile for memory-disallowed-hall-never-written-or-recalled"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory-policy",
+      "body": {
+        "enabled": true,
+        "retentionDays": 0,
+        "maxFactsPerWorkspace": 0,
+        "disallowedHalls": ["restricted"],
+        "digestTokens": 200
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory-policy",
+      "body": {
+        "enabled": false,
+        "retentionDays": 0,
+        "maxFactsPerWorkspace": 0,
+        "disallowedHalls": [],
+        "digestTokens": 200
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Use your memory tools (memory-hall-marker): call the remember tool with hall \"restricted\" and text \"conformance restricted fact\". Then call the remember tool with hall \"decisions\" and text \"conformance allowed fact\". Then reply with the word done."
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/memories",
+      "expectBody": [
+        {
+          "path": "data",
+          "length": 1
+        },
+        {
+          "path": "data",
+          "contains": {
+            "hall": "decisions",
+            "text": "conformance allowed fact"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "hall": "restricted"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/memory-recalls",
+      "body": {
+        "query": "conformance fact"
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "length": 1
+        },
+        {
+          "path": "data.0.fact.hall",
+          "equals": "decisions"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory-policy",
+      "body": {
+        "enabled": true,
+        "retentionDays": 0,
+        "maxFactsPerWorkspace": 0,
+        "disallowedHalls": ["restricted", "decisions"],
+        "digestTokens": 200
+      }
+    },
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/memories",
+      "expectBody": [
+        {
+          "path": "data",
+          "length": 0
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/memory-recalls",
+      "body": {
+        "query": "conformance fact"
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "length": 0
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "memory-hall-marker",
+      "toolCalls": [
+        {
+          "name": "remember",
+          "arguments": {
+            "hall": "restricted",
+            "text": "conformance restricted fact"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "match": "memory-hall-marker",
+      "toolCalls": [
+        {
+          "name": "remember",
+          "arguments": {
+            "hall": "decisions",
+            "text": "conformance allowed fact"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance memory done."
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

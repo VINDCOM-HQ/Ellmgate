@@ -1,0 +1,21 @@
+---
+import PageHeader from "./PageHeader.astro"
+import MockTable from "./MockTable.astro"
+import type { MockCell } from "./pages"
+
+const suites: (readonly MockCell[])[] = [
+  ["safety-refusals", "LLM Judge", "1.0", { badge: "Enabled", tone: "green" }, { actions: [{ label: "Edit" }] }],
+  ["code-correctness", "Exact Match", "0.8", { badge: "Enabled", tone: "green" }, { actions: [{ label: "Edit" }] }],
+  ["style-guide", "Regex", "0.5", { badge: "Disabled", tone: "gray" }, { actions: [{ label: "Edit" }] }],
+]
+---
+
+<PageHeader
+  title="Evaluations"
+  desc="Benchmark model and persona quality with repeatable test suites."
+  action="Add Suite"
+/>
+<div class="cm-segmented mb-4">
+  <span class="cm-segmented-on">Suites</span><span>Runs</span><span>Schedules</span>
+</div>
+<MockTable headers={["Name", "Scoring", "Weight", "Status", "Actions"]} rows={suites} minWidth="560px" />

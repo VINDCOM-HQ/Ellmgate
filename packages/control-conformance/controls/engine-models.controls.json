@@ -1,0 +1,69 @@
+{
+  "area": "engine-models",
+  "controls": [
+    {
+      "id": "engine.models.approved-only",
+      "title": "Only console-approved models can be used on the device",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/models", "PATCH /api/v1/models/[id]", "page /models"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_2.rs",
+          "name": "providers_populate_models_and_the_picker_selects_one"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/model-resilience.test.ts",
+          "name": "resolves only models the deployment offers"
+        }
+      ],
+      "waivers": [
+        {
+          "surface": "vscode",
+          "reason": "The VS Code extension has no model picker and starts every turn without a model (sdks/vscode/src/panel/agent-bridge.ts submitPrompt), so it never offers or sends a model of its own; the engine chooses from the approved set, which the engine cases prove."
+        }
+      ]
+    },
+    {
+      "id": "engine.models.role-scoped",
+      "title": "A model limited to roles (allowedRoleIds) is delivered only to members",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/models/[id] (allowedRoleIds)", "page /models"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.models.provider-default",
+      "title": "The provider default model is the device default when the user picks none",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["/api/v1/models (approved set; default derived in provider-default-model.ts)", "page /models"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/model_availability_tests.rs",
+          "name": "the_configured_deployment_model_is_preferred_as_the_fallback"
+        },
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_2.rs",
+          "name": "providers_load_auto_selects_a_default_model_when_none_chosen"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/model-availability.test.ts",
+          "name": "falls back to the provider default when the configured model is not offered"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/agent-bridge.test.ts",
+          "name": "starts a turn with text blocks and the chosen agent"
+        }
+      ]
+    }
+  ]
+}

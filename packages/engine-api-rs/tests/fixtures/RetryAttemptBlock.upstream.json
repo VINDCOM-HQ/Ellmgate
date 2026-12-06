@@ -1,0 +1,17 @@
+{
+  "id": "bk_01",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 3,
+  "type": "retry_attempt",
+  "attempt": 2,
+  "error": {
+    "code": "upstream_error",
+    "message": "Provider busy",
+    "retryable": true,
+    "details": {
+      "upstreamStatus": 529
+    }
+  },
+  "createdAt": "2024-11-14T02:06:40.000Z"
+}

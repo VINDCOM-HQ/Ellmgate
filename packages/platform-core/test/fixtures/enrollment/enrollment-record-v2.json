@@ -1,0 +1,439 @@
+{
+  "valid": [
+    {
+      "name": "mdm enrolment",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "user enrolment with fraction, port, path and punycode host",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://xn--bcher-kva.example:8443/ellmgate",
+        "signingKey": {
+          "kid": "k1_EO603hTKMqCGQ5hT",
+          "publicKey": "Ql0Lz-Zz--KlktwNRtI4Zc07R-fNaphmFNp48EMqVHA"
+        },
+        "enrolledAt": "2026-10-16T09:30:00.123Z",
+        "source": "user",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unknown field",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-",
+        "token": "egt_abc.def"
+      }
+    },
+    {
+      "name": "unknown field inside the signing key",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU",
+          "endorsedBy": "k1_EO603hTKMqCGQ5hT"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "version 1",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "version as a string",
+      "value": {
+        "v": "2",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "missing server proof",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm"
+      }
+    },
+    {
+      "name": "enrolment id is not a uuid",
+      "value": {
+        "v": 2,
+        "enrollmentId": "enrol-1",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "deployment id is uppercase",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "AAAAAAAA-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "deployment id has an invalid variant",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-7111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "console url has a trailing slash",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com/",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "console url host is not punycode",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://bücher.example",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "console url carries userinfo",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://admin@console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "console url uses a non-http scheme",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "ftp://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "enrolled at is a date only",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "enrolled at uses a space separator",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16 09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "enrolled at has no offset",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "enrolled at is not a real day",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-02-30T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "enrolled at is a leap second",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-12-31T23:59:60Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "source is unknown",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "admin",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "source is null",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": null,
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "server proof is padded",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_="
+      }
+    },
+    {
+      "name": "server proof uses standard base64",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5+/"
+      }
+    },
+    {
+      "name": "server proof is too short",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_"
+      }
+    },
+    {
+      "name": "signing key id is malformed",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k2_i0AcqmKP3IJDfwws",
+          "publicKey": "7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "signing public key is truncated",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_i0AcqmKP3IJDfwws",
+          "publicKey": "oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"
+        },
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    },
+    {
+      "name": "enrolment time with a UTC offset",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://xn--bcher-kva.example:8443/ellmgate",
+        "signingKey": {
+          "kid": "k1_EO603hTKMqCGQ5hT",
+          "publicKey": "Ql0Lz-Zz--KlktwNRtI4Zc07R-fNaphmFNp48EMqVHA"
+        },
+        "enrolledAt": "2026-10-16T19:30:00.123+10:00",
+        "source": "user",
+        "serverProof": "Gx3vQm7Lr2pT9sKf4ZbW1nHc8YdJ6uAe0RiOkVyX5_-"
+      }
+    }
+  ]
+}

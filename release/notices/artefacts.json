@@ -1,0 +1,360 @@
+{
+  "repository": {
+    "output": "THIRD_PARTY_LICENSES",
+    "vendored": [
+      "seclists",
+      "lucide",
+      "solar",
+      "lobe-icons",
+      "models-dev",
+      "simple-icons",
+      "svg-logos",
+      "context7",
+      "hey-api",
+      "sinfonietta",
+      "shadowwhisperer",
+      "wikidata",
+      "public-suffix-list",
+      "opencode"
+    ]
+  },
+  "vendored": {
+    "seclists": {
+      "title": "SecLists (common-password list data)",
+      "paths": ["packages/admin-console/assets/compromised-passwords.sha256.bin"]
+    },
+    "lucide": {
+      "title": "Lucide",
+      "paths": [
+        "packages/ui/src/components/display/icon-set.ts",
+        "packages/webui/src/components/lucide-icons.tsx",
+        "packages/website/src/components/console/icons.ts",
+        "packages/website/src/lib/site-icons.ts"
+      ]
+    },
+    "solar": {
+      "title": "Solar Icon Set",
+      "paths": ["packages/webui/src/components/solar-linear-icons.tsx"]
+    },
+    "lobe-icons": {
+      "title": "Lobe Icons",
+      "paths": [
+        "packages/website/public/logos/providers",
+        "packages/admin-console/static/assets/integrations/tavily.svg"
+      ]
+    },
+    "models-dev": {
+      "title": "models.dev provider logos",
+      "paths": [
+        "packages/ui/src/assets/icons/provider",
+        "packages/ui/src/components/brand/provider-icons/sprite.svg",
+        "packages/website/public/sprites/provider-icons.svg",
+        "packages/admin-console/static/assets/providers"
+      ]
+    },
+    "hey-api": {
+      "title": "Hey API client runtime",
+      "paths": ["packages/sdk/js/src/generated/client", "packages/sdk/js/src/generated/core"]
+    },
+    "sinfonietta": {
+      "title": "Sinfonietta hostfiles (web category data)",
+      "paths": ["packages/web-categories/pack/categories.pack"]
+    },
+    "shadowwhisperer": {
+      "title": "ShadowWhisperer BlockLists (web category data)",
+      "paths": ["packages/web-categories/pack/categories.pack"]
+    },
+    "wikidata": {
+      "title": "Wikidata (web category data)",
+      "paths": ["packages/web-categories/curated/wikidata-social-seed.tsv"]
+    },
+    "public-suffix-list": {
+      "title": "Public Suffix List (source tree only)",
+      "paths": ["packages/web-categories/data/public_suffix_list.dat"]
+    },
+    "simple-icons": {
+      "title": "Simple Icons",
+      "paths": [
+        "packages/admin-console/static/assets/integrations/asana.svg",
+        "packages/admin-console/static/assets/integrations/atlassian.svg",
+        "packages/admin-console/static/assets/integrations/azuredevops.svg",
+        "packages/admin-console/static/assets/integrations/bitbucket.svg",
+        "packages/admin-console/static/assets/integrations/canva.svg",
+        "packages/admin-console/static/assets/integrations/clickup.svg",
+        "packages/admin-console/static/assets/integrations/cloudflare.svg",
+        "packages/admin-console/static/assets/integrations/datadog.svg",
+        "packages/admin-console/static/assets/integrations/figma.svg",
+        "packages/admin-console/static/assets/integrations/github.svg",
+        "packages/admin-console/static/assets/integrations/gitlab.svg",
+        "packages/admin-console/static/assets/integrations/googleworkspace.svg",
+        "packages/admin-console/static/assets/integrations/grafana.svg",
+        "packages/admin-console/static/assets/integrations/hubspot.svg",
+        "packages/admin-console/static/assets/integrations/linear.svg",
+        "packages/admin-console/static/assets/integrations/make.svg",
+        "packages/admin-console/static/assets/integrations/microsoftteams.svg",
+        "packages/admin-console/static/assets/integrations/mongodb.svg",
+        "packages/admin-console/static/assets/integrations/n8n.svg",
+        "packages/admin-console/static/assets/integrations/neon.svg",
+        "packages/admin-console/static/assets/integrations/newrelic.svg",
+        "packages/admin-console/static/assets/integrations/notion.svg",
+        "packages/admin-console/static/assets/integrations/pagerduty.svg",
+        "packages/admin-console/static/assets/integrations/salesforce.svg",
+        "packages/admin-console/static/assets/integrations/sentry.svg",
+        "packages/admin-console/static/assets/integrations/slack.svg",
+        "packages/admin-console/static/assets/integrations/stripe.svg",
+        "packages/admin-console/static/assets/integrations/supabase.svg",
+        "packages/admin-console/static/assets/integrations/vercel.svg",
+        "packages/admin-console/static/assets/integrations/zapier.svg"
+      ]
+    },
+    "svg-logos": {
+      "title": "SVG Logos",
+      "paths": [
+        "packages/admin-console/static/assets/integrations/airtable.svg",
+        "packages/admin-console/static/assets/integrations/circleci.svg",
+        "packages/admin-console/static/assets/integrations/elasticsearch.svg",
+        "packages/admin-console/static/assets/integrations/firecrawl.svg",
+        "packages/admin-console/static/assets/integrations/miro.svg",
+        "packages/admin-console/static/assets/integrations/monday.svg",
+        "packages/admin-console/static/assets/integrations/paypal.svg",
+        "packages/admin-console/static/assets/integrations/shortcut.svg",
+        "packages/admin-console/static/assets/integrations/square.svg",
+        "packages/admin-console/static/assets/integrations/webflow.svg"
+      ]
+    },
+    "context7": {
+      "title": "Context7 logo",
+      "paths": ["packages/admin-console/static/assets/integrations/context7.svg"]
+    },
+    "opencode": {
+      "title": "opencode (origin of the Desktop app)",
+      "paths": ["packages/desktop"]
+    }
+  },
+  "overrides": {},
+  "artefacts": [
+    {
+      "id": "gateway",
+      "title": "Ellmgate gateway image",
+      "output": "packages/gateway/THIRD_PARTY_NOTICES.txt",
+      "description": "Covers the ellmgate-gateway binary in the gateway container image, including the web category pack compiled into it.",
+      "sources": [
+        {
+          "kind": "rust",
+          "manifest": "packages/gateway/Cargo.toml",
+          "package": "ellmgate-gateway",
+          "targets": ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+        }
+      ],
+      "vendored": ["sinfonietta", "shadowwhisperer", "wikidata"]
+    },
+    {
+      "id": "desktop",
+      "title": "Ellmgate Desktop",
+      "output": "packages/desktop/src-tauri/THIRD_PARTY_NOTICES.txt",
+      "description": "Covers the Ellmgate Desktop installers and app bundles, including the macOS pkg: the desktop app, its web frontend and the bundled engine, terminal client, network proxy and Windows sandbox programs.",
+      "sources": [
+        {
+          "kind": "rust",
+          "manifest": "packages/desktop/src-tauri/Cargo.toml",
+          "package": "ellmgate-desktop",
+          "targets": [
+            "x86_64-pc-windows-msvc",
+            "aarch64-apple-darwin",
+            "x86_64-apple-darwin",
+            "x86_64-unknown-linux-gnu"
+          ]
+        },
+        {
+          "kind": "rust",
+          "manifest": "packages/ellmgate-engine/Cargo.toml",
+          "package": "ellmgate-engine",
+          "targets": [
+            "x86_64-pc-windows-msvc",
+            "aarch64-apple-darwin",
+            "x86_64-apple-darwin",
+            "x86_64-unknown-linux-gnu"
+          ]
+        },
+        {
+          "kind": "rust",
+          "manifest": "packages/ellmgate-tui/Cargo.toml",
+          "package": "ellmgate-tui",
+          "targets": [
+            "x86_64-pc-windows-msvc",
+            "aarch64-apple-darwin",
+            "x86_64-apple-darwin",
+            "x86_64-unknown-linux-gnu"
+          ]
+        },
+        {
+          "kind": "rust",
+          "manifest": "packages/sandbox-netproxy/Cargo.toml",
+          "package": "ellmgate-netproxy",
+          "targets": [
+            "x86_64-pc-windows-msvc",
+            "aarch64-apple-darwin",
+            "x86_64-apple-darwin",
+            "x86_64-unknown-linux-gnu"
+          ]
+        },
+        {
+          "kind": "rust",
+          "manifest": "packages/sandbox-win/Cargo.toml",
+          "package": "ellmgate-sandbox-win",
+          "targets": ["x86_64-pc-windows-msvc"]
+        },
+        {
+          "kind": "js",
+          "lockRoot": ".",
+          "workspace": "packages/desktop"
+        }
+      ],
+      "vendored": ["lucide", "models-dev", "hey-api", "opencode"]
+    },
+    {
+      "id": "vscode",
+      "title": "Ellmgate VS Code extension",
+      "output": "sdks/vscode/THIRD_PARTY_NOTICES.txt",
+      "description": "Covers the JavaScript, styles and fonts bundled into the Ellmgate VS Code extension (VSIX). The extension runs the engine installed with the Ellmgate package, whose notices ship with that package.",
+      "sources": [
+        {
+          "kind": "js",
+          "lockRoot": "sdks/vscode",
+          "workspace": "",
+          "bundledDev": ["dompurify", "marked", "preact", "zod"]
+        },
+        {
+          "kind": "js",
+          "lockRoot": ".",
+          "workspace": "packages/platform-core"
+        },
+        {
+          "kind": "js",
+          "lockRoot": ".",
+          "workspace": "packages/enterprise-core"
+        },
+        {
+          "kind": "js",
+          "lockRoot": ".",
+          "workspace": "packages/ui",
+          "only": ["@fontsource-variable/inter", "@fontsource/ibm-plex-mono", "@fontsource/space-grotesk"]
+        }
+      ],
+      "vendored": ["hey-api"]
+    },
+    {
+      "id": "admin-console",
+      "title": "Ellmgate admin console image",
+      "output": "packages/admin-console/THIRD_PARTY_NOTICES.txt",
+      "description": "Covers the admin console container image: the production node_modules, the code, styles, fonts and icons bundled into the SvelteKit build, and the data files copied into the image.",
+      "sources": [
+        {
+          "kind": "js",
+          "lockRoot": ".",
+          "workspace": "packages/admin-console",
+          "bundledDev": [
+            "@ai-sdk/openai-compatible",
+            "@ellmgate-ai/util",
+            "@ellmgate-ai/web-categories",
+            "@fontsource/ibm-plex-mono",
+            "@fontsource/space-grotesk",
+            "@lucide/svelte",
+            "@sveltejs/adapter-node",
+            "@sveltejs/kit",
+            "@vindcom/admin-console-core",
+            "@vindcom/enterprise-core",
+            "@vindcom/platform-core",
+            "ai",
+            "drizzle-orm",
+            "simple-icons",
+            "svelte",
+            "tailwind-merge",
+            "tailwindcss",
+            "yaml",
+            "zod"
+          ],
+          "shallow": ["@sveltejs/adapter-node", "@sveltejs/kit"]
+        }
+      ],
+      "vendored": [
+        "seclists",
+        "lobe-icons",
+        "models-dev",
+        "simple-icons",
+        "svg-logos",
+        "context7",
+        "sinfonietta",
+        "shadowwhisperer",
+        "wikidata"
+      ]
+    },
+    {
+      "id": "webui",
+      "title": "Ellmgate WebUI image",
+      "output": "packages/webui/THIRD_PARTY_NOTICES.txt",
+      "description": "Covers the JavaScript, styles and fonts bundled into the WebUI static build served by the WebUI container image.",
+      "sources": [
+        {
+          "kind": "js",
+          "lockRoot": ".",
+          "workspace": "packages/webui",
+          "bundledDev": ["@ellmgate-ai/util"]
+        }
+      ],
+      "vendored": ["lucide", "solar", "models-dev", "hey-api"]
+    },
+    {
+      "id": "website",
+      "title": "Ellmgate website",
+      "output": "packages/website/THIRD_PARTY_NOTICES.txt",
+      "description": "Covers the JavaScript, styles, fonts, icons and logos in the static website at ellmgate.ai, published with it as /third-party-notices.txt.",
+      "sources": [
+        {
+          "kind": "js",
+          "lockRoot": ".",
+          "workspace": "packages/website",
+          "only": [
+            "astro",
+            "@astrojs/solid-js",
+            "solid-js",
+            "@fontsource-variable/inter",
+            "@fontsource/ibm-plex-mono",
+            "@fontsource/space-grotesk"
+          ],
+          "shallow": ["astro", "@astrojs/solid-js"]
+        }
+      ],
+      "vendored": ["lucide", "lobe-icons", "models-dev"]
+    },
+    {
+      "id": "webdocs",
+      "title": "Ellmgate documentation site",
+      "output": "packages/webdocs/THIRD_PARTY_NOTICES.txt",
+      "description": "Covers the JavaScript, styles and fonts in the static documentation site at docs.ellmgate.ai, published with it as /third-party-notices.txt.",
+      "sources": [
+        {
+          "kind": "js",
+          "lockRoot": ".",
+          "workspace": "packages/webdocs",
+          "only": [
+            "@astrojs/starlight",
+            "astro",
+            "@fontsource-variable/inter",
+            "@fontsource/ibm-plex-mono",
+            "@fontsource/space-grotesk"
+          ],
+          "shallow": ["@astrojs/starlight", "astro"]
+        }
+      ]
+    },
+    {
+      "id": "sdk-js",
+      "title": "@ellmgate-ai/sdk npm package",
+      "output": "packages/sdk/js/THIRD_PARTY_NOTICES.txt",
+      "description": "Covers third-party material included in the @ellmgate-ai/sdk package. Its npm dependencies are installed separately and carry their own licences.",
+      "sources": [],
+      "vendored": ["hey-api"]
+    }
+  ]
+}

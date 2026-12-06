@@ -1,0 +1,16 @@
+{
+  "defaultModel": {
+    "providerId": "anthropic",
+    "modelId": "claude-sonnet"
+  },
+  "compaction": {
+    "autoDisabledByOrganisation": false
+  },
+  "sessionExports": null,
+  "effortPolicy": {
+    "maxEffort": "high",
+    "defaultEffort": "auto",
+    "allowAuto": true
+  },
+  "logging": null
+}

@@ -1,0 +1,119 @@
+---
+title: "Writing Prompts"
+description: "Typing, sending and queueing prompts in ellmgate-tui, mentioning files and agents, attaching images, running shell commands, and using history, drafts and your own editor."
+---
+
+Everything you send starts in the prompt box at the bottom of the screen. This page covers what you can put in it. Every key is also listed on [Keyboard Shortcuts](/tui/keybindings#prompt-box).
+
+---
+
+## Sending
+
+| Action                    | How                                                                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Send                      | **Enter**                                                                                             |
+| New line                  | **Shift+Enter** or **Ctrl+J**; **Alt+Enter**, or `\` then **Enter**, also work                        |
+| Stop the running reply    | **Esc**, **Ctrl+C** or `/interrupt`. What the agent has done so far is kept                           |
+| Send while a reply runs   | **Enter** queues the prompt. The status line shows `[1 queued]` and it goes out on the next safe turn |
+| Take back a queued prompt | **Up** in an empty prompt box                                                                         |
+
+With no session open, sending a prompt starts a new one in the folder you started the TUI in.
+
+---
+
+## Mentions
+
+Type `@` to open a list of files and folders in your project, the agents you can hand work to, and resources from your organisation's MCP servers. Keep typing to narrow it.
+
+| Key               | Effect                                           |
+| ----------------- | ------------------------------------------------ |
+| **Up** / **Down** | Move through the list                            |
+| **Tab**           | Open a folder, or insert the highlighted mention |
+| **Enter**         | Insert the mention                               |
+| **Esc**           | Close the list                                   |
+
+A file mention sends the file's content with your prompt. To point at part of a file, add a line range after `#`:
+
+```text
+Why does the retry loop in @src/client.rs#120-168 never give up?
+```
+
+Files you mention often move to the top of the list. Mentioning a file whose name suggests a secret, such as `.env`, a `.pem` or `.key` file, or a name containing `secret`, `credential` or `password`, shows a warning: "⚠ attaching a sensitive file (secret/key/env)". Your organisation's permission rules still decide whether the agent may read such files; see [Permissions](/configure/permissions).
+
+An agent mention, such as `@explore`, asks for that subagent; see [Personas and Agents](/tui/personas-and-agents#mentioning-a-subagent).
+
+---
+
+## Images and Pasted Text
+
+| What you do                                                                 | Result                                                                            |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **Ctrl+V** with an image on the clipboard, or `/paste-image`                | The image is attached and `[image]` appears in the prompt                         |
+| Paste the path of a `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.bmp` file | The image is attached ("attached image path")                                     |
+| Paste the path of an `.svg` file                                            | The SVG's text is put into the prompt                                             |
+| Paste three or more lines, or more than 150 characters                      | The text is folded into a `[Pasted ~N lines]` marker; the full text is still sent |
+
+Paste with your terminal's own paste shortcut. `/paste-image` says "no image in the clipboard" when there is nothing to attach. Whether a model can read images depends on the model your administrator chose.
+
+---
+
+## Shell Commands
+
+There are two ways to run a command yourself without asking the agent.
+
+**Shell mode.** Type `!` at the start of an empty prompt. The box title changes to `! shell command`. Type the command and press **Enter**; it runs in the session's working folder and its output is added to the conversation, so the agent can see it. **Esc**, or **Backspace** at the start, leaves shell mode.
+
+**Embedded shell.** `/shell` opens a terminal pane inside the TUI. What you type goes to that shell, including **Ctrl+C** and **Ctrl+D**. **Esc** or `/shell` again closes it.
+
+Both run under the same sandbox as the agent's own commands; see [Sandbox](/configure/sandbox).
+
+---
+
+## History
+
+The prompt box keeps your last 200 prompts, encrypted on this device for you alone.
+
+- **Up** on the first line recalls the previous prompt; **Down** on the last line moves forward again.
+- **Ctrl+R** or `/history` searches: type to narrow, **Ctrl+R** again for an older match, **Enter** to use it, **Esc** to close.
+
+---
+
+## Drafts
+
+Put a half-written prompt aside and bring it back later.
+
+| Command         | Effect                                                           |
+| --------------- | ---------------------------------------------------------------- |
+| `/draft`        | Save the prompt as a draft and clear the prompt box              |
+| `/draft <text>` | Save the text after the command as a draft                       |
+| `/drafts`       | List saved drafts; **Enter** restores one, **Ctrl+D** deletes it |
+
+Restoring a draft into a prompt that already has text saves that text as a draft first. Up to 50 drafts are kept, encrypted like the history.
+
+---
+
+## Using Your Own Editor
+
+`/editor` or **Ctrl+G** writes the prompt to a temporary Markdown file and opens it in the program named by `VISUAL`, or by `EDITOR` when `VISUAL` is not set, falling back to `vi`. Save and close the file to put its text back in the prompt box. A graphical editor must be told to wait until the file is closed:
+
+```bash
+export VISUAL="code --wait"   # VS Code
+export VISUAL="zed --wait"    # Zed
+export EDITOR=nvim            # terminal editors need no flag
+```
+
+In PowerShell use `$env:VISUAL = "code --wait"`.
+
+---
+
+## Vim Mode
+
+`/vim` turns vim-style editing in the prompt box on or off. **Esc** then switches from insert to normal mode, and the prompt box title shows `INSERT`, `NORMAL` or `VISUAL`. The keys are listed under [Vim Mode](/tui/keybindings#vim-mode).
+
+---
+
+## See Also
+
+- [Keyboard Shortcuts](/tui/keybindings)
+- [Slash Commands and Skills](/tui/slash-commands-and-skills)
+- [Chat Interface](/tui/chat-interface)

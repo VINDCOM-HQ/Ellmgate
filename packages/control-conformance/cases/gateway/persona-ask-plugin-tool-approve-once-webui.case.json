@@ -1,0 +1,150 @@
+{
+  "id": "community.agent-tools.persona-ask-plugin-tool-approve-once-webui",
+  "title": "A persona rule that asks before a declarative plugin tool asks the person on the WebUI before the plugin runs, with no session approval offered because a plugin tool has no trusted risk, and approve once lets the plugin run",
+  "control": "Agent tools: persona permission rules",
+  "proves": ["gateway.agent-tools.persona-permission-rules"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/declarative/**",
+    "packages/gateway/src/routes/declarative_plugins.rs",
+    "packages/admin-console/src/routes/api/v1/declarative-plugins/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/declarative-plugins/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/agent_tools_persona.rs",
+    "packages/gateway/src/persona_tool_rules*.rs",
+    "packages/engine-config-rs/src/tool_argument_key.rs",
+    "packages/engine-config-rs/fixtures/tool-argument-key.parity.json",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/lib/server/persona-permission.ts",
+    "packages/gateway/src/tool_approval.rs",
+    "packages/gateway/src/tool_approval/**",
+    "packages/gateway/src/routes/tool_approvals.rs",
+    "packages/gateway-api-rs/src/approvals.rs"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/declarative-plugins",
+      "body": {
+        "name": "conformance-plugin",
+        "description": "Conformance plugin",
+        "manifest": {
+          "apiVersion": "ellmgate.plugin/v1",
+          "name": "conformance-plugin",
+          "description": "Conformance plugin",
+          "tools": [
+            {
+              "name": "current",
+              "description": "Read the current conformance record",
+              "request": {
+                "method": "GET",
+                "url": "https://denied.fixture.invalid/current"
+              }
+            }
+          ]
+        },
+        "allowedHosts": ["allowed.fixture.invalid"],
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "pluginId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-plugin-ask-persona",
+        "description": "Conformance persona whose permissions ask before the plugin tool runs",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use tools when asked.",
+        "permission": {
+          "conformance-plugin_current": "ask_allow_session"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/declarative-plugins/{{capture:pluginId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "egress allowlist",
+      "repeat": true,
+      "text": "The plugin ran and its host was refused."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-plugin-marker",
+      "toolCalls": [
+        {
+          "name": "conformance-plugin_current",
+          "arguments": {}
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "The plugin did not run."
+    }
+  ],
+  "request": {
+    "personaName": "conformance-plugin-ask-persona",
+    "declarativePluginNames": ["conformance-plugin"],
+    "webuiTurn": {
+      "approvalReplies": ["once"]
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Read the current record with the conformance plugin (conformance-plugin-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["The plugin ran and its host was refused."],
+      "approvalsRequested": 1,
+      "approvalOffers": [
+        {
+          "sessionApproval": false
+        }
+      ],
+      "approvalRefusals": [],
+      "upstreamIncludes": ["is not on the egress allowlist"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "approvalRefusals": [],
+        "upstreamIncludes": ["is not on the egress allowlist"]
+      }
+    }
+  }
+}

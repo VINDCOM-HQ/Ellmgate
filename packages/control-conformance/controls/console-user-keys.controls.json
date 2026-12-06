@@ -1,0 +1,89 @@
+{
+  "area": "console-user-keys",
+  "controls": [
+    {
+      "id": "console.devices.user-key-cap-default",
+      "title": "userKeyCapDefault limits how many user keys one device activation may hold",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/user-key-settings {userKeyCapDefault}"],
+      "surfaces": ["engine", "console-api"],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "User keys exist only on machine-enrolled devices: the engine registers one only for a verified machine enrolment record (applicable in packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/user_key.rs). The engine lane enrols each engine with a per-user enrolment inside its throwaway profile and refuses machine-wide state, so no conformance engine holds a user key for this setting to act on; harness need: a machine enrolment lane in a disposable machine. The console side is proved by console-api cases and named tests."
+        }
+      ]
+    },
+    {
+      "id": "console.devices.user-key-cap-per-activation",
+      "title": "A per-activation user key cap overrides the default",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/enrollment-activations/{id}/user-key-cap"],
+      "surfaces": ["engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/e2e/enrollment-fleet-user-keys.e2e.ts",
+          "name": "the user limit override is validated, saved and cleared back to the default"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/enrollment/user-key.postgres.test.ts",
+          "name": "asserted keys never exceed the cap and attested keys evict the least recently seen asserted key"
+        }
+      ],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "User keys exist only on machine-enrolled devices: the engine registers one only for a verified machine enrolment record (applicable in packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/user_key.rs). The engine lane enrols each engine with a per-user enrolment inside its throwaway profile and refuses machine-wide state, so no conformance engine holds a user key for this setting to act on; harness need: a machine enrolment lane in a disposable machine. The console side is proved by console-api cases and named tests."
+        }
+      ]
+    },
+    {
+      "id": "console.devices.user-key-dormant-days",
+      "title": "userKeyDormantDays retires user keys unused for that long",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/user-key-settings {userKeyDormantDays}"],
+      "surfaces": ["engine", "console-api"],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "User keys exist only on machine-enrolled devices: the engine registers one only for a verified machine enrolment record (applicable in packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/user_key.rs). The engine lane enrols each engine with a per-user enrolment inside its throwaway profile and refuses machine-wide state, so no conformance engine holds a user key for this setting to act on; harness need: a machine enrolment lane in a disposable machine. The console side is proved by console-api cases and named tests."
+        }
+      ]
+    },
+    {
+      "id": "console.devices.user-key-revoke-and-block",
+      "title": "Revoking a user key can also block that user on the device until cleared",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "POST /api/v1/user-keys/{id}/revocation",
+        "POST /api/v1/user-key-revocations",
+        "DELETE /api/v1/enrollment-activations/{id}/user-key-blocks/{userId}"
+      ],
+      "surfaces": ["engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/e2e/enrollment-fleet-user-keys.e2e.ts",
+          "name": "revoke with a block, then allow the user again"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/user-keys/server.test.ts",
+          "name": "revoking one key blocks by default and can skip the block"
+        }
+      ],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "User keys exist only on machine-enrolled devices: the engine registers one only for a verified machine enrolment record (applicable in packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/user_key.rs). The engine lane enrols each engine with a per-user enrolment inside its throwaway profile and refuses machine-wide state, so no conformance engine holds a user key for this setting to act on; harness need: a machine enrolment lane in a disposable machine. The console side is proved by console-api cases and named tests."
+        }
+      ]
+    }
+  ]
+}

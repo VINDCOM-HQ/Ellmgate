@@ -1,0 +1,75 @@
+{
+  "id": "community.gateway.disabled-user-refused",
+  "title": "A disabled user's existing sign-in and integration key are refused before the provider",
+  "control": "Users: disable",
+  "proves": ["gateway.users.disabled"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui"],
+  "covers": [
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/revocation_feed/**",
+    "packages/gateway/crates/core/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/lib/server/user-*.ts"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "steps": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/users/{{principal:member.id}}",
+      "body": {
+        "enabled": false
+      },
+      "expectBody": [
+        {
+          "path": "data.enabled",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "signIn": "before-steps",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [403],
+      "errorCode": "user_disabled",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [403],
+        "errorCode": "user_disabled",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

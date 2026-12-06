@@ -1,0 +1,217 @@
+name: sast
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SEMGREP_RULES_COMMIT: 2fc50a25e019418af75a87b7ec026f6e9f4e3257
+  SEMGREP_TEST_EXCLUDES: "*.test.ts *.test.tsx *.test.js *.test.mjs *.spec.ts *.e2e.ts *.test-support.ts *_tests.rs *_test.rs test tests e2e __tests__ test-support"
+
+jobs:
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: semgrep/semgrep:1.182.0@sha256:4a34048c04fef049f71665047f074cffb00cc3d89482f965a5cd151d589237af
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the pinned Semgrep rules
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: semgrep/semgrep-rules
+          ref: ${{ env.SEMGREP_RULES_COMMIT }}
+          path: .semgrep-rules
+          persist-credentials: false
+
+      - name: Resolve the scan baseline
+        id: base
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          is_commit() {
+            [[ "$1" =~ ^[0-9a-f]{40}$ ]] && [ "$1" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$1^{commit}" 2>/dev/null
+          }
+          BASE=""
+          case "${EVENT_NAME}" in
+            pull_request) BASE="${PR_BASE_SHA}" ;;
+            merge_group) BASE="${MERGE_GROUP_BASE_SHA}" ;;
+            push)
+              if is_commit "${PUSH_BEFORE}"; then
+                BASE="${PUSH_BEFORE}"
+              elif [[ "${DEFAULT_BRANCH}" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+                BASE="$(git merge-base HEAD "origin/${DEFAULT_BRANCH}" 2>/dev/null || true)"
+              fi
+              ;;
+            *) BASE="" ;;
+          esac
+          if [ -n "${BASE}" ] && ! is_commit "${BASE}"; then
+            echo "::error::the scan baseline ${BASE} is not a commit in this checkout"
+            exit 1
+          fi
+          echo "sha=${BASE}" >> "$GITHUB_OUTPUT"
+          echo "Scan baseline: ${BASE:-full repository}"
+
+      - name: Semgrep scan
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(
+            scan
+            --metrics=off
+            --disable-nosem
+            --sarif
+            --output semgrep.sarif
+            --exclude .semgrep-rules
+            --exclude "packages/admin-console/src/lib/server/activation-contract-fixtures/*.json"
+            --exclude-rule semgrep-rules.javascript.jquery.security.audit.jquery-insecure-selector
+            --exclude-rule semgrep-rules.javascript.lang.correctness.no-replaceall
+            --exclude-rule semgrep-rules.typescript.react.portability.i18next.i18next-key-format
+            --exclude-rule semgrep-rules.typescript.react.portability.i18next.jsx-not-internationalized
+            --exclude-rule semgrep-rules.typescript.react.best-practice.react-props-spreading
+            --exclude-rule semgrep-rules.rust.lang.security.unsafe-usage
+            --exclude-rule semgrep-rules.rust.lang.security.temp-dir
+            --config .semgrep-rules/javascript
+            --config .semgrep-rules/typescript
+            --config .semgrep-rules/rust
+            --config .semgrep-rules/generic/secrets
+            --config .semgrep-rules/yaml/github-actions
+            --config .semgrep-rules/dockerfile
+          )
+          if [ -d packages/repo-guard/semgrep ]; then
+            args+=(--config packages/repo-guard/semgrep)
+          fi
+          if [ -n "${BASE_SHA}" ]; then
+            args+=(--baseline-commit "${BASE_SHA}")
+          fi
+          read -r -a test_paths <<< "${SEMGREP_TEST_EXCLUDES}"
+          for pattern in "${test_paths[@]}"; do
+            args+=(--exclude "${pattern}")
+          done
+          semgrep "${args[@]}"
+
+      - name: Report Semgrep findings without blocking
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f semgrep.sarif ]; then
+            echo "Semgrep wrote no report." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 - semgrep.sarif "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json
+          import sys
+
+          def escape_data(value):
+              return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+          def escape_property(value):
+              return escape_data(value).replace(":", "%3A").replace(",", "%2C")
+
+          report = json.load(open(sys.argv[1], encoding="utf-8"))
+          results = [result for run in report.get("runs", []) for result in run.get("results", [])]
+          lines = [f"### Semgrep: {len(results)} finding(s), reported only", ""]
+          for result in results:
+              location = result["locations"][0]["physicalLocation"]
+              path = location["artifactLocation"]["uri"]
+              line = location.get("region", {}).get("startLine", 1)
+              rule = result.get("ruleId", "unknown")
+              message = result.get("message", {}).get("text", "")
+              print(f"::warning file={escape_property(path)},line={line},title={escape_property(rule)}::{escape_data(message)}")
+              lines.append(f"- `{rule}` in `{path}:{line}`")
+          with open(sys.argv[2], "a", encoding="utf-8") as summary:
+              summary.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Upload Semgrep report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: semgrep-report-${{ github.run_attempt }}
+          path: semgrep.sarif
+          if-no-files-found: ignore
+          retention-days: 7
+
+  semgrep-platform:
+    name: Semgrep platform (PR comments)
+    if: github.repository_owner == 'VINDCOM-HQ' && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: semgrep/semgrep:1.182.0@sha256:4a34048c04fef049f71665047f074cffb00cc3d89482f965a5cd151d589237af
+    env:
+      HAS_SEMGREP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Semgrep ci
+        if: env.HAS_SEMGREP_TOKEN == 'true'
+        env:
+          SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+          FETCH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          BASIC=$(printf 'x-access-token:%s' "${FETCH_TOKEN}" | base64 | tr -d '\n')
+          printf '::%s::%s\n' add-mask "${BASIC}"
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${BASIC}"
+          export GIT_CONFIG_VALUE_0
+          excludes=(--exclude "packages/admin-console/src/lib/server/activation-contract-fixtures/*.json")
+          read -r -a test_paths <<< "${SEMGREP_TEST_EXCLUDES}"
+          for pattern in "${test_paths[@]}"; do
+            excludes+=(--exclude "${pattern}")
+          done
+          semgrep ci --no-suppress-errors "${excludes[@]}"
+
+      - name: Report a missing token
+        if: env.HAS_SEMGREP_TOKEN != 'true'
+        run: echo "SEMGREP_APP_TOKEN is not available to this run; the pinned Semgrep job still gates it"
+
+  sast-required:
+    name: sast-required
+    if: always()
+    needs: [semgrep]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require the SAST scan
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in ${RESULTS}; do
+            if [ "${result}" != "success" ]; then
+              echo "::error::a SAST job finished with ${result}"
+              exit 1
+            fi
+          done

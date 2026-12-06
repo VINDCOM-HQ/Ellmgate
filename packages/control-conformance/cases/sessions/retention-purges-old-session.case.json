@@ -1,0 +1,103 @@
+{
+  "id": "community.sessions.retention-purges-old-session",
+  "title": "A gateway session older than the retention period is purged, while it stays readable inside the period",
+  "control": "Memory: gateway session retention",
+  "proves": ["gateway.sessions.retention"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/session_retention.rs",
+    "packages/gateway/src/routes/sessions.rs",
+    "packages/admin-console/src/routes/api/v1/memory/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/**",
+    "packages/platform-core/src/schemas/memory-config.ts"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": {
+        "gatewaySessionRetentionDays": 1,
+        "confirmGatewayRetention": true
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": {
+        "gatewaySessionRetentionDays": null
+      }
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "steps": [
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions",
+      "body": {
+        "modelId": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}"
+      },
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "model": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}",
+        "maxTokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word ready."
+          }
+        ]
+      }
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}",
+      "expectStatus": [200]
+    },
+    {
+      "clock": {
+        "advance": "P2D"
+      },
+      "reason": "age the session past the one day retention period"
+    },
+    {
+      "refresh": "gateway"
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions"
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}",
+      "expectStatus": [404],
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 2000
+      }
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

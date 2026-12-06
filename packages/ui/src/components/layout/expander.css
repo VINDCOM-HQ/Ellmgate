@@ -1,0 +1,41 @@
+[data-component="expander"] {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+
+  &[data-quiet] {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  [data-slot="expander-toggle"] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    text-align: start;
+    cursor: pointer;
+    outline: none;
+
+    &:focus-visible {
+      box-shadow: var(--focus-ring);
+    }
+  }
+
+  [data-slot="expander-chevron"] {
+    display: inline-flex;
+    margin-inline-start: auto;
+    color: var(--muted-foreground);
+  }
+
+  [data-slot="expander-body"] {
+    overflow: hidden;
+    animation: ellm-collapse-up 150ms ease-out;
+
+    &[data-expanded] {
+      animation: ellm-collapse-down 150ms ease-out;
+    }
+  }
+}

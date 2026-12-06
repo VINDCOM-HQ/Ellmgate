@@ -1,0 +1,99 @@
+---
+import {
+  CONTACT_URL,
+  DISCORD_URL,
+  DOCS_INSTALL_URL,
+  DOCS_LICENSING_URL,
+  DOCS_SECURITY_URL,
+  DOCS_URL,
+  LICENCE_URL,
+  LINKEDIN_URL,
+  REPO_URL,
+  SECURITY_POLICY_URL,
+  VINDCOM_URL,
+  navItems,
+} from "@/data/nav-items"
+import { LEGAL_ENTITY } from "@/data/legal"
+
+const year = new Date().getFullYear()
+
+const columns = [
+  {
+    title: "Product",
+    links: navItems,
+  },
+  {
+    title: "Resources",
+    links: [
+      { label: "Documentation", href: DOCS_URL },
+      { label: "Install guide", href: DOCS_INSTALL_URL },
+      { label: "Security overview", href: DOCS_SECURITY_URL },
+      { label: "Licensing and activation", href: DOCS_LICENSING_URL },
+      { label: "Licence", href: LICENCE_URL },
+    ],
+  },
+  {
+    title: "Community",
+    links: [
+      { label: "GitHub", href: REPO_URL },
+      { label: "Discord", href: DISCORD_URL },
+      { label: "LinkedIn", href: LINKEDIN_URL },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { label: "Contact", href: CONTACT_URL },
+      { label: "Report a security issue", href: SECURITY_POLICY_URL },
+      { label: "Privacy policy", href: "/privacy/" },
+      { label: "Terms of use", href: "/terms/" },
+    ],
+  },
+]
+---
+
+<footer class="border-t border-border py-12 sm:py-16">
+  <div class="section-container">
+    <div class="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
+      <div>
+        <a href="/" class="inline-flex no-underline" aria-label="Ellmgate home">
+          <img src="/brand/full-logo-light.svg" alt="Ellmgate" width="154" height="40" loading="lazy" decoding="async" class="h-10 w-auto" />
+        </a>
+        <p class="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
+          The fair-code, self-hosted control plane for AI agents. Single-tenant, on your infrastructure.
+        </p>
+        <a
+          href={VINDCOM_URL}
+          class="mt-6 inline-flex items-center gap-3 no-underline text-muted-foreground transition-colors hover:text-foreground"
+          aria-label="A product of VINDCOM, visit vindcom.com"
+        >
+          <span class="text-xs">A product of</span>
+          <img src="/logos/VINDCOM_TRANSPARENT.svg" alt="" width="133" height="40" loading="lazy" decoding="async" class="h-10 w-auto" />
+        </a>
+      </div>
+
+      {columns.map((column) => (
+        <div>
+          <h2 class="text-sm font-semibold text-foreground">{column.title}</h2>
+          <ul class="m-0 mt-4 list-none space-y-2 p-0 text-sm">
+            {column.links.map((link) => (
+              <li>
+                <a href={link.href} class="text-muted-foreground no-underline transition-colors hover:text-foreground">
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+
+    <div class="mt-12 flex flex-col items-center justify-between gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row">
+      <span>
+        &copy; {year} <a href={VINDCOM_URL} class="text-muted-foreground hover:text-foreground">{LEGAL_ENTITY.name}</a>.
+        Licensed under the Ellmgate Fair-Code License.
+      </span>
+      <span>Built in Australia</span>
+    </div>
+  </div>
+</footer>

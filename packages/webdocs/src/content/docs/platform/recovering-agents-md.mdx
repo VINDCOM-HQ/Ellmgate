@@ -1,0 +1,51 @@
+---
+title: "Recovering your original AGENTS.md"
+description: "Your administrator can assign an AGENTS.md template to you. Ellmgate keeps a copy of any AGENTS.md it replaces, so you can always get your own file back."
+---
+
+## What happens
+
+When you start a session or send a prompt in a folder that is inside a git repository, Ellmgate writes your organisation's AGENTS.md to the top of that repository. This works the same way in the TUI, Desktop and VS Code.
+
+- If the repository had no AGENTS.md, Ellmgate creates one.
+- If the repository already had an AGENTS.md that Ellmgate did not write, Ellmgate saves a copy and then replaces it. You see a notice with the location of the copy.
+- If you edit the file, your edit is replaced on your next prompt, and your edited version is saved as a copy too.
+- If your administrator removes your template, Ellmgate stops updating the file and leaves it as it is. Nothing is deleted.
+
+Ellmgate never changes `.gitignore` or commits the file. Whether AGENTS.md is committed is up to you and your team.
+
+## Where the copies are kept
+
+| Operating system | Backup folder                                                              |
+| ---------------- | -------------------------------------------------------------------------- |
+| macOS            | `~/Library/Application Support/ellmgate/agents-md/backups/`                |
+| Windows          | `%LOCALAPPDATA%\Ellmgate\agents-md\backups\`                               |
+| Linux            | `~/.local/share/ellmgate/agents-md/backups/` (`XDG_DATA_HOME` is not used) |
+
+Inside the backup folder there is one subfolder per repository. Each copy is named `<date and time in UTC>-<first 8 characters of its hash>.AGENTS.md`, for example `20261005T013000123Z-3fa9c2d1.AGENTS.md`. Next to each copy is a `.json` file with the same name that records the full path the file came from.
+
+Ellmgate keeps the first copy it ever made for a repository forever, plus the 10 most recent copies. Identical content is only saved once.
+
+## Getting your file back
+
+1. Open the backup folder. In Desktop and VS Code, select **Open backup folder** on the notice. In the TUI, the notice shows the path of the copy.
+2. Find the copy you want. The `.json` file next to it shows which repository it came from.
+3. Copy its contents somewhere outside the repository, for example into your own notes or a personal instructions file.
+
+Copying it back over AGENTS.md in the repository only lasts until your next prompt, because the assigned template is kept in sync. If you need repository-specific instructions, ask your administrator to include them in the template or to assign you a different one.
+
+## Other instruction files
+
+Ellmgate gives the model only your organisation's assigned template, read from its signed copy. It does not read the AGENTS.md file in your repository, your own edits to it, or instruction files with other names (such as CLAUDE.md), and it never changes or moves files with other names.
+
+## When a template cannot be applied
+
+If AGENTS.md in your repository is a symbolic link or a folder, Ellmgate leaves it alone and shows a notice saying the template could not be applied. Replace the link or folder with a normal file, or remove it, and the template is applied on your next prompt.
+
+## Checking the current state
+
+The engine reports what it is doing at `GET /api/v1/workspaces/current/instructions` (for the current session folder). It shows the assigned template name, whether the file is in sync and the backup folder for the repository. It never shows the template text.
+
+## Related
+
+- [Licensing and activation](/platform/licensing-and-activation)

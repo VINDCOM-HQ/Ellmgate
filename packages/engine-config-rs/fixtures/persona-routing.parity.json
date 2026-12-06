@@ -1,0 +1,437 @@
+{
+  "$comment": "Shared parity fixtures for routed persona model selection. The admin console evaluator (packages/platform-core/src/agent-persona/routing.ts, tested by routing.test.ts) and the Rust engine (packages/ellmgate-engine/crates/ellmgate-engine/src/persona_routing.rs, tested by persona_routing_cross_engine_parity_fixture_tests.rs) must both produce every expected model and signal. Edit it only together with a deliberate change to routing behaviour in both.",
+  "cases": [
+    {
+      "description": "a keyword rule routes a matching message",
+      "rules": [
+        {
+          "conditions": [{ "type": "keyword_match", "operator": "matches", "value": "deploy" }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "Please deploy the release", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "large" }
+    },
+    {
+      "description": "keyword matching ignores case",
+      "rules": [
+        {
+          "conditions": [{ "type": "keyword_match", "operator": "matches", "value": "DEPLOY" }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "please deploy now", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "large" }
+    },
+    {
+      "description": "no matching rule selects nothing",
+      "rules": [
+        {
+          "conditions": [{ "type": "keyword_match", "operator": "matches", "value": "deploy" }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "hello there", "agentMode": "primary" },
+      "expected": null
+    },
+    {
+      "description": "the keyword operator eq is the editor's Not Matches",
+      "rules": [
+        {
+          "conditions": [{ "type": "keyword_match", "operator": "eq", "value": "deploy" }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "hello there", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "small" }
+    },
+    {
+      "description": "Not Matches fails when the pattern is present",
+      "rules": [
+        {
+          "conditions": [{ "type": "keyword_match", "operator": "eq", "value": "deploy" }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "deploy it", "agentMode": "primary" },
+      "expected": null
+    },
+    {
+      "description": "an invalid regular expression never matches, whatever the operator",
+      "rules": [
+        {
+          "conditions": [{ "type": "keyword_match", "operator": "matches", "value": "(" }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        },
+        {
+          "conditions": [{ "type": "keyword_match", "operator": "eq", "value": "(" }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 1
+        }
+      ],
+      "input": { "text": "open ( paren", "agentMode": "primary" },
+      "expected": null
+    },
+    {
+      "description": "a numeric keyword value is matched as its decimal text",
+      "rules": [
+        {
+          "conditions": [{ "type": "keyword_match", "operator": "matches", "value": 42 }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "the answer is 42", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "large" }
+    },
+    {
+      "description": "rules run lowest priority first",
+      "rules": [
+        {
+          "conditions": [{ "type": "message_length", "operator": "gte", "value": 0 }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 5
+        },
+        {
+          "conditions": [{ "type": "message_length", "operator": "gte", "value": 0 }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 1
+        }
+      ],
+      "input": { "text": "anything", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "large" }
+    },
+    {
+      "description": "rules with the same priority keep their saved order",
+      "rules": [
+        {
+          "conditions": [{ "type": "message_length", "operator": "gte", "value": 0 }],
+          "model": { "providerId": "gateway", "modelId": "first" },
+          "priority": 2
+        },
+        {
+          "conditions": [{ "type": "message_length", "operator": "gte", "value": 0 }],
+          "model": { "providerId": "gateway", "modelId": "second" },
+          "priority": 2
+        }
+      ],
+      "input": { "text": "anything", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "first" }
+    },
+    {
+      "description": "every condition in a rule must match, otherwise the next rule is tried",
+      "rules": [
+        {
+          "conditions": [
+            { "type": "keyword_match", "operator": "matches", "value": "deploy" },
+            { "type": "message_length", "operator": "gt", "value": 100 }
+          ],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        },
+        {
+          "conditions": [{ "type": "keyword_match", "operator": "matches", "value": "deploy" }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 1
+        }
+      ],
+      "input": { "text": "deploy it", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "small" }
+    },
+    {
+      "description": "message length counts UTF-16 code units, so an emoji counts twice",
+      "rules": [
+        {
+          "conditions": [{ "type": "message_length", "operator": "gt", "value": 3 }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "😀😀", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "large" },
+      "signals": { "messageLength": 4, "fileCount": 0, "complexityScore": 0 }
+    },
+    {
+      "description": "message length lt, lte and eq compare exactly",
+      "rules": [
+        {
+          "conditions": [
+            { "type": "message_length", "operator": "lt", "value": 6 },
+            { "type": "message_length", "operator": "lte", "value": 5 },
+            { "type": "message_length", "operator": "eq", "value": 5 }
+          ],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "hello", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "small" },
+      "signals": { "messageLength": 5, "fileCount": 0, "complexityScore": 0 }
+    },
+    {
+      "description": "a numeric value stored as text is read as a number",
+      "rules": [
+        {
+          "conditions": [{ "type": "message_length", "operator": "gte", "value": " 5 " }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "hello", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "small" }
+    },
+    {
+      "description": "an empty text value reads as zero",
+      "rules": [
+        {
+          "conditions": [{ "type": "message_length", "operator": "gt", "value": "" }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "hi", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "small" }
+    },
+    {
+      "description": "a text value that is not a number never compares",
+      "rules": [
+        {
+          "conditions": [{ "type": "message_length", "operator": "gte", "value": "five" }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 0
+        },
+        {
+          "conditions": [{ "type": "message_length", "operator": "lt", "value": "infinity" }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 1
+        }
+      ],
+      "input": { "text": "hello", "agentMode": "primary" },
+      "expected": null
+    },
+    {
+      "description": "Infinity written as JavaScript does is a number",
+      "rules": [
+        {
+          "conditions": [{ "type": "message_length", "operator": "lt", "value": "Infinity" }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "hello", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "large" }
+    },
+    {
+      "description": "the matches operator on a numeric condition never matches",
+      "rules": [
+        {
+          "conditions": [{ "type": "message_length", "operator": "matches", "value": 5 }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "hello", "agentMode": "primary" },
+      "expected": null
+    },
+    {
+      "description": "file count counts distinct file names in the text",
+      "rules": [
+        {
+          "conditions": [{ "type": "file_count", "operator": "gte", "value": 2 }],
+          "model": { "providerId": "gateway", "modelId": "code" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "fix main.rs and lib.rs, then main.rs again", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "code" },
+      "signals": { "messageLength": 42, "fileCount": 2, "complexityScore": 3 }
+    },
+    {
+      "description": "file names are matched with their exact extension case and whole words",
+      "rules": [
+        {
+          "conditions": [{ "type": "file_count", "operator": "gte", "value": 1 }],
+          "model": { "providerId": "gateway", "modelId": "code" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "see README.MD, app.tsx and notes.mdx", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "code" },
+      "signals": { "messageLength": 36, "fileCount": 1, "complexityScore": 1 }
+    },
+    {
+      "description": "file names use ASCII word characters only",
+      "rules": [
+        {
+          "conditions": [{ "type": "file_count", "operator": "gte", "value": 1 }],
+          "model": { "providerId": "gateway", "modelId": "code" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "open é.ts and my-file.json", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "code" },
+      "signals": { "messageLength": 26, "fileCount": 1, "complexityScore": 1 }
+    },
+    {
+      "description": "complexity adds complex words and multi-step words",
+      "rules": [
+        {
+          "conditions": [{ "type": "complexity_score", "operator": "gte", "value": 3 }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        },
+        {
+          "conditions": [{ "type": "complexity_score", "operator": "lt", "value": 3 }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 1
+        }
+      ],
+      "input": {
+        "text": "Please refactor the payment flow. First update the schema, then move the data.",
+        "agentMode": "primary"
+      },
+      "expected": { "providerId": "gateway", "modelId": "large" },
+      "signals": { "messageLength": 78, "fileCount": 0, "complexityScore": 3 }
+    },
+    {
+      "description": "complexity words need whole ASCII words",
+      "rules": [
+        {
+          "conditions": [{ "type": "complexity_score", "operator": "eq", "value": 0 }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "architecture redesigned systems", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "small" },
+      "signals": { "messageLength": 31, "fileCount": 0, "complexityScore": 0 }
+    },
+    {
+      "description": "an accented letter is a word boundary for complexity words",
+      "rules": [
+        {
+          "conditions": [{ "type": "complexity_score", "operator": "eq", "value": 2 }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "édebug", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "large" },
+      "signals": { "messageLength": 6, "fileCount": 0, "complexityScore": 2 }
+    },
+    {
+      "description": "complexity words ignore case",
+      "rules": [
+        {
+          "conditions": [{ "type": "complexity_score", "operator": "eq", "value": 3 }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "DEBUG it, NEXT", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "large" },
+      "signals": { "messageLength": 14, "fileCount": 0, "complexityScore": 3 }
+    },
+    {
+      "description": "pairs of code fences add up to three points and a long message adds length points",
+      "rules": [
+        {
+          "conditions": [{ "type": "complexity_score", "operator": "gte", "value": 4 }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        }
+      ],
+      "input": {
+        "text": "Compare these snippets and tell me which one is clearer for a new reader on the team: ```a = 1``` and ```b = 2``` and ```c = 3``` and ```d = 4``` and also ```e = 5``` because I want a short and plain answer.",
+        "agentMode": "primary"
+      },
+      "expected": { "providerId": "gateway", "modelId": "large" },
+      "signals": { "messageLength": 207, "fileCount": 0, "complexityScore": 4 }
+    },
+    {
+      "description": "file names add up to three complexity points",
+      "rules": [
+        {
+          "conditions": [{ "type": "complexity_score", "operator": "eq", "value": 3 }],
+          "model": { "providerId": "gateway", "modelId": "code" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "a.ts b.ts c.ts d.ts", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "code" },
+      "signals": { "messageLength": 19, "fileCount": 4, "complexityScore": 3 }
+    },
+    {
+      "description": "agent mode is sub-agent matches only a sub-agent run",
+      "rules": [
+        {
+          "conditions": [{ "type": "agent_mode", "operator": "eq", "value": "subagent" }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "hello", "agentMode": "subagent" },
+      "expected": { "providerId": "gateway", "modelId": "small" }
+    },
+    {
+      "description": "agent mode is sub-agent does not match a primary run",
+      "rules": [
+        {
+          "conditions": [{ "type": "agent_mode", "operator": "eq", "value": "subagent" }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "hello", "agentMode": "primary" },
+      "expected": null
+    },
+    {
+      "description": "agent mode is primary matches a primary run",
+      "rules": [
+        {
+          "conditions": [{ "type": "agent_mode", "operator": "eq", "value": "primary" }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "hello", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "large" }
+    },
+    {
+      "description": "the agent mode operator matches is the editor's Is Not",
+      "rules": [
+        {
+          "conditions": [{ "type": "agent_mode", "operator": "matches", "value": "subagent" }],
+          "model": { "providerId": "gateway", "modelId": "large" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "hello", "agentMode": "primary" },
+      "expected": { "providerId": "gateway", "modelId": "large" }
+    },
+    {
+      "description": "Is Not primary matches a sub-agent run",
+      "rules": [
+        {
+          "conditions": [{ "type": "agent_mode", "operator": "matches", "value": "primary" }],
+          "model": { "providerId": "gateway", "modelId": "small" },
+          "priority": 0
+        }
+      ],
+      "input": { "text": "hello", "agentMode": "subagent" },
+      "expected": { "providerId": "gateway", "modelId": "small" }
+    },
+    {
+      "description": "an empty rule list selects nothing",
+      "rules": [],
+      "input": { "text": "hello", "agentMode": "primary" },
+      "expected": null
+    }
+  ]
+}

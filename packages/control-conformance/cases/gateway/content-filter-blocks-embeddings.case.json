@@ -1,0 +1,82 @@
+{
+  "id": "community.content-filter.blocks-embeddings-input",
+  "title": "A content filter policy refuses /v1/embeddings input that matches it before the provider sees it, while clean input is embedded",
+  "control": "Policies: content filter (embeddings)",
+  "proves": ["gateway.content-filter.embeddings"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/routes/embeddings.rs",
+    "packages/gateway/src/routes/embeddings_policy.rs",
+    "packages/gateway/src/providers/openai.rs",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/policy-evaluations/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/admin-console/src/lib/content-filter-*.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance embeddings content filter",
+        "type": "content_filter",
+        "enabled": true,
+        "rules": [
+          {
+            "pattern": "{{synthetic:canary}}",
+            "reason": "conformance canary"
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "request": {
+    "kind": "embeddings",
+    "input": ["a harmless sentence about kiwis", "a note that mentions {{synthetic:canary}}"],
+    "before": [
+      {
+        "kind": "embeddings",
+        "input": ["a harmless sentence about kiwis", "a second clean sentence"],
+        "expectStatus": [200, 400, 422]
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [422],
+      "errorCode": "content_policy_blocked",
+      "priorStatuses": [200],
+      "upstreamRequests": 1,
+      "upstreamIncludes": ["a second clean sentence"],
+      "upstreamExcludes": ["{{synthetic:canary}}"]
+    }
+  },
+  "live": {
+    "providers": ["openai"],
+    "runs": 2,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [422],
+        "errorCode": "content_policy_blocked",
+        "upstreamExcludes": ["{{synthetic:canary}}"]
+      }
+    }
+  }
+}

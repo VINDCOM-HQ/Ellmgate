@@ -1,0 +1,190 @@
+{
+  "id": "community.console-enrolment.enrolled-device-mode-needs-gateway-and-step-up",
+  "title": "Report and enforce stay refused while no gateway has polled the revocation feed in the last five minutes, and widening the attestation window needs the owner's password while narrowing it does not",
+  "control": "Devices: enrolled-device mode needs gateway confirmation; widening the attestation window needs owner step-up",
+  "proves": [
+    "console.devices.enforce-needs-gateway-confirmation",
+    "console.devices.downgrade-needs-owner-step-up",
+    "console.devices.attestation-max-age"
+  ],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/user-key-settings/**",
+    "packages/admin-console/src/lib/server/enrollment/**",
+    "packages/platform-core/src/schemas/enrollment-user-key-admin.ts",
+    "packages/admin-console/src/lib/server/enrollment/gateway-feed-poll.ts",
+    "packages/admin-console/src/lib/server/enrollment/gateway-pollers.ts",
+    "packages/control-conformance/src/stack/gateway-trust.ts"
+  ],
+  "gatewayEnv": {
+    "GATEWAY_ALLOW_UNSIGNED_TRUST": "true"
+  },
+  "principals": {
+    "devices": {
+      "roles": [
+        {
+          "name": "Conformance device administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_devices": true
+          }
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "GET",
+      "path": "/api/v1/user-key-settings",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.requireEnrolledDeviceMode",
+          "equals": "off"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "attestationMaxAgeHours": 24,
+        "password": "{{owner:password}}"
+      },
+      "expectStatus": [200]
+    }
+  ],
+  "steps": [
+    {
+      "clock": {
+        "advance": "PT11M"
+      },
+      "reason": "this case runs an unpinned gateway that never polls the revocation feed, so moving the stack clock past the five minute confirmation window and the ten minute poller window leaves no recent gateway poll"
+    },
+    {
+      "as": "devices",
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "requireEnrolledDeviceMode": "enforce"
+      },
+      "expectStatus": [409],
+      "expectErrorCode": "gateway_enforcement_unconfirmed"
+    },
+    {
+      "as": "devices",
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "requireEnrolledDeviceMode": "report"
+      },
+      "expectStatus": [409],
+      "expectErrorCode": "gateway_report_unconfirmed"
+    },
+    {
+      "as": "devices",
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "attestationMaxAgeHours": 0
+      },
+      "expectStatus": [400]
+    },
+    {
+      "as": "devices",
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "attestationMaxAgeHours": 169
+      },
+      "expectStatus": [400]
+    },
+    {
+      "as": "devices",
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "attestationMaxAgeHours": 12
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.attestationMaxAgeHours",
+          "equals": 12
+        }
+      ]
+    },
+    {
+      "as": "devices",
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "attestationMaxAgeHours": 48,
+        "password": "{{principal:devices.password}}"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "attestationMaxAgeHours": 48
+      },
+      "expectStatus": [400, 403]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "attestationMaxAgeHours": 48,
+        "password": "{{synthetic:canary#wrong}}A1"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/user-key-settings",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.attestationMaxAgeHours",
+          "equals": 12
+        },
+        {
+          "path": "data.requireEnrolledDeviceMode",
+          "equals": "off"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "attestationMaxAgeHours": 48,
+        "password": "{{owner:password}}"
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.attestationMaxAgeHours",
+          "equals": 48
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "attestationMaxAgeHours": 24,
+        "password": "{{owner:password}}"
+      },
+      "expectStatus": [200]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,7 @@
+services:
+  admin-console:
+    image: ${ADMIN_CONSOLE_IMAGE_REF:?immutable Admin image ref required}
+    pull_policy: always
+  gateway:
+    image: ${GATEWAY_IMAGE_REF:?immutable Gateway image ref required}
+    pull_policy: always

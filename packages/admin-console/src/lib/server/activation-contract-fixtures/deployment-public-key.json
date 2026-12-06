@@ -1,0 +1,11 @@
+{
+  "data": {
+    "keys": [
+      {
+        "kid": "dpl_d8d6c608d1fcd8cc22cd8e5600cc2bed",
+        "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAhO06rZ5T4R7d6kQ5N+B7XOXHTmZCgFdDsU2pvT4qC/0=\n-----END PUBLIC KEY-----\n",
+        "status": "active"
+      }
+    ]
+  }
+}

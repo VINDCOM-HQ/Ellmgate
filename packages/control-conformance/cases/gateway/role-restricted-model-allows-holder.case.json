@@ -1,0 +1,92 @@
+{
+  "id": "community.models.role-restricted-model-allows-holder",
+  "title": "A model restricted to a role is served to a caller who holds that role",
+  "control": "Models: restrict a model to roles",
+  "proves": ["gateway.models.role-restricted"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui", "engine"],
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/src/routes/models*.rs",
+    "packages/gateway/src/providers/**",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/models/**",
+    "packages/admin-console/src/lib/server/model-*.ts"
+  ],
+  "principals": {
+    "holder": {
+      "roles": [
+        {
+          "name": "Advisor model users"
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "allowedRoleIds": ["{{principal:holder.role0}}"]
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "allowedRoleIds": []
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "advisor",
+      "repeat": true,
+      "text": "Advisor reply ready."
+    }
+  ],
+  "request": {
+    "as": "holder",
+    "model": "advisor",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "upstreamRequests": 1
+    },
+    "*@webui": {
+      "upstreamRequests": 1
+    },
+    "*@engine": {
+      "replyIncludes": ["Advisor reply ready."]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200]
+      },
+      "*@webui": {},
+      "*@engine": {}
+    }
+  }
+}

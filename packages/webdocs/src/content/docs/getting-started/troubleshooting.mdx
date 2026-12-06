@@ -1,0 +1,106 @@
+---
+title: Troubleshooting
+description: Where Ellmgate keeps its logs and data, and the problems that affect every client.
+---
+
+Each client has its own troubleshooting page: [TUI](/tui/troubleshooting), [Desktop](/desktop/troubleshooting), [VS Code](/vscode/troubleshooting) and [WebUI](/webui/troubleshooting). This page covers what Desktop, the TUI and VS Code share, because they all run the Ellmgate engine on your device.
+
+---
+
+## Logs
+
+The engine, the TUI and Desktop write one log file per program per day, named like `ellmgate-engine.log.2026-11-14`, and keep the last 14 days. Tokens, passwords and other secrets are redacted before anything is written.
+
+Installed builds log to your own folder inside the device's Ellmgate log folder. The folder is named after your account's ID, not your user name, and only you and the device's administrators can open it:
+
+| Platform | Folder                              | Your account ID |
+| -------- | ----------------------------------- | --------------- |
+| Windows  | `%ProgramData%\Ellmgate\logs\<SID>` | `whoami /user`  |
+| macOS    | `/Library/Logs/Ellmgate/<uid>`      | `id -u`         |
+| Linux    | `/var/log/ellmgate/<uid>`           | `id -u`         |
+
+Only your own folder in the Ellmgate log folder opens for you, so open it by its full path, for example `/var/log/ellmgate/1000` or `C:\ProgramData\Ellmgate\logs\S-1-5-21-...-1001`. If the device has no Ellmgate log folder (Ellmgate was not installed with its installer), the logs are in `logs` inside your Ellmgate folder (see [Local data](#local-data)).
+
+If an app reports that no log file is written because your folder belongs to another account, someone created it before you first ran Ellmgate. Ask an administrator to reinstall or repair Ellmgate: the installer removes folders that another account created under your ID. On Linux systems where your login is SELinux-confined, the apps may not be allowed to create your folder at all; your administrator can allow it.
+
+| File                          | Program                                                  |
+| ----------------------------- | -------------------------------------------------------- |
+| `ellmgate-engine.log.<date>`  | The engine that Desktop, the TUI and VS Code run         |
+| `ellmgate-tui.log.<date>`     | The TUI                                                  |
+| `ellmgate-tui-sidecar.log`    | What the engine printed the last time the TUI started it |
+| `ellmgate-desktop.log.<date>` | Desktop, including its sign-in messages                  |
+
+Installed builds log at the `info` level and ignore `ELLMGATE_LOG`, `RUST_LOG` and `ELLMGATE_LOG_DIR`. Your organisation may also collect engine logs centrally through the admin console.
+
+---
+
+## Local data
+
+All of your Ellmgate data is in one folder:
+
+| Platform | Your Ellmgate folder                     |
+| -------- | ---------------------------------------- |
+| Windows  | `%LOCALAPPDATA%\Ellmgate`                |
+| macOS    | `~/Library/Application Support/ellmgate` |
+| Linux    | `~/.local/share/ellmgate`                |
+
+| What                                                          | Inside your Ellmgate folder |
+| ------------------------------------------------------------- | --------------------------- |
+| Sessions and engine data, encrypted                           | `storage`                   |
+| Sign-in tokens, encrypted                                     | `secure`                    |
+| Configuration from your admin console                         | `managed`                   |
+| Engine state, including `serve-credential.json`               | `state`                     |
+| TUI display preferences, such as the theme (`tui-prefs.json`) | `prefs`                     |
+| Temporary files: exports, editor drafts, pasted images        | `tmp`                       |
+
+The keys that protect your sign-in tokens and saved sessions, and the device keys, are in the operating system's credential store, so copying the folder to another machine or account does not make them readable.
+
+Do not edit or delete these folders while Ellmgate is running. To start afresh on a device, unenrol it first so the admin console knows.
+
+---
+
+## Problems every client shares
+
+### Not enrolled or not configured
+
+The device has not been enrolled with your organisation's admin console, or has not yet received a verified configuration. Enrol it with the link or token from IT. Until the first configuration arrives, model requests are refused with "Waiting for configuration from your administrator", and the TUI shows **Configuration pending**. See [Enrolment and Sign-in](/getting-started/enrol-and-sign-in).
+
+### Sign-in problems
+
+- A redirect URI mismatch at your identity provider means `http://127.0.0.1:19284/auth/callback`, `:19285` and `:19286` are not all registered with the literal `127.0.0.1`. Every client uses these three addresses. Your administrator fixes this in the identity provider.
+- Over SSH, or when all three ports are busy, the TUI and VS Code switch to a one-time code. Desktop has no code fallback; use the TUI on that machine instead.
+- Sign-in that keeps coming back usually means your account changed: a new password, a disabled account, or your organisation's timeout. Sign in again with current details.
+
+### "No gateway is configured"
+
+The full message is "No gateway is configured. The admin console must provision a gateway URL." The engine sends every model request to your deployment's gateway, and the admin console has not given this device a gateway address yet. Ask your administrator. See [Providers](/getting-started/providers).
+
+### "The selected model is not available on this deployment"
+
+The full message ends "Choose another model." The model is not in your deployment's catalogue, or your role cannot use it. Pick one from the model list, or ask your administrator to enable it for your role.
+
+### A provider rejects requests
+
+Provider keys on your machine are never used. If a provider refuses requests, its credentials or base URL on the admin console Models page need fixing by your administrator.
+
+### Shell commands are refused by the sandbox
+
+A command fails with "Command blocked by sandbox policy", "sandbox policy is missing or failed integrity verification" or a message about a missing sandbox helper. [Sandbox](/configure/sandbox#when-a-command-is-refused) lists each message and its fix.
+
+### Proxy or certificate errors
+
+Installed builds take the proxy and extra certificate authorities only from the admin console and machine policy. Setting `HTTPS_PROXY` or `NODE_EXTRA_CA_CERTS` on your machine does nothing. See [Network](/getting-started/network).
+
+---
+
+## Getting help
+
+Start with your administrator, who can see your device's enrolment, version and configuration state in the admin console. For product problems, write to support@vindcom.com.au. Bugs can also be reported on [GitHub](https://github.com/VINDCOM-HQ/ellmgate/issues); never include tokens, enrolment links or session content in a public issue.
+
+---
+
+## See Also
+
+- [Enrolment and Sign-in](/getting-started/enrol-and-sign-in)
+- [Network](/getting-started/network)
+- [Config](/getting-started/config)

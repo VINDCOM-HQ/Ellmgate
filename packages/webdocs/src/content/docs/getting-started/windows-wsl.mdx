@@ -1,0 +1,53 @@
+---
+title: Windows and WSL
+description: Using Ellmgate on Windows directly, and inside the Windows Subsystem for Linux.
+---
+
+Ellmgate runs natively on Windows: the Desktop installer puts the Desktop App, the engine and `ellmgate-tui.exe` in `C:\Program Files\Ellmgate`, and the VS Code extension uses that installation. Shell commands the agent runs go through the engine's Windows sandbox. For most people there is nothing more to set up.
+
+Use WSL when your project and tool chain live in Linux.
+
+---
+
+## Ellmgate inside WSL
+
+To WSL, Ellmgate is a Linux machine of its own:
+
+1. **Install the Linux package in the distribution.** Ask IT for the `ellmgate` deb or rpm package and install it inside WSL. It puts `ellmgate-tui` and the engine in `/usr/bin` and needs no graphical libraries.
+2. **Enrol the distribution.** It is a separate device from Windows, with its own enrolment, device key and credentials. Use the link or token from IT: `ellmgate-tui enroll --link-file ~/ellmgate-link.txt`. See [Enrolling this device](/tui/enterprise-mode#enrolling-this-device).
+3. **Run it from your project.**
+
+   ```bash
+   cd ~/src/billing-api
+   ellmgate-tui
+   ```
+
+### Signing in from WSL
+
+The TUI tries to open a browser for single sign-on. When it cannot, or the browser cannot reach the sign-in listener on `127.0.0.1`, it shows a one-time code to enter in your Windows browser instead.
+
+On Community Edition there is no browser step: the TUI asks for your email and password in the terminal.
+
+### Where the files are
+
+Keep projects in the Linux file system (for example `~/src`) rather than under `/mnt/c`. File access across the boundary is much slower, and the agent's searches, snapshots and builds feel it most. Ellmgate's own data in WSL lives where it does on any Linux machine: your data in `~/.local/share/ellmgate` and your logs in `/var/log/ellmgate/<uid>` (see [Troubleshooting](/getting-started/troubleshooting#logs)).
+
+---
+
+## VS Code with Remote - WSL
+
+In a VS Code window connected to WSL, the extension runs inside the distribution and uses the Ellmgate package installed there, so do steps 1 and 2 first. Sign-in may fall back to a one-time code if VS Code cannot forward the sign-in port; see [VS Code: Signing In](/vscode/enterprise-login#signing-in-with-a-code).
+
+---
+
+## Desktop and WSL
+
+The Desktop App always runs its own engine on Windows. It cannot attach to an engine inside WSL. To work on a WSL project from a window, use VS Code with Remote - WSL, or run `ellmgate-tui` in the WSL terminal.
+
+---
+
+## See Also
+
+- [Enrolment and Sign-in](/getting-started/enrol-and-sign-in)
+- [TUI Installation](/tui/installation)
+- [Troubleshooting](/getting-started/troubleshooting)

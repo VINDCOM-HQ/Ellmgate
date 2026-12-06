@@ -1,0 +1,100 @@
+{
+  "id": "community.engine-device.revoked-registration-blocks-turns",
+  "title": "Revoking the device's registration reaches the engine on its next heartbeat and the engine refuses the next turn before the provider",
+  "control": "Devices: registration revocation",
+  "proves": ["engine.device.registration-revoked"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/heartbeat.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/heartbeat_device.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/agent_cycle.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/turn_error.rs",
+    "packages/admin-console/src/routes/api/v1/device/heartbeats/**",
+    "packages/admin-console/src/lib/server/agent-registration.ts",
+    "packages/admin-console/src/routes/api/v1/agents/**"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "steps": [
+    {
+      "method": "GET",
+      "path": "/api/v1/agents",
+      "until": {
+        "timeoutMs": 90000,
+        "intervalMs": 3000
+      },
+      "expectBody": [
+        {
+          "path": "data.0.userId",
+          "equals": "{{principal:member.id}}"
+        }
+      ],
+      "capture": [
+        {
+          "as": "registrationId",
+          "from": "data.0.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/agents/{{capture:registrationId}}/revocation",
+      "expectAudit": [
+        {
+          "resourceId": "{{capture:registrationId}}",
+          "actor": "owner"
+        }
+      ]
+    },
+    {
+      "waitMs": 65000,
+      "reason": "let the engine's next one minute heartbeat carry the console's verdict"
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/agents/{{capture:registrationId}}/revocation",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [202],
+      "errorCode": "license_blocked",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [202],
+        "errorCode": "license_blocked",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

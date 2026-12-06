@@ -1,0 +1,150 @@
+{
+  "id": "community.console-platform-keys.rls-break-glass-owner-step-up",
+  "title": "RLS break-glass arms only for the owner in an interactive session with the CSRF header and the password, and arming and disarming are audited",
+  "control": "Platform keys: RLS break-glass is owner-only with a password step-up",
+  "proves": ["console.platform.rls-break-glass"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/admin/rls-bypass/**",
+    "packages/admin-console/src/lib/server/rls-break-glass*.ts",
+    "packages/admin-console-core/src/rls-break-glass.ts",
+    "packages/admin-console/src/lib/server/session-store.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "platform": {
+      "roles": [
+        {
+          "name": "Conformance break-glass platform administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_platform": true,
+            "manage_security": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "platform",
+      "method": "POST",
+      "path": "/api/v1/admin/rls-bypass",
+      "body": {
+        "password": "{{principal:platform.password}}"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "auth": "bearer",
+      "method": "POST",
+      "path": "/api/v1/admin/rls-bypass",
+      "body": {
+        "password": "{{owner:password}}"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "csrf": false,
+      "method": "POST",
+      "path": "/api/v1/admin/rls-bypass",
+      "body": {
+        "password": "{{owner:password}}"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/rls-bypass",
+      "body": {},
+      "expectStatus": [403],
+      "expectErrorCode": "reauthentication_required"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/rls-bypass",
+      "body": {
+        "password": "{{synthetic:canary#wrong}}A1"
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "reauthentication_failed"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/rls-bypass",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.active",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/rls-bypass",
+      "body": {
+        "password": "{{owner:password}}"
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.active",
+          "equals": true
+        }
+      ],
+      "expectAudit": [
+        {
+          "actor": "owner",
+          "action": "admin_rls_bypass_arm",
+          "resource": "admin_console_rls"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/rls-bypass",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.active",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/rls-bypass",
+      "expectStatus": [204],
+      "expectAudit": [
+        {
+          "actor": "owner",
+          "action": "admin_rls_bypass_disarm",
+          "resource": "admin_console_rls"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/rls-bypass",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.active",
+          "equals": false
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/rls-bypass",
+      "expectStatus": [204]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

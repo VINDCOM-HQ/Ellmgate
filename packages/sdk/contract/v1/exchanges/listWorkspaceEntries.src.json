@@ -1,0 +1,26 @@
+{
+  "operationId": "listWorkspaceEntries",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "query": {
+      "path": "src"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "name": "auth.ts",
+          "path": "src/auth.ts",
+          "absolutePath": "/home/dev/projects/atlas/src/auth.ts",
+          "type": "file",
+          "ignored": false
+        }
+      ]
+    }
+  }
+}

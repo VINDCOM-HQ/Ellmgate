@@ -1,0 +1,110 @@
+{
+  "id": "community.console-enrolment.enforce-mode-admits-only-enrolled-device-callers",
+  "title": "Once the pinned gateway has polled the revocation feed, enforce mode can be turned on; an engine enrolled and signed in before the change still provisions and runs its turn with its own device credentials, while an app token that carries no enrolled-device proof is refused on the device config route",
+  "control": "Devices: in enforce mode the device routes accept only callers presenting a matching enrolled-device credential",
+  "proves": ["console.devices.device-caller-gate"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/lib/server/device-caller.ts",
+    "packages/admin-console/src/lib/server/enrollment/request-gate.ts",
+    "packages/admin-console/src/lib/server/enrollment/enrolled-device.ts",
+    "packages/admin-console/src/lib/server/enrollment/enforcement.ts",
+    "packages/admin-console/src/lib/server/enrollment/gateway-feed-poll.ts",
+    "packages/admin-console/src/lib/server/enrollment/gateway-pollers.ts",
+    "packages/admin-console/src/routes/api/v1/device/config/**",
+    "packages/admin-console/src/routes/api/v1/user-key-settings/**",
+    "packages/gateway/src/device_assertion/**",
+    "packages/gateway/src/revocation_feed/**",
+    "packages/control-conformance/src/stack/gateway-trust.ts"
+  ],
+  "script": [
+    {
+      "text": "the enrolled engine answered"
+    }
+  ],
+  "setup": [
+    {
+      "auth": "bearer",
+      "method": "GET",
+      "path": "/api/v1/device/config",
+      "expectStatus": [200]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/enrolled-device-readiness",
+      "until": {
+        "timeoutMs": 90000,
+        "intervalMs": 2000
+      },
+      "expectBody": [
+        {
+          "path": "data.gateway.state",
+          "equals": "confirmed"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "requireEnrolledDeviceMode": "enforce"
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.requireEnrolledDeviceMode",
+          "equals": "enforce"
+        }
+      ]
+    },
+    {
+      "auth": "bearer",
+      "method": "GET",
+      "path": "/api/v1/device/config",
+      "expectStatus": [403],
+      "expectErrorCode": "enrolled_device_required"
+    },
+    {
+      "refresh": "engine"
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "requireEnrolledDeviceMode": "off",
+        "password": "{{owner:password}}"
+      },
+      "expectStatus": [200]
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "upstreamRequests": 1,
+      "replyIncludes": ["the enrolled engine answered"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "cells": {
+      "*": {
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

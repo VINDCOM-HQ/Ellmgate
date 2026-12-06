@@ -1,0 +1,175 @@
+{
+  "ordering": [
+    {
+      "description": "an exact tool name beats a tool glob",
+      "more": {
+        "permission": "lookup_find",
+        "pattern": "*"
+      },
+      "less": {
+        "permission": "lookup_*",
+        "pattern": "*"
+      }
+    },
+    {
+      "description": "a tool glob beats every tool",
+      "more": {
+        "permission": "lookup_*",
+        "pattern": "*"
+      },
+      "less": {
+        "permission": "*",
+        "pattern": "*"
+      }
+    },
+    {
+      "description": "the tool decides before the pattern",
+      "more": {
+        "permission": "lookup_find",
+        "pattern": "*"
+      },
+      "less": {
+        "permission": "*",
+        "pattern": "lookup_find(q=x)"
+      }
+    },
+    {
+      "description": "a tool glob with more literal characters beats one with fewer",
+      "more": {
+        "permission": "lookup_f*",
+        "pattern": "*"
+      },
+      "less": {
+        "permission": "lookup_*",
+        "pattern": "*"
+      }
+    },
+    {
+      "description": "a pattern with more literal characters beats one with fewer",
+      "more": {
+        "permission": "bash",
+        "pattern": "git push *"
+      },
+      "less": {
+        "permission": "bash",
+        "pattern": "git *"
+      }
+    },
+    {
+      "description": "a pattern without wildcards beats one with, at the same literal characters",
+      "more": {
+        "permission": "bash",
+        "pattern": "git"
+      },
+      "less": {
+        "permission": "bash",
+        "pattern": "git*"
+      }
+    },
+    {
+      "description": "an exact pattern beats a wildcard pattern with more literal characters",
+      "more": {
+        "permission": "bash",
+        "pattern": "git"
+      },
+      "less": {
+        "permission": "bash",
+        "pattern": "git *"
+      }
+    },
+    {
+      "description": "a pattern with literal characters beats a bare star",
+      "more": {
+        "permission": "bash",
+        "pattern": "rm *"
+      },
+      "less": {
+        "permission": "bash",
+        "pattern": "*"
+      }
+    },
+    {
+      "description": "a single star is more specific than a double star",
+      "more": {
+        "permission": "bash",
+        "pattern": "*"
+      },
+      "less": {
+        "permission": "bash",
+        "pattern": "**"
+      }
+    },
+    {
+      "description": "fewer double stars beat more at the same literal characters",
+      "more": {
+        "permission": "lookup_find",
+        "pattern": "lookup_find(q=a*)"
+      },
+      "less": {
+        "permission": "lookup_find",
+        "pattern": "lookup_find(**q=a**)"
+      }
+    },
+    {
+      "description": "fewer stars beat more at the same literal characters",
+      "more": {
+        "permission": "bash",
+        "pattern": "a*b"
+      },
+      "less": {
+        "permission": "bash",
+        "pattern": "a*b*"
+      }
+    },
+    {
+      "description": "fewer question marks beat more at the same literal characters",
+      "more": {
+        "permission": "bash",
+        "pattern": "a?c"
+      },
+      "less": {
+        "permission": "bash",
+        "pattern": "a?c?"
+      }
+    },
+    {
+      "description": "escaped glob symbols in an argument key count as literal characters",
+      "more": {
+        "permission": "search",
+        "pattern": "search(query=a%2Ab)"
+      },
+      "less": {
+        "permission": "search",
+        "pattern": "search(query=a*)"
+      }
+    }
+  ],
+  "ties": [
+    {
+      "description": "two patterns with the same literal characters and wildcards tie",
+      "first": {
+        "permission": "bash",
+        "pattern": "a*"
+      },
+      "second": {
+        "permission": "bash",
+        "pattern": "*a"
+      }
+    },
+    {
+      "description": "two tool globs with the same shape tie",
+      "first": {
+        "permission": "lookup_*",
+        "pattern": "*"
+      },
+      "second": {
+        "permission": "*_lookup",
+        "pattern": "*"
+      }
+    }
+  ],
+  "tieBreak": {
+    "description": "on an exact tie of specificity the stricter action wins: deny over ask over ask_allow_session over allow",
+    "weakestFirst": ["allow", "ask_allow_session", "ask", "deny"]
+  }
+}

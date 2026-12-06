@@ -1,0 +1,174 @@
+{
+  "valid": [
+    {
+      "name": "machine-attested user key",
+      "value": {
+        "v": 1,
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "binding": "machine_attested",
+        "attestedAt": "2027-01-15T08:00:00.000Z",
+        "notAfter": "2027-01-15T09:00:00.000Z"
+      }
+    },
+    {
+      "name": "asserted user key",
+      "value": {
+        "v": 1,
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "binding": "asserted",
+        "attestedAt": null,
+        "notAfter": "2027-01-15T09:00:00.000Z"
+      }
+    },
+    {
+      "name": "user-key enrolment",
+      "value": {
+        "v": 1,
+        "userKeyId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "userKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "binding": "user_enrollment",
+        "attestedAt": null,
+        "notAfter": "2027-01-15T09:00:00.000Z"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "machine-attested without attestedAt",
+      "value": {
+        "v": 1,
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "binding": "machine_attested",
+        "attestedAt": null,
+        "notAfter": "2027-01-15T09:00:00.000Z"
+      }
+    },
+    {
+      "name": "asserted with attestedAt",
+      "value": {
+        "v": 1,
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "binding": "asserted",
+        "attestedAt": "2027-01-15T08:00:00.000Z",
+        "notAfter": "2027-01-15T09:00:00.000Z"
+      }
+    },
+    {
+      "name": "user enrolment with a separate key id",
+      "value": {
+        "v": 1,
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "userKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "userKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "binding": "user_enrollment",
+        "attestedAt": null,
+        "notAfter": "2027-01-15T09:00:00.000Z"
+      }
+    },
+    {
+      "name": "user enrolment whose key is not the device key",
+      "value": {
+        "v": 1,
+        "userKeyId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "binding": "user_enrollment",
+        "attestedAt": null,
+        "notAfter": "2027-01-15T09:00:00.000Z"
+      }
+    },
+    {
+      "name": "user enrolment with attestedAt",
+      "value": {
+        "v": 1,
+        "userKeyId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "userKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "binding": "user_enrollment",
+        "attestedAt": "2027-01-15T08:00:00.000Z",
+        "notAfter": "2027-01-15T09:00:00.000Z"
+      }
+    },
+    {
+      "name": "unknown binding",
+      "value": {
+        "v": 1,
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "binding": "none",
+        "attestedAt": "2027-01-15T08:00:00.000Z",
+        "notAfter": "2027-01-15T09:00:00.000Z"
+      }
+    },
+    {
+      "name": "missing notAfter",
+      "value": {
+        "v": 1,
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "binding": "machine_attested",
+        "attestedAt": "2027-01-15T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "unknown field",
+      "value": {
+        "v": 1,
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "binding": "machine_attested",
+        "attestedAt": "2027-01-15T08:00:00.000Z",
+        "notAfter": "2027-01-15T09:00:00.000Z",
+        "subject": "a1b2c3d4-0000-4000-8000-00000000a001"
+      }
+    },
+    {
+      "name": "small-order user key",
+      "value": {
+        "v": 1,
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "userKeyPub": "xxdqcD1N2E-6PAt2DRBnDyogU_osOczGTsf9d5KsA3o",
+        "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+        "binding": "machine_attested",
+        "attestedAt": "2027-01-15T08:00:00.000Z",
+        "notAfter": "2027-01-15T09:00:00.000Z"
+      }
+    }
+  ]
+}

@@ -1,0 +1,421 @@
+---
+title: "Environment Variables"
+description: "Every environment variable the Ellmgate server components read, per service: whether it is required, its default and what it does."
+---
+
+This page lists the settings each server component reads, taken from the code. Values shown are defaults or formats, never real secrets. Settings marked **Enterprise** are read only by Enterprise Edition components.
+
+---
+
+## How Settings Reach a Service
+
+- The root `docker-compose.yml` reads `.env` and passes a fixed list of variables to each container. `.env.example` lists every one of them, and nothing else. A variable the Compose file does not list never reaches the container. The settings below marked **Not passed by Compose** are either fixed by the Compose file or need `docker-compose.override.yml`:
+
+  ```yaml title="docker-compose.override.yml"
+  services:
+    admin-console:
+      environment:
+        - HTTPS_PROXY=http://proxy.example.com:3128
+        - NO_PROXY=postgres,redis,gateway
+  ```
+
+- The Admin Console also loads `.env`, `.env.local`, `.env.production` and `.env.production.local` from its own folder (`/app` in the image) if they exist, and their values win over the container environment. The image ships none. `ADMIN_CONSOLE_DOTENV_DISABLED=1` turns this off.
+- The gateway loads a `.env` file from its working folder if one exists.
+- Boolean settings on the gateway accept `true`, `1`, `yes`, `on` and `false`, `0`, `no`, `off`. Console scheduler switches are on unless set to exactly `false`.
+
+Generate every secret with `openssl rand -hex 32`.
+
+---
+
+## Example Files
+
+Each example file lists the settings its service reads, grouped as on this page. A setting is required only where the comment above it says **REQUIRED**, and a required setting is left empty so that a missing value stops the service or `docker compose`. Every other setting is optional: an empty or commented-out value means the built-in default, which the comment states. No example file holds a real secret; fill each secret in yourself.
+
+| File                                  | Used by                                                                                  | What it lists                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.env.example`                        | `docker-compose.yml`, copied to `.env`                                                   | Every variable the Compose file reads. `scripts/community/compose-env-drift.test.ts` fails if the two differ.                                                                                                                                                                                                                                                                        |
+| `.env.release.example`                | `docker-compose.release.yml` through `scripts/compose-release.sh`                        | `DOCKER_TAG` and the digest-pinned image references, on top of `.env`                                                                                                                                                                                                                                                                                                                |
+| `packages/admin-console/.env.example` | `bun run dev`, and the package's own `docker-compose.yml` and `docker-compose.swarm.yml` | The Community Admin Console settings below except `HOST`, `NODE_ENV`, `ADMIN_CONSOLE_VERSION`, `ACTIVATION_SERVER_URL` and the gateway database settings, plus the package Compose settings (`POSTGRES_PASSWORD`, `POSTGRES_ADMIN_CONSOLE_PASSWORD`, `PORT` as the published host port, `DOCKER_IMAGE`, `DOCKER_TAG`, `HOST_REDIS_CERTS_DIR`, `HOST_TRUST_CERTS_DIR`, `TUI_VERSION`) |
+| `packages/gateway/.env.example`       | `cargo run` in `packages/gateway`                                                        | Every Community gateway setting below, and the Enterprise log shipping settings, marked as such                                                                                                                                                                                                                                                                                      |
+| `packages/webui/.env.example`         | `bun run dev:webui` and `vite build`, copied to `.env.local`                             | The WebUI container settings                                                                                                                                                                                                                                                                                                                                                         |
+| `packages/ellmgate-tui/.env.example`  | Debug builds of the TUI and the engine it starts                                         | Development-only settings. Release builds read none of them.                                                                                                                                                                                                                                                                                                                         |
+| `packages/desktop/.env.example`       | `bun run dev:desktop`, copied to `.env`                                                  | Development-only settings for the debug app and engine. Release builds never read the file. The Desktop UI reads no `VITE_*` variable.                                                                                                                                                                                                                                               |
+
+The Compose files under `packages/admin-console` run the console alone, without the gateway. They set up PostgreSQL and Redis the way the root Compose file does: `docker/init-databases.sh` creates the `admin_console` role the console connects as, and Redis serves TLS only, from the root `certs/redis` and `certs/trust` folders. They always set `REDIS_URL=rediss://redis:6380`, `REQUIRE_REDIS_TLS=true` and `NODE_EXTRA_CA_CERTS=/app/certs/deployment-ca.crt`, so the `bun run dev` values of those settings in the same `.env` do not reach the container. `POSTGRES_PASSWORD` there is the password of the PostgreSQL superuser, which only the init script uses. The supported install is the root Compose file.
+
+---
+
+## Compose File (`.env`)
+
+These are read by Compose itself to build the stack.
+
+| Variable                                       | Required                          | Default                                  | Meaning                                                                    |
+| ---------------------------------------------- | --------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------- |
+| `DOCKER_TAG`                                   | Yes                               | None                                     | Release version tag for every Ellmgate image                               |
+| `DOCKER_IMAGE_ADMIN_CONSOLE`                   | No                                | `vindcomofficial/ellmgate-admin-console` | Console image repository                                                   |
+| `DOCKER_IMAGE_GATEWAY`                         | No                                | `vindcomofficial/ellmgate-gateway`       | Gateway image repository                                                   |
+| `ADMIN_CONSOLE_IMAGE_REF`, `GATEWAY_IMAGE_REF` | With `docker-compose.release.yml` | None                                     | Digest-pinned image references, `name:tag@sha256:<digest>`                 |
+| `POSTGRES_PASSWORD`                            | Yes                               | None                                     | PostgreSQL superuser password, used by the init script                     |
+| `GATEWAY_URL`                                  | Yes                               | None                                     | Passed to the console only. See [Admin Console](#required)                 |
+| `POSTGRES_ADMIN_CONSOLE_PASSWORD`              | No                                | `POSTGRES_PASSWORD`                      | Password of the `admin_console` role                                       |
+| `GATEWAY_DB_PASSWORD`                          | No                                | `POSTGRES_PASSWORD`                      | Password of the `gateway` role                                             |
+| `ADMIN_REDIS_URL`                              | No                                | `rediss://redis:6380`                    | Passed to the console as `REDIS_URL`                                       |
+| `ADMIN_CONSOLE_PORT`                           | No                                | `3000`                                   | Host port for the console. Accepts `127.0.0.1:3000`                        |
+| `GATEWAY_PORT`                                 | No                                | `8787`                                   | Host port for the gateway                                                  |
+| `POSTGRES_HOST_PORT`                           | No                                | `5432`                                   | Host port for PostgreSQL. Bind to loopback in production                   |
+| `REDIS_HOST_PORT`                              | No                                | `6379`                                   | Host port for plaintext Redis. Bind to loopback in production              |
+| `SEARXNG_PORT`                                 | No                                | `8888`                                   | Host port for SearXNG, always bound to `127.0.0.1`                         |
+| `HOST_TRUST_CERTS_DIR`                         | No                                | `./certs/trust`                          | Public CA certificates, mounted at `/app/certs` in the console and gateway |
+| `HOST_REDIS_CERTS_DIR`                         | No                                | `./certs/redis`                          | `redis.crt`, `redis.key` and `ca.crt`, mounted at `/tls` in Redis          |
+| `HOST_BRANDING_DIR`                            | No                                | `./branding`                             | Custom logos, mounted read-only at `/app/branding`                         |
+
+---
+
+## Admin Console
+
+### Required
+
+| Variable                   | Default                            | Validation                                       | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------- | ---------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`             | None                               | Non-empty                                        | PostgreSQL URL for the `admin_console` database. The role must not be superuser or `BYPASSRLS`. Compose builds it for you.                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `ENCRYPTION_KEY`           | None                               | At least 32 characters; use 64 hex characters    | Key-encryption key for the built-in key provider. Also needed with other providers.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `ADMIN_CONSOLE_URL`        | `http://localhost:3000` in Compose | A URL                                            | The public origin of the console, with no trailing slash. Used for links, CORS and cross-site checks.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `GATEWAY_TO_CONSOLE_TOKEN` | None                               | At least 32 characters                           | Bearer the gateway presents on `/internal/v1/gateway/*`. Required by Compose.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `CONSOLE_TO_GATEWAY_TOKEN` | None                               | At least 32 characters, different from the above | Bearer the console presents on the gateway's `/internal/v1/console/*`. Required by Compose.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `GATEWAY_URL`              | None                               | An `http` or `https` origin                      | The URL users' devices use to reach the gateway (internal DNS is fine; it need not be internet-facing). Behind a TLS proxy it is the proxy's `https` address. No credentials, path, query or fragment; a trailing slash is dropped. The console refuses to start without it. Sent to every client as `gateway.url` in its signed configuration once a licence is active, used to call the gateway, and the base of the MCP per-user OAuth redirect, `<GATEWAY_URL>/mcp/oauth/callback`. Set it only on the console. Required by Compose. |
+
+`GATEWAY_URL` was called `GATEWAY_PUBLIC_URL` before. There is no alias: if only `GATEWAY_PUBLIC_URL` is set the console refuses to start and says it was renamed to `GATEWAY_URL`, and if both are set it refuses and asks you to remove the old one. The gateway no longer reads `GATEWAY_PUBLIC_URL`; remove it from the gateway's environment.
+
+### Gateway and Clients
+
+| Variable                  | Default | Meaning                                                                                                                                                                               |
+| ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ADDITIONAL_CORS_ORIGINS` | Unset   | Comma-separated browser origins allowed to call the console, such as the WebUI. `*`, `null` and non-HTTP schemes are dropped; `http://` is accepted only when `NODE_ENV=development`. |
+
+### Database
+
+| Variable                                        | Default | Meaning                                                                                                                                |
+| ----------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_READ_URL`                             | Unset   | Optional read replica. Same role checks as `DATABASE_URL`.                                                                             |
+| `POSTGRES_PASSWORD`                             | Unset   | If set, the console tries to create its role and database through the `postgres` superuser at start-up. A failure only logs a warning. |
+| `GATEWAY_DATABASE_URL`, `GATEWAY_DATABASE_ROLE` | Unset   | Accepted by the console's settings check. Compose passes `GATEWAY_DATABASE_URL`; the Community console does not otherwise use it.      |
+
+Pool size is fixed at 10 connections. PostgreSQL 15 or later is required.
+
+### Redis
+
+| Variable              | Default                                   | Meaning                                                                                                                    |
+| --------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `REDIS_URL`           | `redis://localhost:6379`                  | Redis for sessions, caches and rate limits. Must be `rediss://` while TLS is required. The certificate is always verified. |
+| `REQUIRE_REDIS_TLS`   | Follows `SECURE_COOKIES`                  | `false` allows `redis://` with secure cookies. Use only when something else encrypts the link.                             |
+| `NODE_EXTRA_CA_CERTS` | `/app/certs/deployment-ca.crt` in Compose | Extra CA file trusted for TLS, including Redis                                                                             |
+
+At start-up the console waits 5 seconds for Redis, then starts without it and logs a warning.
+
+### Listener and Reverse Proxy
+
+| Variable              | Default                                  | Meaning                                                         |
+| --------------------- | ---------------------------------------- | --------------------------------------------------------------- |
+| `PORT`                | `3000`                                   | Listen port                                                     |
+| `HOST`                | `0.0.0.0`                                | Bind address                                                    |
+| `TLS_CERT`, `TLS_KEY` | Unset                                    | PEM paths. The console serves HTTPS only when both files exist. |
+| `TLS_CA`              | Unset                                    | PEM CA bundle for the HTTPS listener                            |
+| `ADDRESS_HEADER`      | Unset                                    | Header with the client address, such as `x-forwarded-for`       |
+| `XFF_DEPTH`           | `1` (also in Compose and `.env.example`) | Which `X-Forwarded-For` hop, from the right, to trust           |
+| `PROTOCOL_HEADER`     | Unset (`https` assumed)                  | Header with the original scheme, such as `x-forwarded-proto`    |
+| `HOST_HEADER`         | Unset (`Host`)                           | Header with the original host, such as `x-forwarded-host`       |
+| `PORT_HEADER`         | Unset                                    | Header with the original port                                   |
+| `BODY_SIZE_LIMIT`     | `512K`                                   | Request body limit; accepts `K`, `M`, `G` or `Infinity`         |
+
+Compose passes `ADDRESS_HEADER`, `XFF_DEPTH`, `PROTOCOL_HEADER`, `HOST_HEADER`, `PORT_HEADER` and `BODY_SIZE_LIMIT` (default `512K`) from `.env`. `PORT` and `HOST` are **Not passed by Compose**: the console listens on port 3000 in the container, and `ADMIN_CONSOLE_PORT` sets the published port. See [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls).
+
+There is no `ORIGIN` variable.
+
+### Sign-in, Cookies and Passwords
+
+| Variable                          | Default      | Meaning                                                                                                        |
+| --------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `SECURE_COOKIES`                  | `true`       | `true` uses `__Host-` cookies with `SameSite=Lax` and sends HSTS. `false` is for plain-HTTP local trials only. |
+| `ADMIN_SETUP_TOKEN`               | Unset        | 32 to 256 characters. Presets the first-run setup code.                                                        |
+| `PASSWORD_BREACH_LOOKUP`          | `off`        | `off` or `hibp`. `hibp` checks new passwords against Have I Been Pwned by k-anonymity range lookup.            |
+| `COMPROMISED_PASSWORD_LIST_PATH`  | Bundled list | Path to a different offline compromised-password list                                                          |
+| `ADMIN_RLS_BYPASS_WINDOW_MINUTES` | `60`         | Length of the owner's row-level security break-glass window, 5 to 240                                          |
+
+Console session timeouts (30 minutes idle, 8 hours absolute) are fixed in code; organisation timeouts are set on **Settings**.
+
+### Key Management
+
+| Variable                                                                                 | Default   | Meaning                                                                    |
+| ---------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------------- |
+| `KEY_PROVIDER`                                                                           | `builtin` | `builtin`, `vault`, `aws-kms`, `azure-kv`, `onepassword` or `bitwarden`    |
+| `ENCRYPTION_KEY_PREVIOUS`                                                                | Unset     | Previous key, at least 32 characters, used while rotating `ENCRYPTION_KEY` |
+| `DEK_CRYPTO_PERIOD_DAYS`                                                                 | `365`     | Days before the data key is reported as overdue for rotation               |
+| `VAULT_ADDR`, `VAULT_TOKEN`, `VAULT_TRANSIT_KEY`                                         | Unset     | HashiCorp Vault transit settings                                           |
+| `AWS_KMS_KEY_ID`, `AWS_KMS_REGION`, `AWS_KMS_ACCESS_KEY_ID`, `AWS_KMS_SECRET_ACCESS_KEY` | Unset     | AWS KMS settings                                                           |
+| `AZURE_KEYVAULT_KEY_URL`, `AZURE_KEYVAULT_TOKEN`                                         | Unset     | Azure Key Vault settings                                                   |
+| `OP_CONNECT_URL`, `OP_CONNECT_TOKEN`, `OP_VAULT_ID`                                      | Unset     | 1Password Connect settings                                                 |
+| `BWS_API_URL`, `BWS_ACCESS_TOKEN`, `BWS_PROJECT_ID`                                      | Unset     | Bitwarden Secrets Manager settings                                         |
+
+See [Encryption and Keys](/admin-console/encryption-and-keys).
+
+### Licensing
+
+| Variable                | Default          | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ACTIVATION_SERVER_URL` | Unset            | Development only. Ignored in production builds (`NODE_ENV=production`, which every released image is): they always use the VINDCOM activation service at `https://activation.ellmgate.ai`. In development and test builds it overrides the activation server, such as a local one on `127.0.0.1`. Unset, development builds use `https://activation.ellmgate.ai` as well, and test builds (`NODE_ENV=test`) have no activation server and make no activation calls. Must be `https`, except `http` to a local host in development. Not in `.env.example`. |
+| `ADMIN_CONSOLE_VERSION` | Set by the image | Version shown in the console and sent in the heartbeat                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+
+### Disaster Recovery
+
+| Variable                  | Default | Meaning                                                           |
+| ------------------------- | ------- | ----------------------------------------------------------------- |
+| `DR_RESTORE_FILE`         | Unset   | Restore file for rebuilding a lost console with the recovery key  |
+| `DR_RESTORE_REQUEST_FILE` | Unset   | Where the console writes its endorsement request during a restore |
+
+Both are **Not passed by Compose**, because the files must be mounted as well: add them with `docker-compose.override.yml` for the restore only. See [Disaster Recovery](/admin-console/disaster-recovery).
+
+### Branding and Logging
+
+| Variable                  | Default                             | Meaning                                                                         |
+| ------------------------- | ----------------------------------- | ------------------------------------------------------------------------------- |
+| `APP_NAME`                | `Ellmgate Admin Console` in Compose | Product name; also used to name the tenant when it is first created             |
+| `BRANDING_DIR`            | `/app/branding` in Compose          | Folder for branding assets                                                      |
+| `BRANDING_CUSTOM`         | Unset                               | `true` keeps your files in `BRANDING_DIR` instead of syncing the image defaults |
+| `ADMIN_CONSOLE_LOG_LEVEL` | `info`                              | `debug`, `info`, `warn` or `error`. `warn` and `error` hide the setup code.     |
+| `ADMIN_CONSOLE_LOG_DIR`   | `/app/logs`                         | Folder for `admin-console.log`                                                  |
+
+Compose fixes `BRANDING_DIR` at `/app/branding`, where it mounts `HOST_BRANDING_DIR`. `ADMIN_CONSOLE_LOG_DIR` is **Not passed by Compose** and stays at the image's `/app/logs`.
+
+### Outbound Connections
+
+| Variable                      | Default                      | Meaning                                                                                              |
+| ----------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `UPDATE_CHECK_ENABLED`        | On                           | `false` stops the 12-hourly check for a newer release on GitHub                                      |
+| `GITHUB_REPO`, `GITHUB_TOKEN` | `VINDCOM-HQ/ellmgate`, unset | Repository and optional token for the update check                                                   |
+| `MODELS_DEV_REFRESH_ENABLED`  | On                           | `false` stops the 6-hourly model catalogue refresh from `models.dev`                                 |
+| `ELLMGATE_OUTBOUND_ALLOWLIST` | Unset                        | Comma-separated host names a provider base URL may use even though they resolve to a private address |
+| `HTTPS_PROXY`, `NO_PROXY`     | Unset                        | Proxy for the activation service and the breached password lookup. **Not passed by Compose**         |
+
+### Background Jobs
+
+Each is on unless set to `false`.
+
+| Variable                            | Runs every | Job                                                                                        |
+| ----------------------------------- | ---------- | ------------------------------------------------------------------------------------------ |
+| `OBSERVABILITY_RETENTION_ENABLED`   | 1 hour     | Prunes observability data past its retention                                               |
+| `METRIC_ROLLUP_SCHEDULER_ENABLED`   | 1 hour     | Rolls up metric samples                                                                    |
+| `METRIC_SAMPLE_RETENTION_DAYS`      | Not a job  | Days of raw metric samples to keep, 1 to 365, default 7                                    |
+| `GATEWAY_REQUEST_LOG_ENABLED`       | Not a job  | Whether the console accepts gateway request logs (`false`, `0`, `off` or `no` refuse them) |
+| `GATEWAY_REQUEST_LOG_PURGE_ENABLED` | 1 hour     | Purges old gateway request logs                                                            |
+| `SESSION_EXPORT_PURGE_ENABLED`      | 1 hour     | Purges expired session exports                                                             |
+| `SIEM_EXPORT_SCHEDULER_ENABLED`     | 1 minute   | Runs scheduled SIEM exports                                                                |
+| `MCP_DISCOVERY_SCHEDULER_ENABLED`   | 1 minute   | Refreshes MCP tool lists                                                                   |
+| `WEB_THREAT_FEED_SCHEDULER_ENABLED` | 5 minutes  | Fetches web threat feeds                                                                   |
+| `ENROLLMENT_RETENTION_ENABLED`      | 6 hours    | Enrolment retention and clone detection                                                    |
+
+### Enterprise
+
+| Variable                                                                                                                                                                                                                               | Default | Meaning                                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SSO_PROVIDER`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, `SSO_TENANT_ID`, `SSO_DOMAIN`, `SSO_DISCOVERY_URL`, `SSO_SCOPES`, `SSO_CLAIM_USER_ID`, `SSO_CLAIM_EMAIL`, `SSO_CLAIM_GROUPS`, `SSO_ADDITIONAL_AUDIENCES`, `SSO_AGENT_CLIENT_IDS` | Unset   | Leave empty. Sign-in through an identity provider is configured on the Identity Provider page, not here. The console refuses `SSO_PROVIDER` without `SSO_CLIENT_ID`. |
+| `EVAL_SCHEDULER_ENABLED`, `EVAL_RETENTION_ENABLED`, `ALERT_SCHEDULER_ENABLED`                                                                                                                                                          | On      | Evaluation and alert jobs                                                                                                                                            |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`                                                                                                                                                                                                          | Unset   | Base URL for OpenTelemetry traces (`https` except on localhost)                                                                                                      |
+
+### Development Only
+
+| Variable                          | Effect                                                                                                                                                      |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                        | The image sets `production`. Other values allow localhost origins and `http://` CORS entries, and show stack traces in logs. Never change it in production. |
+| `ADMIN_CONSOLE_STARTUP_SKIP_DEPS` | Used only by the development start script                                                                                                                   |
+
+---
+
+## Gateway
+
+### Required
+
+| Variable                      | Validation                                       | Meaning                                                                                                                                        |
+| ----------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GATEWAY_DATABASE_URL`        | PostgreSQL URL                                   | The `ellmgate_gateway` database, as the `gateway` role. The gateway refuses a superuser or `BYPASSRLS` role. Plain `DATABASE_URL` is not read. |
+| `GATEWAY_REDIS_URL`           | Redis URL (`redis://` or `rediss://`)            | Must be reachable at start-up. Compose uses `redis://redis:6379/3`.                                                                            |
+| `GATEWAY_ADMIN_CONSOLE_URL`   | `https://`, or `http://` with an exception below | The console as the gateway reaches it                                                                                                          |
+| `GATEWAY_TO_CONSOLE_TOKEN`    | At least 32 characters                           | Same value as on the console                                                                                                                   |
+| `CONSOLE_TO_GATEWAY_TOKEN`    | At least 32 characters, different                | Same value as on the console                                                                                                                   |
+| `GATEWAY_ENCRYPTION_KEY`      | 64+ hex characters, or base64 of 32+ bytes       | Root key for sealed content. Independent of `ENCRYPTION_KEY`.                                                                                  |
+| `GATEWAY_CONFIG_TRUST_ANCHOR` | `kid:publicKey`                                  | Config-signing key pin from **Settings → Config Signing**. Update it after promoting a new signing key.                                        |
+
+### Listener and Logging
+
+| Variable                    | Default                  | Meaning                                              |
+| --------------------------- | ------------------------ | ---------------------------------------------------- |
+| `GATEWAY_BIND_ADDR`         | `0.0.0.0:8787`           | Public listener. Plain HTTP; terminate TLS in front. |
+| `GATEWAY_METRICS_BIND_ADDR` | `127.0.0.1:9464`         | Prometheus listener. Must use a different port.      |
+| `GATEWAY_LOG_LEVEL`         | `info`                   | Log level. `RUST_LOG` overrides it.                  |
+| `GATEWAY_LOG_DIR`           | `/app/logs` in the image | Folder for the daily `gateway.log`                   |
+
+Compose fixes `GATEWAY_BIND_ADDR` at `0.0.0.0:8787` and `GATEWAY_LOG_DIR` at `/app/logs`. `RUST_LOG` is **Not passed by Compose**.
+
+### Console Link and Token Trust
+
+| Variable                                                                                                                                                       | Default                       | Meaning                                                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GATEWAY_ALLOW_PLAINTEXT_CONSOLE_URL`                                                                                                                          | `false` (Compose sets `true`) | Allows an `http://` console URL only for internal hosts (a single-label name, `*.svc`, `*.cluster.local`, `*.internal`, loopback or a private address). Logs a warning. |
+| `GATEWAY_ALLOW_INSECURE_OIDC`                                                                                                                                  | `false`                       | Development only: allows `http://` identity provider discovery                                                                                                          |
+| `GATEWAY_TRUST_SYNC_INTERVAL_SECS`                                                                                                                             | `30`                          | How often to fetch token trust from the console, 10 to 300                                                                                                              |
+| `GATEWAY_ADMIN_STATUS_CACHE_TTL_SEC`                                                                                                                           | `10`                          | Seconds to cache user and licence status in Redis, and so the longest a licence change takes to reach the gateway; `0` asks the console every request                   |
+| `GATEWAY_OIDC_ISSUER`, `GATEWAY_OIDC_DISCOVERY_URL`                                                                                                            | Unset                         | Legacy static trust. Setting either pins the gateway to one issuer and stops console sign-in changes reaching it. Leave unset.                                          |
+| `GATEWAY_OIDC_AUDIENCE`, `GATEWAY_OIDC_ADDITIONAL_AUDIENCES`, `GATEWAY_OIDC_CLAIM_USER_ID`, `GATEWAY_OIDC_CLAIM_TENANT_ID`, `GATEWAY_OIDC_TENANT_DIRECTORY_ID` | Unset                         | Static trust only; ignored otherwise                                                                                                                                    |
+
+### Licence Entitlement
+
+| Variable                             | Default | Meaning                                               |
+| ------------------------------------ | ------- | ----------------------------------------------------- |
+| `GATEWAY_ENTITLEMENT_PUBLIC_KEY_PEM` | Unset   | Ed25519 public key that signs entitlement tokens      |
+| `GATEWAY_ENTITLEMENT_PUBLIC_KEYS`    | Unset   | JSON key set of `{kid, publicKeyPem, status}` entries |
+| `GATEWAY_ENTITLEMENT_TENANT_ID`      | Unset   | Deployment ID the tokens must be issued to            |
+
+With no key set, the gateway relies on the licence status the console reports. With a key set, it also verifies the console's entitlement token and refuses traffic without a valid one. A malformed value stops the gateway at start-up.
+
+### Browser Access and Proxies
+
+| Variable                       | Default                         | Meaning                                                                                                                                                                                                                                                 |
+| ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GATEWAY_CORS_ALLOWED_ORIGINS` | Empty                           | Comma-separated exact origins allowed by CORS                                                                                                                                                                                                           |
+| `GATEWAY_TRUSTED_PROXY_CIDRS`  | All private ranges and loopback | Addresses whose `X-Forwarded-*` headers are trusted, including the `X-Forwarded-Proto` and `X-Forwarded-Host` the gateway uses to rebuild the URL signed in DPoP and device proofs. Any other peer gets the listener's `http` scheme and its own `Host` |
+
+### Rate Limits and Capacity
+
+| Variable                                       | Default | Meaning                                                          |
+| ---------------------------------------------- | ------- | ---------------------------------------------------------------- |
+| `GATEWAY_REQUESTS_PER_USER_PER_MINUTE`         | `300`   | Gated requests per user                                          |
+| `GATEWAY_REQUESTS_PER_TENANT_PER_MINUTE`       | `5000`  | Gated requests for the whole deployment                          |
+| `GATEWAY_CHAT_PER_USER_PER_MINUTE`             | `60`    | Chat requests per user                                           |
+| `GATEWAY_CHAT_PER_TENANT_PER_MINUTE`           | `1000`  | Chat requests for the deployment                                 |
+| `GATEWAY_BYTES_PER_USER_PER_MINUTE`            | 200 MiB | Request bytes per user                                           |
+| `GATEWAY_BYTES_PER_TENANT_PER_MINUTE`          | 2 GiB   | Request bytes for the deployment                                 |
+| `GATEWAY_RATE_LIMIT_FAIL_OPEN`                 | `false` | `true` lets requests through when Redis fails                    |
+| `GATEWAY_MAX_STREAMS_PER_POD`                  | `250`   | Concurrent streams per gateway process                           |
+| `GATEWAY_DB_POOL_SIZE`                         | `32`    | PostgreSQL connections                                           |
+| `GATEWAY_PROVIDER_FIRST_RESPONSE_TIMEOUT_SECS` | `90`    | Wait for the first byte from a provider, 5 to 120                |
+| `GATEWAY_PROVIDER_STREAM_IDLE_TIMEOUT_SECS`    | `240`   | Longest gap between streamed chunks, 5 to 290                    |
+| `GATEWAY_DEVICE_REFUSAL_AUDIT_MAX_WINDOWS`     | `10000` | Cap on aggregated device refusal audit windows, 100 to 1,000,000 |
+
+Rate limit values must be above zero. Each integration access key also has its own per-minute limit, 120 by default, set on the key.
+
+### Providers
+
+| Variable                               | Default | Meaning                                                                                                                      |
+| -------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GATEWAY_ALLOWED_PROVIDER_HOSTS`       | Empty   | Extra provider host names allowed beyond each vendor's own domains. Required for `ollama` and `openai-compatible` providers. |
+| `GATEWAY_ALLOW_PRIVATE_PROVIDER_HOSTS` | `false` | Allows provider hosts on private or loopback addresses. Cloud metadata addresses are always refused.                         |
+| `GATEWAY_ALLOW_HTTP_PROVIDER_HOSTS`    | `false` | Allows `http://` provider URLs, only to private addresses                                                                    |
+| `GATEWAY_TITLE_MODEL`                  | Unset   | `provider:model` used to title sessions                                                                                      |
+| `GATEWAY_FAILOVER_ENABLED`             | `false` | Turns on provider failover                                                                                                   |
+| `GATEWAY_FAILOVER_CONFIG_JSON`         | Unset   | Failover rules as JSON                                                                                                       |
+
+### Outbound Network
+
+| Variable                                | Default | Meaning                                                            |
+| --------------------------------------- | ------- | ------------------------------------------------------------------ |
+| `GATEWAY_OUTBOUND_PROXY`                | Unset   | `http(s)://host:port` proxy for every outbound call                |
+| `GATEWAY_OUTBOUND_NO_PROXY`             | Unset   | Hosts, domains, addresses or CIDRs to reach directly               |
+| `GATEWAY_EXTRA_CA_FILE`                 | Unset   | PEM file of extra CA certificates (no private keys, at most 4 MiB) |
+| `GATEWAY_OUTBOUND_PROXY_RESOLVES_NAMES` | `false` | Lets the proxy resolve names the gateway cannot                    |
+
+`HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY` are ignored.
+
+### Web Search and MCP
+
+| Variable                                    | Default                                  | Meaning                                                                                                                    |
+| ------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `GATEWAY_WEB_SEARCH_URL`                    | Unset (`http://searxng:8080` in Compose) | SearXNG address. Unset, web search answers `503 web_search_unavailable`.                                                   |
+| `GATEWAY_WEB_CATEGORY_PACK_DIR`             | Built-in                                 | Folder with a replacement web category pack                                                                                |
+| `GATEWAY_MCP_GOVERNANCE`                    | `enforce`                                | `enforce` or `observe`                                                                                                     |
+| `GATEWAY_MCP_GOVERNANCE_OBSERVE_EXPIRES_AT` | Unset                                    | RFC 3339 time, required with `observe`; a past time stops start-up                                                         |
+| `GATEWAY_MCP_GATE_REQUIREMENT_DEFAULT`      | `none`                                   | `none` or `human_gate` for MCP tool calls                                                                                  |
+| `GATEWAY_MCP_HUMAN_GATE_SERVERS`            | Empty                                    | MCP server names whose tools need a human gate                                                                             |
+| `GATEWAY_MCP_OAUTH_ALLOW_PRIVATE_EGRESS`    | `false`                                  | Development only: lets MCP OAuth reach private and plain-HTTP hosts. Never set it in production. **Not passed by Compose** |
+| `GATEWAY_TOOL_APPROVAL_TIMEOUT_SECONDS`     | `120`                                    | Seconds a WebUI user's MCP tool approval waits before it counts as a deny, 5 to 300                                        |
+
+### Features
+
+| Variable                                  | Default | Meaning                                                                             |
+| ----------------------------------------- | ------- | ----------------------------------------------------------------------------------- |
+| `GATEWAY_REQUEST_LOG_ENABLED`             | `true`  | Sends request log entries to the console (recorded only with an Enterprise licence) |
+| `GATEWAY_CE_GUARDRAIL_ESSENTIALS_ENABLED` | `false` | Basic guardrail on non-streaming chat                                               |
+
+### Shutdown
+
+| Variable                            | Default | Range                      |
+| ----------------------------------- | ------- | -------------------------- |
+| `GATEWAY_SHUTDOWN_DRAIN_SECS`       | `8`     | 2 to 3600                  |
+| `GATEWAY_SHUTDOWN_HTTP_DRAIN_SECS`  | `5`     | 1 to 3600, below the drain |
+| `GATEWAY_SHUTDOWN_READY_DELAY_SECS` | `0`     | 0 to 300                   |
+
+### Refused by Release Builds
+
+Release images stop at start-up if any of these is set: `GATEWAY_ALLOW_UNSIGNED_TRUST`, `GATEWAY_ALLOW_SUPERUSER_DB`, `GATEWAY_OIDC_ALLOW_NO_AUDIENCE`, `GATEWAY_OIDC_ALLOW_NO_ISSUER`.
+
+### Enterprise Gateway
+
+| Variable                           | Default | Meaning                              |
+| ---------------------------------- | ------- | ------------------------------------ |
+| `GATEWAY_ATTACHMENT_SCANNER_URL`   | Unset   | HTTP attachment scanner              |
+| `GATEWAY_EVAL_WORKER_ENABLED`      | `true`  | Evaluation worker                    |
+| `GATEWAY_EVAL_POLL_SECS`           | `15`    | Evaluation poll interval, up to 3600 |
+| `GATEWAY_EVAL_MAX_CONCURRENT_RUNS` | `1`     | Up to 16                             |
+| `GATEWAY_LOG_SHIPPING_ENABLED`     | `true`  | Ships gateway logs to the console    |
+| `GATEWAY_LOG_SHIPPING_LEVEL`       | `info`  | Level of shipped logs                |
+
+DLP and Advisor take their settings from the console, not from variables.
+
+---
+
+## SearXNG
+
+| Variable                | Default                                               | Meaning                                               |
+| ----------------------- | ----------------------------------------------------- | ----------------------------------------------------- |
+| `SEARXNG_SECRET`        | Generated on first start and kept in the cache volume | SearXNG's own signing secret                          |
+| `SEARXNG_SETTINGS_FILE` | `./docker/searxng/settings.yml`                       | Operator copy of the settings file, mounted read-only |
+
+---
+
+## WebUI Container Settings
+
+The WebUI container reads these when it starts and refuses to start if `VITE_ELLMGATE_GATEWAY_URL` is missing or an address is not `https`. The image carries none of them.
+
+| Setting                                                                                                                                                                               | Required            | Default                  | Meaning                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------------ | ----------------------------------------------------------- |
+| `VITE_ELLMGATE_GATEWAY_URL`                                                                                                                                                           | Yes                 | None                     | Gateway origin. The build fails without it.                 |
+| `VITE_ELLMGATE_ADMIN_CONSOLE_URL`                                                                                                                                                     | Yes for sign-in     | None                     | Console origin                                              |
+| `VITE_ELLMGATE_REDIRECT_URI`                                                                                                                                                          | No                  | `<origin>/auth/callback` | OIDC redirect                                               |
+| `VITE_ELLMGATE_SSO_PROVIDER`, `VITE_ELLMGATE_SSO_CLIENT_ID`, `VITE_ELLMGATE_SSO_TENANT_ID`, `VITE_ELLMGATE_SSO_DOMAIN`, `VITE_ELLMGATE_SSO_DISCOVERY_URL`, `VITE_ELLMGATE_SSO_SCOPES` | Enterprise SSO only | None                     | The WebUI's own identity provider registration              |
+| `ELLMGATE_WEBUI_CONNECT_SRC`                                                                                                                                                          | No                  | Empty                    | Extra origins for the Content Security Policy `connect-src` |
+| `ELLMGATE_WEBUI_HSTS`                                                                                                                                                                 | No                  | `auto`                   | `auto` (only behind HTTPS), `always` or `off`               |
+
+Branding arguments such as `VITE_ELLMGATE_WEBUI_APP_NAME` are listed in `packages/webui/.env.example`. Any gateway, console or discovery URL that is not `https` (or loopback `http`) fails the build.
+
+---
+
+## Bot Hosts (Enterprise)
+
+| Variable                                                        | Default                            | Meaning                    |
+| --------------------------------------------------------------- | ---------------------------------- | -------------------------- |
+| `ELLMGATE_CONSOLE_URL`                                          | None                               | Required, `https`          |
+| `ELLMGATE_GATEWAY_URL`                                          | None                               | Required, `https`          |
+| `ELLMGATE_REPLICA`                                              | `replica-0`                        | Replica name               |
+| `ELLMGATE_BOT_OUTBOUND_PROXY`, `ELLMGATE_BOT_OUTBOUND_NO_PROXY` | Unset                              | Outbound proxy             |
+| `ELLMGATE_BOT_EXTRA_CA_FILE`                                    | Unset                              | Extra CA bundle            |
+| `TEAMS_SERVICE_URL_PREFIXES`                                    | `https://smba.trafficmanager.net/` | Allowed Teams service URLs |
+| `SLACK_COMMAND`                                                 | `/ellmgate`                        | Slack slash command        |
+| `DISCORD_PUBLIC_KEY`                                            | None                               | Discord interaction key    |
+
+Bot secrets are read from files, not variables. The console generates the bot host's settings on [Bot Hosts](/admin-console/bot-hosts).
+
+---
+
+## See Also
+
+- [Install with Docker Compose](/deploy/docker-compose) -- Where each setting is filled in
+- [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls) -- Proxy-related settings
+- [Ports and Endpoints](/reference/ports-and-endpoints) -- What each listener serves

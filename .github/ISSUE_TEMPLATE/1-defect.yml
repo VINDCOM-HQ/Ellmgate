@@ -1,0 +1,97 @@
+name: Something is broken
+description: Tell us about Ellmgate behaving differently from what the docs or the product promise.
+title: "defect: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping us make Ellmgate better. Please keep secrets, access tokens, customer data and internal host names out of this form.
+        Found a security weakness? Do not file it here. Email support@vindcom.com.au instead (see SECURITY.md).
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Product area
+      description: Where did the problem show up? Pick every area involved.
+      multiple: true
+      options:
+        - Admin Console
+        - TUI (terminal client)
+        - Desktop app
+        - VS Code extension
+        - Web app
+        - WebUI (browser chat)
+        - Gateway
+        - Agent engine
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      options:
+        - Community
+        - Enterprise
+    validations:
+      required: true
+
+  - type: input
+    id: release
+    attributes:
+      label: Ellmgate version
+      description: The release tag of the images or installer you run, or the commit if you built from source.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How is it deployed?
+      options:
+        - Docker Compose with the release images
+        - Release images on another container platform
+        - Client installed from a package (MSI, PKG, DEB or MDM)
+        - Built from source
+        - Other (say below)
+    validations:
+      required: true
+
+  - type: textarea
+    id: observed
+    attributes:
+      label: What went wrong
+      description: Say what you expected to happen and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: How we can see it ourselves
+      description: The smallest set of actions that shows the problem, starting from a fresh sign-in if you can.
+      placeholder: |
+        - Open ...
+        - Select ...
+        - The ... shows ...
+    validations:
+      required: false
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs, errors or screenshots
+      description: Paste error text or log lines with secrets and personal data removed, or drop in a screenshot.
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: surroundings
+    attributes:
+      label: Environment details
+      description: Anything else that may matter, such as host operating system, browser, identity provider or model provider.
+    validations:
+      required: false

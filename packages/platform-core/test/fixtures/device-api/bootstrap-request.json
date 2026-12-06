@@ -1,0 +1,10 @@
+{
+  "valid": [
+    { "name": "a bootstrap after a session refresh", "value": {} },
+    { "name": "a bootstrap right after an interactive sign-in", "value": { "freshSignIn": true } }
+  ],
+  "invalid": [
+    { "name": "the retired header value", "value": { "freshSignIn": "1" } },
+    { "name": "an unknown field", "value": { "freshSignIn": true, "hostname": "h" } }
+  ]
+}

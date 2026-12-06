@@ -1,0 +1,134 @@
+{
+  "id": "community.console-rbac.privileged-roles-need-explicit-assignment",
+  "title": "A role that applies to everyone cannot carry console_access, manage_* or reviewed view_* permissions, and a role with console permissions must name its users or groups",
+  "control": "Roles: the Everyone role holds no privileged permission; console roles need explicit assignment",
+  "proves": [
+    "console.rbac.everyone-role-cannot-hold-privileged-permission",
+    "console.rbac.admin-role-requires-explicit-assignment"
+  ],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/roles/**",
+    "packages/admin-console/src/lib/server/role-*.ts",
+    "packages/admin-console/src/lib/server/console-access-holders.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/access-permissions.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "steps": [
+    {
+      "method": "POST",
+      "path": "/api/v1/roles",
+      "body": {
+        "name": "Conformance everyone console {{synthetic:canary#a}}",
+        "permissions": {
+          "console_access": true
+        },
+        "applicability": "tenant_default"
+      },
+      "expectStatus": [400],
+      "expectErrorCode": "privileged_tenant_default_forbidden"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/roles",
+      "body": {
+        "name": "Conformance everyone manage {{synthetic:canary#b}}",
+        "permissions": {
+          "manage_ai": true
+        },
+        "applicability": "tenant_default"
+      },
+      "expectStatus": [400],
+      "expectErrorCode": "privileged_tenant_default_forbidden"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/roles",
+      "body": {
+        "name": "Conformance everyone audit {{synthetic:canary#c}}",
+        "permissions": {
+          "view_audit_trail": true
+        },
+        "applicability": "tenant_default"
+      },
+      "expectStatus": [400]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/roles",
+      "body": {
+        "name": "Conformance explicit console {{synthetic:canary#d}}",
+        "permissions": {
+          "console_access": true,
+          "view_configuration": true
+        },
+        "applicability": "explicit_subjects",
+        "assignedUserIds": ["{{principal:member.id}}"]
+      },
+      "expectStatus": [201],
+      "capture": [
+        {
+          "as": "consoleRole",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{capture:consoleRole}}",
+      "body": {
+        "applicability": "tenant_default"
+      },
+      "expectStatus": [400],
+      "expectErrorCode": "privileged_tenant_default_forbidden"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/roles",
+      "body": {
+        "name": "Conformance everyone end-user {{synthetic:canary#e}}",
+        "permissions": {
+          "use_agent": true
+        },
+        "applicability": "tenant_default"
+      },
+      "expectStatus": [201],
+      "capture": [
+        {
+          "as": "everyoneRole",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/roles/{{capture:everyoneRole}}",
+      "expectStatus": [204]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/roles/{{capture:consoleRole}}",
+      "expectStatus": [204]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/roles/{{capture:everyoneRole}}",
+      "expectStatus": [204, 404]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/roles/{{capture:consoleRole}}",
+      "expectStatus": [204, 404]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

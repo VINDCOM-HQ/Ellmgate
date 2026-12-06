@@ -1,0 +1,20 @@
+{
+  "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00009",
+  "model": {
+    "providerId": "anthropic",
+    "modelId": "claude-sonnet"
+  },
+  "agent": "build",
+  "blocks": [
+    {
+      "type": "text",
+      "text": "Fix the login redirect"
+    },
+    {
+      "type": "attachment",
+      "mediaType": "text/plain",
+      "url": "file:///home/dev/projects/atlas/src/auth.ts",
+      "fileName": "auth.ts"
+    }
+  ]
+}

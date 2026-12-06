@@ -1,0 +1,44 @@
+{
+  "data": {
+    "tenantId": "11111111-2222-4333-8444-555555555555",
+    "tier": "community",
+    "features": {
+      "consoleAssistant": true,
+      "basicSecretScanning": false,
+      "oidcSso": false,
+      "ssoEntra": false,
+      "siemExport": false,
+      "auditExport": false,
+      "sessionObservability": false,
+      "observabilityExplore": false,
+      "observabilityLogs": false,
+      "observabilityAlerts": false,
+      "auditTrail": false,
+      "advisor": false,
+      "dataProtection": false,
+      "shadowAi": false,
+      "prioritySupport": false,
+      "customModels": false,
+      "hiveMind": false,
+      "webThreatFeeds": false,
+      "botHosts": false,
+      "evaluations": false,
+      "gatewayRequestLog": false
+    },
+    "expiresAt": null,
+    "status": "active",
+    "attribution": {
+      "ipAddress": "203.0.113.10",
+      "geoRegion": "203.0.x.x",
+      "geoLocationLabel": "Approx. region 203.0.x.x",
+      "companyName": "Acme Corp",
+      "registrantEmail": "admin@acme.example",
+      "adminConsoleIp": "198.51.100.10",
+      "adminConsoleUrl": "https://console.acme.example",
+      "adminConsoleVersion": "2.4.0",
+      "capturedAt": "2026-06-01T00:00:00.000Z"
+    },
+    "licenseKey": "IRB-COMMUNITY-REDACTED.REDACTED",
+    "tenantApiKey": "ellmgate_0000000000000000000000000000000000000000000000000000000000000000"
+  }
+}

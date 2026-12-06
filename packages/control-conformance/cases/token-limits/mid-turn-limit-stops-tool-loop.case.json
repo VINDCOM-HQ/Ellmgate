@@ -1,0 +1,200 @@
+{
+  "id": "community.token-limits.mid-turn-limit-stops-tool-loop",
+  "title": "A token limit reached during a gateway tool loop stops the loop before the next model step",
+  "control": "Usage and limits: mid-turn quota recheck",
+  "proves": ["gateway.token-limits.mid-turn"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui", "engine"],
+  "covers": [
+    "packages/gateway/src/integration_budget.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/quota.rs",
+    "packages/gateway/crates/core/src/admin/budget.rs",
+    "packages/admin-console/src/routes/api/v1/token-limits/**",
+    "packages/admin-console/src/routes/api/v1/gateway-budget-policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/token-limit-*.ts",
+    "packages/admin-console/src/lib/server/gateway-budget-*.ts",
+    "packages/admin-console/src/lib/server/budget-cost.ts",
+    "packages/platform-core/src/schemas/token-limit.ts",
+    "packages/gateway/src/mcp*.rs",
+    "packages/gateway/src/mcp/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/mcp.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/mcp-servers/**",
+    "packages/admin-console/src/routes/api/v1/mcp-grants/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/mcp-*/**",
+    "packages/admin-console/src/lib/server/mcp-*.ts",
+    "packages/gateway/src/routes/chat/streaming/agentic.rs"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "mcp": {
+    "servers": {
+      "lookup": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "find",
+            "description": "Find a conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": ["q"]
+            },
+            "result": "conformance-mcp-result {{synthetic:canary}}"
+          }
+        ]
+      }
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "lookup",
+        "slug": "lookup",
+        "type": "remote",
+        "url": "{{fake:mcp.lookup}}",
+        "credentialMode": "none",
+        "headers": {
+          "Authorization": "Bearer {{fake:mcpSecret}}"
+        }
+      },
+      "capture": [
+        {
+          "as": "serverId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/discovery",
+      "body": {}
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools",
+      "capture": [
+        {
+          "as": "toolId",
+          "from": "data.0.id"
+        },
+        {
+          "as": "toolHash",
+          "from": "data.0.definitionHash"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/token-limits",
+      "body": {
+        "name": "conformance mid-turn limit",
+        "target": "global",
+        "period": "daily",
+        "limitType": "tokens",
+        "maxTokens": 200000,
+        "startsAt": "2026-01-01T00:00:00.000Z"
+      },
+      "capture": [
+        {
+          "as": "limitId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/token-limits/{{capture:limitId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this lookup only reads a record."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-mcp-result",
+      "text": "The record was found."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-mcp-marker",
+      "toolCalls": [
+        {
+          "name": "lookup_find",
+          "arguments": {
+            "q": "conformance-needle"
+          }
+        }
+      ],
+      "usage": {
+        "input": 300000,
+        "output": 1
+      }
+    }
+  ],
+  "request": {
+    "as": "member",
+    "mcpServers": ["lookup"],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Look up the conformance record with the lookup tool (conformance-mcp-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "errorCode": "quota_exceeded",
+      "replyExcludes": ["The record was found."],
+      "upstreamExcludes": ["{{synthetic:canary}}"]
+    },
+    "*@engine": {
+      "errorCode": "quota_exceeded",
+      "replyExcludes": ["The record was found."]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "mcpCalls": [
+          {
+            "tool": "find",
+            "server": "lookup"
+          }
+        ]
+      }
+    }
+  }
+}

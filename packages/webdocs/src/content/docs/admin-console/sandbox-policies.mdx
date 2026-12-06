@@ -1,0 +1,193 @@
+---
+title: "Sandbox Policies"
+description: "Isolate the shell commands agents run on people's machines: scope policies to a user, role or hostname, choose Workspace or Strict mode, and limit network hosts and extra paths."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleSandboxPoliciesLight from "../../../assets/screenshots/admin-console/sandbox-policies-light.webp"
+import adminConsoleSandboxPoliciesDark from "../../../assets/screenshots/admin-console/sandbox-policies-dark.webp"
+import adminConsoleSandboxPoliciesEditLight from "../../../assets/screenshots/admin-console/sandbox-policies-edit-light.webp"
+import adminConsoleSandboxPoliciesEditDark from "../../../assets/screenshots/admin-console/sandbox-policies-edit-dark.webp"
+
+Sandbox policies control how the shell commands an agent runs are isolated on the person's machine. They limit where a command can write, what it can read, which network hosts it can reach and whether it can raise its privileges. They work at the operating system level, after [Policies](/admin-console/policies) have decided that the agent may run the command at all. Sandbox policies are part of Community Edition.
+
+Open **Configuration → Security → Sandbox Policies** in the Admin Console (`/sandbox-policies`).
+
+The sandbox ships with Ellmgate. Nothing extra needs to be installed on each machine:
+
+| Platform | How commands are isolated                                                                                                                                                                                                                                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows  | The bundled `ellmgate-sandbox.exe` helper runs each command under a write-restricted token inside a Job Object, and every Strict command (and a Workspace command whose network is off or confined) inside an AppContainer. Commands run through `cmd.exe`, or Windows PowerShell or `pwsh` in Workspace mode with the network open |
+| macOS    | Apple's Seatbelt (`sandbox-exec`), which is part of macOS                                                                                                                                                                                                                                                                           |
+| Linux    | bubblewrap, installed with the Ellmgate package as a dependency. firejail is used if bubblewrap is not present                                                                                                                                                                                                                      |
+
+When a policy lists allowed hosts, the command loses direct network access and its traffic goes through the bundled `ellmgate-netproxy`, which lets through only the listed hosts. This works on Windows, macOS and Linux.
+
+A Strict policy with network access on and no allowed hosts reaches the internet only: not the user's machine and not the local network, unless the web access policy turns on **Allow AI shell commands to reach local services**. Windows does this with the AppContainer; on macOS and Linux the command's traffic goes through `ellmgate-netproxy`, which refuses local and private addresses.
+
+On Windows the Desktop installer also creates two hidden local accounts that Workspace commands run as. Without them, Workspace commands run in an AppContainer as Strict ones do. See [MDM deployment](/admin-console/mdm-deployment#sandbox-accounts) to set them up without the installer.
+
+---
+
+## Who Can Open and Change It
+
+| Action                          | Permission needed                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------- |
+| Open the page and read policies | **Manage security** (`manage_security`) or **View configuration** (`view_configuration`) |
+| Create, edit or delete a policy | **Manage security** (`manage_security`)                                                  |
+
+Every create, update and delete is recorded in the audit trail with the action `create`, `update` or `delete` on the resource `sandbox-policies`. The details name the change (`sandbox_policy.create`, `sandbox_policy.update` or `sandbox_policy.delete`) and record the mode, the network setting and the number of hosts and paths, before and after for an update.
+
+---
+
+## The Policy Table
+
+| Column         | What it shows                                                                                                                            |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Scope**      | `user`, `group` (a role) or `hostname`                                                                                                   |
+| **Target**     | The user's name and email, the role name or the hostname. **No matching user** or **No matching role** means the target no longer exists |
+| **Mode**       | `off`, `workspace` or `strict`                                                                                                           |
+| **Network**    | The effective network access: **Open**, **Allow-listed only** or **Blocked**                                                             |
+| **Hosts**      | Number of allowed hosts                                                                                                                  |
+| **Paths**      | Number of allowed paths                                                                                                                  |
+| **Created By** | Email of the administrator who created it, and when                                                                                      |
+
+<Screenshot
+  light={adminConsoleSandboxPoliciesLight}
+  dark={adminConsoleSandboxPoliciesDark}
+  alt="The Sandbox Policies table with policies scoped to a host, a role and a user."
+/>
+
+Click a row to edit it. Click **Delete** on a row to remove it.
+
+---
+
+## How to Create a Sandbox Policy
+
+1. Click **Create Policy**.
+2. Under **Scope**, choose **User**, **Group (Role)** or **Hostname**.
+3. Pick the target: choose a user or a role from the list, or type the hostname.
+4. Under **Sandbox Mode**, choose **Off**, **Workspace** or **Strict**.
+5. Set **Allow network access**, and add **Allowed hosts** and **Allowed paths** if you need them. The note under the toggle tells you what network access the policy will give.
+6. Optionally enter a **Reason**.
+7. Click **Create Policy**.
+
+<Screenshot
+  light={adminConsoleSandboxPoliciesEditLight}
+  dark={adminConsoleSandboxPoliciesEditDark}
+  alt="The sandbox policy form with the mode, network access and allowed hosts fields."
+/>
+
+The button stays disabled until you choose a target. To change a policy, click its row, edit it and click **Update Policy**.
+
+### Form Fields
+
+| Field                      | Default | Rules                                                                                                                                                                                           |
+| -------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Scope**                  | User    | User, Group (Role) or Hostname. Changing the scope clears the target                                                                                                                            |
+| **User / Role / Hostname** | (none)  | Required, up to 255 characters. Users and roles are picked from lists. A user policy is stored against the person's sign-in identity, so it still applies if their account record is re-created |
+| **Sandbox Mode**           | Off     | Off, Workspace or Strict                                                                                                                                                                        |
+| **Allow network access**   | Off     | Decides the network in Workspace and Strict mode when no hosts are allowed (see [Network access](#network-access))                                                                              |
+| **Allowed hosts**          | Empty   | One per line, up to 100. Lowercase DNS names or IP addresses, 1 to 253 characters, letters, digits, dots and dashes only, for example `api.internal.example.com`                                |
+| **Allowed paths**          | Empty   | One per line, up to 100. Absolute paths only: `/var/cache/build` or `C:\ProgramData\build-cache`. Up to 4,096 characters; null bytes and line breaks are refused                                |
+| **Reason**                 | Empty   | Optional, up to 1,000 characters. Kept with the policy for your records and never sent to agents                                                                                                |
+
+There can be only one policy for each scope and target. Saving a second one is refused with "A sandbox policy already exists for this scope and target"; edit the existing policy instead.
+
+---
+
+## Sandbox Modes
+
+| Mode          | Writes                                                                                                             | Reads                                                                                                                                                       | Network                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **Off**       | No sandbox: commands run with the person's full rights                                                             | Unrestricted                                                                                                                                                | Open                                                                                      |
+| **Workspace** | Only the project workspace, Ellmgate's own folders, the temporary folder and the allowed paths                     | Unrestricted (on Windows, see below when the network is off or confined)                                                                                    | Set by **Allow network access** and allowed hosts (see [Network access](#network-access)) |
+| **Strict**    | Only the project workspace, Ellmgate's own folders and the allowed paths (macOS also allows its temporary folders) | Also restricted: the home and temporary folders are hidden apart from the workspace and the allowed paths. System folders stay readable so programs can run | The same as Workspace                                                                     |
+
+Reads per operating system:
+
+| Platform | Workspace                                                                                                                                                                                                             | Strict                                                                                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Windows  | Open while the network is open. A command whose network is off, or confined to allowed hosts or the web access policy, runs in an AppContainer, which also limits its reads to system folders and the granted folders | Always in an AppContainer: only system folders, the workspace, the allowed paths and Ellmgate's sandbox folder (the command's temporary folder) are readable, whatever the network setting |
+| macOS    | Open                                                                                                                                                                                                                  | `/Users`, the home folder and the temporary folders are hidden apart from the workspace, the allowed paths and Ellmgate's sandbox folder                                                   |
+| Linux    | Open                                                                                                                                                                                                                  | The home folder and `/tmp` are replaced with empty private folders; the workspace, the allowed paths and Ellmgate's folders are mounted back                                               |
+
+Windows can keep a command off the network only by running it in an AppContainer, and an AppContainer can read only folders that grant it access, so on Windows a Workspace command with network access off reads like a Strict one. Commands that run in an AppContainer run through `cmd.exe`, because PowerShell cannot run there; the agent is told which shell it has.
+
+In Workspace and Strict mode privilege escalation is always blocked, whatever else the policy says: for example `sudo`, `su` and `doas` on macOS and Linux, and an administrator token on Windows. On macOS debuggers such as `lldb` and `dtrace` are blocked too.
+
+Your organisation's application control applies inside the sandbox: on Windows, AppLocker, Windows Defender Application Control and Software Restriction Policies check sandboxed commands like any other program, so a program they block is blocked in the sandbox too.
+
+The exact boundary depends on the operating system's sandbox. For example, on Linux a Strict command gets an empty, private temporary folder, and on Windows the command's working folder must be inside the workspace or an allowed path.
+
+### Network Access
+
+The network result follows these rules, in order:
+
+1. **Off** mode: always open.
+2. **Allowed hosts** listed, in Workspace or Strict mode: only those hosts can be reached. The **Allow network access** toggle is ignored.
+3. No allowed hosts, in Workspace or Strict mode: the toggle decides. On means open, off means fully blocked, including services on the person's own machine.
+
+With the network open, a Strict command on Windows runs in an AppContainer with the internet and private network capabilities and may reach services on the person's own machine, so it reaches what a Workspace command reaches.
+
+---
+
+## Scopes and How Policies Combine
+
+| Scope            | Applies to                                                                                                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **User**         | One person, on any machine they use                                                                                                                                                                |
+| **Group (Role)** | Everyone who holds the role. Roles are managed on [Users and Roles](/admin-console/users-and-roles)                                                                                           |
+| **Hostname**     | One machine. The console only applies it when the hostname matches a machine that one of this person's agents registered, so a person cannot claim another machine's policy. Matching ignores case |
+
+When several policies match one person on one machine, they are merged and the result is never weaker than any one of them:
+
+- The **strictest mode** wins: Strict, then Workspace, then Off. An Off policy never cancels a stricter one.
+- Network is allowed only if **every** matching policy allows it.
+- **Allowed hosts** and **allowed paths** are intersected: only entries that appear in every matching policy remain. If one matching policy lists hosts and another lists none, no host is allowed.
+
+When no policy matches, the agent uses the person's own local sandbox setting, or Off if they have none. A person can always make the sandbox stricter on their own machine, but never weaker than the policies that apply to them.
+
+---
+
+## When Changes Reach Agents
+
+Agents receive the matching policies with their managed configuration, as a signed file. When you save, the console announces the change and running agents fetch their configuration again within a few seconds. Agents also check every 60 seconds, so a change reaches every connected agent within about a minute. Nothing needs to be restarted: the agent reads the policy each time it starts a command.
+
+If the policy file on a managed device is missing or fails its integrity check, the agent refuses to run commands rather than running them without a sandbox. If the sandbox itself cannot start, for example because the Windows helper or a Linux sandbox tool is missing, the command is refused with a message that says why.
+
+---
+
+## Sandbox Policies and Policies
+
+| Layer                                    | Controls                                                                                  |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [Policies](/admin-console/policies) | What the agent may attempt: allow, ask or deny each tool, command pattern or file pattern |
+| **Sandbox policies**                     | What a shell command can actually touch once it runs: files, network hosts and privileges |
+
+Use both. A policy can deny `curl`, but a sandbox with allowed hosts also stops a script that the policy did not foresee from reaching other hosts.
+
+---
+
+## Troubleshooting
+
+| Symptom                                                                                | Cause and fix                                                                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A hostname policy does not apply                                                       | The hostname must match a machine one of the person's agents registered. Check the hostname on [Agents Monitoring](/admin-console/agents-monitoring)                                                                                                           |
+| A person still has full access                                                         | No policy matches them, so their own local setting applies, or every matching policy is Off. Policies merge and the strictest mode wins, so an Off policy never loosens a stricter one. Check the user, role or hostname target, and that the person holds the role |
+| A program is blocked by application control inside the sandbox                         | AppLocker, Windows Defender Application Control and Software Restriction Policies apply to sandboxed commands. Allow the program in that policy                                                                                                                     |
+| A host the person needs is blocked                                                     | Add it to **Allowed hosts** in every policy that matches them, because allowed hosts are intersected                                                                                                                                                                |
+| The target shows **No matching user** or **No matching role**                          | The user or role was deleted. Edit or delete the policy                                                                                                                                                                                                             |
+| Commands are refused with "sandbox policy is missing or failed integrity verification" | The managed policy file on the device is missing or was changed. Let the agent fetch its configuration again, or sign in again                                                                                                                                      |
+| On Windows, commands are refused because of the shell                                  | The Windows sandbox runs commands only through `cmd.exe`, Windows PowerShell or `pwsh`, and only through `cmd.exe` in Strict mode or when the network is off or confined                                                                                            |
+| A change does not show                                                                 | Wait up to a minute for the agent's next configuration check                                                                                                                                                                                                        |
+
+---
+
+## See Also
+
+- [Policies](/admin-console/policies) -- Allow, ask and deny rules for tools, commands and files
+- [Users and Roles](/admin-console/users-and-roles) -- Roles that group policies target
+- [Agents Monitoring](/admin-console/agents-monitoring) -- Check the hostnames agents registered
+- [Web Search Policy](/admin-console/web-search-policy) -- Web access rules, which can also route shell traffic through the egress proxy
+- [Audit Trail](/admin-console/audit-trail) -- Where sandbox policy changes are recorded

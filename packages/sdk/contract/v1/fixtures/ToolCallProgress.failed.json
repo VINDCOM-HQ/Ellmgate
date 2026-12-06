@@ -1,0 +1,17 @@
+{
+  "status": "failed",
+  "input": {
+    "command": "git push"
+  },
+  "errorMessage": "remote rejected",
+  "failure": "error",
+  "metadata": {
+    "kind": "shell",
+    "output": "",
+    "exitCode": 1,
+    "description": "Run the tests",
+    "cwd": "/work/app"
+  },
+  "startedAt": "2024-11-14T02:06:40.600Z",
+  "endedAt": "2024-11-14T02:06:40.900Z"
+}

@@ -1,0 +1,160 @@
+---
+title: "Observability Alerts"
+description: "Threshold rules on gateway errors, stale agents, rolling cost and audit gaps, evaluated every minute, with a firing history and signed webhook delivery."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleAlertsLight from "../../../assets/screenshots/admin-console/alerts-light.webp"
+import adminConsoleAlertsDark from "../../../assets/screenshots/admin-console/alerts-dark.webp"
+
+:::note[Enterprise Edition]
+Alerts need an Enterprise licence with **Observability alerts** (`observabilityAlerts`). In Community Edition the **Alerts** sidebar entry shows a lock, the page shows a locked card labelled **Alerts** with an **Activate Enterprise** button, the alert APIs answer `403` with the code `license_required`, and no rules are evaluated.
+:::
+
+Alerts watch a few operational numbers and tell you when one crosses a threshold. Each rule is checked every minute. When it fires, the event appears in the page's history, is written to the audit trail and, if you gave the rule a webhook, is posted to your receiver with a signature.
+
+Open **Operations → Observability → Alerts** (`/observability/alerts`).
+
+<Screenshot
+  light={adminConsoleAlertsLight}
+  dark={adminConsoleAlertsDark}
+  alt="The Alerts page with the create rule form and two enabled rules for gateway error rate and spend."
+/>
+
+---
+
+## Who Can Do What
+
+| Action                                                     | Permission needed                                                                                                                                  |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open the page and see rules and events                     | **View observability dashboards** (`view_observability_dashboards`). The API also accepts **View operational logs**                                |
+| Create, enable, disable and delete rules; **Evaluate now** | **Manage dashboards and alerts** (`manage_observability_dashboards`)                                                                               |
+| Set a webhook URL or rotate a rule's signing secret        | **Manage the platform** (`manage_platform`)                                                                                                        |
+| **Export last 24h to SIEM webhook**                        | **Manage dashboards and alerts**, plus the `siemExport` licence feature (see [SIEM and Log Export](/admin-console/siem-export#manual-export)) |
+
+Without **Manage dashboards and alerts** the page shows "View-only access" and the create form is disabled.
+
+---
+
+## Rule Types
+
+| Type                           | Measures                                                                                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Gateway error rate (%)**     | Failed gateway chat requests as a percentage of all requests in the window. Cancelled, policy-denied and quota-exceeded requests are not errors |
+| **Stale agent count**          | Registered agents that stopped sending heartbeats                                                                                               |
+| **Rolling cost ($)**           | Model spend over the window                                                                                                                     |
+| **Audit gap (missing events)** | Missing sequence numbers in agent policy events recorded inside the window                                                                      |
+
+A rule fires when the measured value is **greater than** the threshold.
+
+---
+
+## Creating a Rule
+
+| Field                               | Rules                                                                                          | Default                |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------- |
+| **Name**                            | 1 to 255 characters                                                                            | `Gateway error rate`   |
+| **Type**                            | One of the four types above                                                                    | Gateway error rate (%) |
+| **Threshold**                       | A number. For error rate, a percentage                                                         | 5                      |
+| **Window (minutes)**                | 1 to 10,080 (seven days)                                                                       | 15                     |
+| **Threshold unit**                  | Rolling cost only: **US dollars** or **Micro-cents** (100,000,000 per dollar)                  | US dollars             |
+| **Stale after (minutes, optional)** | Stale agent count only: 1 to 1,440. Blank counts agents last seen between 2 and 10 minutes ago | Blank                  |
+| **Webhook URL (optional)**          | An `https://` URL, up to 2,048 characters. Administrators only                                 | None                   |
+
+Through the API a rule also takes a `description` (up to 2,000 characters), `enabled` (default `true`) and `cooldownMinutes` (1 to 1,440, default 15).
+
+The **Audit gap** type scans only agent policy sequences recorded inside the window. The [Audit Trail](/admin-console/audit-trail) gap view uses a fixed 30-day window.
+
+---
+
+## How Rules Are Evaluated
+
+1. Every minute the console evaluates each enabled rule. Only one console replica evaluates at a time, and a run is skipped while the previous one is still going.
+2. If the value is above the threshold and no event for that rule has fired within its cooldown, a new **firing** event is recorded and audited as `alert.fired`, and the webhook is called.
+3. If the value is above the threshold and an event fired within the cooldown, nothing new is recorded.
+4. If the value is at or below the threshold, open events for the rule are marked **resolved** and audited as `alert.resolved`.
+
+**Evaluate now** runs every rule at once and reports "_n_ alert rule(s) fired." or "Evaluation complete. No thresholds exceeded."
+
+A rule that fails to evaluate is logged and does not stop the others. Deployments whose licence lacks `observabilityAlerts` are not evaluated.
+
+---
+
+## Rules and Recent Events
+
+The **Rules** list shows each rule's type, threshold, window and whether it is **Enabled** or **Disabled**, with **Enable** or **Disable**, **Rotate signing secret** (rules with a webhook, administrators only) and **Delete**.
+
+**Recent events** lists firings, newest first, with their status (`firing` or `resolved`), the time, the measured value, and a **View audit trail** link where the event has one.
+
+Creating, changing and deleting a rule is audited with resource `alert_rule` and action `create`, `update` or `delete`, with before and after values. The webhook URL itself is never logged, only whether it changed. The rule list shows the full webhook URL only to administrators; everyone else sees the origin followed by `/***`.
+
+---
+
+## Webhook Delivery
+
+When a rule with a webhook fires, the console posts a JSON body:
+
+| Field      | Content                                                                |
+| ---------- | ---------------------------------------------------------------------- |
+| `rule`     | The rule name                                                          |
+| `ruleType` | `gateway_error_rate`, `agent_stale_count`, `daily_cost` or `audit_gap` |
+| `value`    | The measured value                                                     |
+| `details`  | Rule-specific detail                                                   |
+| `tenantId` | The deployment's tenant ID                                             |
+| `eventId`  | A UUID for this delivery                                               |
+
+| Rule    | Detail                                                                                                                                |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Network | `https` only, public addresses only, unless the host is listed in `ENTERPRISE_SSRF_ALLOWLIST_HOSTS` on the console. Up to 3 redirects |
+| Timeout | 10 seconds                                                                                                                            |
+| Retries | One retry after one second if the request fails to send. A non-`2xx` answer is logged and not retried                                 |
+
+### Signing
+
+Each rule has its own signing secret, starting `whsec_`. The console creates it with the rule, stores it encrypted (AES-256-GCM, bound to the rule) and shows it **once**: in the panel "Webhook signing secret for _rule_" after creation, and again after **Rotate signing secret**. Copy it into your receiver straight away. A rule without a secret gets one on its first delivery; rotate it to see it. If the console cannot decrypt a rule's secret, it skips the delivery rather than send it unsigned.
+
+Every delivery follows the [Standard Webhooks](https://www.standardwebhooks.com/) specification:
+
+| Header              | Value                                                                                                                                                      |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `webhook-id`        | The delivery's `eventId`, also in the signed body. A retry reuses it                                                                                       |
+| `webhook-timestamp` | Unix seconds when the delivery was signed                                                                                                                  |
+| `webhook-signature` | `v1,` followed by the base64 HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>`, keyed with the base64-decoded part of the secret after `whsec_` |
+
+Verify deliveries with any Standard Webhooks library, or with the function in [SIEM and Log Export](/admin-console/siem-export#verifying-deliveries-in-your-receiver), which works the same way.
+
+---
+
+## How to Alert on Gateway Errors
+
+1. Open **Operations → Observability → Alerts**.
+2. Under **Create rule**, enter a **Name**, choose **Gateway error rate (%)**, set **Threshold** to `5` and **Window (minutes)** to `15`.
+3. If you are an administrator and want a notification, enter your receiver in **Webhook URL (optional)**.
+4. Select **Create alert rule**. Copy the signing secret from the panel that appears and select **Dismiss**.
+5. Select **Evaluate now** to check the rule straight away.
+
+## How to Alert on Spend
+
+1. Choose **Rolling cost ($)** and leave **Threshold unit** on **US dollars**.
+2. Set the **Threshold** to the spend that should raise an alert, for example `500`, and the **Window (minutes)** to `1440` for a rolling day.
+3. Select **Create alert rule**.
+
+---
+
+## Errors and Fixes
+
+| Message                                                           | Cause                                                   | Fix                                                 |
+| ----------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------- |
+| "You need Manage Observability permission to create alert rules." | Your roles lack **Manage dashboards and alerts**        | Ask an administrator to add it to one of your roles |
+| "Failed to load alerts."                                          | The console could not read rules or events              | Reload; check **Service Logs**                      |
+| Webhook field shows "Administrators only"                         | Only **Manage the platform** can set webhooks           | Ask an administrator to add the webhook             |
+| No webhook arrives                                                | Address blocked, receiver refused, or secret unreadable | Check **Service Logs** for "alert webhook" lines    |
+
+---
+
+## See Also
+
+- [Session Observability](/admin-console/session-observability): Session Activity, Explore and Service Logs
+- [SIEM and Log Export](/admin-console/siem-export): send audit events and logs to your SIEM
+- [Agents Monitoring](/admin-console/agents-monitoring): the stale and offline thresholds
+- [Audit Trail](/admin-console/audit-trail): `alert.fired` and `alert.resolved` events

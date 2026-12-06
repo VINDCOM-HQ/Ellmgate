@@ -1,0 +1,188 @@
+{
+  "id": "community.console-departments.managed-only-by-manage-departments",
+  "title": "Only manage_departments creates, edits, archives and imports departments and assigns a primary department; every write is audited and any other console permission is refused",
+  "control": "Departments: create, edit, archive, CSV import and primary membership need manage_departments",
+  "proves": [
+    "console.departments.crud-and-archive",
+    "console.departments.csv-import",
+    "console.users.department-membership",
+    "console.rbac.manage-departments-required-for-writes"
+  ],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/departments/**",
+    "packages/admin-console/src/routes/api/v1/department-imports/**",
+    "packages/admin-console/src/routes/api/v1/users/**",
+    "packages/admin-console/src/lib/server/department*.ts",
+    "packages/platform-core/src/schemas/department.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "deptadmin": {
+      "roles": [
+        {
+          "name": "Conformance department administrator",
+          "permissions": { "console_access": true, "manage_departments": true }
+        }
+      ]
+    },
+    "otheradmin": {
+      "roles": [
+        {
+          "name": "Conformance other administrator",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true,
+            "view_all_usage": true,
+            "manage_users": true,
+            "manage_ai": true,
+            "manage_usage": true,
+            "manage_security": true,
+            "manage_devices": true,
+            "manage_platform": true
+          }
+        }
+      ]
+    },
+    "member": {}
+  },
+  "steps": [
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "body": {
+        "name": "Conformance refused department",
+        "code": "{{synthetic:canary#refused}}",
+        "costCentre": "CC-REFUSED"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "deptadmin",
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "body": { "name": "Conformance department A", "code": "{{synthetic:canary#a}}", "costCentre": "CC-A" },
+      "expectStatus": [201],
+      "expectBody": [{ "path": "data.status", "equals": "active" }],
+      "capture": [{ "as": "deptA", "from": "data.id" }],
+      "expectAudit": [
+        { "actor": "deptadmin", "detailsInclude": { "action": "create", "departmentId": "{{capture:deptA}}" } }
+      ]
+    },
+    {
+      "as": "deptadmin",
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "body": { "name": "Conformance department B", "code": "{{synthetic:canary#b}}", "costCentre": "CC-B" },
+      "expectStatus": [201],
+      "capture": [{ "as": "deptB", "from": "data.id" }]
+    },
+    {
+      "as": "otheradmin",
+      "method": "PATCH",
+      "path": "/api/v1/departments/{{capture:deptA}}",
+      "body": { "name": "Conformance refused rename" },
+      "expectStatus": [403]
+    },
+    {
+      "as": "deptadmin",
+      "method": "PATCH",
+      "path": "/api/v1/departments/{{capture:deptA}}",
+      "body": { "name": "Conformance department A renamed" },
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.name", "equals": "Conformance department A renamed" }],
+      "expectAudit": [
+        { "actor": "deptadmin", "detailsInclude": { "action": "update", "departmentId": "{{capture:deptA}}" } }
+      ]
+    },
+    {
+      "as": "otheradmin",
+      "method": "PATCH",
+      "path": "/api/v1/users/{{principal:member.id}}/departments",
+      "body": { "departmentId": "{{capture:deptA}}" },
+      "expectStatus": [403]
+    },
+    {
+      "as": "deptadmin",
+      "method": "PATCH",
+      "path": "/api/v1/users/{{principal:member.id}}/departments",
+      "body": { "departmentId": "{{capture:deptA}}" },
+      "expectStatus": [200],
+      "expectAudit": [
+        {
+          "actor": "deptadmin",
+          "detailsInclude": {
+            "action": "assign_primary",
+            "userId": "{{principal:member.id}}",
+            "departmentId": "{{capture:deptA}}"
+          }
+        }
+      ]
+    },
+    {
+      "as": "deptadmin",
+      "method": "GET",
+      "path": "/api/v1/users/{{principal:member.id}}/departments",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data", "contains": { "departmentId": "{{capture:deptA}}" } }]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/department-imports",
+      "body": { "csv": "email,department\n{{principal:member.email}},{{synthetic:canary#b}}\n" },
+      "expectStatus": [403]
+    },
+    {
+      "as": "deptadmin",
+      "method": "POST",
+      "path": "/api/v1/department-imports",
+      "body": {
+        "csv": "email,department\n{{principal:member.email}},{{synthetic:canary#b}}\nnobody@conformance.invalid,{{synthetic:canary#b}}\n"
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.assigned", "equals": 1 },
+        { "path": "data.skipped", "equals": 1 }
+      ],
+      "expectAudit": [{ "actor": "deptadmin", "detailsInclude": { "action": "import", "assigned": 1 } }]
+    },
+    {
+      "as": "deptadmin",
+      "method": "GET",
+      "path": "/api/v1/users/{{principal:member.id}}/departments",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data", "contains": { "departmentId": "{{capture:deptB}}" } }]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/departments/{{capture:deptA}}/archival",
+      "expectStatus": [403]
+    },
+    {
+      "as": "deptadmin",
+      "method": "POST",
+      "path": "/api/v1/departments/{{capture:deptA}}/archival",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.status", "equals": "archived" }],
+      "expectAudit": [
+        { "actor": "deptadmin", "detailsInclude": { "action": "archive", "departmentId": "{{capture:deptA}}" } }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/departments/{{capture:deptA}}",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.name", "equals": "Conformance department A renamed" }]
+    }
+  ],
+  "teardown": [
+    { "method": "POST", "path": "/api/v1/departments/{{capture:deptB}}/archival", "expectStatus": [200, 404, 409] }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,274 @@
+---
+title: "Keyboard Shortcuts"
+description: "Every keyboard shortcut in the Ellmgate TUI: familiar terminal-agent keys, slash commands for everything else, and vim mode."
+---
+
+Every keyboard shortcut in `ellmgate-tui`, checked against its key handling code. The keys follow the conventions common to terminal coding agents: Enter sends, Shift+Enter or Ctrl+J adds a line, Esc interrupts, `/` opens commands, `@` mentions a file, Ctrl+R searches history and Shift+Tab cycles mode. There are no prefix chords: anything without a key of its own is a slash command and a command palette (**Ctrl+P**) entry. The shortcuts are built in and cannot be remapped. Type `/keys` in the TUI for the same reference.
+
+The TUI has three panes: the session list, the transcript and the prompt box. Some keys do different things depending on which pane has focus. From the session list or transcript, **Tab** moves focus between panes. In the prompt box, Tab only accepts a completion: scroll the transcript with the mouse wheel or PgUp / PgDn, select text by dragging, and switch sessions with `/resume`.
+
+---
+
+## Main Keys
+
+The table below is generated from the TUI command registry and checked by its tests.
+
+{/* keys:start */}
+
+| Key                  | Action                                                                         |
+| -------------------- | ------------------------------------------------------------------------------ |
+| Enter                | Send the prompt (queued while a turn runs)                                     |
+| Shift+Enter / Ctrl+J | New line (Alt+Enter, or \ then Enter, also work)                               |
+| Esc                  | Interrupt the turn or close a dialog; twice on an empty prompt opens /rewind   |
+| Ctrl+C               | Copy the selection, else clear the prompt, else cancel the turn; twice to quit |
+| Ctrl+D               | Quit on an empty prompt (press twice); delete the highlighted item in lists    |
+| /                    | Command popup                                                                  |
+| @                    | Mention a file or agent                                                        |
+| !                    | Run a shell command (at the start of an empty prompt)                          |
+| Tab                  | Accept the highlighted completion                                              |
+| Up / Down            | Recall earlier prompts                                                         |
+| PgUp / PgDn          | Scroll the transcript                                                          |
+| Ctrl+V               | Paste; attaches an image when the clipboard holds one                          |
+| Alt+U / Ctrl+\_      | Undo typing                                                                    |
+| Alt+R / Ctrl+Y       | Redo typing                                                                    |
+| Ctrl+R               | Search prompt history (/history)                                               |
+| Ctrl+G               | Edit the prompt in $EDITOR (/editor)                                           |
+| Shift+Tab            | Cycle mode: the agents your organisation allows (/mode)                        |
+| Ctrl+P               | Command palette (/commands)                                                    |
+| Ctrl+Z               | Suspend to the shell (Unix only) (/suspend)                                    |
+
+{/* keys:end */}
+
+Notes:
+
+- **Esc** interrupts a running response and keeps what the agent has done so far. With no response running, Esc clears a typed prompt (Up brings it back), and pressed twice on an empty prompt it opens `/rewind`.
+- **Ctrl+C** works in steps: it copies a transcript selection if there is one, otherwise clears a typed prompt, otherwise cancels a running response; on an empty, idle prompt press it twice to quit.
+- **Ctrl+Z** suspends to your shell on macOS and Linux (resume with `fg`). It does nothing on Windows.
+- **Shift+Enter** needs a terminal that reports it separately from Enter (Windows Terminal, iTerm2, WezTerm, kitty, Ghostty). **Ctrl+J** works in every terminal; **Alt+Enter**, or a `\` at the end of the line followed by Enter, also add a line.
+
+---
+
+## Prompt Box
+
+### Sending
+
+| Shortcut | Action                                                                                                                                                 |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Enter    | Send the message; while a response is running the message is queued and sent on the next safe turn                                                     |
+| Up       | On the first line: previous message from history; in an empty prompt with queued messages, take back the last queued message                           |
+| Down     | On the last line: next message from history                                                                                                            |
+| `!`      | At the start of an empty prompt: switch to shell mode, where Enter runs the line as a shell command; Esc, or Backspace at the start, leaves shell mode |
+
+Paste with your terminal's paste shortcut. A long paste is shown as a `[Pasted ~N lines]` placeholder, and a pasted image path is attached. **Ctrl+V** attaches an image when the clipboard holds one; `/paste-image` does the same.
+
+### Editing
+
+| Shortcut                                | Action                                 |
+| --------------------------------------- | -------------------------------------- |
+| Ctrl+A, Alt+A or Home                   | Move to the start of the line          |
+| Ctrl+E, Alt+E or End                    | Move to the end of the line            |
+| Alt+B or Ctrl+Left                      | Move one word back                     |
+| Alt+F or Ctrl+Right                     | Move one word forward                  |
+| Ctrl+Up / Ctrl+Down                     | Move one paragraph back / forward      |
+| Alt+< / Alt+>                           | Move to the start / end of the prompt  |
+| Ctrl+B / Ctrl+F                         | Move one character back / forward      |
+| Backspace                               | Delete the character before the cursor |
+| Delete, or Ctrl+D in a typed prompt     | Delete the character after the cursor  |
+| Ctrl+W or Alt+Backspace                 | Delete the word before the cursor      |
+| Alt+D                                   | Delete the word after the cursor       |
+| Ctrl+U                                  | Delete to the start of the line        |
+| Ctrl+K                                  | Delete to the end of the line          |
+| Shift+arrow keys, Shift+Home, Shift+End | Select text                            |
+| Alt+U or Ctrl+\_                        | Undo the last edit in the prompt       |
+| Alt+R or Ctrl+Y                         | Redo an undone edit                    |
+
+Ctrl+Z suspends Ellmgate rather than undoing, and Ctrl+U deletes to the start of the line, so the prompt uses Alt+U and Alt+R. Ctrl+\_ also undoes (some terminals report it as Ctrl+7, which works too). On macOS, Alt keys need your terminal's Option key set to send Meta (Esc+).
+
+### Slash and mention lists
+
+| Shortcut                     | Action                                                                              |
+| ---------------------------- | ----------------------------------------------------------------------------------- |
+| Up / Down or Ctrl+P / Ctrl+N | Move through the list                                                               |
+| Enter                        | Run the command, or insert the mention                                              |
+| Tab                          | Complete the command name; in the mention list, open a folder or insert the mention |
+| Esc                          | Close the list                                                                      |
+
+### History search
+
+Open it with **Ctrl+R** or `/history`.
+
+| Shortcut  | Action                                                  |
+| --------- | ------------------------------------------------------- |
+| Type      | Narrow the search                                       |
+| Ctrl+R    | Next older match                                        |
+| Enter     | Put the match in the prompt                             |
+| Backspace | Delete a search character; on an empty search, close it |
+| Esc       | Close the search                                        |
+
+---
+
+## Transcript
+
+| Shortcut             | Action                                       |
+| -------------------- | -------------------------------------------- |
+| j or Down / k or Up  | Scroll one line                              |
+| d / u                | Scroll five lines down / up                  |
+| Page Down / Page Up  | Scroll ten lines                             |
+| G or End / g or Home | Jump to the bottom / top                     |
+| i                    | Focus the prompt box                         |
+| ?                    | Show help                                    |
+| Esc                  | Move focus to the session list               |
+| q                    | Quit                                         |
+| Mouse drag           | Select text; right-click or Ctrl+C copies it |
+| Mouse wheel          | Scroll                                       |
+
+### Keyboard selection
+
+Start it with `/select`.
+
+| Shortcut                                             | Action               |
+| ---------------------------------------------------- | -------------------- |
+| j / k, d / u, Page Down / Page Up, g / G, Home / End | Extend the selection |
+| y or Enter                                           | Copy the selection   |
+| Esc or q                                             | Cancel               |
+
+---
+
+## Session List
+
+| Shortcut            | Action                    |
+| ------------------- | ------------------------- |
+| j or Down / k or Up | Move the selection        |
+| Enter               | Open the selected session |
+| i                   | Focus the prompt box      |
+| ?                   | Show help                 |
+| Esc or q            | Press twice to quit       |
+
+---
+
+## Pickers and Dialogs
+
+The session switcher, model picker, command palette and other lists share these keys.
+
+| Shortcut                        | Action                                       |
+| ------------------------------- | -------------------------------------------- |
+| Type                            | Filter the list                              |
+| Up / Down or Ctrl+P / Ctrl+N    | Move the selection                           |
+| Page Up / Page Down, Home / End | Move by a page, or to the first or last item |
+| Enter                           | Choose                                       |
+| Backspace                       | Delete a filter character                    |
+| Esc                             | Close                                        |
+
+| Where                | Shortcut    | Action                                                |
+| -------------------- | ----------- | ----------------------------------------------------- |
+| Session switcher     | F2          | Rename the selected session                           |
+| Session switcher     | Ctrl+D      | Delete the selected session (asks first)              |
+| Model picker         | Ctrl+F      | Add or remove the selected model from your favourites |
+| Memory list          | Ctrl+D      | Forget the selected memory (asks first)               |
+| Checkpoint list      | Ctrl+D      | Delete the selected checkpoint (asks first)           |
+| Drafts (`/drafts`)   | Ctrl+D      | Delete the selected draft                             |
+| Help and keys panels | Esc, q or ? | Close                                                 |
+
+For the `/mcp` panel keys, see [The MCP Panel](/tui/mcp-and-extensions#the-mcp-panel).
+
+---
+
+## Permission Prompts
+
+| Shortcut           | Action                                                   |
+| ------------------ | -------------------------------------------------------- |
+| y                  | Allow once                                               |
+| a                  | Allow for this session (asks you to confirm the pattern) |
+| d                  | Reject with a reason: type it, then Enter; Esc goes back |
+| n or Esc           | Reject                                                   |
+| Up / Down or k / j | Move between the options                                 |
+| Enter              | Confirm the selected option                              |
+
+When confirming **allow for this session**, **y** or **Enter** confirms and **n** or **Esc** goes back. If your organisation requires approval every time, the TUI says "Your administrator requires approval every time. Allow it once instead."
+
+## Questions from the Agent
+
+| Shortcut           | Action                                                    |
+| ------------------ | --------------------------------------------------------- |
+| Up / Down or k / j | Move between the options                                  |
+| 1 to 9             | Choose an option by number                                |
+| Space              | Tick or untick an option in a multiple-choice question    |
+| Enter              | Submit, or start typing your own answer on the custom row |
+| Left or h          | Go back to the previous question                          |
+| Esc                | Dismiss the question                                      |
+
+## Embedded Shell
+
+While the embedded shell is open (`/shell`), what you type goes to the shell, including Ctrl+C, Ctrl+D and Esc.
+
+| Shortcut | Action                         |
+| -------- | ------------------------------ |
+| Enter    | Run the line                   |
+| Ctrl+C   | Send Ctrl+C to the shell       |
+| Ctrl+D   | Send end-of-input to the shell |
+| Esc      | Close the shell                |
+
+`/shell` again closes it.
+
+---
+
+## Vim Mode
+
+Type `/vim` to turn vim-style editing in the prompt box on or off. While it is on, **Esc** in insert mode switches to normal mode (so Esc no longer interrupts a response from insert mode; use `/interrupt` or Ctrl+C).
+
+### Normal mode
+
+| Key                   | Action                                |
+| --------------------- | ------------------------------------- |
+| i / a                 | Insert at / after the cursor          |
+| I / A                 | Insert at the start / end of the line |
+| o / O                 | Open a line below / above and insert  |
+| h j k l or arrow keys | Move                                  |
+| w / b                 | Move one word forward / back          |
+| 0 / $                 | Move to the start / end of the line   |
+| gg / G                | Move to the start / end of the prompt |
+| x                     | Delete the character at the cursor    |
+| D                     | Delete to the end of the line         |
+| dd                    | Delete the line                       |
+| v                     | Start visual (selection) mode         |
+| Enter                 | Send the message                      |
+
+### Visual mode
+
+| Key                 | Action               |
+| ------------------- | -------------------- |
+| h j k l, w, b, 0, $ | Extend the selection |
+| y                   | Copy the selection   |
+| d or x              | Cut the selection    |
+| Esc                 | Back to normal mode  |
+
+---
+
+## In the VS Code Terminal
+
+In a terminal opened with the VS Code extension's **Open TUI in Terminal**, the extension passes **Ctrl+P**, **Ctrl+J** and **Shift+Enter** through to the TUI, so they work as listed above.
+
+When you start `ellmgate-tui` yourself in an ordinary VS Code terminal, VS Code keeps some keys for itself, so they never reach the TUI:
+
+| Key         | What VS Code does with it | Use instead in the TUI                                   |
+| ----------- | ------------------------- | -------------------------------------------------------- |
+| Ctrl+P      | Quick Open                | Type `/` and a command name, or `/commands`              |
+| Ctrl+J      | Toggles the panel         | Shift+Enter, Alt+Enter, or `\` then Enter for a new line |
+| Shift+Enter | Sent as a plain Enter     | Alt+Enter, or `\` then Enter                             |
+| Ctrl+\`     | Toggles the terminal      | Not used by the TUI                                      |
+
+Esc, Enter, Tab, Shift+Tab, Ctrl+C, Ctrl+D and the Alt keys reach the TUI with the default VS Code settings. Every action also has a slash command (`/history` for Ctrl+R, `/editor` for Ctrl+G, `/mode` for Shift+Tab, `/interrupt` for Esc), so nothing depends on a key the host keeps.
+
+---
+
+## Customising Keybindings
+
+The keybindings cannot be changed, and your organisation's configuration does not carry key settings. If your terminal intercepts a shortcut before it reaches Ellmgate, change the terminal's own setting, or use the slash command or the command palette entry instead.
+
+---
+
+## See Also
+
+- [Your First Session](/tui/first-session)
+- [Writing Prompts](/tui/writing-prompts)
+- [Slash Commands and Skills](/tui/slash-commands-and-skills)

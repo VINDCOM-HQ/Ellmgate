@@ -1,0 +1,22 @@
+{
+  "operationId": "listWorkspaceChanges",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "path": "src/auth.ts",
+          "linesAdded": 3,
+          "linesRemoved": 1,
+          "status": "modified"
+        }
+      ]
+    }
+  }
+}

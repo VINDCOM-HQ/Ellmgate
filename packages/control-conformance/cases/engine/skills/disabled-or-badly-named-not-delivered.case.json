@@ -1,0 +1,140 @@
+{
+  "id": "community.engine-skills.disabled-or-badly-named-not-delivered",
+  "title": "A skill the console holds disabled never reaches the engine, a badly named skill is refused before delivery, and disabling a delivered skill withdraws it",
+  "control": "Skills: disabled and named",
+  "proves": ["engine.skills.disabled"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/skills.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/command.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/write.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/managed_name.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/catalog.rs",
+    "packages/admin-console/src/routes/api/v1/skills/**",
+    "packages/admin-console/src/lib/server/managed-skill-delivery.ts",
+    "packages/platform-core/src/schemas/managed-skill.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/skills",
+      "body": {
+        "name": "conformance-disabled-skill",
+        "description": "Conformance skill conformance-disabled-skill",
+        "content": "Follow the conformance checklist (conformance-disabled-skill).",
+        "disabled": true
+      },
+      "capture": [
+        {
+          "as": "disabledId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/skills",
+      "body": {
+        "name": "conformance-withdrawn-skill",
+        "description": "Conformance skill conformance-withdrawn-skill",
+        "content": "Follow the conformance checklist (conformance-withdrawn-skill).",
+        "disabled": false
+      },
+      "capture": [
+        {
+          "as": "withdrawnId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/skills",
+      "body": {
+        "name": "conformance bad/name",
+        "description": "Badly named",
+        "content": "Never delivered."
+      },
+      "expectStatus": [400]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/skills/{{capture:disabledId}}",
+      "expectStatus": [200, 204, 404]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/skills/{{capture:withdrawnId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/skills",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "name": "conformance-withdrawn-skill"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "name": "conformance-disabled-skill"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "name": "conformance bad/name"
+          }
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/skills/{{capture:withdrawnId}}",
+      "body": {
+        "disabled": true
+      }
+    },
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/skills",
+      "expectBody": [
+        {
+          "path": "data",
+          "lacks": {
+            "name": "conformance-withdrawn-skill"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/slash-commands",
+      "expectBody": [
+        {
+          "path": "data",
+          "lacks": {
+            "name": "conformance-withdrawn-skill"
+          }
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

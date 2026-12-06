@@ -1,0 +1,112 @@
+---
+title: "Ports and Endpoints"
+description: "Every port an Ellmgate deployment listens on, the health and readiness probes, the gateway's Prometheus metrics, and the main route groups of the console and gateway."
+---
+
+Ports below are container ports in the bundled Compose file. Host port mappings are set in `.env`; see [Environment Variables](/reference/environment-variables#compose-file-env).
+
+---
+
+## Ports
+
+| Service             | Port                                | Protocol                     | Reach it from                     | Purpose                                                  |
+| ------------------- | ----------------------------------- | ---------------------------- | --------------------------------- | -------------------------------------------------------- |
+| Admin Console       | 3000                                | HTTP (HTTPS with `TLS_CERT`) | Reverse proxy                     | Console UI and APIs                                      |
+| Gateway             | 8787                                | HTTP                         | Reverse proxy                     | Model calls and gateway APIs                             |
+| Gateway metrics     | 9464                                | HTTP                         | Monitoring network only           | Prometheus `/metrics`; bound to `127.0.0.1` by default   |
+| PostgreSQL          | 5432                                | TCP                          | Console and gateway               | Databases                                                |
+| Redis               | 6379                                | TCP                          | Gateway (and Enterprise services) | Rate limits, caches                                      |
+| Redis TLS           | 6380                                | TLS                          | Console                           | Sign-in sessions; not published to the host              |
+| SearXNG             | 8080                                | HTTP                         | Gateway                           | Search index; host port `127.0.0.1:8888` for development |
+| WebUI               | 8080                                | HTTP                         | Reverse proxy                     | Browser client (separate container)                      |
+| Website, docs       | 8080                                | HTTP                         | Reverse proxy                     | Static sites (`static` profile)                          |
+| Bot adapters        | 3978 (Teams), 3000 (Slack, Discord) | HTTP                         | The bot host's TLS proxy on 443   | **Enterprise**                                           |
+| Engine (on devices) | 4096 or a private socket            | HTTP                         | Loopback only                     | Local engine API used by the TUI, Desktop and VS Code    |
+
+---
+
+## Health and Readiness
+
+All probes need no credential, answer `Cache-Control: no-store` and return no version or detail.
+
+| Service       | Endpoint                    | Success                       | Failure                                                                                           |
+| ------------- | --------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| Admin Console | `GET /health`               | `200 {"status":"ok"}`, always | None                                                                                              |
+| Admin Console | `GET /ready`                | `200 {"status":"ok"}`         | `503 {"status":"unavailable","dependency":"database"}`, `Retry-After: 5`                          |
+| Gateway       | `GET /health`               | `200 {"status":"ok"}`, always | None                                                                                              |
+| Gateway       | `GET /ready`                | `200 {"status":"ok"}`         | `503` with `dependency` `draining`, `revocation_feed`, `database` or `identity`, `Retry-After: 5` |
+| SearXNG       | `GET /healthz`              | `200`                         | None                                                                                              |
+| Bot adapters  | `GET /health`, `GET /ready` | `200`                         | `/ready`: `503` while passive or unbound. **Enterprise**                                          |
+
+The gateway checks readiness in the order shown: draining first, then the revocation feed (only until its first sync, with a 180-second grace), then the database, then token trust. Neither service's readiness depends on Redis.
+
+:::caution[Keep probes on your internal network]
+A failing `/ready` names the dependency that is down, which is useful to your orchestrator and monitoring but tells an outsider about your infrastructure. Expose `/health` and `/ready` only to your load balancer, orchestrator and monitoring, not through your public reverse proxy. See [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls).
+:::
+
+### Detailed Diagnostics
+
+`GET /api/v1/system/diagnostics` on the console needs an administrator with **Manage platform** or **View configuration**. It returns database and Redis state with latency, and whether an identity provider is configured:
+
+```json
+{
+  "data": {
+    "database": { "state": "connected", "latencyMs": 3 },
+    "redis": { "state": "connected", "latencyMs": 1 },
+    "ssoConfigured": false
+  }
+}
+```
+
+---
+
+## Gateway Metrics
+
+`GET /metrics` on `GATEWAY_METRICS_BIND_ADDR`, in Prometheus text format. No metric carries a user, tenant or model label.
+
+| Group             | Metrics                                                                                                                                                                                                                                                                                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Usage recording   | `gateway_accounting_ready`, `gateway_usage_enqueued_total`, `gateway_usage_delivered_total`, `gateway_usage_enqueue_failures_total`, `gateway_usage_delivery_failures_total`, `gateway_usage_pending`, `gateway_usage_oldest_pending_seconds`, `gateway_usage_provisional_dead_lettered_total`                                          |
+| HTTP              | `gateway_http_active_requests`, `gateway_http_responses_total{status_class}`, `gateway_http_response_headers_seconds_total`                                                                                                                                                                                                             |
+| Token trust       | `gateway_token_trust_loaded`, `gateway_token_trust_complete`, `gateway_token_trust_confirmed_age_seconds`, `gateway_revocation_feed_state{state}`                                                                                                                                                                                       |
+| Revocation feed   | `gateway_revocation_feed_failures_total`, `gateway_revocation_feed_lag_seconds`, `gateway_revocation_feed_entries`                                                                                                                                                                                                                      |
+| Credential epochs | `gateway_credential_epoch_refusals_total`, `gateway_credential_epoch_evictions_total`, `gateway_credential_epoch_entries`, `gateway_credential_epochs_enforced`, `gateway_credential_epoch_eviction_floor_seconds`                                                                                                                      |
+| Devices           | `gateway_device_assertion_total{outcome}`, `gateway_enrolled_device_refused_total{reason,mode}`, `gateway_device_cert_cache_hits_total`, `gateway_device_cert_cache_misses_total`, `gateway_device_refusal_audit_aggregated_total`, `gateway_device_refusal_audit_dropped_total`, `gateway_device_refusal_audit_dropped_requests_total` |
+
+The console has no Prometheus endpoint. What to alert on is in [Monitoring](/deploy/monitoring).
+
+---
+
+## Gateway Route Groups
+
+| Path                                            | Who calls it                                 | Credential                                                                                 |
+| ----------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `/v1/*`                                         | Integration tools, OpenAI-compatible clients | Integration access key or a sign-in token. See [Gateway API](/reference/gateway-api). |
+| `/api/v1/*`                                     | The engine, the WebUI and bots               | Sign-in token (DPoP-bound for devices); some routes accept integration keys                |
+| `/mcp/oauth/launch/{id}`, `/mcp/oauth/callback` | People's browsers during MCP per-user OAuth  | Short-lived broker cookie                                                                  |
+| `/internal/v1/console/*`                        | The Admin Console only                       | `CONSOLE_TO_GATEWAY_TOKEN`                                                                 |
+| `/health`, `/ready`                             | Probes                                       | None                                                                                       |
+
+Every gateway response carries `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and an `x-request-id`. Request bodies are limited to 48 MB and requests to 300 seconds.
+
+---
+
+## Admin Console Route Groups
+
+| Path                            | Who calls it                                                                                      | Credential                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `/` (pages)                     | Administrators' browsers                                                                          | Session cookie and CSRF token                        |
+| `/setup`, `/api/v1/setup`       | The first owner, once                                                                             | One-time setup code                                  |
+| `/api/v1/*`                     | The console UI and clients                                                                        | Session cookie, or a sign-in token for device routes |
+| `/api/v1/device/*`              | Enrolled devices: bootstrap, configuration, heartbeats, events (server-sent events), audit upload | Device sign-in token and device proof                |
+| `/api/oidc/*`, `/.well-known/*` | Clients signing in to the console as OIDC issuer                                                  | OIDC flows                                           |
+| `/internal/v1/gateway/*`        | The gateway only                                                                                  | `GATEWAY_TO_CONSOLE_TOKEN`                           |
+| `/health`, `/ready`             | Probes                                                                                            | None                                                 |
+
+---
+
+## See Also
+
+- [Monitoring](/deploy/monitoring) -- Using the probes and metrics
+- [Networking](/deploy/networking) -- Flows between the services
+- [Gateway API](/reference/gateway-api) -- The OpenAI-compatible routes

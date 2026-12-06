@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+members = ["crates/ellmgate-app-core", "crates/ellmgate-client", "crates/ellmgate-tui", "crates/ellmgate-tui-core"]
+
+[workspace.package]
+edition = "2024"
+version = "0.0.0"
+publish = false
+license-file = "../../licence.md"
+
+[workspace.dependencies]
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+futures-util = "0.3"

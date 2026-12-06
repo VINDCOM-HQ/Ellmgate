@@ -1,0 +1,125 @@
+{
+  "id": "community.gateway.engine-client-header-needs-enrolled-device",
+  "title": "A WebUI caller that declares an engine client header without an enrolled device assertion still gets the persona model the gateway chooses",
+  "control": "Personas: model strategy fixed (gateway), engine client claim",
+  "proves": ["gateway.personas.engine-client-claim"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/admin-console/src/lib/server/default-persona.ts",
+    "packages/admin-console/src/lib/server/gateway-personas.ts",
+    "packages/admin-console/src/lib/server/persona-input.ts",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/default-persona/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/personas/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/[userId]/chat-providers/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/[userId]/models/**",
+    "packages/control-conformance/src/webui/turn.ts",
+    "packages/engine-config-rs/src/agents.rs",
+    "packages/engine-config-rs/src/routing*.rs",
+    "packages/gateway/crates/core/src/admin/identity.rs",
+    "packages/gateway/crates/core/src/auth_context.rs",
+    "packages/gateway/src/auth_context.rs",
+    "packages/gateway/src/client_claim.rs",
+    "packages/gateway/src/device_assertion/mod.rs",
+    "packages/gateway/src/routes/chat/model_availability.rs",
+    "packages/gateway/src/routes/chat/persona_model*.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/system_context.rs",
+    "packages/gateway/src/routes/chat/turn_replay.rs",
+    "packages/gateway/src/routes/mod.rs",
+    "packages/platform-core/src/internal-api/gateway-catalogue.ts",
+    "packages/platform-core/src/schemas/routing-rule.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-claim-{{synthetic:canary}}",
+        "description": "Conformance persona for gateway model strategy traffic.",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Answer briefly.",
+        "permission": {
+          "*": "deny"
+        },
+        "modelStrategy": "fixed",
+        "model": {
+          "providerId": "{{model:advisor.providerId}}",
+          "modelId": "{{model:advisor.modelId}}"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultPersonaName": "conformance-claim-{{synthetic:canary}}"
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultPersonaName": "conformance-assistant"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "advisor",
+      "repeat": true,
+      "text": "conformance-advisor-reply"
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-primary-reply"
+    }
+  ],
+  "request": {
+    "model": "primary",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with one word."
+      }
+    ],
+    "declaredClient": "tui"
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "replyIncludes": ["conformance-advisor-reply"],
+      "replyExcludes": ["conformance-primary-reply"],
+      "upstreamRequests": 1,
+      "upstreamIncludes": ["{{model:advisor.modelId}}"],
+      "upstreamExcludes": ["{{model:primary.modelId}}"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamIncludes": ["{{model:advisor.modelId}}"]
+      }
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "id": "community.integration-keys.expired-key-refused",
+  "title": "An integration key is refused once the stack clock passes its expiry, before any provider call",
+  "control": "Integration access keys: expiry",
+  "proves": ["gateway.integration-key.expiry"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/auth_context.rs",
+    "packages/gateway/crates/core/src/auth_context.rs",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance expiring key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1
+      },
+      "capture": [
+        {
+          "as": "expiringKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "expiringKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:expiringKeyId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "steps": [
+    {
+      "clock": {
+        "advance": "PT2H"
+      },
+      "reason": "move past the key's one hour expiry"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "still valid"
+    }
+  ],
+  "request": {
+    "key": "expiringKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the words still valid."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [401],
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [401],
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

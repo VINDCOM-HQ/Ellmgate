@@ -1,0 +1,10 @@
+{
+  "extends": "@tsconfig/bun/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "lib": ["ESNext"],
+    "types": ["@types/bun"]
+  },
+  "include": ["harness/**/*.ts", "journey.test.ts"]
+}

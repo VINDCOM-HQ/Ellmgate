@@ -1,0 +1,3 @@
+[test]
+root = "."
+preload = ["@ellmgate-ai/ui/testing/solid-preload"]

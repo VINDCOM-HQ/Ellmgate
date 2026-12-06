@@ -1,0 +1,451 @@
+{
+  "valid": [
+    {
+      "name": "full request",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "request without reported device details",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc"
+      }
+    },
+    {
+      "name": "reported details without optional arch and version",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "LAPTOP-7Q2",
+          "platform": "windows"
+        }
+      }
+    },
+    {
+      "name": "fully qualified hostname of 253 characters",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "platform": "macos"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unknown field",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        },
+        "token": "egt_x"
+      }
+    },
+    {
+      "name": "version 2",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "missing client proof",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "uppercase token id",
+      "value": {
+        "v": 1,
+        "tokenId": "3B7D2F64-0C1E-4A8B-9D5F-6E2A1C4B8F90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "nonce of 96 bits",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "AAECAwQFBgcICQoL",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "nonce of 128 bits with non-canonical final character",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubB",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "nonce with padding",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw==",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "device key of 31 bytes",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "device key with standard base64 characters",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "+ay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "client proof of the wrong length",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6c",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "null reported",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": null
+      }
+    },
+    {
+      "name": "hostname with underscore",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build_agent",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "hostname with leading hyphen",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "-agent",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "hostname with trailing dot",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "agent.example.",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "hostname with CRLF",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "agent\r\nX-Injected: 1",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "hostname label of 64 characters",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "hostname of 254 characters",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "hostname with unicode",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "bücher",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "unknown platform",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "freebsd",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "unknown arch",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "ia32",
+          "agentVersion": "1.4.0"
+        }
+      }
+    },
+    {
+      "name": "agent version with spaces",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.0 beta"
+        }
+      }
+    },
+    {
+      "name": "unknown reported field",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0",
+          "serial": "X1"
+        }
+      }
+    },
+    {
+      "name": "console url over 2048 characters",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "linux",
+          "arch": "x64",
+          "agentVersion": "1.4.0"
+        }
+      }
+    }
+  ]
+}

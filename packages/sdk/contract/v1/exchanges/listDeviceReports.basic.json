@@ -1,0 +1,14 @@
+{
+  "operationId": "listDeviceReports",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "vscode/0.1.0; api=1; rev=1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": []
+    }
+  }
+}

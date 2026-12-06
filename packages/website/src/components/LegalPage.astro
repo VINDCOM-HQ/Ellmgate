@@ -1,0 +1,52 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import Nav from "@/components/Nav.astro"
+import Footer from "@/components/Footer.astro"
+import type { LegalSection } from "@/data/legal"
+
+interface Props {
+  title: string
+  heading: string
+  description: string
+  version: string
+  lastUpdated: string
+  sections: readonly LegalSection[]
+}
+
+const { title, heading, description, version, lastUpdated, sections } = Astro.props
+---
+
+<BaseLayout title={title} description={description}>
+  <header>
+    <Nav />
+  </header>
+
+  <main id="main" class="pt-14">
+    <div class="section-container legal-shell">
+      <header class="legal-head">
+        <p class="eyebrow">Legal</p>
+        <h1 class="section-title">{heading}</h1>
+        <p class="legal-updated">Version {version}, last updated {lastUpdated}</p>
+      </header>
+
+      <div class="legal-grid">
+        <nav class="legal-toc" aria-label="On this page">
+          <p class="legal-toc-title">On this page</p>
+          <ol>
+            {sections.map((section) => (
+              <li>
+                <a href={`#${section.id}`}>{section.title}</a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+
+        <article class="legal-prose">
+          <slot />
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <Footer />
+</BaseLayout>

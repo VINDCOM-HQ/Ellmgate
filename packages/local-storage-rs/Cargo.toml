@@ -1,0 +1,51 @@
+[package]
+name = "ellmgate-local-storage"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license-file = "../../licence.md"
+
+[features]
+default = ["os-keystore"]
+os-keystore = ["dep:keyring"]
+test-support = []
+insecure-test-storage = []
+deny-real-data = []
+
+[dependencies]
+aes = { version = "0.8", features = ["zeroize"] }
+aes-gcm = { version = "0.10", features = ["std", "zeroize"] }
+ghash = { version = "0.5", features = ["zeroize"] }
+polyval = { version = "0.6", features = ["zeroize"] }
+ellmgate-keychain-helper-client = { path = "../keychain-helper/rust" }
+ellmgate-safe-remove = { path = "../safe-remove-rs" }
+ellmgate-process-self = { path = "../process-self-rs" }
+anyhow = "1"
+getrandom = "0.2"
+hex = "0.4"
+hmac = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+zeroize = "1"
+
+[dev-dependencies]
+hkdf = "0.12"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["apple-native"], optional = true }
+core-foundation-sys = "0.8"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"], optional = true }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_System_Threading", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Registry", "Win32_UI_Shell", "Win32_System_Com"] }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+keyring = { version = "3", default-features = false, features = ["sync-secret-service", "crypto-rust"], optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

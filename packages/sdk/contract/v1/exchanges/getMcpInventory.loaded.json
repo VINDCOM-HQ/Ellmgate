@@ -1,0 +1,52 @@
+{
+  "operationId": "getMcpInventory",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "generation": 3,
+        "policyVersion": "v12",
+        "governanceMode": "enforce",
+        "issuedAt": "2024-11-14T02:06:40.000Z",
+        "maxAgeSeconds": 300,
+        "ageMs": 1200,
+        "stale": false,
+        "loaded": true,
+        "servers": [
+          {
+            "serverName": "docs",
+            "status": "connected",
+            "toolCount": 4,
+            "gateRequirement": "none"
+          },
+          {
+            "serverName": "jira",
+            "status": "needs_authorization",
+            "toolCount": 0
+          }
+        ],
+        "tools": [
+          {
+            "wireName": "docs__search",
+            "serverName": "docs",
+            "severity": "read",
+            "gateRequirement": "none"
+          }
+        ],
+        "serversPendingAuthorization": [
+          {
+            "serverName": "jira",
+            "credentialMode": "per_user_oauth",
+            "reason": "user_authorization_required"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@ellmgate-ai/util",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN ../../licence.md",
+  "exports": {
+    "./structured-logger": {
+      "browser": "./src/structured-logger.browser.ts",
+      "default": "./src/structured-logger.ts"
+    },
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "@types/bun": "catalog:"
+  }
+}

@@ -1,0 +1,94 @@
+---
+title: "Sharing Sessions"
+description: "Share a read-only snapshot of a Desktop session with named colleagues for a limited time, and manage the shares you have made."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import desktopShareSessionLight from "../../../assets/screenshots/desktop/share-session-light.webp"
+import desktopShareSessionDark from "../../../assets/screenshots/desktop/share-session-dark.webp"
+import desktopShareSessionPreviewLight from "../../../assets/screenshots/desktop/share-session-preview-light.webp"
+import desktopShareSessionPreviewDark from "../../../assets/screenshots/desktop/share-session-preview-dark.webp"
+
+Session sharing lets you send a read-only snapshot of a session to named people in your organisation for a limited time. Recipients read the snapshot in the admin console; it cannot be imported into the Desktop App as a new session.
+
+Sharing is available only when your administrator has turned session sharing on. When it is off, the **Share** button and the `/share` command do not appear, and the panel says "Session sharing is turned off for your organisation." [Session Sharing](/platform/session-sharing) explains what is shared and how recipients read it.
+
+There are no public links. Every share has a named audience and an expiry date, and everything you share is scanned for secrets before it leaves your machine and again when the console receives it.
+
+---
+
+## Share a Session
+
+1. Open the session you want to share.
+2. Choose **Share** in the title bar, or run **Share this session** from the command palette (**Ctrl+Shift+P**). You can also type `/share` in the prompt.
+3. Choose a **Purpose**. Only the purposes your administrator allows are shown:
+   - **Colleague** shares the session with the people, roles or departments you pick.
+   - **Support** sends the session to your organisation's support roles only. You do not pick an audience.
+   - **Archive** keeps the session for your records with longer retention (Enterprise Edition, where allowed).
+4. For a colleague share, type in **Search people, roles and departments** under **Share with** and choose from **People**, **Roles** and **Departments**. Chosen entries appear under **Selected**; choose the cross on one to remove it. For a department you can also tick **Include sub-departments** when your administrator allows it.
+5. Set **Expires after (days)**. The default and the maximum ("Up to N days") come from your organisation's policy.
+6. Choose **Preview**.
+
+<Screenshot
+  light={desktopShareSessionLight}
+  dark={desktopShareSessionDark}
+  alt="The Share session form for choosing the people and departments to share with."
+/>
+
+Recipients can view the snapshot only.
+
+### Review the Preview
+
+Before anything is uploaded, the engine builds the snapshot on your device and shows **Review before sharing**:
+
+<Screenshot
+  light={desktopShareSessionPreviewLight}
+  dark={desktopShareSessionPreviewDark}
+  alt="The preview of a session before it is shared."
+/>
+
+- The number of messages, tool calls and diffs, and the size of the snapshot.
+- How many values were redacted, broken down by kind (for example, access keys or tokens). If nothing was found, the preview says so.
+- Whether the model's reasoning is included. Most organisations leave reasoning out.
+- How many tool outputs were truncated, or that tool outputs are left out entirely, depending on policy.
+- How many attachments were omitted. Images and other attachments are never included.
+
+Choose **Back** to change your choices, or **Share** to upload the snapshot. A preview is valid for five minutes. If it expires, the dialog says "The preview expired. Create a new preview and try again."
+
+### After Sharing
+
+The dialog says **Your session is shared** and shows the **Share ID** and when it **Expires**. The snapshot is sealed when it is created, so later changes to your session are not reflected in it. If the session contains text that looks like instructions to an AI, the dialog says so and recipients see a warning.
+
+If sharing is blocked, the dialog says why:
+
+| Message                                                     | What to do                                                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| "Sharing was blocked because the session contains secrets." | Your organisation blocks sessions with secrets. Remove them, or share a different session. |
+| "This session is too large to share."                       | Fork or compact it and share the smaller session.                                          |
+| "Sign in to your organisation to share sessions."           | Sign in again.                                                                             |
+| "Your organisation's console cannot be reached right now."  | Check your connection and try later.                                                       |
+| "Too many requests. Wait a moment and try again."           | Wait, then try again.                                                                      |
+| "Session sharing is turned off for your organisation."      | Ask your administrator.                                                                    |
+
+---
+
+## Shared Sessions Panel
+
+Open the panel with **Shared sessions** in the command palette, by typing `/shared` in the prompt, or on macOS with **File → Browse Shared Sessions…**. The panel has two tabs:
+
+- **Shared with me** lists snapshots other people have shared with you, directly or through a role or department.
+- **Mine** lists the snapshots you have shared.
+
+Each entry shows the title, who shared it, the purpose, the status (**Live**, **Expired** or **Revoked**) and the expiry date. Choose **Refresh** to reload the list.
+
+### Revoke a Share
+
+Choose **Revoke** on a live share to stop everyone in its audience from reading it. The button appears only on shares you are allowed to revoke, normally your own. Revoking cannot be undone; share the session again if you need to. A share on legal hold cannot be revoked: "This share is on legal hold and cannot be changed."
+
+---
+
+## See Also
+
+- [Session Sharing](/platform/session-sharing): how sharing works and what recipients see
+- [Sessions and Projects](/desktop/sessions): fork or compact a session before sharing it
+- [Troubleshooting](/desktop/troubleshooting): other problems

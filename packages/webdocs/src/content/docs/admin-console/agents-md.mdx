@@ -1,0 +1,137 @@
+---
+title: "AGENTS.md"
+description: "Write AGENTS.md templates in the admin console and choose which users and roles get which one. The Ellmgate agent writes the chosen template into each user's git repository and keeps it in sync."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleAgentsMdLight from "../../../assets/screenshots/admin-console/agents-md-light.webp"
+import adminConsoleAgentsMdDark from "../../../assets/screenshots/admin-console/agents-md-dark.webp"
+
+AGENTS.md is the file coding agents use for project conventions: how to build, how to test, what to avoid. With the AGENTS.md page you write that guidance centrally as templates and choose who gets which one, instead of asking every team to maintain its own copy. The feature is part of Community Edition and needs no licence.
+
+Open **Configuration → AI → AGENTS.md** in the Admin Console (`/agents-md`).
+
+You write one or more templates in Markdown and assign them:
+
+- to individual **users**;
+- to **roles**, in a priority order you choose;
+- as an **organisation default** for everyone else.
+
+The assigned template reaches each person in two ways:
+
+- **In the agent's instructions.** The Desktop, TUI and VS Code apps add the template to the agent's system prompt in every session, straight from the configuration the console delivers.
+- **As a file in the repository.** When the session folder is inside a git repository, the agent also writes the template as `AGENTS.md` in the top folder of that repository. It checks again on every turn and whenever the configuration changes, so the file always matches what you set here.
+
+<Screenshot
+  light={adminConsoleAgentsMdLight}
+  dark={adminConsoleAgentsMdDark}
+  alt="The AGENTS.md templates table with each template's name, assignment and status."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action                                                                   | Permission needed                                                                          |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| Open the page and view templates, assignments and the effective template | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Create, edit or delete templates, and change assignments and the default | **Manage AI configuration** (`manage_ai`)                                                  |
+
+The built-in **Global Administrator** and **AI Administrator** roles can make changes; **Global Reader** can view.
+
+---
+
+## Before you start
+
+Read these points first. They are the main things that surprise people.
+
+- **Existing files are replaced.** If a repository already has an AGENTS.md, the agent replaces it. The original is backed up on the user's machine first.
+- **Edits users make to the file are replaced.** The file is kept in sync with the template. If a user edits it, the next sync puts your template back. Their edited version is backed up first.
+- **The agent does not read instruction files from the repository.** It takes the template text from its configuration, not from the file on disk, and ignores `AGENTS.md`, `CLAUDE.md` and similar files in the repository and the home folder. Editing the file changes nothing the AI sees. If a team keeps project rules in such a file, move them into a template.
+- **Git is left alone.** The agent does not add the file to `.gitignore` or change git in any way. Users decide whether to commit it.
+- **Removing a template leaves the file.** When a user no longer has a template (you delete it or remove their assignment and there is no default), the file stays as it is and the agent stops syncing it. Nothing is deleted or restored.
+- **The Instructions page is separate.** [Instructions](/admin-console/instructions) apply to every person and are added by the gateway to every request. An AGENTS.md template is chosen per person and added by the Desktop, TUI and VS Code apps. You can use both.
+
+---
+
+## How a template is chosen
+
+For each user the console picks one template, in this order:
+
+1. A template assigned **directly to the user** always wins.
+2. Otherwise, the first role in the **ordered role list** that the user belongs to. Lower in the list means lower priority.
+3. Otherwise, the **organisation default**.
+4. Otherwise, nothing. No file is written and any existing file is left alone.
+
+Users get roles in three ways:
+
+| How                    | Edition                  | Notes                                                                                     |
+| ---------------------- | ------------------------ | ----------------------------------------------------------------------------------------- |
+| IdP group mapping      | Enterprise (needs SSO)   | The role's IdP groups are matched against the groups sent at sign-in.                     |
+| Direct role assignment | Community and Enterprise | Named people assigned to a role on the [Roles](/admin-console/users-and-roles) page. |
+| Tenant default role    | Community and Enterprise | Roles that apply to everyone, such as the built-in **User** and **Developer** roles.      |
+
+Revoked or suspended role assignments are ignored.
+
+---
+
+## Templates tab
+
+The table lists every template with its size, a short fingerprint of its content, how many users and roles use it, and whether it is the default.
+
+Click **New template**, or **Edit** on a row, to open the editor. **Save** stays disabled until the fields are valid.
+
+- **Name**: up to 128 characters, unique in your organisation.
+- **Description**: optional, up to 512 characters.
+- **Content**: Markdown, up to 64 KiB (65,536 bytes). The byte counter shows how close you are. Windows line endings are converted to Unix line endings and a leading byte order mark is removed when you save. NUL characters are rejected.
+- **Edit** and **Preview**: Preview shows the rendered Markdown. Raw HTML is sanitised and not shown as written.
+- **Organisation default**: only one template can be the default. Turning it on for one template turns it off for the previous default.
+
+Deleting a template asks for confirmation and removes its user and role assignments too. Files already written to repositories stay in place.
+
+---
+
+## Assignments tab
+
+**Users**: choose a user and a template, then select **Assign**. Assigning again replaces the user's template. Remove an assignment with the bin icon.
+
+**Roles (in priority order)**: choose a role and a template and click **Add to list**, then use the up and down arrows to set the order. The first matching role wins. Click **Save order** to apply the whole list at once. The list holds up to 500 roles.
+
+**Organisation default**: choose a template, or **No default**, and select **Save default**.
+
+---
+
+## Effective template tab
+
+Choose a **User** and click **Check** to see which template they receive and why: a direct assignment, a role (named), or the organisation default.
+
+The console cannot see the groups a user's identity provider sends at sign-in, so roles that come from IdP group mapping are not included in the result. To check them, type the user's groups in **Test with groups**, separated by commas.
+
+---
+
+## When changes reach users
+
+Every change is published straight away. When you save a template the console shows "Template saved. Agents pick up the change on their next config refresh." Running agents pick up the change on that refresh, use the new text from the next turn and rewrite the file. If two of a user's accounts deliver different templates to the same repository, the last one written wins.
+
+Users can recover their original or edited file from the backup folder. See [Recovering your original AGENTS.md](/platform/recovering-agents-md).
+
+---
+
+## Audit trail
+
+Every change is recorded in the [Audit Trail](/admin-console/audit-trail) with the values before and after, under resources that start with `agents-md`, for example `agents-md.templates`. Template content is recorded as its name, fingerprint (SHA-256) and size, not the full text.
+
+---
+
+## Config packs
+
+Templates can be exported and imported in [config packs](/admin-console/config-packs-and-console-assistant) as the **AGENTS.md templates** section. Assignments are not exported. An imported default only becomes the default when the target console has none.
+
+---
+
+## See Also
+
+- [Instructions](/admin-console/instructions) -- Rules the gateway adds to every request
+- [Users and Roles](/admin-console/users-and-roles) -- Roles used for assignments
+- [Config Packs and Console Assistant](/admin-console/config-packs-and-console-assistant) -- Move templates between deployments
+- [Recovering your original AGENTS.md](/platform/recovering-agents-md) -- For people whose file was replaced

@@ -1,0 +1,67 @@
+# Dependencies and build output
+node_modules
+.turbo
+.astro
+dist
+target
+
+# Secrets and local environment
+.env
+.env.*
+*.env.bak*
+packages/gateway/.env.bak.*
+!.env.example
+!.env.release.example
+!.env.community
+*.local.ts
+
+# Compose TLS material supplied by the operator (keys and issued certificates, any depth)
+/certs/**/*.crt
+/certs/**/*.csr
+/certs/**/*.key
+/certs/**/*.pem
+/certs/**/*.srl
+
+# Engine storage and unified log output when HOME or USERPROFILE points inside the tree
+.local/
+**/.local/
+.logs/
+**/.logs/
+logs/
+!packages/admin-console/src/routes/api/v1/device/observability/logs/
+!packages/admin-console/src/routes/internal/v1/gateway/logs/
+!packages/admin-console/src/routes/api/v1/observability/logs/
+!packages/admin-console/src/routes/observability/logs/
+
+# A developer's own project config for the engine
+ellmgate.json
+
+# JetBrains and VS Code settings
+.idea
+.vscode
+
+# Vim sessions and editor backups
+Session.vim
+*~
+
+# Coding assistant state
+.codex
+.claude
+.serena/
+/.mcp.json
+**/.serena
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+
+# Scratch space
+.worktrees
+AI_Research/
+tmp
+*.bun-build
+/Console_*.txt
+/*.backup-*
+
+.ai/
+.cursor/

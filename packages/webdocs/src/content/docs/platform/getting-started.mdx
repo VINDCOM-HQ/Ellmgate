@@ -1,0 +1,51 @@
+---
+title: "Install Ellmgate"
+description: "The path from an empty host to a working Ellmgate deployment: install the server with Docker Compose, create the owner, activate a licence, connect the gateway and enrol devices."
+---
+
+Ellmgate is self-hosted. You run the Admin Console, the gateway, PostgreSQL and Redis on your own infrastructure, then connect people's devices to it. One deployment serves one organisation. This page is the short path; each step links to the full instructions.
+
+---
+
+## Before You Start
+
+You need a host with Docker and Compose (or Podman), PostgreSQL 15 or later (the bundled image is PostgreSQL 17 with pgvector), two HTTPS names such as `console.example.com` and `gateway.example.com`, and a key for at least one model provider. See [Requirements](/deploy/requirements).
+
+---
+
+## Steps
+
+1. **Get the files and fill in `.env`.** Clone the repository, copy `.env.example` to `.env`, set `DOCKER_TAG` and generate the secrets (`POSTGRES_PASSWORD`, `ENCRYPTION_KEY`, `GATEWAY_ENCRYPTION_KEY`, `GATEWAY_TO_CONSOLE_TOKEN`, `CONSOLE_TO_GATEWAY_TOKEN`) with `openssl rand -hex 32`. Set `ADMIN_CONSOLE_URL` to the console's address, and `GATEWAY_URL` to the URL users' devices use to reach the gateway (internal DNS is fine; it need not be internet-facing). `GATEWAY_URL` is required: the console does not start without it. There is no activation setting: the console always uses the VINDCOM activation service at `https://activation.ellmgate.ai`, so allow it outbound HTTPS to that host. Behind a reverse proxy, also set `ADDRESS_HEADER`, `XFF_DEPTH` (default `1`), `PROTOCOL_HEADER` and `HOST_HEADER`, and list any WebUI origin in `ADDITIONAL_CORS_ORIGINS`. Compose passes all of these through.
+2. **Create the Redis TLS certificate.** The console keeps sign-in sessions in Redis and connects to it only over TLS. [Install with Docker Compose](/deploy/docker-compose#3-create-the-redis-tls-certificate) has an OpenSSL recipe.
+3. **Start the core services** with `docker compose up -d`: the Admin Console, PostgreSQL and Redis. The console applies its database migrations on start.
+4. **Create the owner.** Read the one-time setup code with `docker compose logs admin-console | grep "First-run setup code"`, open `/setup` on the console, enter the code and create the owner account. Store the recovery key the console shows next offline. Automated installs can preset the code with `ADMIN_SETUP_TOKEN`.
+5. **Activate a licence** on **System → License**. Until a licence is active the gateway refuses model traffic. See [Licensing and Activation](/platform/licensing-and-activation).
+6. **Start the gateway.** Copy the pin from **System → Settings → Config Signing** into `GATEWAY_CONFIG_TRUST_ANCHOR` and run `docker compose --profile gateway up -d`. This also starts SearXNG, the search index behind AI web search.
+7. **Put both services behind your reverse proxy** with TLS. See [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls).
+8. **Add a provider and models** on **Configuration → AI → Models**, then create roles and policies.
+9. **Enrol devices** with a token or through MDM, or build the WebUI for browser access. See [Device Enrolment](/admin-console/device-enrollment).
+
+---
+
+## Sign-in by Edition
+
+- **Community Edition:** people sign in with local accounts, and the Admin Console is the sign-in issuer for every client. No identity provider is needed. Local accounts have no multi-factor authentication.
+- **Enterprise Edition** (launching soon): the console can delegate sign-in to your identity provider, such as Entra ID, Okta, Auth0, Keycloak or Google Workspace. See [Identity and SSO](/platform/identity-and-sso).
+
+---
+
+## Before You Go Live
+
+- Bind PostgreSQL and Redis to loopback (`POSTGRES_HOST_PORT=127.0.0.1:5432`, `REDIS_HOST_PORT=127.0.0.1:6379`).
+- Narrow `GATEWAY_TRUSTED_PROXY_CIDRS` to your proxy, and make the proxy send `X-Forwarded-Proto: https` so DPoP and device proofs verify. See [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls#dpop-and-device-proofs-behind-tls).
+- Schedule database backups and keep the encryption keys and recovery key safe. See [Backup and Restore](/deploy/backup-and-restore).
+- Set up probes and alerts. See [Monitoring](/deploy/monitoring).
+
+---
+
+## See Also
+
+- [Install with Docker Compose](/deploy/docker-compose) -- The full install
+- [Deployment Troubleshooting](/deploy/troubleshooting) -- When a service will not start
+- [Admin Console: Getting Started](/admin-console/getting-started) -- The console's menus and a recommended setup order
+- [Security Overview](/platform/security-overview) -- How the platform protects your data

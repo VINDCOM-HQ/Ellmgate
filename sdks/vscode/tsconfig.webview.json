@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "sourceMap": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@ellmgate-ai/sdk/refusal-text": ["../../packages/sdk/js/src/refusal-text.ts"],
+      "@ellmgate-ai/sdk/budget-notice": ["../../packages/sdk/js/src/budget-notice.ts"],
+      "@ellmgate-ai/sdk/device-report-view": ["../../packages/sdk/js/src/device-report-view.ts"]
+    }
+  },
+  "include": ["src/webview/**/*.ts", "src/webview/**/*.tsx"],
+  "exclude": ["src/webview/**/*.test.ts"]
+}

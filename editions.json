@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "enterpriseRoot": "ee",
+  "communityExport": {
+    "excludePaths": [
+      "ee",
+      "scripts/community/ee-packages-private.test.ts",
+      "packages/platform-core/test/ellmgate-product-and-security-model-wiring.test.ts",
+      ".github/workflows/_docker-build-scan-push.yml",
+      ".github/workflows/admin-console-docker.yml",
+      ".github/workflows/bot-hosts-deploy.yml",
+      ".github/workflows/community-mirror.yml",
+      ".github/workflows/community-release-builds.yml",
+      ".github/workflows/discord-docker.yml",
+      ".github/workflows/engine-bot-host-rust.yml",
+      ".github/workflows/engine-enterprise-rust.yml",
+      ".github/workflows/engine-headless-docker.yml",
+      ".github/workflows/enterprise-release-builds.yml",
+      ".github/workflows/enterprise-release-images.yml",
+      ".github/workflows/control-conformance-enterprise.yml",
+      ".github/workflows/enterprise-test.yml",
+      ".github/workflows/gateway-docker.yml",
+      ".github/workflows/gateway-rust-enterprise.yml",
+      ".github/workflows/guard-internal.yml",
+      ".github/workflows/merge-develop-release.yml",
+      ".github/workflows/develop-to-main.yml",
+      "scripts/community/editions-export-paths.test.ts",
+      ".github/workflows/hivemind-docker.yml",
+      ".github/workflows/publish.yml",
+      ".github/workflows/release-images.yml",
+      ".github/workflows/secret-scan-rust.yml",
+      ".github/workflows/slack-docker.yml",
+      ".github/workflows/teams-docker.yml",
+      ".github/workflows/web-categories-refresh.yml",
+      ".github/workflows/sites-deploy.yml",
+      ".github/workflows/webui-docker.yml",
+      "renovate.json",
+      "AGENTS.md",
+      "CLAUDE.md",
+      ".github/copilot-instructions.md",
+      "packages/desktop/ui/AGENTS.md",
+      "packages/webui/AGENTS.md"
+    ],
+    "unscannedPaths": ["AGENTS.md", "CLAUDE.md"]
+  },
+  "enterprise": [
+    {
+      "id": "hivemind",
+      "path": "ee/hivemind",
+      "previousPath": "packages/hivemind",
+      "kind": "npm",
+      "npm": "@vindcom/hivemind",
+      "crate": null,
+      "status": "moved"
+    },
+    {
+      "id": "gateway-enterprise",
+      "path": "ee/gateway-enterprise",
+      "previousPath": "packages/gateway-enterprise",
+      "kind": "cargo",
+      "npm": null,
+      "crate": "gateway-enterprise",
+      "status": "moved"
+    },
+    {
+      "id": "ellmgate-tui-enterprise",
+      "path": "ee/ellmgate-tui-enterprise",
+      "previousPath": "packages/ellmgate-tui-enterprise",
+      "kind": "cargo",
+      "npm": null,
+      "crate": "ellmgate-tui-enterprise",
+      "status": "moved"
+    },
+    {
+      "id": "slack",
+      "path": "ee/bots/slack",
+      "previousPath": "packages/slack",
+      "kind": "npm",
+      "npm": "@ellmgate-ai/slack",
+      "crate": null,
+      "status": "moved"
+    },
+    {
+      "id": "teams",
+      "path": "ee/bots/teams",
+      "previousPath": "packages/teams",
+      "kind": "npm",
+      "npm": "@ellmgate-ai/teams",
+      "crate": null,
+      "status": "moved"
+    },
+    {
+      "id": "discord",
+      "path": "ee/bots/discord",
+      "previousPath": "packages/discord",
+      "kind": "npm",
+      "npm": "@ellmgate-ai/discord",
+      "crate": null,
+      "status": "moved"
+    },
+    {
+      "id": "bot-core",
+      "path": "ee/bots/bot-core",
+      "previousPath": "packages/bot-core",
+      "kind": "npm",
+      "npm": "@ellmgate-ai/bot-core",
+      "crate": null,
+      "status": "moved"
+    },
+    {
+      "id": "bot-console",
+      "path": "ee/bots/bot-console",
+      "previousPath": "packages/admin-console/src/lib/server/bot-host",
+      "kind": "npm",
+      "npm": "@vindcom/bot-console",
+      "crate": null,
+      "status": "moved"
+    },
+    {
+      "id": "engine-bot-host",
+      "path": "ee/engine-bot-host",
+      "previousPath": null,
+      "kind": "cargo",
+      "npm": null,
+      "crate": "engine-bot-host",
+      "status": "moved"
+    },
+    {
+      "id": "enterprise-core-ee",
+      "path": "ee/enterprise-core-ee",
+      "previousPath": "packages/enterprise-core",
+      "kind": "npm",
+      "npm": "@vindcom/enterprise-core-ee",
+      "crate": null,
+      "status": "moved"
+    },
+    {
+      "id": "gateway-request-log",
+      "path": "ee/gateway-request-log",
+      "previousPath": "packages/admin-console",
+      "kind": "npm",
+      "npm": "@vindcom/gateway-request-log",
+      "crate": null,
+      "status": "moved"
+    },
+    {
+      "id": "admin-console-enterprise",
+      "path": "ee/admin-console-enterprise",
+      "previousPath": null,
+      "kind": "npm",
+      "npm": "@vindcom/admin-console-enterprise",
+      "crate": null,
+      "status": "moved"
+    },
+    {
+      "id": "admin-console-ee-tests",
+      "path": "ee/admin-console-tests",
+      "previousPath": "packages/admin-console",
+      "kind": "npm",
+      "npm": "@vindcom/admin-console-ee-tests",
+      "crate": null,
+      "status": "moved"
+    },
+    {
+      "id": "admin-console-ui",
+      "path": "ee/admin-console-ui",
+      "previousPath": null,
+      "kind": "npm",
+      "npm": "@vindcom/admin-console-ui-enterprise",
+      "crate": null,
+      "status": "moved",
+      "svelte": true
+    },
+    {
+      "id": "webui-enterprise",
+      "path": "ee/webui-enterprise",
+      "previousPath": "packages/webui",
+      "kind": "npm",
+      "npm": "@vindcom/webui-enterprise",
+      "crate": null,
+      "status": "moved",
+      "webui": true
+    },
+    {
+      "id": "secret-scan",
+      "path": "ee/secret-scan",
+      "previousPath": "packages/platform-log-rs/src/dlp.rs",
+      "kind": "cargo",
+      "npm": null,
+      "crate": "ellmgate-secret-scan",
+      "status": "moved"
+    },
+    {
+      "id": "engine-enterprise",
+      "path": "ee/engine-enterprise",
+      "previousPath": null,
+      "kind": "cargo",
+      "npm": null,
+      "crate": "engine-enterprise",
+      "status": "moved"
+    },
+    {
+      "id": "hivemind-qualification-client",
+      "path": "ee/hivemind/qualification/rust-client",
+      "previousPath": null,
+      "kind": "cargo",
+      "npm": null,
+      "crate": "ellmgate-qualification-client",
+      "status": "moved"
+    },
+    {
+      "id": "os-audit-log",
+      "path": "ee/os-audit-log-rs",
+      "previousPath": "packages/os-audit-log-rs",
+      "kind": "cargo",
+      "npm": null,
+      "crate": "ellmgate-os-audit",
+      "status": "moved"
+    },
+    {
+      "id": "audit-broker",
+      "path": "ee/audit-broker-rs",
+      "previousPath": null,
+      "kind": "cargo",
+      "npm": null,
+      "crate": "ellmgate-audit-broker",
+      "status": "moved"
+    },
+    {
+      "id": "desktop-installer",
+      "path": "ee/desktop-installer",
+      "previousPath": "packages/desktop/src-tauri/windows",
+      "kind": "files",
+      "npm": null,
+      "crate": null,
+      "status": "moved"
+    },
+    {
+      "id": "control-conformance-ee",
+      "path": "ee/control-conformance",
+      "kind": "npm",
+      "npm": "@vindcom/control-conformance-ee",
+      "crate": null
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+---
+title: "Your First Session"
+description: "A short walkthrough of the Ellmgate chat in VS Code: open a project, sign in, ask about your code, approve an edit and pick up where you left off."
+---
+
+import ScreenshotPlaceholder from "../../../components/ScreenshotPlaceholder.astro"
+
+This walkthrough takes about ten minutes. It assumes the Ellmgate package and the extension are installed ([Installation](/vscode/installation)) and that you have your Ellmgate account details, or your organisation's single sign-on.
+
+---
+
+## 1. Open Your Project
+
+1. In VS Code, choose **File → Open Folder** and open the project you want to work on. The engine works in this folder.
+2. Click the Ellmgate icon in the activity bar, or press **Ctrl+Esc** (**Cmd+Esc** on macOS). The **Chat** view opens.
+
+If a message says `Ellmgate is not configured`, the device is not enrolled yet. Follow [Enrol this device](/vscode/enterprise-login#enrol-this-device), reload the window, and come back here.
+
+---
+
+## 2. Sign In
+
+The chat shows **Sign in to Ellmgate**.
+
+<ScreenshotPlaceholder shows="The Ellmgate panel in VS Code asking you to sign in." />
+
+- **With an Ellmgate account** (Community Edition): enter your **Email** and **Password** and choose **Sign in**. If your password is temporary, choose a new one when asked.
+- **With single sign-on** (Enterprise Edition): choose **Continue in browser** and sign in at your identity provider. Over SSH or in a container, VS Code may show a one-time code to enter in your browser instead.
+
+When you are in, the start screen says **What are we working on?**, the dot beside the logo reads **Connected** when you hover over it, and your name or email appears in the status bar. [Enrolment and Sign-In](/vscode/enterprise-login) has the details and every sign-in message.
+
+---
+
+## 3. Ask About Your Code
+
+1. Open a file and select a few lines you want to understand.
+2. Press **Ctrl+Alt+K** (**Cmd+Alt+K**). A pill such as `src/retry.ts:12-30` appears above the prompt box.
+3. Type a question, for example `Why does this retry loop never give up?`, and press **Enter**.
+
+<ScreenshotPlaceholder shows="The Ellmgate panel in VS Code with a reply about the project's code." />
+
+The reply streams into the chat. Each tool the agent uses, such as reading a file or searching the project, appears as a card with its status. Click **Thinking** to see the model's reasoning when it provides one.
+
+For a quicker route, right-click a selection and choose **Ellmgate: Explain Selection** or **Ellmgate: Fix Selection**. Both send straight away. **Fix** also sends the problems VS Code reports for those lines.
+
+---
+
+## 4. Approve an Edit
+
+Ask for a change, for example `Make the retry loop stop after five attempts and add a test.`
+
+When the agent wants to change a file and your organisation's rules say to ask:
+
+1. VS Code opens a diff titled **Ellmgate proposes: _file_**. Read the change.
+2. A notification says **Ellmgate wants to edit _file_.** Choose:
+   - **Approve** to allow this edit;
+   - **Allow for This Session** to stop being asked for matching edits in this session, when your organisation allows it;
+   - **Reject** to refuse it, then tell the agent why in the box that follows.
+
+Shell commands, such as running the tests, ask the same way with **Ellmgate wants to bash.** If the agent asks you a question instead, pick an answer in the list at the top of the window, or choose **Type my own answer**.
+
+To stop the agent part-way, press the **Stop** button in the prompt box.
+
+---
+
+## 5. Run a Command Yourself
+
+Type `!` followed by a command, for example `!npm test`, and press **Enter**. The prompt box shows **Shell · Enter to run**. The command runs in your project inside the engine's sandbox, and its output lands in the transcript, where the agent can see it next time you ask something.
+
+---
+
+## 6. Change Agent
+
+The picker under the prompt box shows the agent your next message goes to. If your organisation offers it, choose `plan` to have the agent think through a change without editing files, then switch back to your default agent to build it. Your organisation's personas appear in the same list. See [Agents](/configure/agents).
+
+---
+
+## 7. Come Back Later
+
+- **+** in the chat header starts a new session.
+- The session picker in the header lists this project's sessions. Choose one to reopen it with its full history.
+- **Ellmgate: Open TUI in Terminal** opens the same sessions in the terminal client, for commands such as `/rename`, `/fork`, `/undo` and `/export`.
+
+When you close VS Code, your sign-in ends; the next time, sign in again and your sessions are still there.
+
+---
+
+## Next Steps
+
+- [Chat Panel](/vscode/chat-panel): every part of the chat.
+- [Editor, Terminal and Sharing](/vscode/features-overview): the TUI terminal, sharing a session and the status bar.
+- [MCP Servers](/vscode/mcp-servers): tools from your organisation's MCP servers.
+- [Keyboard Shortcuts](/vscode/keybindings).
+
+---
+
+## See Also
+
+- [Permissions](/configure/permissions)
+- [Troubleshooting](/vscode/troubleshooting)

@@ -1,0 +1,71 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capability for the main window only (not the login popup)",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "opener:default",
+    "deep-link:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-theme",
+    "core:webview:allow-set-webview-zoom",
+    "core:window:allow-is-focused",
+    "core:window:allow-show",
+    "core:window:allow-unminimize",
+    "core:window:allow-set-focus",
+    "core:window:allow-close",
+    "core:window:allow-center",
+    "core:window:allow-minimize",
+    "core:window:allow-maximize",
+    "core:window:allow-set-size",
+    "core:window:allow-is-maximized",
+    "core:window:allow-toggle-maximize",
+    "shell:default",
+    "updater:default",
+    "dialog:default",
+    "store:default",
+    "window-state:default",
+    "os:default",
+    "notification:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "http://localhost:*/**"
+        },
+        {
+          "url": "http://127.0.0.1:*/**"
+        }
+      ]
+    },
+    "allow-shut-down-engine",
+    "allow-await-initialization",
+    "allow-read-saved-server-url",
+    "allow-save-server-url",
+    "allow-render-markdown-html",
+    "allow-check-app-exists",
+    "allow-sign-in-method",
+    "allow-sign-in",
+    "allow-password-sign-in",
+    "allow-change-initial-password",
+    "allow-sign-out",
+    "allow-cancel-sign-in",
+    "allow-sign-in-state",
+    "allow-resume-sign-in",
+    "allow-refresh-sign-in",
+    "allow-record-audit-event",
+    "allow-engine-enrollment",
+    "allow-relaunch-clean",
+    "allow-write-debug-log",
+    "allow-refresh-managed-log-level",
+    "allow-sandbox-status",
+    "allow-sandbox-set-local-preference",
+    "allow-autostart-enable",
+    "allow-autostart-disable",
+    "allow-autostart-is-enabled",
+    "allow-set-always-on-top",
+    "allow-open-workspace-path",
+    "allow-place-snap-target"
+  ]
+}

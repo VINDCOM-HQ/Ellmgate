@@ -1,0 +1,27 @@
+---
+import PageHeader from "./PageHeader.astro"
+import MockTable from "./MockTable.astro"
+import type { MockCell } from "./pages"
+
+const rows: (readonly MockCell[])[] = [
+  [{ mono: "10:02:11" }, "admin@example.com", { badge: "update", tone: "blue" }, "policies", { mono: "192.0.2.10" }],
+  [{ mono: "09:48:02" }, "sam@example.com", { badge: "agent.policy.denied", tone: "amber" }, "file", { mono: "192.0.2.24" }],
+  [{ mono: "09:30:55" }, "admin@example.com", { badge: "create", tone: "green" }, "enrollment", { mono: "192.0.2.10" }],
+  [{ mono: "09:11:07" }, "admin@example.com", { badge: "create", tone: "green" }, "models", { mono: "192.0.2.10" }],
+  [{ mono: "08:59:20" }, "admin@example.com", { badge: "login", tone: "gray" }, "auth", { mono: "192.0.2.10" }],
+]
+
+interface Props {
+  verify?: boolean
+}
+
+const { verify = false } = Astro.props as Props
+---
+
+<PageHeader
+  title="Audit Log"
+  desc="Append-only, hash-chained record of admin, gateway, and agent policy events."
+  action={verify ? "Verify audit trail" : undefined}
+  actionIcon="shield-check"
+/>
+<MockTable headers={["Timestamp", "Actor", "Action", "Resource", "IP Address"]} rows={rows} minWidth="640px" />

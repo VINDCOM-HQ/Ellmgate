@@ -1,0 +1,212 @@
+---
+title: "Session Observability"
+description: "Investigate conversations across the gateway and the Ellmgate apps: Session Activity, session detail, Explore, Service Logs, trace storage and data retention."
+---
+
+:::note[Enterprise Edition]
+Each page needs its own licence feature: **Session Activity** needs `sessionObservability`, **Explore** needs `observabilityExplore`, **Service Logs** needs `observabilityLogs`, traces and the **Data Retention** tab need `siemExport`. In Community Edition each sidebar entry shows a lock and each page shows a locked card with an **Activate Enterprise** button. The APIs behind them answer `403` with the code `license_required`. Usage accounting, quotas and budgets stay Community features on **Usage & Limits**.
+:::
+
+Session observability answers "what happened in this conversation?" for the WebUI, TUI, Desktop, VS Code, integration clients and the Console Assistant. It lives under **Operations → Observability** in the sidebar, with **Session Activity**, **Explore**, **Audit Trail**, **Service Logs** and **Alerts**.
+
+Alerts and the SIEM export have their own pages: [Observability Alerts](/admin-console/observability-alerts) and [SIEM and Log Export](/admin-console/siem-export).
+
+---
+
+## Who Can Open Each Page
+
+| Page                                   | Permission needed                                                                  |
+| -------------------------------------- | ---------------------------------------------------------------------------------- |
+| **Session Activity**                   | **View observability dashboards**, **View all usage** or **View department usage** |
+| **Explore**                            | **View observability dashboards** (the API also accepts **View operational logs**) |
+| **Service Logs**                       | **View operational logs**                                                          |
+| **Trace**                              | **View observability dashboards** or **View operational logs**                     |
+| **Data Retention** tab on **Settings** | **Manage the platform** to change it; **View configuration** to read it            |
+
+### Who Sees What
+
+| Caller                                                                                                                                                            | Session scope                            | Message content and audit details |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------------- |
+| Administrator, **View all usage** or **Manage departments**                                                                                                       | Whole enterprise                         | Only with the content permission  |
+| A role with **View department usage** or **Export chargeback reports** and a [department usage scope](/admin-console/users-and-roles#department-usage-scope) | That department and its children         | Only with the content permission  |
+| Roles that carry different department usage scopes                                                                                                                | Denied (`403 department_scope_conflict`) | Denied                            |
+| **View department usage** with no department scope, plus a dashboards, operational logs or content permission                                                     | Whole enterprise, metadata only          | Not shown                         |
+| **View department usage** with no department scope and nothing else                                                                                               | Denied (`403`)                           | Denied                            |
+| **Global Reader**, **Audit Reader** or a custom role with dashboards or operational logs and no department scope                                                  | Whole enterprise, metadata only          | Not shown                         |
+
+Message content needs **both** of these:
+
+1. **Observability Content Access** turned on, under **Configuration → Security → Security**, **Advanced** tab (off by default, needs `siemExport`).
+2. **View conversation content** (`view_observability_content`) on one of the viewer's roles. Administrators do not get it automatically.
+
+Without both, the **Messages** tab shows "Messages are locked" and the API answers `403` with `observability_content_access_disabled` or a permission refusal. Each time content is shown, `observability.content_viewed` is written to the audit trail.
+
+Audit rows in Explore and on the Trace page are shown in full only to administrators and holders of **View the audit trail**, and only when the `auditTrail` licence feature is active. Everyone else sees them reduced to metadata (session ID, tool call count, model, outcome, status, latency, token counts), without the IP address or user agent. Application log rows are shown only to administrators and holders of **View operational logs**; for anyone else the log query is not run.
+
+A session outside the caller's scope answers `404`, the same as an unknown session.
+
+---
+
+## Session Activity
+
+**Path:** `/observability/sessions`
+
+Rolls up token usage by session ID. Each row is one conversation.
+
+| Control             | Description                                                                                                                                                                                                      |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Period**          | **Last 24 hours**, **Last 7 days**, **Last 30 days** or **Last 90 days**                                                                                                                                         |
+| **Search**          | Session ID, user email or model ID                                                                                                                                                                               |
+| **Type**            | **All types**, WebUI, Console Assistant, TUI, Desktop, VS Code, CLI, Integration or Unknown. WebUI matches only usage recorded as WebUI; Unknown matches usage with no recorded client and no agent registration |
+| **Model contains**  | Part of a model ID                                                                                                                                                                                               |
+| **Errors only**     | Sessions with at least one failed gateway chat request                                                                                                                                                           |
+| **Tool calls only** | Sessions with model or agent tool activity                                                                                                                                                                       |
+| **Sort**            | **Last active** (default), **Most tokens**, **Highest cost**, **Most errors**, **Most requests**                                                                                                                 |
+
+Up to 200 sessions are returned. **Clear filters** resets them.
+
+| Column               | Description                                                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Session**          | The session ID. Copy it for the Audit Trail or a support ticket                                                                                         |
+| **Type**             | Client surface, from the usage source the gateway recorded, else the agent registration type. Usage with neither shows as **Unknown**                   |
+| **User**             | The signed-in owner of the session                                                                                                                      |
+| **Requests**         | Usage events, usually one per completed model call                                                                                                      |
+| **Errors**           | Failed, cancelled, policy-denied or quota-exceeded completions                                                                                          |
+| **Tool calls**       | **LLM**: tool calls the model proposed through the gateway. **PEP**: tool runs reported by the TUI, Desktop and VS Code apps                            |
+| **Tokens**, **Cost** | Summed usage, priced from **Models**. Tokens are input (which already includes cache reads) plus output (which already includes reasoning), as on Usage |
+| **Models**           | Distinct model IDs used                                                                                                                                 |
+| **Last Active**      | The most recent usage event in the period                                                                                                               |
+
+### Session Detail
+
+Select a session ID to open `/observability/sessions/<sessionId>`. Summary cards show tokens, cost, average latency, errors, tool calls and **Requests / Traces**. Three tabs follow:
+
+| Tab          | Contents                                                                               |
+| ------------ | -------------------------------------------------------------------------------------- |
+| **Traces**   | Each gateway request in the session. Select one to see its span tree                   |
+| **Messages** | The conversation, when content access is allowed (see [Who Sees What](#who-sees-what)) |
+| **Audit**    | Correlated audit events with time, action, resource and details                        |
+
+---
+
+## Explore
+
+**Path:** `/observability/explore`
+
+One search box for a trace ID, session ID, request ID or user email. Results are grouped into **Matched users**, **Sessions**, **Usage**, **Logs**, **Traces** and **Audit**, each with its own "No … matched." message. The default window is seven days.
+
+For a department-scoped caller every section is confined to the department: sessions and usage by the event's department, users by current membership, and logs, traces and audit by those users.
+
+If an email returns nothing, Explore says either "That email is not provisioned in this tenant, or the user has no recorded usage yet." or "The user exists but has no sessions, usage, logs, traces, or audit events in this window."
+
+---
+
+## Service Logs
+
+**Path:** `/observability/logs`
+
+Structured operational logs from the admin console, the gateway and the Ellmgate engine.
+
+| Filter         | Description                                                                      |
+| -------------- | -------------------------------------------------------------------------------- |
+| **Search**     | Message text or request ID. `%` and `_` match literally                          |
+| **Service**    | Originating service name                                                         |
+| **Level**      | `debug`, `info`, `warn` or `error`                                               |
+| **Time range** | **Last 24 hours**, **Last 7 days** (default), **Last 30 days**, **Last 90 days** |
+
+Columns are **Time**, **Level**, **Service**, **Message**, **Trace** and **Session**. A trace ID opens the [Trace](/admin-console/traces-and-sealed-content) page.
+
+### Where Log Lines Come From
+
+| Source        | How it arrives                                                   | Default                                                 |
+| ------------- | ---------------------------------------------------------------- | ------------------------------------------------------- |
+| Admin console | Written by the console's own logger                              | On, level `info` (`ADMIN_CONSOLE_LOG_LEVEL` changes it) |
+| Gateway       | Shipped in batches to the console with the gateway service token | On when the gateway has a console address configured    |
+| Engine        | Shipped in batches with the user's sign-in token                 | Off until **Operational Log Export** is on              |
+
+Gateway and engine batches are recorded only when the licence includes `siemExport`; otherwise the batch is dropped. Gateway lines are system rows with no tenant. Administrators see them alongside tenant rows; other viewers see only tenant rows.
+
+### What Is Never Logged
+
+- Secrets (API keys, tokens, private keys and similar) are replaced in the message and in every string value, however deeply nested.
+- Values under keys such as `authorization`, `password`, `secret`, `token`, `cookie`, `api_key`, `credential` and `prompt` become `[REDACTED]`. Counts such as `prompt_tokens` are kept.
+- Email addresses are masked in all editions. With an Enterprise licence the full personal data detector also runs.
+- The gateway and engine never ship prompt, message or completion fields.
+
+### Ingest Limits
+
+The engine endpoint accepts up to 100 entries per batch and 1 MiB per request. Each message is at most 8,192 characters, the level must be `debug`, `info`, `warn` or `error`, and attributes may be nested at most four levels deep with at most 64 keys. Each agent may send 60 batches a minute (1,200 per deployment). Refused batches answer `400`, `403` when export is off, `413` when too large and `429` with `Retry-After` when rate limited. Senders queue at most 5,000 lines and drop the oldest when the console cannot be reached.
+
+---
+
+## Trace Storage
+
+The gateway records spans for every chat request (`chat.request`, `provider.stream`, `message.persist` and `title.generate`). The console stores them while **Trace Span Storage** is on, under **Configuration → Security → Security**, **Advanced** tab (on by default). When it is off the gateway still sends spans and the console discards them. Spans carry timing, model and token counts, never prompt or response text.
+
+Clients join the gateway's trace with the W3C `traceparent` header:
+
+- The WebUI and the engine (for the TUI, Desktop and VS Code) send a fresh `traceparent` with each chat request.
+- When the gateway receives a valid `traceparent`, its spans use the caller's trace ID and the `chat.request` span is parented to the caller's span. Without one, the trace ID is the gateway request ID.
+- The gateway forwards `traceparent` to the model provider, with the `provider.stream` span as the parent. AWS Bedrock calls do not carry the header.
+
+Every gateway span stores the gateway request ID as `request_id`. Opening a request from Session Activity resolves it to the distributed trace that contains it. The Trace page itself is described in [Traces and Sealed Content](/admin-console/traces-and-sealed-content).
+
+To send the same spans to your own collector as well, see [OpenTelemetry Export](/admin-console/siem-export#opentelemetry-export).
+
+---
+
+## Data Retention
+
+**Path:** **System → Settings → Data Retention**. Needs `siemExport` to change; on Community Edition the tab shows a locked card and the defaults below apply.
+
+| Field                   | Data                  | Default | Range                                 |
+| ----------------------- | --------------------- | ------- | ------------------------------------- |
+| **Service logs (days)** | Operational log lines | 30      | 1 to 3,650                            |
+| **Trace spans (days)**  | Trace spans           | 30      | 1 to 3,650                            |
+| **Audit trail (days)**  | Audit events          | 365     | 365 to 3,650 (PCI DSS 10.5.1 minimum) |
+
+A job runs every hour on every console replica; a database lock means only one deletes at a time, in batches of 5,000 rows. System log rows with no tenant are kept for the longest service log window you set. Each purge writes a `retention_purge` audit event with the number of rows removed. Set `OBSERVABILITY_RETENTION_ENABLED=false` on the console to stop the job.
+
+Gateway request log rows have their own fixed 30-day retention; see [Gateway Ops](/admin-console/gateway-ops).
+
+---
+
+## Session IDs for Integration Clients
+
+Automation clients using [Integration Access Keys](/admin-console/integration-access-keys) should send a stable session header on every request in a workflow:
+
+| Header                          | Purpose                                                        |
+| ------------------------------- | -------------------------------------------------------------- |
+| `x-ellmgate-session-id: <uuid>` | Groups all calls into one Session Activity row. Must be a UUID |
+
+Without it each request appears as a separate session. `x-request-id` is used only for correlation and never groups calls.
+
+---
+
+## How to Investigate a Session
+
+1. Start from what you have. With a session ID, trace ID or user email from a report, open **Operations → Observability → Explore** and search for it. With nothing specific, open **Session Activity**, turn on **Errors only** and sort by **Most errors**.
+2. Select the session ID to open its detail page.
+3. On **Traces**, select the failing request and read its span tree: which step failed and how long each took.
+4. On **Audit**, read the gateway chat outcome (`gateway.chat.error`, `gateway.chat.policy_denied` or `gateway.chat.quota_exceeded`) and any agent policy events.
+5. Open the trace ID from **Service Logs** to see correlated log lines from the gateway and the engine.
+6. Only if you need the conversation itself, and both content conditions are met, open **Messages**. The view is audited.
+
+---
+
+## Tips
+
+- **Totals differ from Usage & Limits.** Session Activity uses rolling windows; Usage uses calendar-month rollups.
+- **WebUI sessions** show LLM tool calls but no PEP counts. Rows typed **Unknown** came from a client that did not identify itself.
+- **Grant content access sparingly.** Keep **View conversation content** on a small reviewed role.
+
+---
+
+## See Also
+
+- [Traces and Sealed Content](/admin-console/traces-and-sealed-content): the Trace page
+- [Observability Alerts](/admin-console/observability-alerts): threshold rules and webhooks
+- [SIEM and Log Export](/admin-console/siem-export): send audit events and logs to your SIEM
+- [Audit Trail](/admin-console/audit-trail): tamper-evident admin, gateway and agent events
+- [Gateway Ops](/admin-console/gateway-ops): request-log summaries across the whole gateway
+- [Usage and Limits](/admin-console/usage-and-limits): monthly quotas and chargeback

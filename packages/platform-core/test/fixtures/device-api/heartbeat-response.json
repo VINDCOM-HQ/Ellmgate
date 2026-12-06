@@ -1,0 +1,192 @@
+{
+  "valid": [
+    {
+      "name": "an unblocked community heartbeat that issues a device credential",
+      "value": {
+        "data": {
+          "device": { "id": "dev_01J9Z3K8V6Q2X4T7M5N8P0R2S4", "secret": "ds_fixture-device-secret" },
+          "configVersion": "v-3f2a9c",
+          "serverTime": "2027-01-15T08:00:00.000Z",
+          "usageLimits": [],
+          "blocked": false,
+          "blockedReason": null,
+          "blockedUntil": null,
+          "license": {
+            "tier": "community",
+            "licensed": true,
+            "features": { "auditTrail": false },
+            "expiresAt": null,
+            "status": "active",
+            "warnings": [],
+            "gracePeriodUntil": null,
+            "enforced": false
+          }
+        }
+      }
+    },
+    {
+      "name": "a blocked enterprise heartbeat with a usage limit",
+      "value": {
+        "data": {
+          "configVersion": "v-3f2a9c",
+          "serverTime": "2027-01-15T08:00:00.000Z",
+          "usageLimits": [
+            {
+              "name": "Team cap",
+              "limitType": "tokens",
+              "period": "daily",
+              "maxTokens": 500000,
+              "currentTokens": 500000,
+              "currentCostMicroCents": 0,
+              "periodStartsAt": "2027-01-15T00:00:00.000Z",
+              "periodEndsAt": "2027-01-16T00:00:00.000Z"
+            }
+          ],
+          "blocked": true,
+          "blockedReason": "quota_exceeded",
+          "blockedUntil": "2027-01-16T00:00:00.000Z",
+          "license": {
+            "tier": "enterprise",
+            "licensed": true,
+            "features": { "auditTrail": true, "auditExport": true },
+            "expiresAt": "2027-01-20T00:00:00.000Z",
+            "status": "grace_period",
+            "warnings": ["license_enforcement_active", "license_expiring", "grace_period_active"],
+            "gracePeriodUntil": "2027-02-01T00:00:00.000Z",
+            "enforced": true
+          }
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "a bare body without the data envelope",
+      "value": {
+        "configVersion": "v-3f2a9c",
+        "serverTime": "2027-01-15T08:00:00.000Z",
+        "usageLimits": [],
+        "blocked": false,
+        "blockedReason": null,
+        "blockedUntil": null,
+        "license": {
+          "tier": "community",
+          "licensed": true,
+          "features": {},
+          "expiresAt": null,
+          "status": "active",
+          "warnings": [],
+          "gracePeriodUntil": null,
+          "enforced": false
+        }
+      }
+    },
+    {
+      "name": "an unknown response field",
+      "value": {
+        "data": {
+          "configVersion": "v-3f2a9c",
+          "serverTime": "2027-01-15T08:00:00.000Z",
+          "usageLimits": [],
+          "blocked": false,
+          "blockedReason": null,
+          "blockedUntil": null,
+          "license": {
+            "tier": "community",
+            "licensed": true,
+            "features": {},
+            "expiresAt": null,
+            "status": "active",
+            "warnings": [],
+            "gracePeriodUntil": null,
+            "enforced": false
+          },
+          "legacy": true
+        }
+      }
+    },
+    {
+      "name": "a missing licence block",
+      "value": {
+        "data": {
+          "configVersion": "v-3f2a9c",
+          "serverTime": "2027-01-15T08:00:00.000Z",
+          "usageLimits": [],
+          "blocked": false,
+          "blockedReason": null,
+          "blockedUntil": null
+        }
+      }
+    },
+    {
+      "name": "an unknown licence warning",
+      "value": {
+        "data": {
+          "configVersion": "v-3f2a9c",
+          "serverTime": "2027-01-15T08:00:00.000Z",
+          "usageLimits": [],
+          "blocked": false,
+          "blockedReason": null,
+          "blockedUntil": null,
+          "license": {
+            "tier": "community",
+            "licensed": true,
+            "features": {},
+            "expiresAt": null,
+            "status": "active",
+            "warnings": ["something_else"],
+            "gracePeriodUntil": null,
+            "enforced": false
+          }
+        }
+      }
+    },
+    {
+      "name": "a device credential without a secret",
+      "value": {
+        "data": {
+          "device": { "id": "dev_1" },
+          "configVersion": "v-3f2a9c",
+          "serverTime": "2027-01-15T08:00:00.000Z",
+          "usageLimits": [],
+          "blocked": false,
+          "blockedReason": null,
+          "blockedUntil": null,
+          "license": {
+            "tier": "community",
+            "licensed": true,
+            "features": {},
+            "expiresAt": null,
+            "status": "active",
+            "warnings": [],
+            "gracePeriodUntil": null,
+            "enforced": false
+          }
+        }
+      }
+    },
+    {
+      "name": "a blocked flag that is not a boolean",
+      "value": {
+        "data": {
+          "configVersion": "v-3f2a9c",
+          "serverTime": "2027-01-15T08:00:00.000Z",
+          "usageLimits": [],
+          "blocked": "yes",
+          "blockedReason": null,
+          "blockedUntil": null,
+          "license": {
+            "tier": "community",
+            "licensed": true,
+            "features": {},
+            "expiresAt": null,
+            "status": "active",
+            "warnings": [],
+            "gracePeriodUntil": null,
+            "enforced": false
+          }
+        }
+      }
+    }
+  ]
+}

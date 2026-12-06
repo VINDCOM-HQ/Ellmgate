@@ -1,0 +1,43 @@
+{
+  "operationId": "startTurn",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas",
+      "idempotency-key": "0192f1c2-7a4e-7b1d-9c3a-000000000014"
+    },
+    "pathParams": {
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001"
+    },
+    "body": {
+      "model": {
+        "providerId": "openai",
+        "modelId": "gpt-x"
+      },
+      "blocks": [
+        {
+          "type": "text",
+          "text": "hi"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "model_not_available",
+        "message": "That model is not available",
+        "status": 409,
+        "details": {
+          "suggestions": [
+            {
+              "providerId": "anthropic",
+              "modelId": "claude-sonnet"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

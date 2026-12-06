@@ -1,0 +1,128 @@
+{
+  "limits": {
+    "maxEntries": 100,
+    "maxBatchBytes": 524288,
+    "maxTimestampBytes": 64,
+    "maxMessageBytes": 8192,
+    "maxServiceBytes": 128,
+    "maxRequestIdBytes": 128,
+    "maxTraceIdBytes": 64,
+    "maxSessionIdBytes": 255,
+    "maxAttributes": 32,
+    "maxAttributeKeyBytes": 128,
+    "maxAttributeStringBytes": 2048,
+    "maxAttributeBytes": 16384
+  },
+  "entryFields": ["occurredAt", "level", "message", "service", "requestId", "traceId", "sessionId", "attributes"],
+  "levels": ["debug", "info", "warn", "error"],
+  "servicePattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*$",
+  "idempotencyKeyPattern": "^[A-Za-z0-9_-]{16,128}$",
+  "attributeKeyPattern": "^[a-z][A-Za-z0-9]*$",
+  "valid": [
+    {
+      "name": "minimal",
+      "entry": { "occurredAt": "2026-11-16T00:00:00.000Z", "level": "info", "message": "ready", "service": "gateway" }
+    },
+    {
+      "name": "every field",
+      "entry": {
+        "occurredAt": "2026-11-16T00:00:00.000Z",
+        "level": "error",
+        "message": "provider failed",
+        "service": "ellmgate-engine",
+        "requestId": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0d",
+        "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "sessionId": "sn_01J9Z3K8V6Q2X4T7M5N8P0R2S4",
+        "attributes": { "target": "ellmgate_engine::gateway", "status": 502, "retried": true, "ratio": 0.5 }
+      }
+    },
+    {
+      "name": "multi-byte message at the byte limit",
+      "repeat": { "field": "message", "unit": "é", "count": 4096 },
+      "entry": { "occurredAt": "2026-11-16T00:00:00.000Z", "level": "warn", "service": "gateway" }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "multi-byte message one byte over the limit",
+      "repeat": { "field": "message", "unit": "é", "count": 4096, "suffix": "x" },
+      "entry": { "occurredAt": "2026-11-16T00:00:00.000Z", "level": "warn", "service": "gateway" }
+    },
+    {
+      "name": "unknown level",
+      "entry": { "occurredAt": "2026-11-16T00:00:00.000Z", "level": "fatal", "message": "m", "service": "gateway" }
+    },
+    {
+      "name": "empty message",
+      "entry": { "occurredAt": "2026-11-16T00:00:00.000Z", "level": "info", "message": "", "service": "gateway" }
+    },
+    {
+      "name": "service outside the pattern",
+      "entry": { "occurredAt": "2026-11-16T00:00:00.000Z", "level": "info", "message": "m", "service": "../etc" }
+    },
+    {
+      "name": "unknown top-level field",
+      "entry": {
+        "occurredAt": "2026-11-16T00:00:00.000Z",
+        "level": "info",
+        "message": "m",
+        "service": "gateway",
+        "route": "/x"
+      }
+    },
+    {
+      "name": "caller-supplied tenant",
+      "entry": {
+        "occurredAt": "2026-11-16T00:00:00.000Z",
+        "level": "info",
+        "message": "m",
+        "service": "gateway",
+        "tenantId": "c0000000-0000-4000-8000-000000000099"
+      }
+    },
+    {
+      "name": "nested attribute value",
+      "entry": {
+        "occurredAt": "2026-11-16T00:00:00.000Z",
+        "level": "info",
+        "message": "m",
+        "service": "gateway",
+        "attributes": { "nested": { "a": 1 } }
+      }
+    },
+    {
+      "name": "null attribute value",
+      "entry": {
+        "occurredAt": "2026-11-16T00:00:00.000Z",
+        "level": "info",
+        "message": "m",
+        "service": "gateway",
+        "attributes": { "gone": null }
+      }
+    },
+    {
+      "name": "snake_case attribute key",
+      "entry": {
+        "occurredAt": "2026-11-16T00:00:00.000Z",
+        "level": "info",
+        "message": "m",
+        "service": "gateway",
+        "attributes": { "request_count": 1 }
+      }
+    },
+    {
+      "name": "timestamp with an offset",
+      "entry": { "occurredAt": "2026-11-16T10:00:00.000+10:00", "level": "info", "message": "m", "service": "gateway" }
+    },
+    {
+      "name": "empty attribute key",
+      "entry": {
+        "occurredAt": "2026-11-16T00:00:00.000Z",
+        "level": "info",
+        "message": "m",
+        "service": "gateway",
+        "attributes": { "": "x" }
+      }
+    }
+  ]
+}

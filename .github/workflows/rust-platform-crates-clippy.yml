@@ -1,0 +1,65 @@
+name: rust-platform-crates-clippy
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - packages/sandbox-win/**
+      - packages/sandbox-netproxy/**
+      - packages/process-self-rs/**
+      - packages/engine-api-rs/src/netproxy.rs
+      - packages/web-category-pack/**
+      - .github/workflows/rust-platform-crates-clippy.yml
+  pull_request:
+    branches: [develop]
+    paths:
+      - packages/sandbox-win/**
+      - packages/sandbox-netproxy/**
+      - packages/process-self-rs/**
+      - packages/engine-api-rs/src/netproxy.rs
+      - packages/web-category-pack/**
+      - .github/workflows/rust-platform-crates-clippy.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  clippy:
+    name: clippy ${{ matrix.crate }} (linux)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [sandbox-win, sandbox-netproxy, web-category-pack]
+    defaults:
+      run:
+        shell: bash
+        working-directory: packages/${{ matrix.crate }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+          components: clippy
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: packages/${{ matrix.crate }}
+
+      - name: Lint (cargo clippy --locked --all-targets -D warnings)
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Unit tests of the platform-neutral modules (cargo test --locked)
+        if: matrix.crate == 'sandbox-win'
+        run: cargo test --locked

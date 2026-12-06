@@ -1,0 +1,24 @@
+[data-component="glyph"] {
+  --icon-box: 20px;
+
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-box);
+  height: var(--icon-box);
+  color: var(--muted-foreground);
+
+  &[data-size="sm"] {
+    --icon-box: 16px;
+  }
+
+  &[data-size="lg"] {
+    --icon-box: 24px;
+  }
+
+  [data-slot="glyph-svg"] {
+    width: 100%;
+    height: 100%;
+  }
+}

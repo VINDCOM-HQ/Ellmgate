@@ -1,0 +1,42 @@
+[data-component="lightbox"] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: calc(16px + var(--window-chrome-top, 0px)) 16px 16px;
+  pointer-events: none;
+
+  [data-slot="lightbox-panel"] {
+    position: relative;
+    display: grid;
+    place-items: center;
+    max-width: min(1200px, 90vw);
+    max-height: calc(90vh - var(--window-chrome-top, 0px));
+    padding: 12px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--popover);
+    box-shadow: var(--elevation-3);
+    pointer-events: auto;
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
+
+  [data-slot="lightbox-close"] {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+  }
+
+  [data-slot="lightbox-img"] {
+    max-width: 100%;
+    max-height: calc(90vh - 24px - var(--window-chrome-top, 0px));
+    border-radius: var(--radius-md);
+    object-fit: contain;
+  }
+}

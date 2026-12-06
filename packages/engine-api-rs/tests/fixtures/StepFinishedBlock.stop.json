@@ -1,0 +1,17 @@
+{
+  "id": "bk_01",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 3,
+  "type": "step_finished",
+  "finishReason": "stop",
+  "snapshotRef": "def456",
+  "cost": 0.0125,
+  "usage": {
+    "inputTokens": 120,
+    "outputTokens": 40,
+    "reasoningTokens": 5,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 10
+  }
+}

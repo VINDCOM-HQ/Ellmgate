@@ -1,0 +1,213 @@
+name: search-index-health
+
+on:
+  schedule:
+    - cron: "30 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      image:
+        description: "Candidate SearXNG image (docker.io/searxng/searxng:<tag>@sha256:<digest>). Blank tests the pinned image."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  search-index:
+    name: search index health (SearXNG + gateway live tests)
+    if: github.repository != 'VINDCOM-HQ/ellmgate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      SEARXNG_URL: http://127.0.0.1:8888
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve the SearXNG image
+        id: pin
+        env:
+          CANDIDATE_IMAGE: ${{ inputs.image }}
+        run: |
+          compose_pin="$(yq -r '.services.searxng.image' docker-compose.yml)"
+          if [[ -z "$compose_pin" || "$compose_pin" == "null" ]]; then
+            echo "::error::docker-compose.yml has no searxng image"
+            exit 1
+          fi
+          image="${CANDIDATE_IMAGE:-$compose_pin}"
+          if [[ ! "$image" =~ ^docker\.io/searxng/searxng:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::image must look like docker.io/searxng/searxng:<tag>@sha256:<digest>"
+            exit 1
+          fi
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "pinned=$compose_pin" >> "$GITHUB_OUTPUT"
+
+      - name: Start SearXNG with the repository settings
+        env:
+          IMAGE: ${{ steps.pin.outputs.image }}
+        run: |
+          wrapper="$(yq -r '.services.searxng.entrypoint[2]' docker-compose.yml | sed 's/\$\$/$/g')"
+          if [[ -z "$wrapper" || "$wrapper" == "null" ]]; then
+            echo "::error::could not read the searxng entrypoint wrapper from docker-compose.yml"
+            exit 1
+          fi
+          docker run -d --name searxng \
+            --user 977:977 \
+            --read-only --tmpfs /tmp \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            -p 127.0.0.1:8888:8080 \
+            -e SEARXNG_SECRET= \
+            -e FORCE_OWNERSHIP=false \
+            -v "$GITHUB_WORKSPACE/docker/searxng/settings.yml:/etc/searxng/settings.yml:ro" \
+            -v searxng_cache:/var/cache/searxng \
+            --entrypoint /bin/sh \
+            "$IMAGE" -c "$wrapper"
+          for _ in $(seq 1 60); do
+            if curl -fsS "$SEARXNG_URL/healthz" >/dev/null 2>&1; then
+              echo "SearXNG is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs searxng | tail -n 100
+          echo "::error::SearXNG did not become healthy"
+          exit 1
+
+      - name: Report the newest published SearXNG image
+        continue-on-error: true
+        env:
+          PINNED: ${{ steps.pin.outputs.pinned }}
+        run: |
+          latest="$(curl -fsS 'https://hub.docker.com/v2/repositories/searxng/searxng/tags?page_size=10&ordering=last_updated' \
+            | jq -r '[.results[] | select(.name | test("^[0-9]{4}\\.[0-9]+\\.[0-9]+-[0-9a-f]+$"))][0] | "\(.name) \(.digest)"')"
+          tag="${latest%% *}"
+          digest="${latest##* }"
+          {
+            echo "### SearXNG image"
+            echo ""
+            echo "- Pinned: \`$PINNED\`"
+            echo "- Newest published: \`docker.io/searxng/searxng:$tag@$digest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$tag" && "$PINNED" != *":$tag@"* ]]; then
+            echo "::notice::A newer SearXNG image is published: $tag"
+          fi
+
+      - name: Probe each search category
+        run: |
+          general_results=0
+          general_unresponsive=""
+          probe() {
+            local category="$1" query="$2" body count unresponsive
+            body="$(curl -sS --get "$SEARXNG_URL/search" \
+              --data-urlencode "q=$query" \
+              --data-urlencode "categories=$category" \
+              --data-urlencode "format=json" \
+              --data-urlencode "safesearch=1" || true)"
+            count="$(jq -r '(.results // []) | length' <<<"$body" 2>/dev/null || true)"
+            count="${count:-0}"
+            unresponsive="$(jq -r '[.unresponsive_engines[]? | "\(.[0]) (\(.[1]))"] | join(", ")' <<<"$body" 2>/dev/null || true)"
+            echo "| $category | $query | $count | ${unresponsive:-none} |" >> "$GITHUB_STEP_SUMMARY"
+            if [[ -n "$unresponsive" ]]; then
+              echo "::warning::$category: unresponsive engines: $unresponsive"
+            fi
+            if [[ "$count" == "0" ]]; then
+              echo "::warning::$category returned no results for '$query'"
+            fi
+            if [[ "$category" == "general" ]]; then
+              general_results=$((general_results + count))
+              general_unresponsive+="$(jq -r '.unresponsive_engines[]?[0]' <<<"$body" 2>/dev/null || true)"$'\n'
+            fi
+          }
+          all_general_engines_refused() {
+            local engines engine
+            engines="$(curl -fsS "$SEARXNG_URL/config" \
+              | jq -r '.engines[] | select(.enabled and ((.categories // []) | index("general"))) | .name' 2>/dev/null || true)"
+            [[ -n "$engines" ]] || return 1
+            while IFS= read -r engine; do
+              grep -Fxq -- "$engine" <<<"$general_unresponsive" || return 1
+            done <<<"$engines"
+          }
+          {
+            echo "### Search index probe"
+            echo ""
+            echo "| Category | Query | Results | Unresponsive engines |"
+            echo "| --- | --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          probe general 'rust async runtime comparison'
+          probe general 'bun javascript runtime'
+          probe news 'reserve bank interest rates'
+          probe it 'axum middleware example'
+          probe science 'transformer attention survey'
+          if [[ "$general_results" == "0" ]] && all_general_engines_refused; then
+            {
+              echo ""
+              echo "**Every general search engine refused this runner, so the index could not be tested here.** Search engines block GitHub runner addresses; re-run from a deployment's own address before acting (see the search index maintenance runbook at https://docs.ellmgate.ai)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::every general search engine refused this runner; the index could not be tested from GitHub"
+          elif [[ "$general_results" == "0" ]]; then
+            {
+              echo ""
+              echo "**The search index returned nothing for general queries.** An engine may have changed; update the pinned image or engine list (see the search index maintenance runbook at https://docs.ellmgate.ai)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            docker logs searxng 2>&1 | tail -n 100
+            echo "::error::the search index returned no results for any general query"
+            exit 1
+          fi
+
+      - name: Install Rust
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: packages/gateway
+
+      - name: Build gateway tests
+        working-directory: packages/gateway
+        run: cargo test --locked --lib --no-run
+
+      - name: Gateway live search tests
+        id: live
+        continue-on-error: true
+        working-directory: packages/gateway
+        env:
+          GATEWAY_WEB_SEARCH_LIVE_URL: http://127.0.0.1:8888
+        run: cargo test --locked --lib -- --ignored --nocapture web::searxng::tests::the_live_ web::service::tests::the_live_
+
+      - name: Report live test outcome
+        if: always() && steps.live.outcome != 'skipped'
+        env:
+          LIVE_OUTCOME: ${{ steps.live.outcome }}
+        run: |
+          if [[ "$LIVE_OUTCOME" == "success" ]]; then
+            printf '\n### Gateway live search tests\n\nPassed.\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo ""
+            echo "### Gateway live search tests: warning"
+            echo ""
+            echo "The live tests failed. An engine may have changed; update the pinned image or engine list."
+            echo "GitHub runner addresses are often throttled by search engines, so check the unresponsive engines above and re-run from a deployment's own address before acting."
+            echo "Runbook: the search index maintenance runbook at https://docs.ellmgate.ai."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::gateway live search tests failed: an engine may have changed; update the pinned image or engine list"
+          docker logs searxng 2>&1 | tail -n 100
+
+      - name: Stop SearXNG
+        if: always()
+        run: |
+          docker rm -f searxng >/dev/null 2>&1 || true
+          docker volume rm searxng_cache >/dev/null 2>&1 || true

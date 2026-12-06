@@ -1,0 +1,137 @@
+---
+title: "Security Overview"
+description: "How Ellmgate protects credentials, configuration, sign-in, devices and audit records, and which protections need an Enterprise licence."
+---
+
+Ellmgate runs on your own infrastructure, as a single-tenant deployment for one organisation. The controls on this page apply in Community Edition. Enterprise Edition adds the content scanning described under [Enterprise Data Protection](#enterprise-data-protection); activating it never switches off a Community control.
+
+---
+
+## Provider Credentials Stay on the Server
+
+Provider API keys and other secrets you enter in the Admin Console are encrypted before they are stored and are shown masked afterwards. They are used by the gateway when it calls a provider and are never sent to people's machines.
+
+Secrets are encrypted at rest with a per-tenant data key, which is itself wrapped by a key-encryption key held by the configured key provider: the built-in `ENCRYPTION_KEY`, or an external service such as AWS KMS, Azure Key Vault, HashiCorp Vault, 1Password or Bitwarden Secrets Manager, chosen with `KEY_PROVIDER`. Administrators can rotate the data key on **Operations → Encryption & Keys**. See [Encryption & Keys](/admin-console/encryption-and-keys).
+
+---
+
+## Signed Configuration
+
+Every configuration the Admin Console sends to a device is signed with the deployment's Ed25519 config-signing key.
+
+- A device checks the signature against the public key it pinned when it was enrolled, never against a key that arrives with the response.
+- A configuration that fails the check is rejected, and the device keeps its last good configuration.
+- The private signing key never leaves the Admin Console. The gateway pins the same key with `GATEWAY_CONFIG_TRUST_ANCHOR`.
+
+Settings the Admin Console manages take precedence over anything configured locally.
+
+---
+
+## Enrolled Devices
+
+A device joins the deployment by redeeming a one-time enrolment token, either by the person using it or through MDM machine policy. During enrolment it creates its own device key in the operating system's secure storage and shows the deployment fingerprint so the person can compare it with the one on the console's **Device enrolment** page.
+
+Administrators can revoke a device at any time from **Device enrolment** or **Agents**. With **Settings → Enrolled Devices** set to enforce, the console and the gateway refuse requests that do not come from an enrolled device. See [Device Enrolment](/admin-console/device-enrollment) and the [Enrolled Device Adoption Runbook](/admin-console/enrolled-device-adoption).
+
+---
+
+## Sign-in and Sessions
+
+- Community Edition uses local accounts, with the Admin Console as the sign-in issuer for every client. Local accounts have no multi-factor authentication, by design. Enterprise Edition can delegate sign-in to your identity provider, which can enforce MFA. See [Identity and SSO](/platform/identity-and-sso).
+- Passwords must be 12 to 128 characters and are screened against a list of common and breached passwords. A password change signs the person out of every console session and every client.
+- Console sessions are held server-side. The browser holds only an opaque session cookie, and changes are protected against cross-site request forgery.
+- The TUI, Desktop and VS Code sign in through the browser with OIDC authorisation code and PKCE over a loopback redirect. The TUI and VS Code fall back to a device code when no browser can be opened; Desktop needs a local session.
+
+---
+
+## Access Control
+
+Every request is checked on the server. Within the tenant, access is checked at user, department, project and enterprise scope, and each role carries only the permissions it is given. Roles with administrator or reviewer permissions cannot be applied to everyone. See [Users and Roles](/admin-console/users-and-roles).
+
+On the device, [Policies](/admin-console/policies) decide which tools the agent may use and which files it may touch, and [Sandbox Policies](/admin-console/sandbox-policies) limit the filesystem and network access of the commands it runs.
+
+---
+
+## Quotas and Budgets
+
+Token limits and gateway budgets are enforced by the gateway on every request, in every edition. They read the usage ledger the gateway writes on each request, which does not depend on any licence. See [Usage and Limits](/admin-console/usage-and-limits).
+
+---
+
+## Audit Records
+
+Administrative actions and agent events are recorded in the audit trail in every edition. Records are hash-chained, so a changed or removed record breaks the chain and shows up when the trail is verified. Viewing and exporting the trail in the console is an Enterprise capability. See [Audit Trail](/admin-console/audit-trail).
+
+Ellmgate removes card numbers and card track data from its own service logs in every edition.
+
+---
+
+## MCP Servers and the Sandbox
+
+Agents reach only remote MCP servers that administrators register and approve, over HTTPS. No client starts an MCP server as a local program. Tool calls to those servers go through the gateway, which checks each tool against the person's grants and refuses calls to loopback, private and cloud metadata addresses.
+
+Commands the agent runs on a device go through the sandbox installed with the client, under the [Sandbox Policies](/admin-console/sandbox-policies) your administrators set.
+
+---
+
+## The Server Deployment
+
+The server components are hardened by default:
+
+| Control                                    | What it does                                                                                                                                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Row-level security                         | Protected data is bound to the deployment's tenant ID in the database. The console and the gateway refuse to start with a database role that is superuser or can bypass row-level security. |
+| Separate service secrets                   | The gateway and the console authenticate to each other with two different bearer secrets, one per direction, each at least 32 characters.                                                   |
+| Separate encryption keys                   | `ENCRYPTION_KEY` protects the console's stored secrets; `GATEWAY_ENCRYPTION_KEY` protects stored WebUI conversations.                                                                       |
+| Encrypted session store                    | The console reaches Redis only over TLS while secure cookies are on, and verifies the certificate.                                                                                          |
+| Signed token trust                         | The gateway trusts only the identity issuers the console publishes in a document signed with the config signing key, pinned with `GATEWAY_CONFIG_TRUST_ANCHOR`.                             |
+| Release builds refuse development switches | The gateway stops at start-up if unsigned trust, a superuser database role or missing token audiences are allowed.                                                                          |
+| Least privilege containers                 | Services run as non-root users. SearXNG and the static sites run with a read-only file system and no Linux capabilities.                                                                    |
+| Private operational endpoints              | Gateway metrics listen on loopback by default and must never be published. Health probes return no versions or detail.                                                                      |
+| Generic errors                             | Clients get a code and a short message. Stack traces, SQL errors and file paths stay in the server log.                                                                                     |
+
+TLS for people and devices is terminated at your reverse proxy. See [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls) and [Networking](/deploy/networking), which also lists every outbound connection the deployment makes.
+
+---
+
+## Model Output Safety
+
+Replies from a model are treated as untrusted content:
+
+- Remote images in a reply are not loaded. They are shown as a link with the site's domain, and nothing is fetched unless you open it. Embedded `data:` images still display.
+- The WebUI and the Admin Console load images only from themselves or embedded data, and AI-generated previews run under their own restrictive page policy.
+- In the Desktop app, a file path in a reply opens only after you confirm it, and only when it is inside the current workspace.
+
+---
+
+## Enterprise Data Protection
+
+With an Enterprise licence, the **Security** page adds content scanning on everything going in and coming out: prompts, attachments, model responses, tool calls and tool results:
+
+| Protection                       | What it does                                                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Secret detection                 | Finds API keys, tokens, private keys, connection strings and similar credentials. Redact, block or audit.   |
+| Prompt injection detection       | Flags attempts to override the agent's instructions. Warn, block or audit.                                  |
+| PCI and PII protection           | Finds card data and personal identifiers from many countries, with check-digit validation where one exists. |
+| Term masking and custom patterns | Replaces your own terms, or matches your own regular expressions.                                           |
+| Tool output secret redaction     | Removes credentials from tool results on the device, before the model sees them.                            |
+
+Community Edition has no security policy features: the page shows an upgrade notice and clients receive a disabled security block. See [Security Scanning](/admin-console/security-scanning).
+
+---
+
+## Reporting a Vulnerability
+
+Report security issues in Ellmgate, ellmgate.ai or this documentation privately, as the [VINDCOM security disclosure policy](https://vindcom.com/security) describes. Please do not raise them in public issues, forums or social media. The policy lists what to include, what is in scope, the safe harbour for good faith research and our response times: we acknowledge a report within 3 business days and coordinate disclosure with you. Test only a deployment you run yourself, never another organisation's.
+
+ellmgate.ai and docs.ellmgate.ai also publish `/.well-known/security.txt` (RFC 9116), which points to the same policy.
+
+---
+
+## See Also
+
+- [Identity & SSO](/platform/identity-and-sso) -- Sign-in for each edition
+- [Licensing & Activation](/platform/licensing-and-activation) -- What each edition includes
+- [Platform Overview](/platform/platform-overview) -- How the parts of a deployment fit together
+- [Audit Events](/reference/audit-events) -- What the audit trail records
+- [Requirements](/deploy/requirements) -- Planning a secure deployment

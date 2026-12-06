@@ -1,0 +1,28 @@
+Save a fact to long-term workspace memory so it persists across sessions.
+
+Call this when you learn something durable about the user, the project, the team, or the codebase that future sessions should know. Examples:
+
+- The user states a preference: "I prefer 2-space indents", "always use snake_case for filenames", "never include emoji in commit messages"
+- A decision is made that future sessions need to know: "we picked drizzle over prisma because of edge runtime support", "auth lives in packages/auth, not src/auth"
+- You learn a stable fact about the team or project: "Sarah owns the auth module", "tests live in __tests__ directories", "the staging API is at api-stg.example.com"
+- The user tells you something about themselves you should retain: "I'm based in Sydney", "I'm the tech lead for the platform team", "my preferred timezone for meetings is AEST"
+- A blocker that's not yet resolved: "the websocket reconnect bug from PR #432 is still outstanding, blocked on backend deploy"
+
+DO NOT call this for:
+- Transient context that only matters in the current session ("I'm currently working on the login form")
+- Information already in AGENTS.md or other instruction files
+- Temporary task state — use the todo tool for that
+
+Specify a 'hall' to categorise the fact. Suggested halls (use these when they fit; invent a new one only when none match):
+- preferences   user style and tooling preferences
+- team          who owns what, who's on leave, contacts
+- decisions     architectural / dependency choices made and why
+- blockers      open issues that aren't resolved yet
+- tech_stack    languages, frameworks, services in use
+- conventions   project-specific patterns and rules
+- glossary      project-specific terminology
+- tasks         long-running work items spanning sessions
+
+Keep facts SHORT and STAND-ALONE — each fact should make sense on its own without other context. Bad: "we decided to do that". Good: "decided to use drizzle ORM (April 2026) because of edge runtime support — see RFC-12 for full reasoning".
+
+Memory is workspace-scoped — facts saved in one project don't leak to others.

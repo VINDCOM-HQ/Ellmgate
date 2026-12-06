@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "invalid_id",
+    "message": "The id is not valid",
+    "status": 400,
+    "details": {
+      "field": "sessionId"
+    }
+  }
+}

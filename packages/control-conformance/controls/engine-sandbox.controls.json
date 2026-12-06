@@ -1,0 +1,108 @@
+{
+  "area": "engine-sandbox",
+  "controls": [
+    {
+      "id": "engine.sandbox.mode-strict",
+      "title": "Sandbox mode strict confines shell commands",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/sandbox-policies",
+        "PATCH/DELETE /api/v1/sandbox-policies/[id]",
+        "page /sandbox-policies",
+        "spec.mode"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.sandbox.mode-workspace",
+      "title": "Sandbox mode workspace lets shell commands write only inside the workspace and allowed paths",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/sandbox-policies",
+        "PATCH/DELETE /api/v1/sandbox-policies/[id]",
+        "page /sandbox-policies",
+        "spec.mode"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.sandbox.mode-off",
+      "title": "Sandbox mode off runs shell commands unconfined",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/sandbox-policies",
+        "PATCH/DELETE /api/v1/sandbox-policies/[id]",
+        "page /sandbox-policies",
+        "spec.mode"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.sandbox.allow-network",
+      "title": "Sandbox allowNetwork false blocks shell network access",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/sandbox-policies",
+        "PATCH/DELETE /api/v1/sandbox-policies/[id]",
+        "page /sandbox-policies",
+        "spec.allowNetwork"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.sandbox.allow-hosts",
+      "title": "Sandbox allowHosts lets shell traffic reach only the listed hosts through the confining proxy",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/sandbox-policies",
+        "PATCH/DELETE /api/v1/sandbox-policies/[id]",
+        "page /sandbox-policies",
+        "spec.allowHosts"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.sandbox.allow-paths",
+      "title": "Sandbox allowPaths adds writable paths outside the workspace",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/sandbox-policies",
+        "PATCH/DELETE /api/v1/sandbox-policies/[id]",
+        "page /sandbox-policies",
+        "spec.allowPaths"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.sandbox.scope-precedence",
+      "title": "Hostname, group and user sandbox entries combine to the most restrictive spec",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/sandbox-policies",
+        "PATCH/DELETE /api/v1/sandbox-policies/[id]",
+        "page /sandbox-policies",
+        "scope hostname|group|user and scopeId"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.sandbox.tamper-fails-closed",
+      "title": "A missing or tampered sandbox state file refuses shell commands",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/sandbox-policies",
+        "PATCH/DELETE /api/v1/sandbox-policies/[id]",
+        "page /sandbox-policies"
+      ],
+      "surfaces": ["engine"]
+    }
+  ]
+}

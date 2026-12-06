@@ -1,0 +1,44 @@
+---
+import LucideIcon from "./LucideIcon.astro"
+import PageHeader from "./PageHeader.astro"
+import MockTable from "./MockTable.astro"
+import type { MockCell } from "./pages"
+
+const stats = [
+  { label: "Total", value: "30", icon: "monitor", color: "cm-muted" },
+  { label: "Online", value: "24", icon: "wifi", color: "text-success" },
+  { label: "Stale", value: "2", icon: "clock", color: "text-warning" },
+  { label: "Offline", value: "4", icon: "wifi-off", color: "cm-muted" },
+  { label: "Fleet Tokens", value: "12.0M", icon: "zap", color: "text-accent" },
+  { label: "Fleet Cost", value: "$1,000.00", icon: "dollar-sign", color: "text-destructive" },
+]
+const online: MockCell = { badge: "Online", tone: "green" }
+const rows: (readonly MockCell[])[] = [
+  [online, "Sam Engineer · sam@example.com", { mono: "laptop-a01" }, { badge: "Desktop", tone: "blue" }, "1.0.0", "3", "4h 10m", "1.0M", "$80.00", "12s ago"],
+  [online, "Jo Analyst · jo@example.com", { mono: "laptop-b02" }, { badge: "VS Code", tone: "amber" }, "1.0.0", "1", "1h 05m", "500K", "$40.00", "1m ago"],
+  [online, "Alex Admin · admin@example.com", { mono: "workstation-03" }, { badge: "TUI", tone: "green" }, "1.0.0", "2", "6h 20m", "800K", "$60.00", "30s ago"],
+  [{ badge: "Stale", tone: "amber" }, "Pat Contractor · pat@example.com", { mono: "laptop-c04" }, { badge: "WebUI", tone: "cyan" }, "1.0.0", "0", "—", "100K", "$10.00", "6m ago"],
+]
+---
+
+<PageHeader title="Agent Fleet" desc="Connected agent instances and their status. Auto-refreshes every 30 seconds." />
+
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+  {
+    stats.map((stat) => (
+      <div class="cm-glass p-4">
+        <div class="flex items-start justify-between gap-2">
+          <p class="text-[11px] font-medium uppercase tracking-wider cm-muted mb-1.5">{stat.label}</p>
+          <LucideIcon name={stat.icon} class:list={["h-5 w-5 shrink-0", stat.color]} />
+        </div>
+        <p class="text-xl font-bold cm-strong tabular-nums">{stat.value}</p>
+      </div>
+    ))
+  }
+</div>
+
+<MockTable
+  headers={["Status", "User", "Hostname", "Type", "Version", "Sessions", "Uptime", "Tokens", "Cost", "Last Seen"]}
+  rows={rows}
+  minWidth="980px"
+/>

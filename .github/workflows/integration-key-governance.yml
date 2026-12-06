@@ -1,0 +1,79 @@
+name: Integration key governance
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration-credentials:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17@sha256:846a7ddaa67a4b354ae1d21087b683901aa6113a4ed626d3787cfbf6c85e3e07
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: admin_console_integration_key_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d admin_console_integration_key_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/admin_console_integration_key_test
+      ADMIN_CONSOLE_DOTENV_DISABLED: "1"
+      ELLMGATE_REQUIRE_INTEGRATION_KEY_DB_TEST: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-toolchain
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+      - name: Console contracts
+        working-directory: packages/admin-console
+        run: |
+          for test_file in \
+            src/lib/integration-access-key-form.test.ts \
+            src/lib/gateway-budget-form.test.ts \
+            src/lib/server/gateway-budget-reservation.test.ts \
+            src/lib/server/gateway-budget-policy-store.test.ts \
+            src/lib/server/integration-key-usage.test.ts \
+            src/lib/server/integration-key-usage.load.test.ts \
+            src/schema/gateway-budget-reservation.migration.test.ts \
+            src/routes/api/v1/integration-access-keys/\[id\]/usage/server.test.ts \
+            src/lib/server/integration-access-key.test.ts \
+            src/lib/server/integration-access-key-assign.test.ts \
+            src/lib/server/mcp-access.test.ts \
+            src/schema/integration-access-key.migration.test.ts \
+            src/routes/api/v1/integration-access-keys/\[id\]/server.test.ts \
+            src/routes/api/v1/integration-access-keys/\[id\]/rotations/server.test.ts \
+            src/routes/api/v1/integration-access-keys/server.test.ts \
+            src/routes/internal/v1/gateway/integration-access-keys/validations/server.test.ts
+          do
+            bun test "$test_file" --isolate
+          done
+      - name: Automatic migration, RLS and rotation proof
+        working-directory: packages/admin-console
+        run: bun test src/schema/integration-access-key.postgres.test.ts --isolate
+      - name: Gateway credential authentication
+        run: cargo test --locked --manifest-path packages/gateway/Cargo.toml --lib auth_context::tests
+      - name: Model restriction transport
+        run: cargo test --locked --manifest-path packages/gateway/Cargo.toml --lib integration_model_refs_reject_header_delimiters_and_controls
+      - name: Rotation client recovery
+        working-directory: packages/gateway
+        run: bun test scripts/integration-key-rotation.test.ts
+      - name: Governed generation and Responses
+        run: |
+          for test_filter in integration_budget::tests routes::chat::proof_harness routes::chat::streaming:: routes::embeddings::tests responses integration_rotation
+          do
+            cargo test --locked --manifest-path packages/gateway/Cargo.toml --lib "$test_filter"
+          done
+      - name: Console typecheck
+        working-directory: packages/admin-console
+        run: bun run typecheck

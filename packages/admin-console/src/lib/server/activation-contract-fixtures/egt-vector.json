@@ -1,0 +1,47 @@
+{
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAq6siPf7dMiyM4Qnzkn9kGb/xeXCs/S5CgkYcb6ntpjk=\n-----END PUBLIC KEY-----\n",
+  "token": {
+    "payload": "eyJ2IjoxLCJ0ZW5hbnRJZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsImRlcGxveW1lbnRJZCI6ImRwbF9jb250cmFjdF92ZWN0b3IiLCJ0aWVyIjoiZW50ZXJwcmlzZSIsIm1vZHVsZXMiOlsiYWR2aXNvciIsImNvbGxlY3RpdmUtaW50ZWxsaWdlbmNlIiwiY29uc29sZS1hc3Npc3RhbnQiLCJkYXRhLXByb3RlY3Rpb24iLCJvYnNlcnZhYmlsaXR5Iiwic2hhZG93LWFpIl0sImZlYXR1cmVzIjp7ImNvbnNvbGVBc3Npc3RhbnQiOnRydWUsImJhc2ljU2VjcmV0U2Nhbm5pbmciOnRydWUsIm9pZGNTc28iOnRydWUsInNpZW1FeHBvcnQiOnRydWUsImF1ZGl0RXhwb3J0Ijp0cnVlLCJzZXNzaW9uT2JzZXJ2YWJpbGl0eSI6dHJ1ZSwib2JzZXJ2YWJpbGl0eUV4cGxvcmUiOnRydWUsIm9ic2VydmFiaWxpdHlMb2dzIjp0cnVlLCJvYnNlcnZhYmlsaXR5QWxlcnRzIjp0cnVlLCJhdWRpdFRyYWlsIjp0cnVlLCJhZHZpc29yIjp0cnVlLCJkYXRhUHJvdGVjdGlvbiI6dHJ1ZSwic2hhZG93QWkiOnRydWUsInByaW9yaXR5U3VwcG9ydCI6dHJ1ZSwiY3VzdG9tTW9kZWxzIjp0cnVlLCJoaXZlTWluZCI6dHJ1ZSwid2ViVGhyZWF0RmVlZHMiOnRydWUsImJvdEhvc3RzIjp0cnVlLCJldmFsdWF0aW9ucyI6dHJ1ZSwiZ2F0ZXdheVJlcXVlc3RMb2ciOnRydWV9LCJpc3N1ZWRBdCI6IjIwMjYtMDEtMDFUMDA6MDA6MDAuMDAwWiIsImV4cGlyZXNBdCI6IjIwOTktMDEtMDFUMDA6MDA6MDAuMDAwWiIsIm5vbmNlIjoiY29udHJhY3QtdmVjdG9yLW5vbmNlLTAwMDEifQ",
+    "signature": "tuVmC7o430AOIsDIDA9wMg1ST3gPRTTle1B2qxgUIObLM9oWyzXvQgl7IUBOIhoXKgtYpkh-Um-4CodZcKk8DA",
+    "kid": "dpl_contract_vector"
+  },
+  "claims": {
+    "v": 1,
+    "tenantId": "11111111-2222-4333-8444-555555555555",
+    "deploymentId": "dpl_contract_vector",
+    "tier": "enterprise",
+    "modules": [
+      "advisor",
+      "collective-intelligence",
+      "console-assistant",
+      "data-protection",
+      "observability",
+      "shadow-ai"
+    ],
+    "features": {
+      "consoleAssistant": true,
+      "basicSecretScanning": true,
+      "oidcSso": true,
+      "siemExport": true,
+      "auditExport": true,
+      "sessionObservability": true,
+      "observabilityExplore": true,
+      "observabilityLogs": true,
+      "observabilityAlerts": true,
+      "auditTrail": true,
+      "advisor": true,
+      "dataProtection": true,
+      "shadowAi": true,
+      "prioritySupport": true,
+      "customModels": true,
+      "hiveMind": true,
+      "webThreatFeeds": true,
+      "botHosts": true,
+      "evaluations": true,
+      "gatewayRequestLog": true
+    },
+    "issuedAt": "2026-01-01T00:00:00.000Z",
+    "expiresAt": "2099-01-01T00:00:00.000Z",
+    "nonce": "contract-vector-nonce-0001"
+  }
+}

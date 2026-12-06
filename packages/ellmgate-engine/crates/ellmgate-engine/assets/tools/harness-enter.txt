@@ -1,0 +1,9 @@
+Offers to start the harness: a planner, a generator and an evaluator working in turn on one large task. The planner writes a spec with acceptance criteria, the generator builds it in sprints with sub-agents, and the evaluator checks each sprint with tests and a model review; the cycle repeats until the work passes. The user is asked to approve the switch before it happens.
+
+Worth offering when the task:
+- Touches many files across more than one module
+- Turns on design choices that need weighing
+- Needs several rounds of refinement and proof of test coverage
+- Suits a repeated plan, build, check loop
+
+Not for one-file edits, small fixes or questions; the build agent handles those directly.

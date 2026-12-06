@@ -1,0 +1,20 @@
+Returns the text of one file, with a line number in front of every line.
+
+Arguments:
+- filePath: the file to read. An absolute path is safest; a relative one is taken from the session's working directory.
+- offset: lines to skip before the output begins. 0, or leaving it out, starts at line 1.
+- limit: the most lines to return. Without it you get up to 800 lines, enough for any file that follows the 800-line house limit.
+
+Output layout:
+- The first line names the file and the range, for example `src/app.rs: lines 1-120 of 120`.
+- Each following line is its number, right-aligned to the widest number shown, then a colon and a space, then the text, for example ` 9: let total = 0;`. The number and the `: ` are not part of the file, so leave them out of any edit.
+- A line wider than 500 characters is cut there and ends with `… (+N chars)`.
+- The last line is `[end of file]`, or a bracketed note saying how many lines remain or that the 32 KiB output budget was reached, with the offset to pass next.
+- An empty file, or an offset past the last line, is reported in a single line instead.
+
+Refusals:
+- A folder is refused with a pointer to the list tool.
+- A missing file is refused, with up to three names from the same folder that share its stem.
+- Content that looks like binary data (NUL bytes or many control characters) is refused. Use office_write to produce Word, Excel, PowerPoint or PDF files.
+
+Read whole files when you can, and read several related files in the same turn.

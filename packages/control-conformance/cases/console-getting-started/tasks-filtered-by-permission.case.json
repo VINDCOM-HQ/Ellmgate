@@ -1,0 +1,128 @@
+{
+  "id": "community.console-getting-started.tasks-filtered-by-permission",
+  "title": "The getting-started checklist lists every setup task to the owner, only the AI tasks to an AI administrator, and none to a console reader who cannot carry any of them out",
+  "control": "Getting started: tasks are filtered to what the signed-in person may do",
+  "proves": ["console.getting-started.tasks-filtered-by-permission"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/getting-started/**",
+    "packages/admin-console/src/lib/getting-started/**",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/server/audit*.ts",
+    "packages/admin-console/src/lib/access-permissions.ts",
+    "packages/admin-console/src/lib/role-permission-catalogue.ts"
+  ],
+  "principals": {
+    "reader": {
+      "roles": [
+        {
+          "name": "Conformance console reader",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    },
+    "aiadmin": {
+      "roles": [
+        {
+          "name": "Conformance AI administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_ai": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "method": "GET",
+      "path": "/api/v1/getting-started",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.tasks",
+          "contains": {
+            "id": "models"
+          }
+        },
+        {
+          "path": "data.tasks",
+          "contains": {
+            "id": "roles"
+          }
+        },
+        {
+          "path": "data.tasks",
+          "contains": {
+            "id": "agents"
+          }
+        }
+      ]
+    },
+    {
+      "as": "aiadmin",
+      "method": "GET",
+      "path": "/api/v1/getting-started",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.tasks",
+          "length": 3
+        },
+        {
+          "path": "data.tasks",
+          "contains": {
+            "id": "models"
+          }
+        },
+        {
+          "path": "data.tasks",
+          "contains": {
+            "id": "personas"
+          }
+        },
+        {
+          "path": "data.tasks",
+          "contains": {
+            "id": "mcp"
+          }
+        },
+        {
+          "path": "data.summary.total",
+          "equals": 3
+        },
+        {
+          "path": "data.summary.requiredTotal",
+          "equals": 2
+        }
+      ]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/getting-started",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.tasks",
+          "length": 0
+        },
+        {
+          "path": "data.summary.total",
+          "equals": 0
+        },
+        {
+          "path": "data.setupComplete",
+          "equals": true
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

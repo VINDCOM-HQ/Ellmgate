@@ -1,0 +1,109 @@
+{
+  "id": "community.usage.recorded-for-integration-key",
+  "title": "A completed integration key request records its token usage in the usage ledger",
+  "control": "Usage: usage ledger",
+  "proves": ["gateway.usage.recorded"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/integration_budget.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/quota.rs",
+    "packages/gateway/crates/core/src/admin/budget.rs",
+    "packages/admin-console/src/routes/api/v1/token-limits/**",
+    "packages/admin-console/src/routes/api/v1/gateway-budget-policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/token-limit-*.ts",
+    "packages/admin-console/src/lib/server/gateway-budget-*.ts",
+    "packages/admin-console/src/lib/server/budget-cost.ts",
+    "packages/platform-core/src/schemas/token-limit.ts",
+    "packages/admin-console/src/lib/server/integration-key-usage.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance usageKey key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 4,
+        "rateLimitRpm": 10000
+      },
+      "capture": [
+        {
+          "as": "usageKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "usageKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "GET",
+      "path": "/api/v1/integration-access-keys/{{capture:usageKeyId}}/usage?days=1",
+      "until": {
+        "timeoutMs": 30000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data.models",
+          "contains": {
+            "model": "{{model:primary.modelId}}",
+            "requests": 1
+          }
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:usageKeyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready.",
+      "usage": {
+        "input": 1234,
+        "output": 56
+      }
+    }
+  ],
+  "request": {
+    "key": "usageKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "upstreamRequests": 1
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

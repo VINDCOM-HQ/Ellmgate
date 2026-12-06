@@ -1,0 +1,130 @@
+{
+  "id": "community.console-mcp.call-settings-saved-and-audited",
+  "title": "An AI manager sets an MCP server's timeouts, annotation trust and payload capture; out-of-range values are refused, a viewer cannot change them and every change is audited with its old and new value",
+  "control": "MCP servers: per-server call settings (console)",
+  "proves": ["console.mcp.server-call-settings-form"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/mcp-servers/**",
+    "packages/admin-console/src/lib/server/mcp-call-settings.ts",
+    "packages/admin-console/src/lib/components/mcp-servers/mcp-call-settings-form.ts",
+    "packages/admin-console/src/lib/components/mcp-servers/McpCallSettingsFields.svelte",
+    "packages/admin-console/src/lib/components/mcp-servers/mcp-server-form-payload.ts",
+    "packages/platform-core/src/schemas/mcp-server.ts",
+    "packages/platform-core/src/schemas/mcp-tool-severity.ts"
+  ],
+  "principals": {
+    "viewer": {
+      "roles": [
+        { "name": "Conformance MCP viewer", "permissions": { "console_access": true, "view_configuration": true } }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "conformance-call-settings",
+        "slug": "conformance-call-settings",
+        "type": "remote",
+        "url": "https://mcp.conformance.invalid/mcp",
+        "credentialMode": "none",
+        "enabled": false
+      },
+      "capture": [{ "as": "serverId", "from": "data.id" }]
+    }
+  ],
+  "steps": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}",
+      "body": {
+        "connectTimeoutMs": 45000,
+        "toolCallTimeoutMs": 120000,
+        "annotationTrust": "trusted",
+        "capturePayloads": true
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.connectTimeoutMs", "equals": 45000 },
+        { "path": "data.toolCallTimeoutMs", "equals": 120000 },
+        { "path": "data.annotationTrust", "equals": "trusted" },
+        { "path": "data.capturePayloads", "equals": true }
+      ],
+      "expectAudit": [
+        {
+          "resourceId": "{{capture:serverId}}",
+          "actor": "owner",
+          "detailsInclude": {
+            "operation": "mcp.server.update",
+            "callSettingsChanged": {
+              "connectTimeoutMs": { "from": 30000, "to": 45000 },
+              "toolCallTimeoutMs": { "from": 30000, "to": 120000 },
+              "annotationTrust": { "from": "untrusted", "to": "trusted" },
+              "capturePayloads": { "from": false, "to": true }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}",
+      "body": { "toolCallTimeoutMs": 300001 },
+      "expectStatus": [400]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}",
+      "body": { "connectTimeoutMs": 999 },
+      "expectStatus": [400]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}",
+      "body": { "annotationTrust": "partly" },
+      "expectStatus": [400]
+    },
+    {
+      "as": "viewer",
+      "method": "PATCH",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}",
+      "body": { "annotationTrust": "untrusted" },
+      "expectStatus": [403]
+    },
+    {
+      "csrf": false,
+      "method": "PATCH",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}",
+      "body": { "annotationTrust": "untrusted" },
+      "expectStatus": [403]
+    },
+    {
+      "as": "anonymous",
+      "method": "PATCH",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}",
+      "body": { "annotationTrust": "untrusted" },
+      "expectStatus": [401]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}",
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.annotationTrust", "equals": "trusted" },
+        { "path": "data.toolCallTimeoutMs", "equals": 120000 }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

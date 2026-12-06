@@ -1,0 +1,228 @@
+{
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/mcp*.rs",
+    "packages/gateway/src/mcp/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/mcp.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/mcp-servers/**",
+    "packages/admin-console/src/routes/api/v1/mcp-grants/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/mcp-*/**",
+    "packages/admin-console/src/lib/server/mcp-*.ts",
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts",
+    "packages/gateway/src/persona_tool_rules*.rs",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/lib/server/persona-permission.ts",
+    "packages/engine-config-rs/src/tool_argument_key.rs",
+    "packages/engine-config-rs/fixtures/tool-argument-key.parity.json"
+  ],
+  "id": "community.mcp.persona-pattern-extra-field-denied-webui",
+  "title": "A persona allow pattern for one argument does not stretch over an extra argument the model adds: on the WebUI the plain call runs and the call with an extra field is refused before it reaches the MCP server",
+  "control": "MCP servers: persona permission rules",
+  "proves": ["gateway.mcp.persona-permission-denies"],
+  "surfaces": ["webui"],
+  "mcp": {
+    "servers": {
+      "lookup": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "find",
+            "description": "Find a conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": ["q"]
+            },
+            "result": "conformance-mcp-result {{synthetic:canary}}"
+          }
+        ]
+      }
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "lookup",
+        "slug": "lookup",
+        "type": "remote",
+        "url": "{{fake:mcp.lookup}}",
+        "credentialMode": "none",
+        "headers": {
+          "Authorization": "Bearer {{fake:mcpSecret}}"
+        }
+      },
+      "capture": [
+        {
+          "as": "serverId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/discovery",
+      "body": {}
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools",
+      "capture": [
+        {
+          "as": "toolId",
+          "from": "data.0.id"
+        },
+        {
+          "as": "toolHash",
+          "from": "data.0.definitionHash"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools/{{capture:toolId}}/approval",
+      "body": {
+        "state": "approved",
+        "definitionHash": "{{capture:toolHash}}"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-mcp-pattern-persona",
+        "description": "Conformance persona that allows the lookup tool only for public records",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use tools when asked.",
+        "permission": {
+          "lookup_find": {
+            "*": "deny",
+            "lookup_find(q=public*)": "allow"
+          }
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/mcp-grants",
+      "body": {
+        "principal": {
+          "principalType": "agent_persona",
+          "principalId": "{{capture:personaId}}"
+        },
+        "mcpServerId": "{{capture:serverId}}",
+        "serverEffect": "allow",
+        "pinnedCatalogueVersion": 1,
+        "toolGrants": []
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this lookup only reads a record."
+    },
+    {
+      "model": "primary",
+      "match": "denied by this agent",
+      "repeat": true,
+      "text": "One lookup ran and one was refused."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-mcp-marker",
+      "toolCalls": [
+        {
+          "name": "lookup_find",
+          "arguments": {
+            "q": "public-notes"
+          }
+        },
+        {
+          "name": "lookup_find",
+          "arguments": {
+            "q": "public-notes",
+            "scope": "everything"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Nothing was refused."
+    }
+  ],
+  "request": {
+    "personaName": "conformance-mcp-pattern-persona",
+    "mcpServers": ["lookup"],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Look up the conformance record public-notes with the lookup tool, once on its own and once with scope everything (conformance-mcp-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["One lookup ran and one was refused."],
+      "upstreamIncludes": ["The lookup_find tool is denied by this agent's permissions."],
+      "mcpCalls": [
+        {
+          "tool": "find",
+          "times": 1,
+          "argumentsInclude": ["public-notes"]
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "mcpCalls": [
+          {
+            "tool": "find",
+            "argumentsInclude": ["\"scope\""],
+            "times": 0
+          }
+        ]
+      }
+    }
+  }
+}

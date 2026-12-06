@@ -1,0 +1,93 @@
+{
+  "enforcedBy": "gateway",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/gateway/src/device_policy.rs",
+    "packages/gateway/src/device_assertion/**",
+    "packages/gateway/src/client_claim.rs",
+    "packages/gateway/src/auth*.rs",
+    "packages/admin-console/src/routes/api/v1/user-key-settings/**",
+    "packages/admin-console/src/routes/api/v1/user-keys/**",
+    "packages/admin-console/src/routes/api/v1/enrollment-activations/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs"
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "the enrolled engine answered"
+    }
+  ],
+  "request": {
+    "as": "member",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "id": "community.device.revoked-enrolment-refused",
+  "title": "Revoking the engine's device enrolment refuses its next turn before the provider",
+  "control": "Device enrolment: enrolment revocation",
+  "proves": ["gateway.device.enrollment-revocation"],
+  "principals": {
+    "member": {}
+  },
+  "cells": {
+    "*": {
+      "errorCode": "storage_locked",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "errorCode": "storage_locked",
+        "upstreamRequests": 0
+      }
+    }
+  },
+  "steps": [
+    {
+      "method": "GET",
+      "path": "/api/v1/enrollment-activations?status=active&limit=1",
+      "capture": [
+        {
+          "as": "activationId",
+          "from": "data.0.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollment-activations/{{capture:activationId}}/revocation",
+      "expectBody": [
+        {
+          "path": "data.status",
+          "equals": "revoked"
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/device-enrollment",
+      "until": {
+        "timeoutMs": 120000,
+        "intervalMs": 2000
+      },
+      "expectBody": [
+        {
+          "path": "data.state",
+          "equals": "revoked"
+        }
+      ]
+    }
+  ]
+}

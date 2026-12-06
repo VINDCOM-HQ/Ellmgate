@@ -1,0 +1,9 @@
+{
+  "event": "subagent.failed",
+  "data": {
+    "id": "call_4",
+    "code": "invalid_arguments",
+    "message": "Sub-agent task failed: the task arguments are not valid",
+    "missingFields": ["description", "subagent_type"]
+  }
+}

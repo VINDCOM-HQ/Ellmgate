@@ -1,0 +1,29 @@
+name: Use an exported Community tree
+description: Replace the checked-out files with an exported Community tree that an earlier job of this run uploaded as community.tar.gz
+
+inputs:
+  artifact:
+    description: Name of the artifact holding community.tar.gz
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Collect the exported Community tree
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.artifact }}
+        path: ${{ runner.temp }}/community-tree-archive
+
+    - name: Replace the checkout with the Community tree
+      shell: bash
+      run: |
+        set -euo pipefail
+        ARCHIVE="${RUNNER_TEMP}/community-tree-archive/community.tar.gz"
+        if command -v cygpath >/dev/null 2>&1; then
+          ARCHIVE=$(cygpath -u "${ARCHIVE}")
+        fi
+        test -f "${ARCHIVE}"
+        find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+        tar -xzf "${ARCHIVE}" -C .
+        test -f release/version.json

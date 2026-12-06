@@ -1,0 +1,170 @@
+---
+title: "Slash Commands & Skills"
+description: "Every built-in slash command in ellmgate-tui, organisation commands, and how skills are found and used."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import tuiSlashCommandsDark from "../../../assets/screenshots/tui/slash-commands-dark.webp"
+
+Type `/` at the start of the prompt to open the command list. Keep typing to narrow it, move with Up and Down (or Ctrl+P and Ctrl+N), and press Enter to run the highlighted command or Tab to complete its name. Text after the command name is passed to it as arguments. A name the TUI does not know is reported as `unknown command: /<name>`.
+
+The command palette (**Ctrl+P**) lists the same commands with their shortcuts, and `/commands` opens it where a host keeps Ctrl+P.
+
+---
+
+## Built-in commands
+
+The tables below are generated from the TUI command registry, the same list that drives the `/` popup, the command palette (**Ctrl+P**), `/help` and `/keys`, and are checked by its tests. Each command has one name; there are no aliases. Text after the name is passed as arguments, for example `/draft remember to check the tests`.
+
+<Screenshot light={tuiSlashCommandsDark} alt="The TUI slash command menu filtered as you type." />
+
+{/* commands:start */}
+
+**Sessions**
+
+| Command          | What it does                              | Key |
+| ---------------- | ----------------------------------------- | --- |
+| `/new`           | Start a new session                       |     |
+| `/resume`        | Switch to another session                 |     |
+| `/rename`        | Rename the session                        |     |
+| `/delete`        | Delete the session                        |     |
+| `/fork`          | Fork the session from a message           |     |
+| `/background`    | Keep the turn running and go home         |     |
+| `/recover`       | Resume an interrupted session             |     |
+| `/branches`      | Session branch tree                       |     |
+| `/parent`        | Go to the parent session                  |     |
+| `/next-subagent` | Go to the next subagent session           |     |
+| `/prev-subagent` | Go to the previous subagent session       |     |
+| `/tasks`         | View subagents                            |     |
+| `/kill`          | Stop running subagents                    |     |
+| `/share`         | Share the session with your organisation  |     |
+| `/exports`       | Shared sessions (mine and shared with me) |     |
+
+**Conversation**
+
+| Command         | What it does                                | Key |
+| --------------- | ------------------------------------------- | --- |
+| `/interrupt`    | Interrupt the running turn                  |     |
+| `/compact`      | Summarise the session to free context       |     |
+| `/undo`         | Undo the last message                       |     |
+| `/redo`         | Restore reverted messages                   |     |
+| `/revert`       | Revert to a message                         |     |
+| `/checkpoint`   | Create a checkpoint                         |     |
+| `/rewind`       | Restore a checkpoint                        |     |
+| `/timeline`     | Jump to a message                           |     |
+| `/jump-user`    | Jump to the last user message               |     |
+| `/next-message` | Jump to the next message                    |     |
+| `/prev-message` | Jump to the previous message                |     |
+| `/context`      | Session context preview                     |     |
+| `/copy`         | Copy the last reply                         |     |
+| `/copy-all`     | Copy the whole transcript                   |     |
+| `/export`       | Export the transcript to a file             |     |
+| `/select`       | Select and copy transcript text by keyboard |     |
+
+**Prompt**
+
+| Command        | What it does                       | Key    |
+| -------------- | ---------------------------------- | ------ |
+| `/draft`       | Save the prompt as a draft         |        |
+| `/drafts`      | Saved drafts                       |        |
+| `/history`     | Search prompt history              | Ctrl+R |
+| `/editor`      | Edit the prompt in $EDITOR         | Ctrl+G |
+| `/paste-image` | Attach an image from the clipboard |        |
+| `/shell`       | Toggle the embedded terminal       |        |
+| `/vim`         | Toggle vim modal editing           |        |
+
+**Models, agents and tools**
+
+| Command       | What it does                                    | Key       |
+| ------------- | ----------------------------------------------- | --------- |
+| `/model`      | Choose a model                                  |           |
+| `/next-model` | Switch to the next recent model                 |           |
+| `/prev-model` | Switch to the previous recent model             |           |
+| `/variant`    | Cycle reasoning effort                          |           |
+| `/mode`       | Cycle mode: the agents your organisation allows | Shift+Tab |
+| `/plan`       | Toggle plan mode                                |           |
+| `/agents`     | Choose an agent                                 |           |
+| `/skills`     | Insert a skill                                  |           |
+| `/mcp`        | MCP servers, tools and authorisation            |           |
+| `/memory`     | Browse memory                                   |           |
+
+**View**
+
+| Command           | What it does                                            | Key |
+| ----------------- | ------------------------------------------------------- | --- |
+| `/theme`          | Change the theme                                        |     |
+| `/appearance`     | Toggle light / dark appearance                          |     |
+| `/high-contrast`  | Toggle high-contrast mode                               |     |
+| `/sidebar`        | Toggle the workspace sidebar                            |     |
+| `/details`        | Toggle tool details                                     |     |
+| `/thinking`       | Toggle reasoning visibility                             |     |
+| `/timestamps`     | Toggle message timestamps                               |     |
+| `/scrollbar`      | Toggle the transcript scrollbar                         |     |
+| `/animations`     | Toggle spinner animations                               |     |
+| `/diff-wrap`      | Toggle diff word-wrap                                   |     |
+| `/conceal`        | Toggle code syntax markers                              |     |
+| `/accessibility`  | Toggle screen-reader mode                               |     |
+| `/terminal-title` | Toggle setting the terminal title                       |     |
+| `/statusline`     | Configure the status line                               |     |
+| `/mouse`          | Toggle mouse capture (off allows native text selection) |     |
+| `/notifications`  | Show notifications                                      |     |
+
+**Ellmgate**
+
+| Command     | What it does                     | Key    |
+| ----------- | -------------------------------- | ------ |
+| `/commands` | Command palette                  | Ctrl+P |
+| `/keys`     | Keyboard reference               |        |
+| `/help`     | Help                             |        |
+| `/status`   | Engine, sign-in and MCP status   |        |
+| `/debug`    | Diagnostics panel                |        |
+| `/docs`     | Where to find the documentation  |        |
+| `/logout`   | Sign out of your account         |        |
+| `/suspend`  | Suspend to the shell (Unix only) | Ctrl+Z |
+| `/exit`     | Quit Ellmgate                    |        |
+
+{/* commands:end */}
+
+Notes on some commands:
+
+- `/share` and `/exports` appear only when your administrator has turned session sharing on. Otherwise the TUI says "Session exports are disabled by your administrator". See [Sessions: Sharing](/tui/sessions-management#sharing).
+- `/plan` switches between `plan` and your default agent. See [Personas and Agents](/tui/personas-and-agents).
+- `/suspend` (**Ctrl+Z**) works on macOS and Linux; resume with `fg`. On Windows the TUI says "suspend is not available on Windows".
+- `/docs` points to where the documentation lives.
+- Drafts, history and the editor are covered on [Writing Prompts](/tui/writing-prompts); display switches on [Chat Interface](/tui/chat-interface#display-switches).
+
+---
+
+## Commands from Your Organisation
+
+After the built-in commands, the `/` list shows commands the engine provides:
+
+| Source                | What it is                                                                                                                    |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `/review`             | Built in. Reviews changes as a subtask: the working tree by default, or the commit, branch or pull request you name after it. |
+| Organisation commands | Prompt templates your administrator added in the admin console. They can pick an agent or model, or run as a subtask.         |
+| Skills                | Each skill your organisation provides also appears as a command with its own name.                                            |
+| Plugin commands       | Each tool from a declarative plugin appears as `/<plugin>_<tool>`. Type your request after it and the agent calls the tool.   |
+
+A built-in TUI command always wins over an engine command with the same name. These commands become a prompt for the agent; if no session is open, one is created first.
+
+When you pick a command that takes arguments from the `/` list, **Enter** puts `/name ` in the prompt so you can type them, then **Enter** again runs it. A command without arguments runs straight away. [Commands](/configure/commands) explains how templates use what you type.
+
+---
+
+## Skills
+
+A skill is a set of instructions for a kind of task, provided by your organisation. You can use one in two ways:
+
+- **Insert it yourself.** `/skills` opens the list; the chosen skill goes into your prompt. You can also type `/` and the skill's name.
+- **Let the agent load it.** The agent knows which skills exist and loads one when a task matches.
+
+Skills and commands come only from your organisation. The engine never reads skill or command files from folders on your device. See [Skills](/configure/skills).
+
+---
+
+## See Also
+
+- [Keyboard Shortcuts](/tui/keybindings)
+- [Commands](/configure/commands)
+- [Skills](/configure/skills)

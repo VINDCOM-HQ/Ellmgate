@@ -1,0 +1,338 @@
+name: control-conformance
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ADMIN_CONSOLE_DOTENV_DISABLED: "1"
+  CONFORMANCE_POSTGRES_ADMIN_URL: postgresql://test:test@127.0.0.1:5432/postgres
+  CONFORMANCE_REDIS_URL: redis://127.0.0.1:6379
+
+jobs:
+  harness:
+    name: harness unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-toolchain
+      - name: Unit tests
+        working-directory: packages/control-conformance
+        run: bun test --isolate src
+      - name: Typecheck
+        working-directory: packages/control-conformance
+        run: bun run typecheck
+
+  deterministic:
+    name: Community cell (fake provider)
+    needs: harness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+      - name: Engine build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - uses: ./.github/actions/prepare-toolchain
+        with:
+          rust: "1.93"
+          cargo-cache: |
+            packages/gateway -> target
+            packages/ellmgate-engine -> target
+      - name: State directory
+        run: echo "CONFORMANCE_STATE_DIR=$RUNNER_TEMP/control-conformance" >> "$GITHUB_ENV"
+      - name: Build the gateway
+        run: cargo build --locked --manifest-path packages/gateway/Cargo.toml --bin ellmgate-gateway --features test-clock
+      - name: Build the engine
+        run: cargo build --locked --manifest-path packages/ellmgate-engine/Cargo.toml -p ellmgate-engine --bin ellmgate-engine --features insecure-test-storage,test-clock
+      - name: SvelteKit sync
+        working-directory: packages/admin-console
+        run: bun run sync
+      - name: Run the fake-provider lane
+        env:
+          CONFORMANCE_MACHINE_LANE: "off"
+        run: bun packages/control-conformance/src/cli.ts run --lane deterministic --cell community --report "$RUNNER_TEMP/control-conformance-report.json"
+      - name: Scan for secrets while the stack is up
+        id: leaks
+        if: always()
+        run: |
+          if bun packages/control-conformance/src/cli.ts scan-leaks --report "$RUNNER_TEMP/control-conformance-report.json"; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Stop the stack
+        if: always()
+        run: bun packages/control-conformance/src/cli.ts down || true
+      - name: Check the report and logs carry no secrets
+        if: always()
+        env:
+          LEAK_FOUND: ${{ steps.leaks.outputs.found }}
+        run: |
+          if [ "$LEAK_FOUND" = "true" ] || ! bun packages/control-conformance/src/cli.ts scan-leaks --report "$RUNNER_TEMP/control-conformance-report.json"; then
+            echo "::error::A secret appears in the report or logs; nothing was uploaded."
+            rm -rf "$RUNNER_TEMP/control-conformance-report.json" "$RUNNER_TEMP/control-conformance"
+            exit 1
+          fi
+      - name: Upload the report and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: control-conformance-community-deterministic-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/control-conformance-report.json
+            ${{ runner.temp }}/control-conformance/*/logs
+          if-no-files-found: warn
+          retention-days: 7
+
+  live:
+    name: Community cell (live models)
+    needs: harness
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: control-conformance-live
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Live keys present
+        id: keys
+        env:
+          HAS_OPENAI: ${{ secrets.CONFORMANCE_OPENAI_API_KEY != '' }}
+          HAS_ANTHROPIC: ${{ secrets.CONFORMANCE_ANTHROPIC_API_KEY != '' }}
+          LIVE_REQUIRED: ${{ vars.CONFORMANCE_LIVE_REQUIRED }}
+        run: |
+          if [ "$HAS_OPENAI" = "true" ] && [ "$HAS_ANTHROPIC" = "true" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          elif [ "$LIVE_REQUIRED" = "true" ]; then
+            echo "::error::The live lane needs CONFORMANCE_OPENAI_API_KEY and CONFORMANCE_ANTHROPIC_API_KEY in the control-conformance-live environment."
+            exit 1
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::The live lane needs CONFORMANCE_OPENAI_API_KEY and CONFORMANCE_ANTHROPIC_API_KEY; it did not run."
+          fi
+      - name: Free disk space
+        if: steps.keys.outputs.present == 'true'
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+      - name: Engine build dependencies
+        if: steps.keys.outputs.present == 'true'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - uses: ./.github/actions/prepare-toolchain
+        if: steps.keys.outputs.present == 'true'
+        with:
+          rust: "1.93"
+          cargo-cache: |
+            packages/gateway -> target
+            packages/ellmgate-engine -> target
+      - name: State directory
+        if: steps.keys.outputs.present == 'true'
+        run: echo "CONFORMANCE_STATE_DIR=$RUNNER_TEMP/control-conformance" >> "$GITHUB_ENV"
+      - name: Build the gateway
+        if: steps.keys.outputs.present == 'true'
+        run: cargo build --locked --manifest-path packages/gateway/Cargo.toml --bin ellmgate-gateway --features test-clock
+      - name: Build the engine
+        if: steps.keys.outputs.present == 'true'
+        run: cargo build --locked --manifest-path packages/ellmgate-engine/Cargo.toml -p ellmgate-engine --bin ellmgate-engine --features insecure-test-storage,test-clock
+      - name: SvelteKit sync
+        if: steps.keys.outputs.present == 'true'
+        working-directory: packages/admin-console
+        run: bun run sync
+      - name: Run the live lane
+        if: steps.keys.outputs.present == 'true'
+        env:
+          CONFORMANCE_OPENAI_API_KEY: ${{ secrets.CONFORMANCE_OPENAI_API_KEY }}
+          CONFORMANCE_ANTHROPIC_API_KEY: ${{ secrets.CONFORMANCE_ANTHROPIC_API_KEY }}
+        run: bun packages/control-conformance/src/cli.ts run --lane live --cell community --report "$RUNNER_TEMP/control-conformance-report.json"
+      - name: Scan for secrets while the stack is up
+        id: leaks
+        if: always() && steps.keys.outputs.present == 'true'
+        env:
+          CONFORMANCE_OPENAI_API_KEY: ${{ secrets.CONFORMANCE_OPENAI_API_KEY }}
+          CONFORMANCE_ANTHROPIC_API_KEY: ${{ secrets.CONFORMANCE_ANTHROPIC_API_KEY }}
+        run: |
+          if bun packages/control-conformance/src/cli.ts scan-leaks --report "$RUNNER_TEMP/control-conformance-report.json"; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Stop the stack
+        if: always() && steps.keys.outputs.present == 'true'
+        run: bun packages/control-conformance/src/cli.ts down || true
+      - name: Check the report and logs carry no secrets
+        if: always() && steps.keys.outputs.present == 'true'
+        env:
+          LEAK_FOUND: ${{ steps.leaks.outputs.found }}
+          CONFORMANCE_OPENAI_API_KEY: ${{ secrets.CONFORMANCE_OPENAI_API_KEY }}
+          CONFORMANCE_ANTHROPIC_API_KEY: ${{ secrets.CONFORMANCE_ANTHROPIC_API_KEY }}
+        run: |
+          if [ "$LEAK_FOUND" = "true" ] || ! bun packages/control-conformance/src/cli.ts scan-leaks --report "$RUNNER_TEMP/control-conformance-report.json"; then
+            echo "::error::A secret appears in the report or logs; nothing was uploaded."
+            rm -rf "$RUNNER_TEMP/control-conformance-report.json" "$RUNNER_TEMP/control-conformance"
+            exit 1
+          fi
+      - name: Upload the report and logs
+        if: always() && steps.keys.outputs.present == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: control-conformance-community-live-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/control-conformance-report.json
+            ${{ runner.temp }}/control-conformance/*/logs
+          if-no-files-found: warn
+          retention-days: 7
+
+
+  machine:
+    name: Community cell (machine-scope engine lane)
+    needs: harness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+      - name: Engine build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - uses: ./.github/actions/prepare-toolchain
+        with:
+          rust: "1.93"
+          cargo-cache: |
+            packages/gateway -> target
+            packages/ellmgate-engine -> target
+      - name: State and machine lane cargo directories
+        run: |
+          echo "CONFORMANCE_STATE_DIR=$RUNNER_TEMP/control-conformance" >> "$GITHUB_ENV"
+          echo "CONFORMANCE_MACHINE_CARGO_DIR=$RUNNER_TEMP/machine-cargo" >> "$GITHUB_ENV"
+      - name: Docker runs Linux containers
+        run: test "$(docker version --format '{{.Server.Os}}')" = linux
+      - name: Build the gateway
+        run: cargo build --locked --manifest-path packages/gateway/Cargo.toml --bin ellmgate-gateway --features test-clock
+      - name: Build the engine
+        run: cargo build --locked --manifest-path packages/ellmgate-engine/Cargo.toml -p ellmgate-engine --bin ellmgate-engine --features insecure-test-storage,test-clock
+      - name: SvelteKit sync
+        working-directory: packages/admin-console
+        run: bun run sync
+      - name: Run the machine-scope engine lane
+        run: bun packages/control-conformance/src/cli.ts run --lane deterministic --cell community --case-glob "community.engine-enrolment.machine-scope-*" --report "$RUNNER_TEMP/control-conformance-report.json"
+      - name: Scan for secrets while the stack is up
+        id: leaks
+        if: always()
+        run: |
+          if bun packages/control-conformance/src/cli.ts scan-leaks --report "$RUNNER_TEMP/control-conformance-report.json"; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Stop the stack
+        if: always()
+        run: bun packages/control-conformance/src/cli.ts down || true
+      - name: Check the report and logs carry no secrets
+        if: always()
+        env:
+          LEAK_FOUND: ${{ steps.leaks.outputs.found }}
+        run: |
+          if [ "$LEAK_FOUND" = "true" ] || ! bun packages/control-conformance/src/cli.ts scan-leaks --report "$RUNNER_TEMP/control-conformance-report.json"; then
+            echo "::error::A secret appears in the report or logs; nothing was uploaded."
+            rm -rf "$RUNNER_TEMP/control-conformance-report.json" "$RUNNER_TEMP/control-conformance"
+            exit 1
+          fi
+      - name: Upload the report and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: control-conformance-community-machine-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/control-conformance-report.json
+            ${{ runner.temp }}/control-conformance/*/logs
+          if-no-files-found: warn
+          retention-days: 7

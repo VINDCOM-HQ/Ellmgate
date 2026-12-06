@@ -1,0 +1,149 @@
+name: deps
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+  merge_group:
+  schedule:
+    - cron: "30 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bun-audit:
+    if: github.event_name != 'schedule' || github.repository != 'VINDCOM-HQ/ellmgate'
+    name: bun audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Audit the monorepo lockfile
+        run: bun audit --audit-level=high
+      - name: Audit the VS Code extension lockfile
+        working-directory: sdks/vscode
+        run: bun audit --audit-level=high
+
+  cargo-deny:
+    if: github.event_name != 'schedule' || github.repository != 'VINDCOM-HQ/ellmgate'
+    name: cargo deny
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+      - uses: ./.github/actions/install-pinned-tool
+        with:
+          tool: cargo-deny
+      - name: Check advisories, bans, licences and sources per workspace
+        run: |
+          set -uo pipefail
+          failed=0
+          while IFS= read -r lock; do
+            workspace="$(dirname "${lock}")"
+            echo "::group::${workspace}"
+            if [ ! -f "${workspace}/deny.toml" ]; then
+              echo "::error file=${lock}::${workspace} has a Cargo.lock but no deny.toml"
+              failed=1
+            elif ! cargo-deny --manifest-path "${workspace}/Cargo.toml" --locked --config "${workspace}/deny.toml" check advisories bans licenses sources; then
+              echo "::error file=${workspace}/deny.toml::cargo deny failed for ${workspace}"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done < <(git ls-files '*Cargo.lock')
+          exit "${failed}"
+
+  osv-scanner:
+    if: github.event_name != 'schedule' || github.repository != 'VINDCOM-HQ/ellmgate'
+    name: osv-scanner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-pinned-tool
+        with:
+          tool: osv-scanner
+      - name: Scan bun.lock and every Cargo.lock
+        run: |
+          set -euo pipefail
+          args=()
+          while IFS= read -r lock; do
+            args+=(--lockfile "${lock}")
+          done < <(git ls-files 'bun.lock' '*/bun.lock' '*Cargo.lock')
+          osv-scanner scan source --config osv-scanner.toml "${args[@]}"
+
+  release-age:
+    name: release age
+    if: github.event_name != 'workflow_dispatch' && (github.event_name != 'schedule' || github.repository != 'VINDCOM-HQ/ellmgate')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && '2' || '0' }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Install the check's dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Refuse dependency versions released less than 14 days ago
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "${EVENT_NAME}" in
+            pull_request | merge_group) BASE="$(git rev-parse HEAD^1)" ;;
+            push)
+              BASE="${PUSH_BEFORE}"
+              if [[ ! "${BASE}" =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+                BASE="$(git rev-list -1 --before='15 days ago' HEAD)"
+              fi
+              ;;
+            *) BASE="$(git rev-list -1 --before='15 days ago' HEAD)" ;;
+          esac
+          if [ -z "${BASE}" ]; then
+            echo "No commit to compare with; nothing to check"
+            exit 0
+          fi
+          bun scripts/release-age/check-release-age.ts --base "${BASE}"
+
+  deps-required:
+    name: deps-required
+    if: always()
+    needs: [bun-audit, cargo-deny, osv-scanner, release-age]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every dependency check that ran
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in ${RESULTS}; do
+            case "${result}" in
+              success | skipped) ;;
+              *)
+                echo "::error::a dependency job finished with ${result}"
+                exit 1
+                ;;
+            esac
+          done

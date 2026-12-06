@@ -1,0 +1,422 @@
+{
+  "cases": [
+    {
+      "name": "no headers",
+      "purpose": "heartbeat",
+      "headers": {},
+      "expected": "absent"
+    },
+    {
+      "name": "unrelated headers only",
+      "purpose": "config",
+      "headers": {
+        "x-request-id": "abc"
+      },
+      "expected": "absent"
+    },
+    {
+      "name": "the four device headers",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "device"
+    },
+    {
+      "name": "device headers for attest",
+      "purpose": "attest",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "device"
+    },
+    {
+      "name": "device headers for unenroll",
+      "purpose": "unenroll",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "device"
+    },
+    {
+      "name": "device headers for relinquish",
+      "purpose": "relinquish",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "device headers for register",
+      "purpose": "register",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "the five user-key headers",
+      "purpose": "bootstrap",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "user-key"
+    },
+    {
+      "name": "user-key headers for relinquish",
+      "purpose": "relinquish",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "user-key"
+    },
+    {
+      "name": "user-key headers with attestation at heartbeat",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ",
+        "x-ellmgate-machine-attestation": "KWJ2OI58VF0NsLKxECGoFYdKORm7nnWxnCkzS1ht5I90gLH-EHnyAScEwi02ko3WzGs7fvf2hTE3ZwSWnZ-ABw"
+      },
+      "expected": "user-key"
+    },
+    {
+      "name": "user-key headers with attestation at config",
+      "purpose": "config",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ",
+        "x-ellmgate-machine-attestation": "KWJ2OI58VF0NsLKxECGoFYdKORm7nnWxnCkzS1ht5I90gLH-EHnyAScEwi02ko3WzGs7fvf2hTE3ZwSWnZ-ABw"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "user-key headers for unenroll",
+      "purpose": "unenroll",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "user-key headers for attest",
+      "purpose": "attest",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "user-key headers for register",
+      "purpose": "register",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "attestation header alone",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-machine-attestation": "KWJ2OI58VF0NsLKxECGoFYdKORm7nnWxnCkzS1ht5I90gLH-EHnyAScEwi02ko3WzGs7fvf2hTE3ZwSWnZ-ABw"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "device headers with attestation",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ",
+        "x-ellmgate-machine-attestation": "KWJ2OI58VF0NsLKxECGoFYdKORm7nnWxnCkzS1ht5I90gLH-EHnyAScEwi02ko3WzGs7fvf2hTE3ZwSWnZ-ABw"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "user key id alone",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "user-key set without x-ellmgate-enrollment-id",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "user-key set without x-ellmgate-device-timestamp",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "user-key set without x-ellmgate-device-nonce",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "user-key set without x-ellmgate-device-signature",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "device set without x-ellmgate-enrollment-id",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "device set without x-ellmgate-device-timestamp",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "device set without x-ellmgate-device-nonce",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "device set without x-ellmgate-device-signature",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "leading-zero timestamp",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-timestamp": "01800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "malformed user key id",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "not-a-uuid",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "malformed attestation",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ",
+        "x-ellmgate-machine-attestation": "MEQCIClidjiOfFRdDbCysRAhqBWHSjkZu551sZwpM0tYbeSPAiB0gLH-EHnyAScEwi02ko3WzGs7fvf2hTE3ZwSWnZ-ABw"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "empty user key id",
+      "purpose": "heartbeat",
+      "headers": {
+        "x-ellmgate-enrollment-id": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "x-ellmgate-user-key-id": "",
+        "x-ellmgate-device-timestamp": "1800000000",
+        "x-ellmgate-device-nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "x-ellmgate-device-signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ"
+      },
+      "expected": "malformed"
+    }
+  ],
+  "pairings": [
+    {
+      "kind": "device",
+      "purpose": "heartbeat",
+      "accepted": true
+    },
+    {
+      "kind": "user-key",
+      "purpose": "heartbeat",
+      "accepted": true
+    },
+    {
+      "kind": "device",
+      "purpose": "unenroll",
+      "accepted": true
+    },
+    {
+      "kind": "user-key",
+      "purpose": "unenroll",
+      "accepted": false
+    },
+    {
+      "kind": "device",
+      "purpose": "bootstrap",
+      "accepted": true
+    },
+    {
+      "kind": "user-key",
+      "purpose": "bootstrap",
+      "accepted": true
+    },
+    {
+      "kind": "device",
+      "purpose": "config",
+      "accepted": true
+    },
+    {
+      "kind": "user-key",
+      "purpose": "config",
+      "accepted": true
+    },
+    {
+      "kind": "device",
+      "purpose": "audit",
+      "accepted": true
+    },
+    {
+      "kind": "user-key",
+      "purpose": "audit",
+      "accepted": true
+    },
+    {
+      "kind": "device",
+      "purpose": "logs",
+      "accepted": true
+    },
+    {
+      "kind": "user-key",
+      "purpose": "logs",
+      "accepted": true
+    },
+    {
+      "kind": "device",
+      "purpose": "packs",
+      "accepted": true
+    },
+    {
+      "kind": "user-key",
+      "purpose": "packs",
+      "accepted": true
+    },
+    {
+      "kind": "device",
+      "purpose": "attest",
+      "accepted": true
+    },
+    {
+      "kind": "user-key",
+      "purpose": "attest",
+      "accepted": false
+    },
+    {
+      "kind": "device",
+      "purpose": "relinquish",
+      "accepted": false
+    },
+    {
+      "kind": "user-key",
+      "purpose": "relinquish",
+      "accepted": true
+    },
+    {
+      "kind": "device",
+      "purpose": "register",
+      "accepted": false
+    },
+    {
+      "kind": "user-key",
+      "purpose": "register",
+      "accepted": false
+    }
+  ]
+}

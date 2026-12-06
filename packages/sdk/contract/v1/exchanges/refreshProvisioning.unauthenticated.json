@@ -1,0 +1,18 @@
+{
+  "operationId": "refreshProvisioning",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": {
+        "code": "not_signed_in",
+        "message": "Sign in to continue",
+        "status": 401
+      }
+    }
+  }
+}

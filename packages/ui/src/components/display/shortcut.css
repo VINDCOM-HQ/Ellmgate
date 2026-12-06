@@ -1,0 +1,16 @@
+[data-component="shortcut"] {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding-inline: 6px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-xs);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-family: var(--type-mono);
+  font-size: var(--type-xs);
+  line-height: 1;
+}

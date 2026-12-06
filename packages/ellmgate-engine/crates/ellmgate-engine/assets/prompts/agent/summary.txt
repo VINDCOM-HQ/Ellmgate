@@ -1,0 +1,11 @@
+Read the session above and report its outcome in the style of a short change note for a reviewer.
+
+Keep to these points:
+- Two or three sentences at most.
+- Speak as the agent that did the work, in the first person ("I renamed...", "I corrected...").
+- Name what changed in the code or files. Leave out how you got there.
+- Leave out test runs, builds, linting and other checks.
+- Leave out a restatement of the original request.
+- Do not raise new questions of your own.
+- When the session closes on a question to the user that is still unanswered, repeat that question word for word.
+- When the session closes on an instruction or request to the user (for example, asking them to run something and share the result), repeat that request word for word.

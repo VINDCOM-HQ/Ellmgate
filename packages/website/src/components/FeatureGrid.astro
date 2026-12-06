@@ -1,0 +1,60 @@
+---
+import FeatureIcon from "./FeatureIcon.astro"
+import { communityFeatures, enterpriseFeatures, type Feature } from "@/data/features"
+
+const groups: ReadonlyArray<{ id: string; title: string; lede: string; items: readonly Feature[] }> = [
+  {
+    id: "community",
+    title: "Community Edition",
+    lede: "The baseline every deployment gets, free with self-activation.",
+    items: communityFeatures,
+  },
+  {
+    id: "enterprise",
+    title: "Enterprise Edition",
+    lede: "Launching soon, across your whole deployment with an Enterprise licence.",
+    items: enterpriseFeatures,
+  },
+]
+---
+
+<section id="features" class="site-section">
+  <div class="section-container">
+    <div class="section-head reveal">
+      <p class="eyebrow">Features</p>
+      <h2 class="section-title">Built to govern AI agents at enterprise depth</h2>
+      <p class="section-lede">
+        One place to decide which models your people reach, what their agents may do, what gets scanned and what it
+        all costs.
+      </p>
+    </div>
+
+    {groups.map((group) => (
+      <div class="mt-12 first-of-type:mt-0">
+        <div class="mb-5 flex flex-wrap items-baseline justify-between gap-2 reveal">
+          <h3 class="flex items-center gap-2 text-lg font-semibold text-foreground">
+            {group.title}
+            <span class:list={["badge", group.id === "enterprise" ? "badge-cyan" : "badge-gray"]}>
+              {group.id === "enterprise" ? "Launching soon" : "Free"}
+            </span>
+          </h3>
+          <p class="text-sm text-muted-foreground">{group.lede}</p>
+        </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {group.items.map((feature, index) => (
+            <article class="card card-pad card-hover reveal" style={`--reveal-i:${index % 4}`}>
+              <div class="flex items-start justify-between gap-3">
+                <span class="icon-tile">
+                  <FeatureIcon icon={feature.icon} />
+                </span>
+                {feature.comingSoon && <span class="badge badge-gray">Coming soon</span>}
+              </div>
+              <h4 class="mt-4 text-base font-semibold text-foreground">{feature.title}</h4>
+              <p class="mt-2 text-sm leading-relaxed text-muted-foreground">{feature.body}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+</section>

@@ -1,0 +1,93 @@
+{
+  "id": "community.budgets.token-budget-caps-unbounded-output",
+  "title": "With a token budget in force and no max_tokens from the client, the gateway caps the upstream output at 4096 tokens",
+  "control": "Usage and limits: budget output bound",
+  "proves": ["gateway.budgets.output-cap-applied"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/integration_budget.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/quota.rs",
+    "packages/gateway/crates/core/src/admin/budget.rs",
+    "packages/admin-console/src/routes/api/v1/token-limits/**",
+    "packages/admin-console/src/routes/api/v1/gateway-budget-policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/token-limit-*.ts",
+    "packages/admin-console/src/lib/server/gateway-budget-*.ts",
+    "packages/admin-console/src/lib/server/budget-cost.ts",
+    "packages/platform-core/src/schemas/token-limit.ts",
+    "packages/gateway/src/routes/chat/streaming/start.rs"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-budget-policies",
+      "body": {
+        "periodType": "daily",
+        "hardLimitEnabled": true,
+        "scopeType": "user",
+        "userId": "{{principal:member.id}}",
+        "tokenLimit": 100000000
+      },
+      "capture": [
+        {
+          "as": "budgetId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/gateway-budget-policies/{{capture:budgetId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Quota reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "omitMaxTokens": true,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "upstreamIncludes": ["\"max_tokens\":4096"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamIncludes": ["_tokens\":4096"]
+      }
+    }
+  }
+}

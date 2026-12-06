@@ -1,0 +1,91 @@
+:is(
+  [data-component="drop-menu-panel"],
+  [data-component="drop-menu-subpanel"],
+  [data-component="ctx-menu-panel"],
+  [data-component="ctx-menu-subpanel"],
+  [data-component="chooser-panel"]
+) {
+  z-index: 50;
+  min-width: 10rem;
+  max-height: var(--kb-popper-content-available-height, 360px);
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--overlay-border);
+  border-radius: var(--radius);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--overlay-highlight), var(--elevation-3);
+  transform-origin: var(--kb-menu-content-transform-origin, var(--kb-select-content-transform-origin));
+  animation: ellm-pop-in 120ms ease-out;
+
+  &[data-closed] {
+    animation: ellm-pop-out 100ms ease-in forwards;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  :is([data-slot="menu-item"], [data-slot="menu-sub-trigger"], [data-slot="chooser-item"]) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    color: var(--foreground);
+    font-size: var(--type-sm);
+    cursor: pointer;
+    user-select: none;
+    outline: none;
+
+    &[data-highlighted] {
+      background: var(--hover);
+    }
+
+    &[data-disabled] {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  [data-slot="menu-sub-trigger"][data-expanded] {
+    background: var(--hover);
+  }
+
+  [data-slot="menu-item-label"] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  [data-slot="menu-item-description"] {
+    color: var(--muted-foreground);
+    font-size: var(--type-xs);
+  }
+
+  [data-slot="menu-item-indicator"] {
+    display: inline-flex;
+    margin-inline-start: auto;
+    color: var(--primary);
+  }
+
+  [data-slot="menu-separator"] {
+    height: 1px;
+    margin: 4px -4px;
+    background: var(--border);
+  }
+
+  [data-slot="menu-group-label"] {
+    padding: 6px 8px 2px;
+    color: var(--muted-foreground);
+    font-size: var(--type-xs);
+    font-weight: var(--weight-medium);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  [data-slot="menu-arrow"] {
+    fill: var(--popover);
+  }
+}

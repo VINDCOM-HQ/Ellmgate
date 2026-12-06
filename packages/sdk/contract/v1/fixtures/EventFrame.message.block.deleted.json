@@ -1,0 +1,9 @@
+{
+  "event": "message.block.deleted",
+  "workspace": "/home/dev/projects/atlas",
+  "data": {
+    "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+    "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+    "blockId": "bk_01jcz8k3m5n6p7q8r9s0t00004"
+  }
+}

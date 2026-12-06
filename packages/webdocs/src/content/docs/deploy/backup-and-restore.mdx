@@ -1,0 +1,93 @@
+---
+title: "Backup and Restore"
+description: "What to back up in an Ellmgate deployment, how to take PostgreSQL backups from the Compose stack, and how to restore them."
+---
+
+An Ellmgate deployment keeps its state in PostgreSQL and is unlocked by a few keys you hold. Back up both together. Without the keys, a restored database cannot decrypt the provider credentials and other secrets it holds.
+
+---
+
+## What to Back Up
+
+| Item                                                                       | Where                                         | Back up how                      | Why                                                                                                                      |
+| -------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `admin_console` database                                                   | PostgreSQL                                    | `pg_dump`, daily or more often   | Configuration, users, roles, licence, usage ledger, audit trail, config signing keys                                     |
+| `ellmgate_gateway` database                                                | PostgreSQL                                    | `pg_dump`, same schedule         | WebUI conversations (sealed), usage outbox, MCP credentials                                                              |
+| `ENCRYPTION_KEY`                                                           | `.env` or your secret store                   | Secret store, once and on change | Unwraps every secret in the console database. With an external `KEY_PROVIDER`, keep access to that key instead.          |
+| `GATEWAY_ENCRYPTION_KEY`                                                   | `.env` or your secret store                   | Secret store                     | Unseals stored WebUI conversations                                                                                       |
+| `GATEWAY_TO_CONSOLE_TOKEN`, `CONSOLE_TO_GATEWAY_TOKEN`, database passwords | `.env` or your secret store                   | Secret store                     | Needed to bring services back with the same settings                                                                     |
+| `.env` and any `docker-compose.override.yml`                               | Install folder                                | Configuration backup             | Every other setting                                                                                                      |
+| `certs/authority`                                                          | Install folder                                | Offline                          | Reissues the Redis certificate                                                                                           |
+| Deployment recovery key                                                    | Offline only, never with the database backups | Paper or offline media           | Rebuilds the deployment's trust if the database is lost. See [Disaster Recovery](/admin-console/disaster-recovery). |
+
+Redis needs no backup. It holds sessions and short-lived state, so after a restore people sign in again.
+
+:::caution
+Keep the recovery key apart from the database backups and the encryption keys. Someone who holds all three can impersonate your deployment to its devices.
+:::
+
+---
+
+## Take a Backup
+
+From the install folder, with the stack running:
+
+```bash
+ts=$(date +%Y%m%d-%H%M%S)
+mkdir -p backups
+for db in admin_console ellmgate_gateway; do
+  docker compose exec -T postgres \
+    pg_dump -U postgres --format=custom "$db" > "backups/$db-$ts.dump"
+done
+```
+
+`pg_dump` takes a consistent snapshot while the services run. Copy the files off the host, encrypt them at rest, and test a restore regularly.
+
+For a managed PostgreSQL service, its point-in-time recovery is a good addition, but keep logical dumps too so you can restore one database on its own.
+
+---
+
+## Restore into a New Stack
+
+1. Install the stack as in [Install with Docker Compose](/deploy/docker-compose), with the **same** `.env`, encryption keys and service tokens. Do not open `/setup`.
+2. Start only PostgreSQL, so the init script creates empty databases and roles:
+
+   ```bash
+   docker compose up -d postgres
+   ```
+
+3. Restore each database:
+
+   ```bash
+   for db in admin_console ellmgate_gateway; do
+     docker compose exec -T postgres \
+       pg_restore -U postgres --exit-on-error -d "$db" < "backups/$db-<timestamp>.dump"
+   done
+   ```
+
+4. Start the rest:
+
+   ```bash
+   docker compose up -d
+   docker compose --profile gateway up -d
+   ```
+
+5. Sign in and check **System → Settings → General → Infrastructure** shows the database and Redis as **Connected**.
+
+The restored console still holds its config signing key, so devices and the gateway's `GATEWAY_CONFIG_TRUST_ANCHOR` keep working. Anything changed after the backup is lost.
+
+Restore both databases from the same point in time. The console and the gateway refer to each other's records, such as usage settled against budget reservations.
+
+---
+
+## When There Is No Usable Backup
+
+If the console database is lost for good, the recovery key lets a rebuilt console prove it is still your deployment, so enrolled devices keep working. The procedure uses `DR_RESTORE_FILE` and an offline endorsement tool. Follow [Disaster Recovery](/admin-console/disaster-recovery).
+
+---
+
+## See Also
+
+- [Disaster Recovery](/admin-console/disaster-recovery) -- The recovery key and restore without a backup
+- [Encryption and Keys](/admin-console/encryption-and-keys) -- Key providers and data key rotation
+- [Upgrades](/deploy/upgrades) -- Back up before every upgrade

@@ -1,0 +1,9 @@
+{
+  "event": "turn.usage.reported",
+  "data": {
+    "promptTokens": 120,
+    "completionTokens": 48,
+    "reasoningTokens": 12,
+    "cacheReadTokens": 64
+  }
+}

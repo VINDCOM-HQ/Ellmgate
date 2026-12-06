@@ -1,0 +1,30 @@
+{
+  "area": "engine-usage-limits",
+  "controls": [
+    {
+      "id": "engine.device.quota-exceeded",
+      "title": "A token or cost limit that is exhausted blocks turns until the period resets",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/token-limits", "PATCH /api/v1/token-limits/[id]", "page /usage"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_6.rs",
+          "name": "usage_blocked_shows_a_toast_and_keeps_the_footer_state_until_unblocked"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/utils/engine-account-status.test.ts",
+          "name": "maps the engine heartbeat status with licence and reset"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/enterprise/engine-status.test.ts",
+          "name": "names the reason and reset"
+        }
+      ]
+    }
+  ]
+}

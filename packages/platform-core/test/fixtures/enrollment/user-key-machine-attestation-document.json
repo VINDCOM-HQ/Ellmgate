@@ -1,0 +1,138 @@
+{
+  "valid": [
+    {
+      "name": "TPM-backed machine attestation key",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "keyName": "Ellmgate-MAK-0123456789abcdef-89abcdef",
+        "provider": "platform",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "createdAt": "2027-01-15T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "software machine attestation key",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "keyName": "Ellmgate-MAK-0123456789abcdef-89abcdef",
+        "provider": "software",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "createdAt": "2027-01-15T08:00:00.000Z"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "version 2",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "keyName": "Ellmgate-MAK-0123456789abcdef-89abcdef",
+        "provider": "platform",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "createdAt": "2027-01-15T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "provider tpm",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "keyName": "Ellmgate-MAK-0123456789abcdef-89abcdef",
+        "provider": "tpm",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "createdAt": "2027-01-15T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "key name without the random suffix",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "keyName": "Ellmgate-MAK-0123456789abcdef",
+        "provider": "platform",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "createdAt": "2027-01-15T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "key name with uppercase hex",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "keyName": "ELLMGATE-MAK-0123456789ABCDEF-89ABCDEF",
+        "provider": "platform",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "createdAt": "2027-01-15T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "key name of another product",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "keyName": "Other-MAK-0123456789abcdef-01234567",
+        "provider": "platform",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "createdAt": "2027-01-15T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "padded thumbprint",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "keyName": "Ellmgate-MAK-0123456789abcdef-89abcdef",
+        "provider": "platform",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg=",
+        "createdAt": "2027-01-15T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "created without an offset",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "keyName": "Ellmgate-MAK-0123456789abcdef-89abcdef",
+        "provider": "platform",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "createdAt": "2027-01-15T08:00:00"
+      }
+    },
+    {
+      "name": "uppercase enrolment id",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6F1C2D3E-4B5A-4C6D-9E7F-8A9B0C1D2E3F",
+        "keyName": "Ellmgate-MAK-0123456789abcdef-89abcdef",
+        "provider": "platform",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "createdAt": "2027-01-15T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "missing key name",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "provider": "platform",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "createdAt": "2027-01-15T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "unknown field",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "keyName": "Ellmgate-MAK-0123456789abcdef-89abcdef",
+        "provider": "platform",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "createdAt": "2027-01-15T08:00:00.000Z",
+        "protection": "tpm"
+      }
+    }
+  ]
+}

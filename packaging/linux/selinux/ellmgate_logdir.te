@@ -1,0 +1,49 @@
+policy_module(ellmgate_logdir, 1.1.0)
+
+type ellmgate_logdir_t;
+type ellmgate_logdir_exec_t;
+application_domain(ellmgate_logdir_t, ellmgate_logdir_exec_t)
+
+type ellmgate_log_t;
+logging_log_file(ellmgate_log_t)
+
+allow ellmgate_logdir_t self:capability { chown setuid };
+allow ellmgate_logdir_t ellmgate_log_t:dir { getattr search open read write add_name remove_name create rmdir setattr };
+allow ellmgate_logdir_t ellmgate_log_t:file { getattr open read };
+
+files_list_root(ellmgate_logdir_t)
+files_list_var(ellmgate_logdir_t)
+logging_list_logs(ellmgate_logdir_t)
+libs_use_ld_so(ellmgate_logdir_t)
+libs_use_shared_libs(ellmgate_logdir_t)
+domain_use_interactive_fds(ellmgate_logdir_t)
+dev_rw_null(ellmgate_logdir_t)
+userdom_use_user_terminals(ellmgate_logdir_t)
+
+optional_policy(`
+	gen_require(`
+		type user_t;
+		role user_r;
+	')
+
+	domtrans_pattern(user_t, ellmgate_logdir_exec_t, ellmgate_logdir_t)
+	role user_r types ellmgate_logdir_t;
+	allow user_t ellmgate_logdir_exec_t:file { getattr open read execute map };
+	logging_search_logs(user_t)
+	allow user_t ellmgate_log_t:dir { getattr search open read write add_name remove_name setattr };
+	allow user_t ellmgate_log_t:file { getattr open read write append create unlink link rename setattr lock ioctl };
+')
+
+optional_policy(`
+	gen_require(`
+		type staff_t;
+		role staff_r;
+	')
+
+	domtrans_pattern(staff_t, ellmgate_logdir_exec_t, ellmgate_logdir_t)
+	role staff_r types ellmgate_logdir_t;
+	allow staff_t ellmgate_logdir_exec_t:file { getattr open read execute map };
+	logging_search_logs(staff_t)
+	allow staff_t ellmgate_log_t:dir { getattr search open read write add_name remove_name setattr };
+	allow staff_t ellmgate_log_t:file { getattr open read write append create unlink link rename setattr lock ioctl };
+')

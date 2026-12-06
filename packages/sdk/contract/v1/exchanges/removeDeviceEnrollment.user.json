@@ -1,0 +1,22 @@
+{
+  "operationId": "removeDeviceEnrollment",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    },
+    "query": {
+      "scope": "user"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "enrollment": {
+          "state": "unenrolled"
+        },
+        "consoleNotified": true
+      }
+    }
+  }
+}

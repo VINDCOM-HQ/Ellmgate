@@ -1,0 +1,54 @@
+---
+import PageHeader from "./PageHeader.astro"
+import type { FPage } from "./pages"
+
+interface Props {
+  page: FPage
+}
+
+const { page } = Astro.props as Props
+---
+
+<PageHeader title={page.title} desc={page.desc} />
+
+{
+  page.tabs && (
+    <div class="cm-segmented mb-4">
+      {page.tabs.map((tab, index) => (
+        <span class:list={[index === 0 && "cm-segmented-on"]}>{tab}</span>
+      ))}
+    </div>
+  )
+}
+
+<div class="space-y-4">
+  {
+    page.sections.map((section) => (
+      <div class="cm-card p-5">
+        <h4 class="cm-h2 mb-2">{section.name}</h4>
+        <div class="divide-y cm-divider">
+          {section.fields.map((field) => (
+            <div class="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
+              <span class="text-sm cm-muted">{field.label}</span>
+              {field.kind === "toggle" ? (
+                <span class:list={["cm-toggle", field.on && "cm-toggle-on"]} />
+              ) : field.kind === "select" ? (
+                <span class="cm-field inline-flex items-center gap-1.5 py-1">{field.value}</span>
+              ) : (
+                <span class="text-sm font-medium cm-strong text-right">{field.value}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    ))
+  }
+</div>
+
+{
+  page.action && (
+    <div class="mt-4 flex justify-end">
+      <span class="cm-btn-primary">{page.action}</span>
+    </div>
+  )
+}

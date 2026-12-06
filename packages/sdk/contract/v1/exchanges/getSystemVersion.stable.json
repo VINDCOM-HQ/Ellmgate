@@ -1,0 +1,31 @@
+{
+  "operationId": "getSystemVersion",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "product": "ellmgate",
+        "version": "0.1.0",
+        "edition": "community",
+        "build": {
+          "channel": "stable",
+          "commit": "abc1234",
+          "date": "2026-12-01"
+        },
+        "api": {
+          "version": 1,
+          "revision": 1
+        },
+        "clientApi": {
+          "min": 1,
+          "max": 1
+        }
+      }
+    }
+  }
+}

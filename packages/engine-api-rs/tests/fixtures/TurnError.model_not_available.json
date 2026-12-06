@@ -1,0 +1,12 @@
+{
+  "code": "model_not_available",
+  "message": "Message for model_not_available",
+  "details": {
+    "suggestions": [
+      {
+        "providerId": "gateway",
+        "modelId": "m-2"
+      }
+    ]
+  }
+}

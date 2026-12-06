@@ -1,0 +1,55 @@
+{
+  "area": "console-assistant",
+  "controls": [
+    {
+      "id": "console.tenant.console-assistant-persona",
+      "title": "The console assistant persona must be a valid persona and is hidden from apps",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/tenant {consoleAssistantPersonaName}"],
+      "surfaces": ["engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/personas/agent-defaults-card.test.ts",
+          "name": "never assigns a subagent, a disabled persona, the console assistant or a sub-agent built-in"
+        }
+      ]
+    },
+    {
+      "id": "console.assistant.tools-check-permissions",
+      "title": "Console assistant tools act only within the caller's own permissions",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["/api/v1/assistant/*"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/server/assistant-tools-execute.test.ts",
+          "name": "rejects get_usage_summary without usage permissions"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/server/assistant-tools-execute.test.ts",
+          "name": "rejects list_agents without a fleet view permission"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/assistant-tools-execute.test.ts",
+          "name": "rejects list_agents without a fleet view permission"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/assistant-tools-execute.test.ts",
+          "name": "runs get_usage_summary when permissionFlags grant usage access"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/assistant-tools.test.ts",
+          "name": "denies audit trail without view_audit_trail"
+        }
+      ]
+    }
+  ]
+}

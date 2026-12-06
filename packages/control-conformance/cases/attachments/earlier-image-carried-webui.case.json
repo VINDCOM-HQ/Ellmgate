@@ -1,0 +1,136 @@
+{
+  "id": "community.attachments.earlier-image-carried-webui",
+  "title": "On the WebUI an image attached on the first turn of a server-held session still reaches the provider on a follow-up turn that attaches nothing, on the user message it was attached to",
+  "control": "Attachments: carried across turns",
+  "proves": ["gateway.attachments.carried-across-turns"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/routes/chat/turn_files.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/src/routes/chat/model_inputs.rs",
+    "packages/gateway/src/routes/chat/turn_history.rs",
+    "packages/gateway/src/routes/chat/turn_replay.rs",
+    "packages/gateway/src/routes/chat/persist.rs",
+    "packages/gateway/src/providers/openai.rs",
+    "packages/gateway/src/providers/openai_body.rs",
+    "packages/gateway/src/providers/anthropic.rs",
+    "packages/gateway/crates/core/src/providers.rs"
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions",
+      "body": {
+        "modelId": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}"
+      },
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "model": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}",
+        "maxTokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Describe the attached image (webui-carry-first-marker)."
+          }
+        ],
+        "attachments": [
+          {
+            "filename": "square.png",
+            "mimeType": "image/png",
+            "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGPQyr+tlX+bAUIBACX6BdEduci0AAAAAElFTkSuQmCC"
+          }
+        ]
+      },
+      "expectStatus": [200]
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 30000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "content": "conformance-first-turn-answered"
+          }
+        }
+      ]
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "model": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}",
+        "maxTokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What colour was it (webui-carry-follow-up-marker)?"
+          }
+        ]
+      },
+      "expectStatus": [200]
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 30000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "content": "conformance-earlier-image-reached-the-provider"
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "match": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAAC",
+      "model": "primary",
+      "repeat": false,
+      "text": "conformance-first-turn-answered"
+    },
+    {
+      "match": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAAC",
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-earlier-image-reached-the-provider"
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-no-attachment-reached-the-provider"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

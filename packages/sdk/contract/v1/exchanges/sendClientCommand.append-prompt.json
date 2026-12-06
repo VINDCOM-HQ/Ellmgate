@@ -1,0 +1,19 @@
+{
+  "operationId": "sendClientCommand",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "body": {
+      "target": "terminal_client",
+      "command": {
+        "kind": "append_prompt",
+        "text": "Review this file"
+      }
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

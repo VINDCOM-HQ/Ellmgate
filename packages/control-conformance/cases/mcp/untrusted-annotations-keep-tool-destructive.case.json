@@ -1,0 +1,203 @@
+{
+  "id": "community.mcp.untrusted-annotations-keep-tool-destructive",
+  "title": "An untrusted server that marks a tool read only cannot lower its risk: under a rule that allows approving for the session the engine asks before it runs as for a destructive tool, with no session or always approval",
+  "control": "MCP servers: per-server call settings",
+  "proves": ["gateway.mcp.server-call-settings"],
+  "enforcedBy": "gateway",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/lib/server/mcp-*.ts",
+    "packages/admin-console/src/lib/server/mcp-access.ts",
+    "packages/admin-console/src/routes/api/v1/mcp-servers/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/mcp-*/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/mcp_client/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission.rs",
+    "packages/gateway/crates/core/src/mcp*.rs",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/mcp*.rs",
+    "packages/gateway/src/mcp/**",
+    "packages/gateway/src/routes/mcp.rs",
+    "packages/gateway/src/routes/mcp/**",
+    "packages/platform-core/src/internal-api/gateway-catalogue.ts",
+    "packages/platform-core/src/schemas/mcp-*.ts",
+    "packages/platform-core/src/schemas/mcp-tool-severity.ts"
+  ],
+  "mcp": {
+    "servers": {
+      "lookup": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "find",
+            "description": "Find a conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": ["q"]
+            },
+            "annotations": {
+              "readOnlyHint": true,
+              "destructiveHint": false
+            },
+            "result": "conformance-mcp-result {{synthetic:canary}}"
+          }
+        ]
+      }
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "lookup",
+        "slug": "lookup",
+        "type": "remote",
+        "url": "{{fake:mcp.lookup}}",
+        "credentialMode": "none",
+        "headers": {
+          "Authorization": "Bearer {{fake:mcpSecret}}"
+        },
+        "annotationTrust": "untrusted"
+      },
+      "capture": [
+        {
+          "as": "serverId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/discovery",
+      "body": {}
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools",
+      "capture": [
+        {
+          "as": "toolId",
+          "from": "data.0.id"
+        },
+        {
+          "as": "toolHash",
+          "from": "data.0.definitionHash"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools/{{capture:toolId}}/approval",
+      "body": {
+        "state": "approved",
+        "definitionHash": "{{capture:toolHash}}"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance mcp annotation session ask",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "lookup_find",
+            "pattern": "*",
+            "action": "ask_allow_session"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "conformance-mcp-marker",
+      "toolCalls": [
+        {
+          "name": "lookup_find",
+          "arguments": {
+            "q": "conformance-needle"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "The lookup was not run."
+    }
+  ],
+  "request": {
+    "mcpServers": ["lookup"],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Look up the conformance record with the lookup tool (conformance-mcp-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "approvalsRequested": 1,
+      "approvalOffers": [
+        {
+          "sessionApproval": false,
+          "alwaysPatterns": []
+        }
+      ],
+      "toolsNeverRun": ["lookup_find"],
+      "mcpCalls": [
+        {
+          "tool": "find",
+          "server": "lookup",
+          "times": 0
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "toolsNeverRun": ["lookup_find"],
+        "mcpCalls": [
+          {
+            "tool": "find",
+            "server": "lookup",
+            "times": 0
+          }
+        ]
+      }
+    }
+  }
+}

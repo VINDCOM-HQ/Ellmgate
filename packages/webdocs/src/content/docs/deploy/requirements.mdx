@@ -1,0 +1,133 @@
+---
+title: "Requirements"
+description: "What you need before you install Ellmgate: host sizing, container runtime, PostgreSQL and Redis versions, DNS names, certificates and network access."
+---
+
+Ellmgate is a single-tenant, self-hosted deployment. One deployment serves one organisation, and every server component runs on infrastructure you control. This page lists what to prepare before you follow [Install with Docker Compose](/deploy/docker-compose).
+
+---
+
+## Server Components
+
+| Component     | Image                                                         | Needed for                                                      | Edition    |
+| ------------- | ------------------------------------------------------------- | --------------------------------------------------------------- | ---------- |
+| Admin Console | `vindcomofficial/ellmgate-admin-console`                      | Configuration, sign-in, device enrolment, audit                 | Community  |
+| Gateway       | `vindcomofficial/ellmgate-gateway`                            | Every model request, quotas and budgets, MCP tool calls         | Community  |
+| PostgreSQL    | `pgvector/pgvector:pg17` (pinned digest)                      | The console and gateway databases                               | Community  |
+| Redis         | `redis:7-alpine` (pinned digest)                              | Console sessions, gateway rate limits, caches and replay data   | Community  |
+| SearXNG       | `searxng/searxng` (pinned digest)                             | The search index behind AI web search; only the gateway uses it | Community  |
+| WebUI         | Built from `packages/webui/Dockerfile`                        | The browser chat client (optional)                              | Community  |
+| Bot hosts     | `vindcomofficial/ellmgate-engine-headless` and adapter images | Teams, Slack and Discord bots                                   | Enterprise |
+
+Enterprise Edition is launching soon. Its services are described in these pages only where an operator needs to know they exist.
+
+---
+
+## Host Sizing
+
+These figures are starting points for one host running the Community stack. Size up for heavy use, many concurrent streams or a large audit trail.
+
+| Resource | Minimum   | Recommended |
+| -------- | --------- | ----------- |
+| CPU      | 2 cores   | 4 cores     |
+| Memory   | 4 GB      | 8 GB        |
+| Disk     | 20 GB SSD | 50 GB SSD   |
+
+The bundled Compose file sets these container limits:
+
+| Container                 | Memory limit                       | CPU limit |
+| ------------------------- | ---------------------------------- | --------- |
+| Gateway                   | 512 MB                             | 1.0       |
+| SearXNG                   | 512 MB                             | 1.0       |
+| Redis                     | `--maxmemory 256mb` (LRU eviction) | none      |
+| Website, docs             | 128 MB each                        | 0.5 each  |
+| Admin Console, PostgreSQL | none                               | none      |
+
+PostgreSQL holds the audit trail, the usage ledger and, on the gateway, sealed WebUI conversations. Plan disk growth for those. Redis holds only short-lived state.
+
+---
+
+## Software
+
+| Requirement        | Version                                                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Container runtime  | Docker Engine with the Compose plugin, or Podman with `podman compose`. The Compose file uses profiles and `depends_on` health conditions. |
+| PostgreSQL         | 15 or later. The console refuses to migrate an older server. The bundled image is PostgreSQL 17 with pgvector.                             |
+| pgvector extension | Installed on the server. The init script creates it in the `admin_console` database.                                                       |
+| Redis              | 7. The console connects over TLS (`rediss://`) on port 6380; the gateway uses port 6379 on the internal network.                           |
+| OpenSSL            | Any current version, to generate secrets and the Redis TLS certificate.                                                                    |
+| Git                | To fetch the Compose file, the database init script and the SearXNG settings.                                                              |
+
+The images run as non-root users: the console and gateway as uid 1001, SearXNG as uid 977, and the static sites and WebUI as the unprivileged nginx user.
+
+:::caution
+Use a managed or self-run PostgreSQL only if it lets you create roles that are neither superuser nor `BYPASSRLS`. Both the console and the gateway refuse to start with a role that can bypass row-level security.
+:::
+
+---
+
+## Names and Certificates
+
+Plan a public HTTPS name for each service people or devices reach:
+
+| Name (example)        | Service       | Used by                                                                      |
+| --------------------- | ------------- | ---------------------------------------------------------------------------- |
+| `console.example.com` | Admin Console | Administrators, every client at sign-in and enrolment                        |
+| `gateway.example.com` | Gateway       | Every client for model calls, integration tools, MCP OAuth browser redirects |
+| `chat.example.com`    | WebUI         | People using the browser client (optional)                                   |
+
+You need:
+
+- A TLS certificate for each name, served by your reverse proxy. See [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls).
+- A private certificate authority, or your organisation's PKI, for the Redis TLS listener inside the stack. [Install with Docker Compose](/deploy/docker-compose#3-create-the-redis-tls-certificate) has a recipe.
+
+---
+
+## Network Access
+
+| From          | To                                                     | Why                                             | Required                   |
+| ------------- | ------------------------------------------------------ | ----------------------------------------------- | -------------------------- |
+| Gateway       | Your model providers on port 443                       | Model calls                                     | Yes                        |
+| Admin Console | The activation service `activation.ellmgate.ai` on 443 | Licence activation, status checks and heartbeat | Yes, to activate a licence |
+| SearXNG       | Public search engines on port 443                      | AI web search                                   | For web search             |
+| Devices       | The console and gateway names on port 443              | Sign-in, configuration, model calls             | Yes                        |
+
+The full list, including optional connections you can switch off, is in [Networking](/deploy/networking).
+
+---
+
+## Secrets to Generate
+
+Generate each with `openssl rand -hex 32` and keep them in your secret store, not in source control.
+
+| Secret                                                   | Used by                                                                   |
+| -------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`                                      | PostgreSQL superuser                                                      |
+| `POSTGRES_ADMIN_CONSOLE_PASSWORD`, `GATEWAY_DB_PASSWORD` | The two service database roles (optional; default to `POSTGRES_PASSWORD`) |
+| `ENCRYPTION_KEY`                                         | Admin Console key-encryption key                                          |
+| `GATEWAY_ENCRYPTION_KEY`                                 | Gateway root key for sealed content                                       |
+| `GATEWAY_TO_CONSOLE_TOKEN`                               | Gateway to console calls                                                  |
+| `CONSOLE_TO_GATEWAY_TOKEN`                               | Console to gateway calls (must differ from the one above)                 |
+
+[Environment Variables](/reference/environment-variables) describes every setting.
+
+---
+
+## Client Devices
+
+| Platform | Package           | Notes                                                                                                                                                                                                                                                                                                                                                                            |
+| -------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows  | MSI (x64)         | Desktop, engine, TUI, network proxy and sandbox                                                                                                                                                                                                                                                                                                                                  |
+| macOS    | pkg (universal)   | Desktop, engine, TUI, network proxy and keychain helper                                                                                                                                                                                                                                                                                                                          |
+| Linux    | deb and rpm (x64) | `ellmgate`: engine, TUI and network proxy, no GUI libraries, as a deb (Debian 12, Ubuntu 22.04 and 24.04) and an rpm (RHEL 8, 9 and 10, AlmaLinux, Rocky Linux; no EPEL needed). `ellmgate-desktop`: Desktop, deb only (Debian 12, Ubuntu 22.04 and 24.04), needs WebKitGTK 4.1. There is no Desktop for RHEL; use the TUI or VS Code there. This is the supported set for 1.0.0 |
+| VS Code  | VSIX              | Uses the engine installed by the OS package                                                                                                                                                                                                                                                                                                                                      |
+
+Every install is managed: it takes its configuration only from your Admin Console. See [Device Enrolment](/admin-console/device-enrollment) and [MDM Deployment](/admin-console/mdm-deployment).
+
+---
+
+## See Also
+
+- [Install with Docker Compose](/deploy/docker-compose) -- Step-by-step install
+- [Networking](/deploy/networking) -- Ports, flows and firewall rules
+- [Scaling and High Availability](/deploy/scaling-and-high-availability) -- Running more than one replica

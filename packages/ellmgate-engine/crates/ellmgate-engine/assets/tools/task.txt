@@ -1,0 +1,27 @@
+Hands a piece of work to a sub-agent that runs in its own session with its own tools and reports back when it is finished.
+
+Agents you can choose from, with what each is for:
+{agents}
+
+Parameters:
+- subagent_type: which agent from the list above should do the work.
+- description: a three to five word label for the work.
+- prompt: the full brief. The sub-agent sees nothing of this conversation, so include the goal, the relevant files or paths, what you already know or have ruled out, whether it should change code or only investigate, how to check its result, and exactly what it should report.
+- task_id: pass the id from an earlier result to continue that same sub-agent session instead of starting a new one.
+- background: set to true to get a task_id back immediately while the work continues. The user can follow it with /tasks and stop it with /kill.
+- scope: paths or globs, relative to the project root, that the sub-agent is allowed to modify. Any edit it makes elsewhere is reported back to you as scope creep.
+- acceptance_criteria: what counts as done. The sub-agent is told to meet it.
+- command: the slash command that started this task, when there is one. To run a custom slash command through a sub-agent, use the command invocation itself as the prompt.
+
+Good uses:
+- Broad searches or investigations that would take many rounds of glob, grep and read.
+- Separate pieces of work that can proceed at the same time; start several sub-agents in one turn.
+- Work that matches an agent's description, especially agents described as ones to use proactively.
+
+Poor uses:
+- Opening a file whose path you already know, or searching one or two known files; read or grep does that directly.
+- Anything unrelated to the listed agents.
+
+Results:
+- The sub-agent returns a single final message and its task_id. The user does not see that message, so summarise what matters for them.
+- Treat the result as a report to check against the code when it matters, not as a guarantee.

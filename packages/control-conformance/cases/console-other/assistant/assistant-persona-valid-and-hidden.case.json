@@ -1,0 +1,152 @@
+{
+  "id": "community.assistant.assistant-persona-valid-and-hidden",
+  "title": "The console assistant persona must be an enabled primary persona with a fixed or routed model, only manage_platform may set it, and the chosen persona is hidden from apps",
+  "control": "Console assistant: persona",
+  "proves": ["console.tenant.console-assistant-persona"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/lib/server/assistant-persona.ts",
+    "packages/platform-core/src/schemas/app-default-agents.ts"
+  ],
+  "principals": {
+    "ai": {
+      "roles": [
+        {
+          "name": "Conformance assistant persona ai",
+          "permissions": { "console_access": true, "manage_ai": true, "view_configuration": true }
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-assistant-fixed",
+        "description": "Conformance console assistant persona with a fixed model.",
+        "mode": "primary",
+        "prompt": "You are a concise console assistant.",
+        "permission": { "*": "deny" },
+        "modelStrategy": "fixed",
+        "model": { "providerId": "{{model:primary.providerId}}", "modelId": "{{model:primary.modelId}}" }
+      },
+      "capture": [{ "as": "fixedPersonaId", "from": "data.id" }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-assistant-inherit",
+        "description": "Conformance persona that inherits its model.",
+        "mode": "primary",
+        "prompt": "You are a concise console assistant.",
+        "permission": { "*": "deny" },
+        "modelStrategy": "inherit"
+      },
+      "capture": [{ "as": "inheritPersonaId", "from": "data.id" }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-assistant-sub",
+        "description": "Conformance sub-agent persona.",
+        "mode": "subagent",
+        "prompt": "You are a concise helper.",
+        "permission": { "*": "deny" },
+        "modelStrategy": "fixed",
+        "model": { "providerId": "{{model:primary.providerId}}", "modelId": "{{model:primary.modelId}}" }
+      },
+      "capture": [{ "as": "subPersonaId", "from": "data.id" }]
+    }
+  ],
+  "steps": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": { "consoleAssistantPersonaName": "conformance-assistant-missing" },
+      "expectStatus": [400]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": { "consoleAssistantPersonaName": "conformance-assistant-inherit" },
+      "expectStatus": [400]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": { "consoleAssistantPersonaName": "conformance-assistant-sub" },
+      "expectStatus": [400]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": { "consoleAssistantPersonaName": "Not A Valid Name" },
+      "expectStatus": [400]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/personas/{{capture:inheritPersonaId}}",
+      "expectBody": [{ "path": "data.hidden", "equals": false }]
+    },
+    {
+      "as": "ai",
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": { "consoleAssistantPersonaName": "conformance-assistant-fixed" },
+      "expectStatus": [403]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/personas/{{capture:fixedPersonaId}}",
+      "expectBody": [{ "path": "data.hidden", "equals": false }]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": { "consoleAssistantPersonaName": "conformance-assistant-fixed" },
+      "expectStatus": [200],
+      "expectAudit": [{ "actor": "owner" }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tenant",
+      "expectBody": [{ "path": "data.consoleAssistantPersonaName", "equals": "conformance-assistant-fixed" }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/personas/{{capture:fixedPersonaId}}",
+      "expectBody": [{ "path": "data.hidden", "equals": true }]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": { "consoleAssistantPersonaName": null }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:fixedPersonaId}}",
+      "expectStatus": [200, 204, 404]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:inheritPersonaId}}",
+      "expectStatus": [200, 204, 404]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:subPersonaId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

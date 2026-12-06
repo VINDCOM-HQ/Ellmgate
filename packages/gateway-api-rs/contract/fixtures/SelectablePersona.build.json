@@ -1,0 +1,14 @@
+{
+  "name": "build",
+  "description": "Builds things",
+  "mode": "primary",
+  "hidden": false,
+  "enabled": true,
+  "permission": {
+    "bash": "ask",
+    "edit": {
+      "*.md": "allow"
+    }
+  },
+  "color": null
+}

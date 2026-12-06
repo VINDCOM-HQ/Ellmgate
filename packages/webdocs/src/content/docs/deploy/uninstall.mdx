@@ -1,0 +1,86 @@
+---
+title: "Uninstall"
+description: "Remove an Ellmgate deployment: deactivate the licence, decommission devices, stop the server stack, delete its data and remove the client packages."
+---
+
+Removing Ellmgate means taking devices out first, then the server. Deleting the server first leaves enrolled devices refusing to run, because they accept configuration only from your deployment.
+
+:::danger
+Deleting the Compose volumes destroys the databases, the audit trail and the config signing keys. It cannot be undone. Take a final backup first if you may need the records. See [Backup and Restore](/deploy/backup-and-restore).
+:::
+
+---
+
+## 1. Decommission Devices
+
+1. Remove the Ellmgate packages from managed devices through your MDM tool. The commands are below.
+2. Remove the enrolment policy and unenrol each machine with the decommission runbook in [MDM Deployment](/admin-console/mdm-deployment).
+3. Revoke any devices that are left on **System → Device enrolment** or **Agents**.
+4. Revoke integration access keys on **Configuration → Integration Keys**, so external tools stop using the gateway.
+
+---
+
+## 2. Deactivate the Licence
+
+On **System → License**, choose **Deactivate license**. The deployment returns to the not-activated state and the gateway stops serving model traffic.
+
+---
+
+## 3. Stop and Remove the Server Stack
+
+From the install folder:
+
+```bash
+docker compose --profile all down
+```
+
+This stops and removes the containers and the network but keeps the volumes. To delete the data as well:
+
+```bash
+docker compose --profile all down --volumes
+```
+
+That removes `pgdata`, `redisdata` and `searxng_cache`. If you used an external PostgreSQL, drop the `admin_console` and `ellmgate_gateway` databases and the `admin_console` and `gateway` roles there.
+
+Then:
+
+1. Remove the WebUI container if you ran one: `docker rm -f ellmgate-webui`.
+2. Delete `.env`, `.env.release`, any `docker-compose.override.yml`, the `certs` folder and your backups, following your organisation's rules for disposing of secrets.
+3. Delete the encryption keys, service tokens and recovery key from your secret store once you no longer need the backups.
+4. Remove the reverse proxy configuration and the DNS names.
+5. Remove the images: `docker image rm` for each `vindcomofficial/ellmgate-*` image.
+
+---
+
+## 4. Remove Client Packages
+
+| Platform       | Command                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| Windows        | `msiexec /x {PRODUCT-CODE} /qn /norestart`. The enrolment policy MSI is removed separately. |
+| Debian, Ubuntu | `sudo apt-get purge ellmgate` (`remove` keeps the machine policy in `/etc/ellmgate`)        |
+| RHEL           | `sudo dnf remove ellmgate` (keeps the machine policy in `/etc/ellmgate`)                    |
+| VS Code        | `code --uninstall-extension vindcom.ellmgate`                                               |
+
+macOS has no package uninstaller. Stop the engine and remove what the package installed:
+
+```bash
+sudo pkill -x ellmgate-engine || true
+sudo rm -rf /Applications/Ellmgate.app
+sudo rm -f "/Library/Application Support/ellmgate/bin/ellmgate-engine" \
+  "/Library/Application Support/ellmgate/bin/ellmgate-tui" \
+  "/Library/Application Support/ellmgate/bin/ellmgate-netproxy" \
+  "/Library/Application Support/ellmgate/bin/ellmgate-keychain-helper" \
+  "/Library/Application Support/ellmgate/bin/THIRD_PARTY_NOTICES.txt"
+sudo pkgutil --forget ai.vindcom.ellmgate.app
+sudo pkgutil --forget ai.vindcom.ellmgate.engine
+```
+
+On Windows and macOS the machine policy and machine record stay until the decommission runbook removes them. Each person's local sessions stay in their engine data folder until they delete it.
+
+---
+
+## See Also
+
+- [MDM Deployment](/admin-console/mdm-deployment) -- The decommission runbook
+- [Backup and Restore](/deploy/backup-and-restore) -- A final backup before removal
+- [Licensing and Activation](/platform/licensing-and-activation) -- Deactivating the licence

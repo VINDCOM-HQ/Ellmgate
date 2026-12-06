@@ -1,0 +1,86 @@
+{
+  "id": "community.console-assistant.unassigned-persona-runs-on-engine",
+  "title": "The same persona runs on the engine while it is not the console assistant, so the refusal comes from the assignment",
+  "control": "Console assistant persona",
+  "proves": ["console.tenant.console-assistant-persona"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/lib/server/assistant-persona.ts",
+    "packages/admin-console/src/lib/server/agent-config/managed-config-builder.ts",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/agents.rs"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-assistant-{{synthetic:canary}}",
+        "description": "Console assistant persona for control conformance.",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Answer briefly.",
+        "modelStrategy": "fixed",
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-assistant-persona-ran"
+    }
+  ],
+  "request": {
+    "agent": "conformance-assistant-{{synthetic:canary}}",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word pong."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [202],
+      "upstreamRequests": 1,
+      "replyIncludes": ["conformance-assistant-persona-ran"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [202],
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

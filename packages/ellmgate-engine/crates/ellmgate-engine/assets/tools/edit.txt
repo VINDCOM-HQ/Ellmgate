@@ -1,0 +1,14 @@
+Changes part of an existing file by swapping one piece of text for another.
+
+Parameters:
+- filePath: the file to change.
+- oldString: the text to find. Copy it from read output without the line-number column (the `00042| ` part) and keep its indentation exactly.
+- newString: the text to put in its place. It must differ from oldString.
+- replaceAll: set to true to change every place oldString appears, which suits renames. Without it, oldString has to identify one place in the file.
+
+How matching works:
+- An exact match is tried first. If there is none, the tool will also accept a match that differs only in leading or trailing whitespace or indentation, and it applies the change at that location.
+- If nothing matches, the call fails and the file is untouched. Read the file again and copy the text more carefully.
+- If oldString appears in more than one place and replaceAll is not set, the call fails rather than guess. Add a few neighbouring lines so the text is unique, or use replaceAll.
+
+Read the file before editing it, and prefer editing an existing file to writing a new one.

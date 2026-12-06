@@ -1,0 +1,172 @@
+---
+title: "Troubleshooting"
+description: "Fixes for start-up, sign-in, configuration, model, MCP, permission, sandbox and display problems in ellmgate-tui, with the exact messages it shows, and where its logs are."
+---
+
+Start with `/status`: it shows the engine version and health, the admin console address, whether you are signed in and whether your configuration is applied. Most problems below are settled by your administrator in the admin console; this page helps you tell which ones. [Troubleshooting](/getting-started/troubleshooting) covers what every client shares.
+
+---
+
+## Start-Up
+
+| Message                                                                                                                                     | Cause and fix                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the Ellmgate engine is not installed beside the terminal client; install the Ellmgate package from your administrator                       | The package is incomplete, or you copied `ellmgate-tui` elsewhere. Reinstall the package.                                                                                                                                                                                             |
+| the Ellmgate engine installed for the terminal client is missing or not protected by an administrator, so it will not be started            | The install folder can be changed by non-administrators. Reinstall the package from IT.                                                                                                                                                                                               |
+| The Ellmgate engine stopped while starting (…). The engine's last output: …                                                                 | The engine stopped as it started. The message shows its last lines; send them and the log (see [Logs](#logs)) to IT.                                                                                                                                                                  |
+| The Ellmgate engine did not start within 20 s.                                                                                              | The engine printed nothing in time, so it is slow to start or stuck. Restart; if it keeps happening, send the message and the log to IT.                                                                                                                                              |
+| The Ellmgate engine started but did not open its local connection within 20 s.                                                              | The engine is busy or stuck while starting. The message shows its last output lines; restart, and send them to IT if it keeps happening.                                                                                                                                              |
+| The Ellmgate engine opened its local connection but did not answer its health check within 20 s.                                            | The engine is running but not answering. Restart; if it keeps happening, send the message and the log to IT.                                                                                                                                                                          |
+| This device is not enrolled with an admin console, so Ellmgate cannot start.                                                                | Ask IT for an enrolment token and the admin console address, then run `ellmgate-tui enroll <console-url> --token-stdin`.                                                                                                                                                              |
+| This device is not enrolled with the admin console at …, so Ellmgate cannot start.                                                          | Ask IT for an enrolment token for that console, then run the `ellmgate-tui enroll` command the message shows.                                                                                                                                                                         |
+| This device is enrolled with a different admin console (…) from the one Ellmgate is using now, so its signed settings are refused.          | Check with `ellmgate-tui enrollment status`. With IT's agreement remove the old enrolment with `ellmgate-tui unenroll --yes` (a device-wide enrolment needs `ellmgate-tui unenroll --machine --yes` from an administrator shell), then enrol again with a token from the new console. |
+| The admin console's sign-in settings do not match this device's enrolment.                                                                  | The device is enrolled with another console, or the console was reset or replaced. Follow the same steps as for a different admin console.                                                                                                                                            |
+| This device is enrolled with a different admin console from the one Ellmgate is set to use now at …, so Ellmgate cannot start.              | The device is enrolled with another console address than the one Ellmgate uses, or IT moved the device. Follow the steps shown: check `ellmgate-tui enrollment status`, unenrol, then enrol with the console you want.                                                                |
+| The admin console at … signed sign-in settings that name a different admin console address, so Ellmgate cannot start.                       | The console's public address setting does not match the address this device uses. IT corrects it; enrolling again does not help.                                                                                                                                                      |
+| This device's local trust data could not be opened and was set aside, so Ellmgate no longer trusts the admin console at … and cannot start. | The encrypted trust data was set aside earlier, for example after a credential store reset, and the device has not been enrolled with this console since. Enrol it again with the command shown.                                                                                      |
+| The machine enrolment policy on this device cannot be used, so Ellmgate cannot start.                                                       | The policy file IT deployed is unreadable or malformed. Ask IT to repair it.                                                                                                                                                                                                          |
+| Ellmgate could not read this device's enrolment, so it cannot start.                                                                        | The credential store is locked or unavailable. Unlock it (on Linux, your keyring) and start Ellmgate again.                                                                                                                                                                           |
+| The admin console at … could not be reached, so Ellmgate cannot start.                                                                      | Check your network connection, or ask IT whether the admin console is available.                                                                                                                                                                                                      |
+| Update Ellmgate on this device                                                                                                              | Your installed version is older than your deployment supports. Ask IT for the current package.                                                                                                                                                                                        |
+| Local data on this device could not be opened and was set aside; sign in or enrol again.                                                    | Your encrypted local data could not be read, for example after a credential store reset. Sign in, or enrol again if asked.                                                                                                                                                            |
+
+---
+
+## Sign-in
+
+| Message or symptom                                                       | Cause and fix                                                                                                                                                                                            |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Invalid credentials.                                                     | Check the email address and password of your Ellmgate account.                                                                                                                                           |
+| Too many attempts. Try again in N seconds.                               | Too many sign-in attempts were made for this account or from this address. Wait for the time shown.                                                                                                      |
+| Your temporary password has expired. Ask an administrator for a new one. | Ask your administrator to reset it.                                                                                                                                                                      |
+| The sign-in took too long. Sign in again.                                | The new-password step was left open too long. Sign in with your temporary password again.                                                                                                                |
+| The two passwords do not match.                                          | Type the same new password in both fields.                                                                                                                                                               |
+| Signing in with a password is not available on this server.              | The deployment now uses your organisation's identity provider. Restart the TUI.                                                                                                                          |
+| Could not reach the admin console.                                       | Check your network and that the console address is reachable, then retry.                                                                                                                                |
+| Your saved sign-in has ended. Sign in again.                             | Your sign-in expired or was ended by your administrator. Sign in again.                                                                                                                                  |
+| No browser opens                                                         | Over SSH, in a container, or with no default browser, the TUI shows a one-time code instead. Enter it on any device.                                                                                     |
+| The identity provider reports a redirect URI mismatch                    | Your administrator must register `http://127.0.0.1:19284/auth/callback`, `:19285` and `:19286` with the literal address `127.0.0.1`. `localhost` can resolve to IPv6 `::1`, and the reply never arrives. |
+| The local sign-in ports are all in use.                                  | Ports 19284 to 19286 are taken, so the TUI uses a one-time code. Close other Ellmgate sign-ins to use the browser again.                                                                                 |
+| This code has expired. Press r for a new code.                           | Press **r** and enter the new code promptly.                                                                                                                                                             |
+| Sign-in was declined at your identity provider.                          | You or your identity provider refused the request. Start again, and check you used your work account.                                                                                                    |
+| Your identity provider does not offer device sign-in.                    | Sign in on a machine with a browser, or ask IT to enable the device authorisation grant for Ellmgate.                                                                                                    |
+| Ellmgate still can't accept your sign-in after you signed in again.      | The identity provider's settings for Ellmgate need fixing. Ask IT.                                                                                                                                       |
+| The session locks and asks you to sign in                                | An idle or absolute timeout was reached, or your sign-in was refused. Your draft is kept; sign in again. See [When a Sign-In Lapses](/tui/sign-in#when-a-sign-in-lapses).                                |
+
+---
+
+## Enrolment and Configuration
+
+When the configuration cannot be applied, the TUI shows a box titled **Licence blocked**, **No models configured** or **Configuration error** with the reason, and **Enter / r retry · q quit**.
+
+| Message or symptom                                                                               | Cause and fix                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The TUI says the device is not enrolled                                                          | Enrol it with the link or token from IT; see [Enrolling this device](/tui/enterprise-mode#enrolling-this-device).                                            |
+| This deployment is not activated. An administrator must activate a licence in the Admin Console. | Your administrator activates a licence. [Licensing and Activation](/platform/licensing-and-activation).                                                      |
+| This deployment's licence has expired. An administrator must renew it in the Admin Console.      | Your administrator renews the licence.                                                                                                                       |
+| No AI models are configured for your account. Contact your administrator.                        | Your role has no models yet.                                                                                                                                 |
+| **Configuration pending** box, or "Waiting for configuration from your administrator"            | The device has not yet received a verified configuration. Ellmgate checks again by itself; check you can reach the admin console.                            |
+| **Device key unavailable** box                                                                   | The engine could not use this device's key or its keychain helper. Reinstall the package from IT if it does not clear.                                       |
+| A change in the admin console has not arrived                                                    | Changes normally arrive within seconds, with a check about once a minute as a fallback. Check your network, then restart the TUI.                            |
+| The fingerprint does not match                                                                   | Do not continue. Ask IT to confirm the console address and fingerprint.                                                                                      |
+| `enroll` exits with code 2                                                                       | You read the token or link from standard input without `--fingerprint`, or there was no terminal to confirm on.                                              |
+| `enroll` says "This device is managed by a different admin console."                             | Ellmgate already uses another console address, which `enroll` prints next. Enrol with that address, or run `ellmgate-tui unenroll` first to move the device. |
+
+---
+
+### Moving this device to another admin console
+
+An enrolment belongs to one admin console address. `http://localhost:5000` and `http://127.0.0.1:5000` count as two consoles, even when they reach the same server. To move the device, for example after your console was rebuilt or IT moved you to a new one:
+
+1. Run `ellmgate-tui enrollment status` to see the console the device uses now.
+2. Run `ellmgate-tui unenroll` if you are moving to a different address. A console rebuilt at the same address needs no unenrolment.
+3. Run `ellmgate-tui enroll <console address>` with the new enrolment token, and check the deployment fingerprint with IT.
+4. Start the TUI. Ellmgate uses the new enrolment straight away, also in a Desktop or VS Code window that is already open. Only if `enroll` says "Restart Ellmgate to start using the enrolment." (the device had no admin console before), quit every Ellmgate app and start it again.
+
+If your local trust data was set aside earlier, enrolling with a console restores trust for that console only. After an unenrolment, the device needs a new enrolment again before it trusts any console.
+
+## Models and Replies
+
+| Message or symptom                                                        | Cause and fix                                                                                                  |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `/model` is empty, or the **No model available** box                      | No model is enabled for your role. Ask your administrator.                                                     |
+| No gateway is configured. The admin console must provision a gateway URL. | The admin console has not given this device a gateway address. Ask your administrator.                         |
+| **Model not available** or **Provider unavailable**                       | Pick another model; your draft is kept. See [Models](/tui/models-and-providers#when-a-model-is-not-available). |
+| **LIMIT REACHED**                                                         | You hit a usage limit. It resets at the time shown, or your administrator can raise it.                        |
+| `⟳ retry` with a countdown in the status line                             | The provider is busy or rate-limited; the engine retries by itself.                                            |
+| select a model first (/model)                                             | `/compact` needs a model. Pick one with `/model`.                                                              |
+| Replies get slow or lose track                                            | The session is long. Run `/compact`, or start a new session.                                                   |
+
+---
+
+## MCP Servers
+
+Open `/mcp` and read the server's state. [The MCP Panel](/tui/mcp-and-extensions#the-mcp-panel) lists every state, banner and sign-in message.
+
+| State or banner               | What to do                                                                                         |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| needs authorisation           | Press **a** and sign in in your browser.                                                           |
+| unavailable                   | The row says why. Press **r** to ask again; otherwise ask your administrator.                      |
+| policy stale / status unknown | Press **r**.                                                                                       |
+| withheld                      | Your administrator withholds it. Ask them if you need it.                                          |
+| mcp access refused            | Sign in again when the banner says so; otherwise ask your administrator. **r** will not change it. |
+
+A server you expected is not listed: it has not been approved for you. Servers cannot be added locally.
+
+---
+
+## Permissions and Sandbox
+
+| Message or symptom                                                      | Cause and fix                                                                                                                                                                            |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A call is refused without asking                                        | A deny rule in your organisation's policy covers it. Only your administrator can change it.                                                                                              |
+| The same request keeps asking                                           | Press **a** to allow it for the session. Some calls (risky shell commands, MCP tools, web fetches) are approved one at a time by design.                                                 |
+| Your administrator requires approval every time. Allow it once instead. | The rule does not allow session-wide approval. Press **y** each time.                                                                                                                    |
+| A shell command fails with a sandbox message                            | The sandbox refused a file or network access. Ask your administrator if it should be allowed. See [Sandbox](/configure/sandbox).                                                         |
+| no Linux sandbox backend (bwrap or firejail) is installed               | On Linux, shell commands need `bubblewrap`. Reinstall the Ellmgate package, which depends on it, or ask IT.                                                                              |
+| `/undo` does not restore a file                                         | Git is not installed, you started in your home folder, or the file is one that is never recorded (such as `.env`). See [Sessions](/tui/sessions-management#undo-revert-and-checkpoints). |
+
+---
+
+## Display and Keys
+
+| Symptom                                    | Cause and fix                                                                                                                                                                |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colours look wrong                         | Use a terminal with true colour. On a light background choose `light` with `/theme` or `/appearance`.                                                                        |
+| A shortcut does nothing                    | Your terminal or a multiplexer may be taking the key. Change that program's setting, or use the slash command or **Ctrl+P** entry. Shortcuts cannot be remapped in Ellmgate. |
+| Alt shortcuts do nothing on macOS          | Set your terminal's Option key to send Meta (Esc+).                                                                                                                          |
+| You cannot select text with the mouse      | Run `/mouse` to hand the mouse back to your terminal.                                                                                                                        |
+| Copy does not reach the clipboard over SSH | The TUI sends it with OSC 52; enable clipboard access for OSC 52 in your terminal.                                                                                           |
+| No sidebar                                 | It opens by itself from 120 columns. Toggle it with `/sidebar`.                                                                                                              |
+| suspend is not available on Windows        | **Ctrl+Z** only works on macOS and Linux.                                                                                                                                    |
+| unknown command: /name                     | The command does not exist, or your administrator has not provided it. Type `/` to see what is available.                                                                    |
+
+---
+
+## Logs
+
+The TUI and the engine write daily log files (`ellmgate-tui.log.<date>`, `ellmgate-engine.log.<date>`) and keep the last 14 days. `ellmgate-tui-sidecar.log` holds what the engine printed the last time the TUI started it. Secrets and tokens are redacted before they are written.
+
+| Platform | Folder                              |
+| -------- | ----------------------------------- |
+| Windows  | `%ProgramData%\Ellmgate\logs\<SID>` |
+| macOS    | `/Library/Logs/Ellmgate/<uid>`      |
+| Linux    | `/var/log/ellmgate/<uid>`           |
+
+The last part is your account's ID (`whoami /user` on Windows, `id -u` on macOS and Linux). Only you and the device's administrators can open the folder; open it by its full path. [General Troubleshooting](/getting-started/troubleshooting#logs) lists every log file and where logs go when the device has no Ellmgate log folder.
+
+Installed builds log at the `info` level and ignore `ELLMGATE_LOG` and `RUST_LOG`. Your organisation may also collect engine logs centrally.
+
+---
+
+## Asking for Help
+
+Your administrator can see your device, its version and its configuration state in the admin console, and can change models, policy and limits. Include the time of the problem and what `/status` shows when you ask. For product problems, write to support@vindcom.com.au.
+
+---
+
+## See Also
+
+- [Signing In and Out](/tui/sign-in)
+- [Managed Deployment](/tui/enterprise-mode)
+- [General troubleshooting](/getting-started/troubleshooting)

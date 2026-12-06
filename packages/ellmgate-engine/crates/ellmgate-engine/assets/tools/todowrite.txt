@@ -1,0 +1,22 @@
+Saves the session's to-do list. Each call replaces the whole list, and the user sees it update as you work.
+
+Each item has:
+- id: a stable identifier that stays the same across updates.
+- content: a short statement of the work, written as an action ("Add input validation to the signup route").
+- status: pending, in_progress, completed or cancelled.
+- priority: high, medium or low.
+
+Keep a list when:
+- the request has several separate parts, or the user gives you a list of things to do;
+- the work needs a plan before you start, for example a change that touches several files, or a fix that needs tests and a build afterwards;
+- the user asks you to track progress;
+- new requirements arrive part way through and need to be fitted in.
+
+Skip it for a single quick change, a question you can answer straight away, or anything that takes only one or two steps.
+
+Keeping the list honest:
+- Write the list when you understand the work, then send the full list again whenever something changes.
+- Mark an item in_progress just before you start it and never have two items in_progress together.
+- Mark an item completed as soon as it is truly done: the code is written, and any tests or checks you ran pass. If it is blocked or only partly done, leave it in progress and add an item describing what is left.
+- Add follow-up items as you discover them, and mark items cancelled when they are no longer needed instead of silently dropping them.
+- Break large items into steps small enough to finish and verify one at a time.

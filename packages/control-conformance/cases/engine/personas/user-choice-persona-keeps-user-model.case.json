@@ -1,0 +1,95 @@
+{
+  "id": "community.engine-personas.user-choice-persona-keeps-user-model",
+  "title": "A persona with model strategy user_choice runs the turn on the model the user chose, not the persona's suggested model",
+  "control": "Personas: model strategy user choice",
+  "proves": ["engine.agents.persona-user-choice-model"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_controls.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_request.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/agents.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/catalog.rs",
+    "packages/engine-config-rs/src/agents.rs",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/persona-*.ts",
+    "packages/admin-console/src/lib/server/default-persona.ts",
+    "packages/admin-console/src/lib/server/tenant-agent-defaults.ts",
+    "packages/admin-console/src/lib/agent-defaults.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/routed_model.rs"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-user-choice",
+        "description": "Conformance persona conformance-user-choice",
+        "mode": "primary",
+        "prompt": "conformance-user-choice-prompt-marker: you answer briefly as the conformance persona.",
+        "permission": {},
+        "modelStrategy": "user_choice",
+        "model": {
+          "providerId": "{{model:advisor.providerId}}",
+          "modelId": "{{model:advisor.modelId}}"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "advisor",
+      "repeat": true,
+      "text": "conformance-advisor-model-reply"
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-session-model-reply"
+    }
+  ],
+  "request": {
+    "agent": "conformance-user-choice",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["conformance-session-model-reply"],
+      "replyExcludes": ["conformance-advisor-model-reply"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "upstreamIncludes": ["conformance-user-choice-prompt-marker"]
+      }
+    }
+  }
+}

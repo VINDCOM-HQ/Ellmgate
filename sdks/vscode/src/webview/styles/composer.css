@@ -1,0 +1,191 @@
+.eg-composer {
+  position: relative;
+  flex: none;
+  inline-size: 100%;
+  max-inline-size: var(--eg-column);
+  margin-inline: auto;
+  padding: 4px 12px 12px;
+}
+
+.eg-composer-card {
+  display: flex;
+  flex-flow: column nowrap;
+  background: var(--card);
+  border-radius: var(--eg-composer-radius);
+  box-shadow: var(--depth-input);
+  transition: box-shadow 0.15s ease;
+
+  &:focus-within {
+    box-shadow: var(--depth-input-focus);
+  }
+
+  &.eg-composer-card--shell:focus-within {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--success) 70%, transparent),
+      0 0 0 4px color-mix(in srgb, var(--success) 16%, transparent),
+      var(--overlay-highlight),
+      var(--elevation-2);
+  }
+
+  &.eg-composer-card--shell .eg-input {
+    font-family: var(--type-mono);
+  }
+}
+
+.eg-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px 0;
+}
+
+.eg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-inline-size: 220px;
+  padding: 2px 6px 2px 8px;
+  font: var(--eg-mono-tiny) var(--type-mono);
+  color: var(--link);
+  background: var(--selected);
+  border-radius: var(--eg-control-radius);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+.eg-pill-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.eg-input {
+  field-sizing: content;
+  min-block-size: 3.25lh;
+  max-block-size: 14lh;
+  padding: 12px 14px 4px;
+  font: 13px / 1.5 var(--type-sans);
+  color: var(--foreground);
+  background: transparent;
+  border: none;
+  resize: none;
+
+  &:focus,
+  &:focus-visible {
+    outline: none;
+  }
+
+  &::placeholder {
+    color: var(--subtle-foreground);
+  }
+}
+
+.eg-composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 8px 6px;
+}
+
+.eg-composer-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.eg-attach {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  padding: 0;
+  color: var(--subtle-foreground);
+  background: transparent;
+  border: none;
+  border-radius: var(--eg-control-radius);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--foreground);
+    background: var(--raised-active);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.eg-select--chip .eg-select-control {
+  max-inline-size: 180px;
+}
+
+.eg-shell-badge {
+  padding: 3px 10px;
+  font: 600 10px var(--type-mono);
+  letter-spacing: 0.08em;
+  color: var(--success);
+  text-transform: uppercase;
+}
+
+.eg-send {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    filter 0.12s ease,
+    scale 0.12s ease;
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  &:active:not(:disabled) {
+    scale: 0.94;
+  }
+
+  &:disabled {
+    color: var(--subtle-foreground);
+    background: var(--raised-active);
+    cursor: default;
+  }
+
+  &.eg-send--stop {
+    color: var(--background);
+    background: var(--foreground);
+  }
+}
+
+.eg-jump {
+  position: absolute;
+  inset-block-start: -36px;
+  inset-inline-start: calc(50% - 15px);
+  z-index: 5;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  padding: 0;
+  color: var(--popover-foreground);
+  background: var(--popover);
+  border: none;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--depth-float);
+  cursor: pointer;
+  animation: eg-rise 0.18s var(--eg-ease-out);
+
+  &:hover {
+    color: var(--link);
+  }
+}

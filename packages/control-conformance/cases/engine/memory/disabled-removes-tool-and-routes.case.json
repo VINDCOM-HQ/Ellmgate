@@ -1,0 +1,111 @@
+{
+  "id": "community.engine-memory.disabled-removes-tool-and-routes",
+  "title": "With workspace memory switched off the engine offers no memory tools, reports memory off and refuses to delete a memory",
+  "control": "Workspace memory: enabled",
+  "proves": ["engine.memory.disabled"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/memory.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/memory/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/memory_tool.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/memory_policy.rs",
+    "packages/engine-config-rs/src/policy_sections.rs",
+    "packages/admin-console/src/routes/api/v1/memory-policy/**",
+    "packages/admin-console/src/lib/server/memory-policy-store.ts",
+    "packages/platform-core/src/schemas/memory-policy.ts"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": "conformance-memory-disabled-removes-tool-and-routes/marker.txt",
+        "content": "fresh engine profile for memory-disabled-removes-tool-and-routes"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory-policy",
+      "body": {
+        "enabled": false,
+        "retentionDays": 0,
+        "maxFactsPerWorkspace": 0,
+        "disallowedHalls": [],
+        "digestTokens": 200
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory-policy",
+      "body": {
+        "enabled": false,
+        "retentionDays": 0,
+        "maxFactsPerWorkspace": 0,
+        "disallowedHalls": [],
+        "digestTokens": 200
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/memory-status",
+      "expectBody": [
+        {
+          "path": "data.enabled",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/tools",
+      "expectBody": [
+        {
+          "path": "data",
+          "lacks": {
+            "id": "remember"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "id": "recall"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "DELETE",
+      "path": "/api/v1/memories/mem_0123456789abcdef",
+      "expectStatus": [403],
+      "expectErrorCode": "memory_disabled"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/memories",
+      "expectBody": [
+        {
+          "path": "data",
+          "length": 0
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance memory done."
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,112 @@
+---
+title: "Your First Session"
+description: "A walkthrough of the Ellmgate Desktop App: sign in, open a project, pick an agent and model, send a prompt, approve a change and undo it."
+---
+
+This walkthrough takes about ten minutes. It assumes the Desktop App is [installed](/desktop/installation) and the device is enrolled. You need a project folder to work in; a Git repository is best.
+
+---
+
+## 1. Sign In
+
+Start **Ellmgate**. The sign-in screen covers the window until you are signed in:
+
+- **Single sign-on:** your organisation's sign-in page opens in your browser. Finish there and the app continues on its own.
+- **Community Edition:** enter the email address and password of your Ellmgate account and choose **Sign in**.
+
+The app then shows **Applying your organisation's settings…** while it loads the models, agents, tools and policies your administrator set. See [Enrolment and Sign-in](/desktop/enterprise-login) if anything goes wrong.
+
+---
+
+## 2. Open a Project
+
+The first screen greets you by name. Choose **Start a chat**, or open a project directly:
+
+1. Press **Ctrl+O** (**Cmd+O** on macOS), or choose **Open a project** from the command palette.
+2. Pick a folder in the system dialog. You can pick several; the first one opens.
+
+The project appears in the sidebar under **Projects**, and a new session starts in it. The bar at the bottom of the window shows the project, its folder and the Git branch.
+
+:::tip
+A session without a folder is **Chat only**: the agent can talk but its tools are off. The folder button at the bottom left of the prompt box shows which folder the session uses. Choose it to pick another.
+:::
+
+---
+
+## 3. Look Around
+
+| Area         | What it holds                                                                                                         |
+| ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Sidebar      | **Chats** (every session, newest first) and **Projects**. Settings, help and your account are at the bottom.          |
+| Title bar    | Back and forward, the **Search in** box for project files, **Status**, and **Share** when your organisation allows it |
+| Conversation | Your prompts and the agent's replies, with tool calls, file changes and its working                                   |
+| Prompt box   | Where you type, with the folder, agent, model and thinking effort below it                                            |
+| Status bar   | Project, folder, Git branch and the number of sessions                                                                |
+
+[The Main Window](/desktop/features-overview) describes every part.
+
+---
+
+## 4. Pick an Agent and a Model
+
+Below the prompt box:
+
+- The **agent** list holds the primary agents your organisation allows, such as `build` for everyday work and `plan` for planning without changing files. Press **Ctrl+.** (**Cmd+.**) to move to the next one. See [Agents](/configure/agents).
+- The **model** button opens **Pick a model**, which lists only the models your administrator enabled for your role. Press **Ctrl+'** (**Cmd+'**) to open it. See [Models](/configure/models).
+- The **effort** button appears when the model can reason before answering. Press **Ctrl+Shift+D** to step through the levels.
+
+---
+
+## 5. Send a Prompt
+
+Type a request and press **Enter**:
+
+```text
+Find where we parse the config file and add a test for an empty file.
+```
+
+While the agent works, you see what it is doing, such as **Reading files** or **Running a command**. Choose **Show working** under a reply to see each step. **Esc** stops the reply; what the agent has done so far stays.
+
+Give the agent more context:
+
+- Type `@` and a file name to mention a file.
+- Find a file with **Ctrl+P** (**Cmd+P**) or the search box in the title bar. Picking it attaches the whole file to the prompt.
+- Drop or paste an image (PNG, JPEG, GIF, WebP) or a PDF onto the prompt box, or choose the paper clip.
+- Type `/` to run a command or skill from your organisation.
+
+---
+
+## 6. Approve a Change
+
+When the agent wants to edit a file or run a command, and your organisation's policy says to ask, an **Approval needed** card appears above the prompt box. It shows the permission, such as `edit` or `bash`, and the files or commands involved.
+
+| Button                | Effect                                                                                          |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| **Allow this time**   | Allow this one request                                                                          |
+| **Always allow**      | Allow it and later requests in this session that match the pattern shown, where policy lets you |
+| **Deny**              | Refuse the request                                                                              |
+| **Deny and explain…** | Refuse it and tell the agent what to do instead                                                 |
+
+If you are in another window, a desktop notification tells you that a session is waiting. See [Permissions](/configure/permissions) for how rules are set.
+
+---
+
+## 7. Undo It
+
+Type `/undo` and press **Enter**. Your last prompt and the file changes it led to are taken back, and the prompt returns to the prompt box so you can change it. `/redo` brings it back.
+
+---
+
+## 8. Keep Going
+
+- **Ctrl+Shift+S** (**Cmd+Shift+S**) starts a new session; **Alt+Up** and **Alt+Down** move between sessions.
+- **Ctrl+Shift+P** (**Cmd+Shift+P**) opens the command palette, which finds commands and sessions.
+- **Ctrl+,** (**Cmd+,**) opens **Settings**, where you choose the theme, language, notifications and shortcuts.
+
+---
+
+## See Also
+
+- [The Main Window](/desktop/features-overview): every panel, menu and control
+- [Sessions and Projects](/desktop/sessions): resume, fork, compact and organise sessions
+- [Keyboard Shortcuts](/desktop/keyboard-shortcuts): every shortcut

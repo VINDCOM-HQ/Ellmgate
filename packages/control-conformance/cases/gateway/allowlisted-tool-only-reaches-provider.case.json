@@ -1,0 +1,131 @@
+{
+  "id": "community.tool-allowlist.allowlisted-tool-only-reaches-provider",
+  "title": "Only the gateway tools on the key's allowlist are offered to the model",
+  "control": "Integration access keys: tool allowlist",
+  "proves": ["gateway.integration-key.tool-allowlist-narrows"],
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/key_tool_allowlist.rs",
+    "packages/gateway/src/routes/chat/mcp_allowlists.rs",
+    "packages/gateway/src/routes/chat/pre_dispatch_gates.rs",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/chat/system_context.rs",
+    "packages/admin-console/src/routes/api/v1/gateway-mcp-tool-allowlists/**",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-web-{{synthetic:canary}}",
+        "description": "Conformance persona that offers the gateway web tools.",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Answer briefly.",
+        "permission": {
+          "websearch": "allow",
+          "webfetch": "allow"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultPersonaName": "conformance-web-{{synthetic:canary}}"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance key with webfetch",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1
+      },
+      "capture": [
+        {
+          "as": "toolKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "toolKeyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-mcp-tool-allowlists",
+      "body": {
+        "integrationAccessKeyId": "{{capture:toolKeyId}}",
+        "capabilityKind": "function_tool",
+        "capabilityName": "webfetch"
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultPersonaName": "conformance-assistant"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:toolKeyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "pong"
+    }
+  ],
+  "request": {
+    "key": "toolKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word pong."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "upstreamRequests": 1,
+      "upstreamIncludes": ["webfetch"],
+      "upstreamExcludes": ["websearch"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 64,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamIncludes": ["webfetch"],
+        "upstreamExcludes": ["websearch"]
+      }
+    }
+  }
+}

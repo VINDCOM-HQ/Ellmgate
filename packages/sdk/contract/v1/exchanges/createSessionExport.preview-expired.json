@@ -1,0 +1,26 @@
+{
+  "operationId": "createSessionExport",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas",
+      "idempotency-key": "0192f1c2-7a4e-7b1d-9c3a-000000000007"
+    },
+    "pathParams": {
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001"
+    },
+    "body": {
+      "previewId": "0123456789abcdef0123456789abcdef"
+    }
+  },
+  "response": {
+    "status": 410,
+    "body": {
+      "error": {
+        "code": "preview_expired",
+        "message": "The preview has expired. Preview the export again.",
+        "status": 410
+      }
+    }
+  }
+}

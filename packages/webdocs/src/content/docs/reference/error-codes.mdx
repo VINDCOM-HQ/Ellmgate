@@ -1,0 +1,173 @@
+---
+title: "Error Codes"
+description: "The error codes people and operators see from the Admin Console, the gateway and the engine, what each one means, and how to fix it."
+---
+
+Ellmgate services answer errors with a stable, lower-case code. Clients show a plain message; the code is what to search for here and in logs.
+
+---
+
+## Where the Code Appears
+
+| Service and routes                   | Body                                                                                    |
+| ------------------------------------ | --------------------------------------------------------------------------------------- |
+| Console, gateway `/api/v1/*`, engine | `{"error": {"code", "message", "status", "details", "retryAfterSeconds", "requestId"}}` |
+| Gateway `/v1/*` (OpenAI-compatible)  | `{"error": {"message", "type", "param", "code"}}`. `code` can be `null`.                |
+
+Every error response also carries the code in the `x-ellmgate-error-code` header, and `Retry-After` when waiting will help. Quote the `requestId` or `x-request-id` when you report a problem.
+
+When a service has no specific code it uses a general one for the status: `invalid_request` (400), `unauthorized` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `payload_too_large` (413), `unprocessable` (422), `rate_limited` (429), `internal_error` (500), `upstream_failed` (502), `service_unavailable` (503), `upstream_timeout` (504).
+
+---
+
+## Licence and Account
+
+| Code                               | HTTP         | From                     | Meaning                                                                                                                                                                                    | Fix                                                                                         |
+| ---------------------------------- | ------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `license_required`                 | 403          | Console, gateway, engine | The deployment has no active licence ("deployment not activated"), or the feature needs Enterprise Edition (`details.requirement` is `edition`) or a licence that includes it (`feature`). | Activate a licence on **System → License**. Enterprise features need an Enterprise licence. |
+| `license_blocked`                  | Turn refusal | Engine                   | The device's heartbeat blocked the turn. `details.reason` is `account_suspended`, `registration_revoked`, `license_not_activated` or `quota_exceeded`.                                     | Fix the reason given.                                                                       |
+| `password_change_required`         | 403          | Console                  | Signed in with a temporary password. Only the password change is allowed.                                                                                                                  | Set a new password on the page shown.                                                       |
+| `temporary_password_expired`       | 401          | Console                  | The temporary password has expired.                                                                                                                                                        | Ask an administrator for a new password reset.                                              |
+| `local_accounts_disabled`          | 403          | Console                  | Local accounts cannot be changed once an identity provider is in use.                                                                                                                      | Manage the account in the identity provider.                                                |
+| `account_suspended`                | 403          | Gateway, console, engine | The account is suspended.                                                                                                                                                                  | An administrator restores it on **Users**.                                                  |
+| `user_disabled`, `tenant_disabled` | 403          | Gateway, console         | The account or deployment is disabled.                                                                                                                                                     | An administrator re-enables it.                                                             |
+| `self_action_refused`              | 422          | Console                  | You tried to suspend or delete your own account.                                                                                                                                           | Ask another administrator.                                                                  |
+| `integration_principal_managed`    | 403          | Console                  | The account belongs to an integration access key.                                                                                                                                          | Change it through the key.                                                                  |
+
+---
+
+## Sign-in and Tokens
+
+| Code                                       | HTTP | From                     | Meaning                                              | Fix                                                                                                                  |
+| ------------------------------------------ | ---- | ------------------------ | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `unauthorized`                             | 401  | All                      | No credential, or one that is not valid.             | Sign in again.                                                                                                       |
+| `token_expired`, `token_lifetime_exceeded` | 401  | Gateway, console         | The token is too old.                                | Sign in again. The client normally refreshes on its own.                                                             |
+| `token_untrusted`                          | 401  | Gateway                  | The token's issuer is not one the gateway trusts.    | Check the gateway's token trust: `GATEWAY_CONFIG_TRUST_ANCHOR`, the console link and the identity provider settings. |
+| `session_expired`                          | 401  | Gateway, console, engine | The session reached its absolute time limit.         | Sign in again.                                                                                                       |
+| `reauthentication_required`                | 401  | Gateway, engine          | Organisation session limits need a fresh sign-in.    | Sign in again.                                                                                                       |
+| `invalid_token`, `invalid_dpop_proof`      | 401  | Gateway, console         | The token's proof of possession is missing or wrong. | Update the client. Behind a proxy, check `X-Forwarded-Host` and `X-Forwarded-Proto`.                                 |
+| `csrf_invalid`                             | 403  | Console                  | The CSRF token check failed.                         | Reload the page.                                                                                                     |
+| `cross_site_request_forbidden`             | 403  | Console                  | A browser request came from another site.            | Use the console's own address; check the proxy keeps `Host` and `Origin`.                                            |
+
+---
+
+## Devices and Enrolment
+
+| Code                                                 | HTTP | From            | Meaning                                                                                                   | Fix                                                                                                                 |
+| ---------------------------------------------------- | ---- | --------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `enrolled_device_required`                           | 403  | Gateway, engine | The organisation requires an enrolled device.                                                             | Enrol the device. See [Device Enrolment](/admin-console/device-enrollment).                                         |
+| `trust_store_set_aside`                              | 403  | Engine          | The device's trust data was set aside and the device has not been enrolled with this admin console since. | Enrol the device with this admin console again.                                                                     |
+| `enrolled_console_mismatch`                          | 409  | Engine          | The device is enrolled with a different admin console than the one it is set to use.                      | Enrol the device with the console it uses, or check the configured console address.                                 |
+| `device_revoked`                                     | 403  | Gateway         | The device was revoked.                                                                                   | An administrator restores it, or enrol again.                                                                       |
+| `enrollment_revoked`                                 | 403  | Console, engine | The device or its user key was revoked.                                                                   | Enrol again.                                                                                                        |
+| `device_proof_invalid`, `device_assertion_invalid`   | 401  | Gateway         | The device's proof or certificate did not verify.                                                         | Update the client; re-enrol if it continues.                                                                        |
+| `device_caller_required`                             | 403  | Console         | A device route was called with a console sign-in session.                                                 | Device routes serve enrolled devices only. Use the matching console page or console API instead.                    |
+| `device_check_unavailable`                           | 503  | Gateway         | The device check could not run.                                                                           | Retry; check Redis and the revocation feed.                                                                         |
+| `enrollment_failed`, `device_proof_failed`           | 401  | Console         | The enrolment token or proof was refused.                                                                 | Use a new enrolment token and check the console address.                                                            |
+| `enrollment_unavailable`, `device_proof_unavailable` | 503  | Console         | Enrolment is temporarily unavailable.                                                                     | Retry.                                                                                                              |
+| `config_unverified`                                  | 502  | Engine          | The configuration's signature did not verify against the pinned key.                                      | Check the console's config signing key. After a rebuild, see [Disaster Recovery](/admin-console/disaster-recovery). |
+| `config_pending`                                     | 503  | Engine          | No configuration has arrived yet.                                                                         | Wait, or check the device can reach the console.                                                                    |
+
+---
+
+## Usage Limits
+
+| Code                                            | HTTP | From            | Meaning                                                                                                                                                          | Fix                                                                                                                                   |
+| ----------------------------------------------- | ---- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `quota_exceeded`                                | 429  | Gateway, engine | A token or cost limit was reached. `details.limit` names it and when it resets.                                                                                  | Wait until it resets, or raise the limit on [Usage and Limits](/admin-console/usage-and-limits).                                      |
+| `budget_exceeded`                               | 429  | Gateway, engine | A hard gateway budget for the caller (everyone, their user, role, department or integration key) was reached. Streamed and native turns fail with the same code. | Raise the budget, make it soft, or wait for the period to end on [Usage and Limits](/admin-console/usage-and-limits#gateway-budgets). |
+| `rate_limited` (`rate_limit_exceeded` on `/v1`) | 429  | All             | Too many requests in a minute.                                                                                                                                   | Wait for `Retry-After`. Integration keys have their own limit.                                                                        |
+| `service_unavailable`                           | 503  | Gateway         | The gateway replica is at its stream limit, or a dependency is down.                                                                                             | Retry; add gateway replicas.                                                                                                          |
+
+A soft budget never refuses. The first request that reaches it in a period succeeds and carries the `x-ellmgate-budget-warning` response header (`soft_limit_reached; scope=…; period=…; limit=…; period_start=…`). See [soft budgets](/admin-console/usage-and-limits#soft-budgets).
+
+---
+
+## Models and Content
+
+| Code                                                           | HTTP         | From                     | Meaning                                                                                                                                               | Fix                                                                             |
+| -------------------------------------------------------------- | ------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `model_not_available`                                          | 400          | Gateway, engine, console | The model is not configured or not allowed for this person or key.                                                                                    | Choose a listed model, or allow it for the role.                                |
+| `context_length_exceeded`                                      | 400          | Gateway, engine          | The conversation is too long for the model.                                                                                                           | Compact the session or start a new one.                                         |
+| `prompt_too_large_for_policy`                                  | 413          | Gateway                  | The message is too large to check against the content policy.                                                                                         | Send it in smaller parts.                                                       |
+| `content_policy_blocked`                                       | 422          | Gateway                  | The content policy blocked the request, including `/v1/embeddings` input.                                                                             | Rephrase, or review the policy.                                                 |
+| `dlp_blocked`                                                  | 422          | Gateway, engine          | Enterprise data protection blocked the message.                                                                                                       | Remove the secret or term.                                                      |
+| `dlp_reply_withheld`                                           | Turn refusal | Gateway                  | Enterprise data protection withheld a reply because it contained a protected value.                                                                   | Ask in a different way.                                                         |
+| `dlp_policy_unavailable`                                       | 503          | Gateway                  | The data protection policy could not be loaded, so nothing was sent.                                                                                  | Retry after the `Retry-After` delay.                                            |
+| `attachments_disabled`, `attachment_type_not_allowed`          | 403, 422     | Gateway                  | Attachments, or this file type, are not allowed.                                                                                                      | Change the [attachment policy](/admin-console/policies#attachment-policies).    |
+| `model_image_input_unsupported`, `model_pdf_input_unsupported` | 422          | Gateway                  | The model cannot read this input.                                                                                                                     | Choose a model that accepts images or PDFs.                                     |
+| `persona_not_available`                                        | 403          | Gateway                  | The persona is not available to this person.                                                                                                          | Assign it to the role.                                                          |
+| `advisor_blocked`                                              | 422          | Gateway                  | The Enterprise Advisor blocked a tool call the model proposed, so the reply was withheld. Retrying sends the same request again and is refused again. | Rephrase the request, or review the [Advisor](/admin-console/advisor) settings. |
+| `advisor_unavailable`                                          | 503          | Gateway                  | The Advisor could not review a tool call, so the call was blocked.                                                                                    | Retry; check the Advisor's **Model Override**.                                  |
+
+---
+
+## Providers
+
+| Code                           | HTTP | From    | Meaning                                                                                                                                                        | Fix                                                    |
+| ------------------------------ | ---- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `provider_not_configured`      | 503  | Gateway | The model's provider is missing or its configuration is unusable, such as a base URL or credential. The reply names no detail; the gateway log has the reason. | Check the provider on [Models](/admin-console/models). |
+| `provider_credential_required` | 403  | Gateway | The provider needs a credential that is missing.                                                                                                               | Add the credential.                                    |
+| `provider_request_rejected`    | 400  | Gateway | The provider refused the request, for example the file type.                                                                                                   | Change the request or model.                           |
+| `provider_rejected`            | 502  | Gateway | The provider refused the gateway's credential.                                                                                                                 | Check the provider key on **Models**.                  |
+| `provider_rate_limited`        | 429  | Gateway | The provider is rate limiting you.                                                                                                                             | Wait; raise your limits with the provider.             |
+| `provider_unavailable`         | 502  | Gateway | The provider failed.                                                                                                                                           | Retry or choose another model.                         |
+| `provider_timeout`             | 504  | Gateway | The provider did not answer in time.                                                                                                                           | Retry or choose another model.                         |
+
+---
+
+## Tools, MCP and Web Access
+
+| Code                         | HTTP | From    | Meaning                                                             | Fix                                                                                                                                                    |
+| ---------------------------- | ---- | ------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mcp_tool_denied`            | 403  | Gateway | The MCP tool is not granted to this person.                         | Grant it on [MCP Servers](/admin-console/mcp-servers).                                                                                                 |
+| `tool_not_allowed`           | 403  | Gateway | The request declares a tool the integration access key may not use. | Add the name to the key's [tool allowlist](/admin-console/mcp-servers#tool-allowlist-for-integration-keys), or allow the key to declare its own tools. |
+| `mcp_definition_drift`       | 403  | Gateway | The tool changed since it was approved.                             | Review and approve it again.                                                                                                                           |
+| `mcp_gate_required`          | 403  | Gateway | The tool needs a person's approval first.                           | Approve it when asked.                                                                                                                                 |
+| `mcp_authorization_required` | 403  | Gateway | The server needs the person to authorise it.                        | Authorise it from the client. See [MCP Per-User OAuth](/admin-console/mcp-per-user-oauth).                                                             |
+| `mcp_server_unavailable`     | 502  | Gateway | The MCP server could not be reached.                                | Check the server.                                                                                                                                      |
+| `web_access_denied`          | 403  | Gateway | The web access policy refused the address.                          | Change the [Web Search Policy](/admin-console/web-search-policy).                                                                                      |
+| `web_rate_limited`           | 429  | Gateway | Too many web searches or fetches.                                   | Wait.                                                                                                                                                  |
+| `web_search_unavailable`     | 503  | Gateway | The search index is not configured or down.                         | Check `GATEWAY_WEB_SEARCH_URL` and SearXNG.                                                                                                            |
+| `web_fetch_failed`           | 502  | Gateway | The page could not be fetched.                                      | Retry or try another page.                                                                                                                             |
+| `ip_not_allowed`             | 403  | Gateway | The integration key's IP allowlist refused the caller.              | Add the address to the key.                                                                                                                            |
+
+---
+
+## Sessions and Sharing
+
+| Code                       | HTTP | From                     | Meaning                                              | Fix                                               |
+| -------------------------- | ---- | ------------------------ | ---------------------------------------------------- | ------------------------------------------------- |
+| `session_exports_disabled` | 403  | Gateway, engine, console | Session sharing is turned off.                       | Turn it on in **Settings → Session Exports**.     |
+| `legal_hold`               | 409  | Console                  | The export is under legal hold.                      | Release the hold first.                           |
+| `storage_locked`           | 401  | Engine                   | Local sessions are locked until the person signs in. | Sign in.                                          |
+| `storage_fault`            | 503  | Engine                   | Local storage failed an integrity check.             | Restart the app; contact support if it continues. |
+| `storage_newer_schema`     | 503  | Engine                   | Local data was written by a newer engine.            | Update Ellmgate on the device.                    |
+
+---
+
+## Service and Request
+
+| Code                                               | HTTP | From            | Meaning                                                                 | Fix                                             |
+| -------------------------------------------------- | ---- | --------------- | ----------------------------------------------------------------------- | ----------------------------------------------- |
+| `console_unavailable`                              | 503  | Gateway, engine | The console cannot be reached.                                          | Check the console and the link to it.           |
+| `accounting_unavailable`                           | 503  | Gateway         | Usage for the request could not be recorded, so the reply was withheld. | Retry; check the console.                       |
+| `identity_resolution_unavailable`                  | 503  | Gateway         | The person's identity could not be resolved.                            | Retry; check the console.                       |
+| `client_api_unsupported`, `engine_update_required` | 409  | Engine, SDK     | The client and engine are from different releases.                      | Update the extension or Ellmgate on the device. |
+| `idempotency_key_reused`                           | 409  | All             | The same `Idempotency-Key` was sent with a different request.           | Use a new key.                                  |
+| `idempotency_key_in_progress`                      | 409  | All             | The first request with this key is still running.                       | Retry later.                                    |
+| `invalid_request`                                  | 400  | All             | The request failed validation. `details.issues` says which field.       | Fix the field.                                  |
+| `not_supported`                                    | 501  | Gateway         | The OpenAI API family is not offered.                                   | See [Gateway API](/reference/gateway-api).      |
+| `internal_error`                                   | 500  | All             | An unexpected error. The detail is only in the server log.              | Report it with the request ID.                  |
+
+### First-Run Setup
+
+`POST /api/v1/setup` answers without a code: `403` "Setup is not available." when an owner already exists, `401` "Invalid setup code.", and `429` "Too many attempts. Try again later." See [Install with Docker Compose](/deploy/docker-compose#5-create-the-owner-account).
+
+---
+
+## See Also
+
+- [Deployment Troubleshooting](/deploy/troubleshooting) -- Start-up failures and their fixes
+- [Gateway API](/reference/gateway-api) -- Errors on the OpenAI-compatible routes
+- [Engine API and JavaScript SDK](/reference/engine-api-and-sdk) -- Engine error envelope

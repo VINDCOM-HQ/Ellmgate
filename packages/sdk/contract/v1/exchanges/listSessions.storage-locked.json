@@ -1,0 +1,22 @@
+{
+  "operationId": "listSessions",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": {
+        "code": "storage_locked",
+        "message": "Sign in to access local sessions",
+        "status": 401,
+        "details": {
+          "reason": "no_active_sign_in"
+        }
+      }
+    }
+  }
+}

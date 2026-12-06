@@ -1,0 +1,56 @@
+{
+  "id": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "role": "user",
+  "order": 1,
+  "createdAt": "2024-11-14T02:06:40.000Z",
+  "agent": "build",
+  "model": {
+    "providerId": "anthropic",
+    "modelId": "claude-sonnet"
+  },
+  "blocks": [
+    {
+      "id": "bk_01jcz8k3m5n6p7q8r9s0t00001",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+      "order": 1,
+      "type": "text",
+      "text": "Fix the login redirect",
+      "startedAt": "2024-11-14T02:06:40.000Z",
+      "endedAt": "2024-11-14T02:06:40.010Z"
+    },
+    {
+      "id": "bk_01jcz8k3m5n6p7q8r9s0t00003",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+      "order": 3,
+      "type": "attachment",
+      "mediaType": "text/plain",
+      "fileName": "auth.ts",
+      "url": "file:///home/dev/projects/atlas/src/auth.ts",
+      "origin": {
+        "type": "file",
+        "path": "src/auth.ts",
+        "excerpt": {
+          "value": "@src/auth.ts",
+          "start": 23,
+          "end": 35
+        }
+      }
+    },
+    {
+      "id": "bk_01jcz8k3m5n6p7q8r9s0t00009",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+      "order": 9,
+      "type": "agent_mention",
+      "agentName": "explore",
+      "mention": {
+        "value": "@explore",
+        "start": 0,
+        "end": 8
+      }
+    }
+  ]
+}

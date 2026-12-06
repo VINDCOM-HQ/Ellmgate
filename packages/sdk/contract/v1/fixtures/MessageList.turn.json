@@ -1,0 +1,144 @@
+{
+  "data": [
+    {
+      "id": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "role": "user",
+      "order": 1,
+      "createdAt": "2024-11-14T02:06:40.000Z",
+      "agent": "build",
+      "model": {
+        "providerId": "anthropic",
+        "modelId": "claude-sonnet"
+      },
+      "blocks": [
+        {
+          "id": "bk_01jcz8k3m5n6p7q8r9s0t00001",
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+          "order": 1,
+          "type": "text",
+          "text": "Fix the login redirect",
+          "startedAt": "2024-11-14T02:06:40.000Z",
+          "endedAt": "2024-11-14T02:06:40.010Z"
+        },
+        {
+          "id": "bk_01jcz8k3m5n6p7q8r9s0t00003",
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+          "order": 3,
+          "type": "attachment",
+          "mediaType": "text/plain",
+          "fileName": "auth.ts",
+          "url": "file:///home/dev/projects/atlas/src/auth.ts",
+          "origin": {
+            "type": "file",
+            "path": "src/auth.ts",
+            "excerpt": {
+              "value": "@src/auth.ts",
+              "start": 23,
+              "end": 35
+            }
+          }
+        },
+        {
+          "id": "bk_01jcz8k3m5n6p7q8r9s0t00009",
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+          "order": 9,
+          "type": "agent_mention",
+          "agentName": "explore",
+          "mention": {
+            "value": "@explore",
+            "start": 0,
+            "end": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "role": "assistant",
+      "order": 2,
+      "createdAt": "2024-11-14T02:06:40.050Z",
+      "completedAt": "2024-11-14T02:06:42.000Z",
+      "parentId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+      "providerId": "anthropic",
+      "modelId": "claude-sonnet",
+      "mode": "build",
+      "agent": "build",
+      "workingDirectory": {
+        "cwd": "/home/dev/projects/atlas",
+        "root": "/home/dev/projects/atlas"
+      },
+      "cost": 0.0042,
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 340,
+        "reasoningTokens": 80,
+        "cacheReadTokens": 900,
+        "cacheWriteTokens": 0
+      },
+      "finishReason": "stop",
+      "blocks": [
+        {
+          "id": "bk_01jcz8k3m5n6p7q8r9s0t00002",
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+          "order": 2,
+          "type": "reasoning",
+          "text": "The redirect loses the return URL.",
+          "startedAt": "2024-11-14T02:06:40.100Z",
+          "endedAt": "2024-11-14T02:06:40.400Z"
+        },
+        {
+          "id": "bk_01jcz8k3m5n6p7q8r9s0t00005",
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+          "order": 5,
+          "type": "step_started",
+          "snapshotRef": "a1b2c3d4"
+        },
+        {
+          "id": "bk_01jcz8k3m5n6p7q8r9s0t00004",
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+          "order": 4,
+          "type": "tool_call",
+          "callId": "tc_01jcz8k3m5n6p7q8r9s0t00001",
+          "toolName": "read",
+          "executor": "engine",
+          "progress": {
+            "status": "succeeded",
+            "input": {
+              "filePath": "src/auth.ts"
+            },
+            "output": "export function login() {}",
+            "title": "src/auth.ts",
+            "startedAt": "2024-11-14T02:06:40.500Z",
+            "endedAt": "2024-11-14T02:06:40.520Z"
+          }
+        },
+        {
+          "id": "bk_01jcz8k3m5n6p7q8r9s0t00006",
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+          "order": 6,
+          "type": "step_finished",
+          "finishReason": "tool_calls",
+          "snapshotRef": "b2c3d4e5",
+          "cost": 0.0042,
+          "usage": {
+            "inputTokens": 1200,
+            "outputTokens": 340,
+            "reasoningTokens": 80,
+            "cacheReadTokens": 900,
+            "cacheWriteTokens": 0
+          }
+        }
+      ]
+    }
+  ],
+  "nextCursor": null
+}

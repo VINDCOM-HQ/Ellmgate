@@ -1,0 +1,35 @@
+[data-component="change-count"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-family: var(--type-mono);
+  font-size: var(--type-sm);
+  font-variant-numeric: tabular-nums;
+
+  [data-slot="change-count-added"] {
+    color: var(--diff-add);
+  }
+
+  [data-slot="change-count-removed"] {
+    color: var(--diff-delete);
+  }
+
+  &[data-display="bars"] svg {
+    width: 18px;
+    height: 12px;
+    flex-shrink: 0;
+  }
+
+  rect[data-segment="add"] {
+    fill: var(--diff-add);
+  }
+
+  rect[data-segment="delete"] {
+    fill: var(--diff-delete);
+  }
+
+  rect[data-segment="idle"] {
+    fill: var(--border-strong);
+  }
+}

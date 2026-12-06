@@ -1,0 +1,243 @@
+{
+  "description": "Shared cases for the client-side ID token claim checks run after every agent sign-in, loopback or device code. The token's iss must equal the discovered issuer; an Entra {tenantid} issuer template is filled in only from a configured tenant that the token's tid must equal (single-tenant: no arbitrary tenant is accepted, and a template without a configured tenant is refused). aud must be the client ID, or a list naming it with azp equal to it when the list has more than one entry. exp must be in the future (60 seconds of clock skew). An auth_time more than 60 seconds in the future is refused, and for a forced fresh sign-in an auth_time more than 60 seconds before the sign-in started is stale. now and authenticatedAfter are Unix seconds. Rust: packages/desktop-oidc/src/id_token.rs. TypeScript: packages/enterprise-core/src/oidc/id-token-claims.ts.",
+  "cases": [
+    {
+      "name": "a token for this client from the discovered issuer",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "aud": "agent", "exp": 1800000600, "sub": "u" },
+      "outcome": "ok"
+    },
+    {
+      "name": "a trailing slash on either issuer is ignored",
+      "expect": { "issuer": "https://idp.example/", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "aud": "agent", "exp": 1800000600 },
+      "outcome": "ok"
+    },
+    {
+      "name": "a token from another issuer",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://evil.example", "aud": "agent", "exp": 1800000600 },
+      "outcome": "not_for_this_app"
+    },
+    {
+      "name": "a token without an issuer",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "aud": "agent", "exp": 1800000600 },
+      "outcome": "not_for_this_app"
+    },
+    {
+      "name": "an issuer that only shares a prefix",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example.evil", "aud": "agent", "exp": 1800000600 },
+      "outcome": "not_for_this_app"
+    },
+    {
+      "name": "a token for another audience",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "aud": "other", "exp": 1800000600 },
+      "outcome": "not_for_this_app"
+    },
+    {
+      "name": "a token without an audience",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "exp": 1800000600 },
+      "outcome": "not_for_this_app"
+    },
+    {
+      "name": "a single-entry audience list",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "aud": ["agent"], "exp": 1800000600 },
+      "outcome": "ok"
+    },
+    {
+      "name": "an audience list with this client as the authorised party",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "aud": ["agent", "api"], "azp": "agent", "exp": 1800000600 },
+      "outcome": "ok"
+    },
+    {
+      "name": "an audience list without an authorised party",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "aud": ["agent", "api"], "exp": 1800000600 },
+      "outcome": "not_for_this_app"
+    },
+    {
+      "name": "an audience list authorising another party",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "aud": ["agent", "api"], "azp": "api", "exp": 1800000600 },
+      "outcome": "not_for_this_app"
+    },
+    {
+      "name": "an expired token",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "aud": "agent", "exp": 1799999400 },
+      "outcome": "mismatched"
+    },
+    {
+      "name": "a token that expired within the clock skew",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "aud": "agent", "exp": 1799999970 },
+      "outcome": "ok"
+    },
+    {
+      "name": "a token without an expiry",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "aud": "agent" },
+      "outcome": "mismatched"
+    },
+    {
+      "name": "an Entra issuer template filled in from the configured tenant",
+      "expect": {
+        "issuer": "https://login.microsoftonline.com/{tenantid}/v2.0",
+        "clientId": "agent",
+        "tenant": "9188040d-6c67-4c5b-b112-36a304b66dad",
+        "now": 1800000000
+      },
+      "claims": {
+        "iss": "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+        "tid": "9188040d-6c67-4c5b-b112-36a304b66dad",
+        "aud": "agent",
+        "exp": 1800000600
+      },
+      "outcome": "ok"
+    },
+    {
+      "name": "an Entra tenant compared without regard to letter case",
+      "expect": {
+        "issuer": "https://login.microsoftonline.com/{tenantid}/v2.0",
+        "clientId": "agent",
+        "tenant": "9188040D-6C67-4C5B-B112-36A304B66DAD",
+        "now": 1800000000
+      },
+      "claims": {
+        "iss": "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+        "tid": "9188040d-6c67-4c5b-b112-36a304b66dad",
+        "aud": "agent",
+        "exp": 1800000600
+      },
+      "outcome": "ok"
+    },
+    {
+      "name": "a consistent token from another Entra tenant",
+      "expect": {
+        "issuer": "https://login.microsoftonline.com/{tenantid}/v2.0",
+        "clientId": "agent",
+        "tenant": "9188040d-6c67-4c5b-b112-36a304b66dad",
+        "now": 1800000000
+      },
+      "claims": {
+        "iss": "https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0",
+        "tid": "72f988bf-86f1-41af-91ab-2d7cd011db47",
+        "aud": "agent",
+        "exp": 1800000600
+      },
+      "outcome": "not_for_this_app"
+    },
+    {
+      "name": "an Entra token whose issuer names another tenant than its tid",
+      "expect": {
+        "issuer": "https://login.microsoftonline.com/{tenantid}/v2.0",
+        "clientId": "agent",
+        "tenant": "9188040d-6c67-4c5b-b112-36a304b66dad",
+        "now": 1800000000
+      },
+      "claims": {
+        "iss": "https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0",
+        "tid": "9188040d-6c67-4c5b-b112-36a304b66dad",
+        "aud": "agent",
+        "exp": 1800000600
+      },
+      "outcome": "not_for_this_app"
+    },
+    {
+      "name": "an Entra template token without a tid",
+      "expect": {
+        "issuer": "https://login.microsoftonline.com/{tenantid}/v2.0",
+        "clientId": "agent",
+        "tenant": "9188040d-6c67-4c5b-b112-36a304b66dad",
+        "now": 1800000000
+      },
+      "claims": {
+        "iss": "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+        "aud": "agent",
+        "exp": 1800000600
+      },
+      "outcome": "not_for_this_app"
+    },
+    {
+      "name": "an Entra issuer template without a configured tenant",
+      "expect": {
+        "issuer": "https://login.microsoftonline.com/{tenantid}/v2.0",
+        "clientId": "agent",
+        "now": 1800000000
+      },
+      "claims": {
+        "iss": "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+        "tid": "9188040d-6c67-4c5b-b112-36a304b66dad",
+        "aud": "agent",
+        "exp": 1800000600
+      },
+      "outcome": "tenant_not_configured"
+    },
+    {
+      "name": "a concrete issuer ignores the token tid",
+      "expect": {
+        "issuer": "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+        "clientId": "agent",
+        "tenant": "9188040d-6c67-4c5b-b112-36a304b66dad",
+        "now": 1800000000
+      },
+      "claims": {
+        "iss": "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0",
+        "aud": "agent",
+        "exp": 1800000600
+      },
+      "outcome": "ok"
+    },
+    {
+      "name": "a fresh sign-in authenticated after the request started",
+      "expect": {
+        "issuer": "https://idp.example",
+        "clientId": "agent",
+        "now": 1800000000,
+        "authenticatedAfter": 1799999880
+      },
+      "claims": { "iss": "https://idp.example", "aud": "agent", "exp": 1800000600, "auth_time": 1799999970 },
+      "outcome": "ok"
+    },
+    {
+      "name": "a fresh sign-in that reused an earlier authentication",
+      "expect": {
+        "issuer": "https://idp.example",
+        "clientId": "agent",
+        "now": 1800000000,
+        "authenticatedAfter": 1799999880
+      },
+      "claims": { "iss": "https://idp.example", "aud": "agent", "exp": 1800000600, "auth_time": 1799992800 },
+      "outcome": "stale_sign_in"
+    },
+    {
+      "name": "an earlier authentication is fine when no fresh sign-in was asked for",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "aud": "agent", "exp": 1800000600, "auth_time": 1799992800 },
+      "outcome": "ok"
+    },
+    {
+      "name": "a fresh sign-in whose token does not state auth_time",
+      "expect": {
+        "issuer": "https://idp.example",
+        "clientId": "agent",
+        "now": 1800000000,
+        "authenticatedAfter": 1799999880
+      },
+      "claims": { "iss": "https://idp.example", "aud": "agent", "exp": 1800000600 },
+      "outcome": "ok"
+    },
+    {
+      "name": "an auth_time in the future",
+      "expect": { "issuer": "https://idp.example", "clientId": "agent", "now": 1800000000 },
+      "claims": { "iss": "https://idp.example", "aud": "agent", "exp": 1800000600, "auth_time": 1800003600 },
+      "outcome": "not_for_this_app"
+    }
+  ]
+}

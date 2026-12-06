@@ -1,0 +1,451 @@
+import { afterEach, describe, expect, it } from "bun:test"
+import { AgentBridge, composePromptText, mainAgentsFrom, parseEventData, parseSlashInvocation } from "./agent-bridge"
+import type { AgentConnection } from "./agent-server"
+import { EngineRefusalError } from "./engine-v1"
+import catalog from "../../../../packages/sdk/contract/v1/route-catalog.json"
+import { operationOf, recordedExchange, replay } from "./engine-exchanges.test-support"
+
+interface RecordedRequest {
+  method: string
+  path: string
+  operationId: string | undefined
+  query: Record<string, string>
+  headers: Record<string, string>
+  body: unknown
+}
+
+type Handler = (operationId: string | undefined, url: URL) => Response | Promise<Response>
+
+const recorded: RecordedRequest[] = []
+
+afterEach(() => recorded.splice(0))
+
+const SESSION_ID = "sn_01jcz8k3m5n6p7q8r9s0t00001"
+const WORKSPACE = "/work/my repo"
+
+function bridge(handler: Handler, sink: Partial<ConstructorParameters<typeof AgentBridge>[1]> = {}): AgentBridge {
+  const connection: AgentConnection = { baseUrl: "http://engine.test", authHeader: "Basic abc", directory: WORKSPACE }
+  const request = ((url: string, init?: { method?: string; body?: unknown; headers?: Record<string, string> }) => {
+    const parsed = new URL(url)
+    const method = init?.method ?? "GET"
+    const operationId = operationOf(method, parsed.pathname)
+    const raw = typeof init?.body === "string" ? init.body : ""
+    recorded.push({
+      method,
+      path: parsed.pathname,
+      operationId,
+      query: Object.fromEntries(parsed.searchParams.entries()),
+      headers: init?.headers ?? {},
+      body: raw ? JSON.parse(raw) : undefined,
+    })
+    return Promise.resolve(handler(operationId, parsed)) as unknown as ReturnType<typeof fetch>
+  }) as ConstructorParameters<typeof AgentBridge>[2]
+  return new AgentBridge(connection, { onEvent: () => undefined, onStreamError: () => undefined, ...sink }, request)
+}
+
+function routed(responses: Record<string, () => Response>): Handler {
+  return (operationId) => {
+    const answer = operationId ? new Map(Object.entries(responses)).get(operationId) : undefined
+    return answer ? answer() : new Response("unexpected", { status: 500 })
+  }
+}
+
+const created = () => replay(recordedExchange("createSession", "titled"))
+const accepted = () => replay(recordedExchange("startTurn", "accepted"))
+
+function operations(): Array<string | undefined> {
+  return recorded.map((request) => request.operationId)
+}
+
+describe("engine API v1 requests", () => {
+  it("sends the client handshake and the encoded workspace on every request, and no directory query", async () => {
+    const client = bridge(routed({ listSessions: () => replay(recordedExchange("listSessions", "first-page")) }))
+    await client.listSessions()
+    const [request] = recorded
+    expect(request.operationId).toBe("listSessions")
+    expect(request.headers["x-ellmgate-client"]).toMatch(/^vscode\/[A-Za-z0-9.+-]+; api=1; rev=1$/)
+    expect(request.headers["x-ellmgate-workspace"]).toBe(encodeURIComponent(WORKSPACE))
+    expect(request.headers.Authorization).toBe("Basic abc")
+    expect(request.query).toEqual({ rootsOnly: "true" })
+  })
+
+  it("lists root sessions from the recorded page", async () => {
+    const client = bridge(routed({ listSessions: () => replay(recordedExchange("listSessions", "first-page")) }))
+    const sessions = await client.listSessions()
+    expect(sessions[0]).toEqual({
+      id: SESSION_ID,
+      title: "Fix the login redirect",
+      updated: "2024-11-14T02:07:40.000Z",
+    })
+  })
+
+  it("lists only primary agents", async () => {
+    const client = bridge(routed({ listAgentProfiles: () => replay(recordedExchange("listAgentProfiles", "build")) }))
+    expect(await client.listAgents()).toEqual([{ name: "build", description: undefined }])
+  })
+
+  it("loads every message of a session through the v1 message list", async () => {
+    const exchange = recordedExchange("listMessages", "turn")
+    const client = bridge(routed({ listMessages: () => replay(exchange) }))
+    const { messages } = await client.loadSession(SESSION_ID)
+    expect(operations()).toEqual(["listMessages"])
+    expect(messages).toEqual((exchange.response.body as { data: unknown[] }).data)
+  })
+
+  it("walks back from the newest page and returns the transcript oldest first", async () => {
+    const exchange = recordedExchange("listMessages", "turn")
+    const [template] = (exchange.response.body as { data: Array<Record<string, unknown>> }).data
+    const message = (order: number) => ({ ...template, id: `mg_01jcz8k3m5n6p7q8r9s0t0000${order}`, order })
+    const pages = new Map<string, { data: unknown[]; nextCursor: string | null }>([
+      ["", { data: [message(3), message(4)], nextCursor: "older" }],
+      ["older", { data: [message(1), message(2)], nextCursor: null }],
+    ])
+    const client = bridge((operationId, url) =>
+      operationId === "listMessages"
+        ? Response.json(pages.get(url.searchParams.get("cursor") ?? ""))
+        : new Response("unexpected", { status: 500 }),
+    )
+    const { messages } = await client.loadSession(SESSION_ID)
+    expect(recorded.map((request) => request.query.cursor ?? "")).toEqual(["", "older"])
+    expect(messages.map((entry) => entry.order)).toEqual([1, 2, 3, 4])
+  })
+
+  it("starts a turn with text blocks and the chosen agent", async () => {
+    const client = bridge(
+      routed({
+        listSlashCommands: () => replay(recordedExchange("listSlashCommands", "one")),
+        createSession: created,
+        startTurn: accepted,
+      }),
+    )
+    await client.submitPrompt("Fix the login redirect", [{ path: "src/a.ts", startLine: 3 }], "build")
+    expect(operations()).toEqual(["createSession", "startTurn"])
+    expect(recorded[1].body).toEqual({
+      blocks: [{ type: "text", text: "Fix the login redirect\n\n@src/a.ts#L3" }],
+      agent: "build",
+    })
+  })
+
+  it("sends attachments as engine attachment blocks after the prompt text", async () => {
+    const client = bridge(routed({ createSession: created, startTurn: accepted }))
+    const attachment = {
+      fileName: "shot.png",
+      mediaType: "image/png",
+      dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+      size: 8,
+    }
+    await client.submitPrompt("Describe it", [], undefined, [attachment])
+    expect(recorded[1].body).toEqual({
+      blocks: [
+        { type: "text", text: "Describe it" },
+        { type: "attachment", mediaType: "image/png", fileName: "shot.png", url: attachment.dataUrl },
+      ],
+    })
+  })
+
+  it("refuses attachments over the gateway's limits before anything is sent", async () => {
+    const client = bridge(routed({ createSession: created, startTurn: accepted }))
+    const large = {
+      fileName: "large.png",
+      mediaType: "image/png",
+      dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+      size: 10 * 1024 * 1024,
+    }
+    await expect(client.submitPrompt("Describe them", [], undefined, [large, large, large, large])).rejects.toThrow(
+      /larger, or more numerous, than the gateway accepts/,
+    )
+    expect(operations()).toEqual([])
+  })
+
+  it("tells the host which session became active", async () => {
+    const active: string[] = []
+    const client = bridge(routed({ createSession: created, startTurn: accepted }), {
+      onActiveSession: (id) => active.push(id),
+    })
+    await client.submitPrompt("hello", [])
+    expect(active).toEqual([SESSION_ID])
+  })
+
+  it("runs a plugin slash command through runSlashCommand", async () => {
+    const plugin = { data: [{ name: "review", source: "plugin", template: "", hints: [] }] }
+    const client = bridge(
+      routed({
+        listSlashCommands: () => Response.json(plugin),
+        createSession: created,
+        runSlashCommand: () => replay(recordedExchange("runSlashCommand", "review")),
+      }),
+    )
+    await client.submitPrompt("/review src/auth.ts", [])
+    expect(operations()).toEqual(["listSlashCommands", "createSession", "runSlashCommand"])
+    expect(recorded[2].body).toEqual(recordedExchange("runSlashCommand", "review").request.body)
+  })
+
+  it("runs a managed console command through runSlashCommand like the TUI and Desktop", async () => {
+    const client = bridge(
+      routed({
+        listSlashCommands: () => replay(recordedExchange("listSlashCommands", "one")),
+        createSession: created,
+        runSlashCommand: () => replay(recordedExchange("runSlashCommand", "review")),
+      }),
+    )
+    await client.submitPrompt("/Review src/auth.ts", [])
+    expect(operations()).toEqual(["listSlashCommands", "createSession", "runSlashCommand"])
+    expect(recorded[2].body).toEqual({ commandName: "review", arguments: "src/auth.ts" })
+  })
+
+  it("keeps a slash name the engine does not list on startTurn", async () => {
+    const client = bridge(
+      routed({
+        listSlashCommands: () => replay(recordedExchange("listSlashCommands", "one")),
+        createSession: created,
+        startTurn: accepted,
+      }),
+    )
+    await client.submitPrompt("/unknown src/auth.ts", [])
+    expect(operations()).toEqual(["listSlashCommands", "createSession", "startTurn"])
+  })
+
+  it("shows the reconnect text when the offline configuration has expired", async () => {
+    const exchange = recordedExchange("startTurn", "config-offline-expired")
+    const client = bridge(routed({ createSession: created, startTurn: () => replay(exchange) }))
+    await expect(client.submitPrompt("hello", [])).rejects.toThrow(/Reconnect to your organisation/)
+  })
+
+  it("explains a device key refusal from the v1 envelope", async () => {
+    const refusal = {
+      error: {
+        code: "device_key_unavailable",
+        message: "The device key is unavailable",
+        status: 503,
+        details: { reason: "helper_not_found" },
+      },
+    }
+    const client = bridge(routed({ createSession: created, startTurn: () => Response.json(refusal, { status: 503 }) }))
+    await expect(client.submitPrompt("hello", [])).rejects.toThrow(/keychain helper is missing/)
+  })
+
+  it("shows the engine's own text for other refusals", async () => {
+    const exchange = recordedExchange("startTurn", "config-pending")
+    const client = bridge(routed({ createSession: created, startTurn: () => replay(exchange) }))
+    const expected = (exchange.response.body as { error: { message: string } }).error.message
+    await expect(client.submitPrompt("hello", [])).rejects.toThrow(expected)
+  })
+
+  it("runs a shell command with the agent the recorded exchange names", async () => {
+    const client = bridge(
+      routed({ createSession: created, runShellCommand: () => replay(recordedExchange("runShellCommand", "status")) }),
+    )
+    await client.submitShell("git status", "build")
+    expect(recorded[1].body).toEqual(recordedExchange("runShellCommand", "status").request.body)
+  })
+
+  it("falls back to the default agent for a shell command", async () => {
+    const client = bridge(
+      routed({
+        createSession: created,
+        listAgentProfiles: () => replay(recordedExchange("listAgentProfiles", "build")),
+        runShellCommand: () => replay(recordedExchange("runShellCommand", "status")),
+      }),
+    )
+    await client.submitShell("git status")
+    expect(operations()).toEqual(["createSession", "listAgentProfiles", "runShellCommand"])
+    expect(recorded[2].body).toEqual({ agent: "build", command: "git status" })
+  })
+
+  it("sends a fresh Idempotency-Key on every command the catalogue marks idempotent", async () => {
+    const plugin = { data: [{ name: "review", source: "plugin", template: "", hints: [] }] }
+    const client = bridge(
+      routed({
+        listSlashCommands: () => Response.json(plugin),
+        createSession: created,
+        startTurn: accepted,
+        runSlashCommand: () => replay(recordedExchange("runSlashCommand", "review")),
+        runShellCommand: () => replay(recordedExchange("runShellCommand", "status")),
+      }),
+    )
+    await client.submitPrompt("/review src/auth.ts", [])
+    await client.submitShell("git status", "build")
+    client.newSession()
+    await client.submitPrompt("/other", [])
+    const idempotent = new Set(
+      (catalog as { routes: Array<{ operationId: string; idempotencyKey: boolean }> }).routes
+        .filter((route) => route.idempotencyKey)
+        .map((route) => route.operationId),
+    )
+    const sent = recorded.filter((request) => idempotent.has(request.operationId ?? ""))
+    expect(sent.map((request) => request.operationId)).toEqual([
+      "createSession",
+      "runSlashCommand",
+      "runShellCommand",
+      "createSession",
+      "startTurn",
+    ])
+    const keys = sent.map((request) => request.headers["Idempotency-Key"] ?? "")
+    expect(keys.every((key) => /^[A-Za-z0-9_-]{16,128}$/.test(key))).toBe(true)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it("cancels the running turn", async () => {
+    const client = bridge(
+      routed({
+        listMessages: () => replay(recordedExchange("listMessages", "turn")),
+        cancelTurn: () => replay(recordedExchange("cancelTurn", "basic")),
+      }),
+    )
+    await client.loadSession(SESSION_ID)
+    await client.abort()
+    expect(operations()).toEqual(["listMessages", "cancelTurn"])
+  })
+
+  it("decides an approval with the v1 decision values", async () => {
+    const client = bridge(routed({ decideApproval: () => replay(recordedExchange("decideApproval", "allow-once")) }))
+    await client.replyPermission("ap_01jcz8k3m5n6p7q8r9s0t00001", "allow_once")
+    expect(recorded[0].operationId).toBe("decideApproval")
+    expect(recorded[0].body).toEqual(recordedExchange("decideApproval", "allow-once").request.body)
+  })
+
+  it("surfaces a refused session approval with its code", async () => {
+    const client = bridge(
+      routed({ decideApproval: () => replay(recordedExchange("decideApproval", "always-forbidden")) }),
+    )
+    const failure = await client
+      .replyPermission("ap_01jcz8k3m5n6p7q8r9s0t00001", "allow_always")
+      .catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(EngineRefusalError)
+    expect((failure as EngineRefusalError).code).toBe("allow_always_not_permitted")
+  })
+
+  it("reads session changes for a message", async () => {
+    const client = bridge(
+      routed({
+        listMessages: () => replay(recordedExchange("listMessages", "turn")),
+        listSessionChanges: () => replay(recordedExchange("listSessionChanges", "one")),
+      }),
+    )
+    await client.loadSession(SESSION_ID)
+    const diffs = await client.fetchDiff("mg_01jcz8k3m5n6p7q8r9s0t00002")
+    expect(recorded[1].query).toEqual({ messageId: "mg_01jcz8k3m5n6p7q8r9s0t00002" })
+    expect(diffs).toEqual([
+      {
+        path: "src/app.ts",
+        before: "export const a = 1\n",
+        after: "export const a = 2\n",
+        additions: 1,
+        deletions: 1,
+        status: "modified",
+      },
+    ])
+  })
+})
+
+describe("AgentBridge questions", () => {
+  it("answers with one list of labels per question", async () => {
+    const client = bridge(routed({ answerQuestion: () => replay(recordedExchange("answerQuestion", "basic")) }))
+    await client.replyQuestion("qn_01jcz8k3m5n6p7q8r9s0t00001", [["SQLite"]])
+    expect(recorded[0].operationId).toBe("answerQuestion")
+    expect(recorded[0].body).toEqual(recordedExchange("answerQuestion", "basic").request.body)
+  })
+
+  it("dismisses a question", async () => {
+    const client = bridge(routed({ dismissQuestion: () => replay(recordedExchange("dismissQuestion", "basic")) }))
+    await client.rejectQuestion("qn_01jcz8k3m5n6p7q8r9s0t00001")
+    expect(recorded[0].operationId).toBe("dismissQuestion")
+  })
+
+  it("fails loudly when the engine refuses the answer", async () => {
+    const client = bridge(() => new Response("nope", { status: 500 }))
+    await expect(client.replyQuestion("qn_1", [["Yes"]])).rejects.toThrow("500")
+  })
+})
+
+describe("AgentBridge session expiry", () => {
+  it("tells the host when the engine answers 401 session_expired in the v1 envelope", async () => {
+    const expired: string[] = []
+    const client = bridge(() => replay(recordedExchange("getSession", "expired")), {
+      onSessionExpired: (code) => expired.push(code),
+    })
+    const response = await client.engineRequest(`/sessions/${SESSION_ID}`, { method: "GET" })
+    expect(response.status).toBe(401)
+    expect(expired).toEqual(["session_expired"])
+  })
+})
+
+describe("parseEventData", () => {
+  it("parses a v1 frame with its event name, workspace and data", () => {
+    const frame = parseEventData(`{"event":"stream.opened","workspace":null,"data":{"apiRevision":1}}`)
+    expect(frame).toEqual({ event: "stream.opened", workspace: null, data: { apiRevision: 1 } })
+  })
+
+  it("parses the resync request", () => {
+    const frame = parseEventData(`{"event":"stream.resync_required","workspace":null,"data":{}}`)
+    expect(frame?.event).toBe("stream.resync_required")
+  })
+
+  it("ignores a frame whose data does not match its event", () => {
+    expect(parseEventData(`{"event":"session.turn.finished","workspace":"/w","data":{}}`)).toBeUndefined()
+    expect(parseEventData(`{"event":"session.unknown","workspace":"/w","data":{}}`)).toBeUndefined()
+  })
+
+  it("ignores empty data, invalid JSON and payloads that are not v1 frames", () => {
+    expect(parseEventData(``)).toBeUndefined()
+    expect(parseEventData(`{not json}`)).toBeUndefined()
+    expect(parseEventData(`{"type":"session.idle","properties":{}}`)).toBeUndefined()
+  })
+})
+
+describe("composePromptText", () => {
+  it("returns the text unchanged with no context", () => {
+    expect(composePromptText("hello", [])).toBe("hello")
+  })
+
+  it("appends a whole-file mention and line ranges", () => {
+    expect(composePromptText("look", [{ path: "src/a.ts" }])).toBe("look\n\n@src/a.ts")
+    expect(composePromptText("look", [{ path: "src/a.ts", startLine: 3, endLine: 8 }])).toBe("look\n\n@src/a.ts#L3-8")
+    expect(composePromptText("look", [{ path: "src/a.ts", startLine: 5, endLine: 5 }])).toBe("look\n\n@src/a.ts#L5")
+  })
+})
+
+describe("parseSlashInvocation", () => {
+  it("separates a slash command from its arguments", () => {
+    expect(parseSlashInvocation("/issue_tracker_create fix it")).toEqual({
+      name: "issue_tracker_create",
+      arguments: "fix it",
+    })
+  })
+
+  it("does not parse ordinary text or a bare slash", () => {
+    expect(parseSlashInvocation("please /issue_tracker_create")).toBeUndefined()
+    expect(parseSlashInvocation("/")).toBeUndefined()
+  })
+})
+
+describe("mainAgentsFrom", () => {
+  const page = (items: unknown[]) => ({ data: items })
+
+  it("keeps primary and all-mode agents and puts the console default first", () => {
+    const raw = page([
+      { name: "build", mode: "primary", description: "General coding", toolRules: [], options: {} },
+      { name: "review", mode: "all", isDefault: true, toolRules: [], options: {} },
+    ])
+    expect(mainAgentsFrom(raw)).toEqual([
+      { name: "review", description: undefined, isDefault: true },
+      { name: "build", description: "General coding" },
+    ])
+  })
+
+  it("excludes subagent-only and hidden entries", () => {
+    const raw = page([
+      { name: "build", mode: "primary", toolRules: [], options: {} },
+      { name: "title", mode: "subagent", toolRules: [], options: {} },
+      { name: "compaction", mode: "primary", hidden: true, toolRules: [], options: {} },
+    ])
+    expect(mainAgentsFrom(raw)).toEqual([{ name: "build", description: undefined }])
+  })
+
+  it("returns [] for a page that does not match the engine contract", () => {
+    expect(mainAgentsFrom(page([{ mode: "primary" }, null, "x", { name: "" }]))).toEqual([])
+    expect(mainAgentsFrom(page([{ name: "build", mode: "primary" }]))).toEqual([])
+    expect(mainAgentsFrom(undefined)).toEqual([])
+    expect(mainAgentsFrom([{ name: "build", mode: "primary" }])).toEqual([])
+  })
+})

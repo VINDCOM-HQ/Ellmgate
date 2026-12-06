@@ -1,0 +1,28 @@
+[package]
+name = "desktop-oidc"
+version = "0.0.0"
+edition = "2024"
+license-file = "../../licence.md"
+publish = false
+
+[workspace]
+
+[lib]
+name = "desktop_oidc"
+path = "src/lib.rs"
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+base64 = "0.22"
+sha2 = "0.10"
+getrandom = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ellmgate-product-version = { path = "../product-version-rs" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

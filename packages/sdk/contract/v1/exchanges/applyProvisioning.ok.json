@@ -1,0 +1,19 @@
+{
+  "operationId": "applyProvisioning",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "licenseBlockedReason": null,
+        "approvedModelCount": 4,
+        "enabledProviderCount": 2,
+        "cached": false
+      }
+    }
+  }
+}

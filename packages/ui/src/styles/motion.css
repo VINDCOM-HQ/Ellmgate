@@ -1,0 +1,38 @@
+:root {
+  --animate-pulse: ellm-breathe 2s ease-in-out infinite;
+  interpolate-size: allow-keywords;
+}
+
+@keyframes ellm-breathe {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes ellm-breathe-faint {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  50% {
+    opacity: 0.2;
+  }
+}
+
+@keyframes ellm-rise {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}

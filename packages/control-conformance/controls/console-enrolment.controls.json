@@ -1,0 +1,184 @@
+{
+  "area": "console-enrolment",
+  "controls": [
+    {
+      "id": "console.devices.enforce-needs-gateway-confirmation",
+      "title": "Turning on report or enforce needs every gateway to support it and a recent revocation-feed poll",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/user-key-settings"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/e2e/enrolled-device-setting.e2e.ts",
+          "name": "report and enforce stay unavailable until every gateway supports them, then enforce asks for the readiness confirmation"
+        }
+      ]
+    },
+    {
+      "id": "console.devices.downgrade-needs-owner-step-up",
+      "title": "Lowering the enrolled-device mode or widening the attestation window needs the owner's password",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/user-key-settings {password}"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/e2e/enrolled-device-setting.e2e.ts",
+          "name": "moving from enforce to report asks for the owner's step-up and shows a refusal"
+        }
+      ]
+    },
+    {
+      "id": "console.devices.attestation-max-age",
+      "title": "attestationMaxAgeHours bounds how old a device attestation may be",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/user-key-settings {attestationMaxAgeHours}"],
+      "surfaces": ["engine", "console-api"],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "The age bound applies only to machine-attested user keys: a user-scope enrolment carries the user_enrollment binding, which the console admits in report and enforce mode without an attestation (enrolledDeviceRefusal in packages/admin-console/src/lib/server/enrollment/enrolled-device.ts) and the gateway never ages (binding in packages/gateway/src/device_assertion/evaluate.rs). The conformance engine enrols with user scope inside its throwaway profile and has no machine attestation key, so no engine case can present an attestation to age; harness need: a machine-scope enrolment with a machine attestation key, for example in the Linux bot lane container where /etc/ellmgate is writable. The console side is proved by console-api cases and named tests."
+        }
+      ]
+    },
+    {
+      "id": "console.devices.activation-revocation",
+      "title": "Revoking a device activation cuts off the device and its user keys",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/enrollment-activations/{id}/revocation"],
+      "surfaces": ["engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/enrollment/enrollment-view.test.ts",
+          "name": "only offers revoke for enrolled devices"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/enrollment-activations/server.test.ts",
+          "name": "revokes an activation of the caller's tenant"
+        }
+      ]
+    },
+    {
+      "id": "console.devices.revoke-all-activations-step-up",
+      "title": "Revoking every activation at once needs the owner's password step-up",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/enrollment-activation-revocations"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/device-enrollment/device-enrollment-page.test.ts",
+          "name": "tells the owner how revoke-all step-up works"
+        }
+      ]
+    },
+    {
+      "id": "console.devices.enrolment-token-classes",
+      "title": "Enrolment tokens are single-use links or bulk tokens with activation, expiry and hourly caps",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "POST /api/v1/enrollments {tokenClass, maxActivations, expiresInHours, hourlyCap, makRequirement}",
+        "/device-enrollment"
+      ],
+      "surfaces": ["engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/device-enrollment/device-enrollment-page.test.ts",
+          "name": "keeps bulk tokens for MDM and points one-device enrolment at a single-device token"
+        }
+      ]
+    },
+    {
+      "id": "console.devices.enrolment-token-revoke-and-delete",
+      "title": "A revoked enrolment token refuses activations; an active or used token cannot be deleted",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/enrollments/{id}/revocation", "DELETE /api/v1/enrollments/{id}"],
+      "surfaces": ["engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/enrollment/enrollment-view.test.ts",
+          "name": "offers delete only on an inactive token that enrolled no device"
+        }
+      ],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "The harness enrols every engine with a fresh single-use link it creates itself (packages/control-conformance/src/engine/enrol.ts), and a case cannot hand the engine another token, so no engine attempt reaches a revoked token; harness need: an engine enrolment step with a case-chosen token. Proved on console-api by the case and by packages/admin-console/src/lib/server/enrollment/token-lifecycle.postgres.test.ts."
+        }
+      ]
+    },
+    {
+      "id": "console.devices.agent-registration-revoke",
+      "title": "Revoking an agent registration blocks that agent until restored; a revoked registration must be restored before it can be cleaned up",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "POST/DELETE /api/v1/agents/{id}/revocation",
+        "DELETE /api/v1/agents/{id}",
+        "POST /api/v1/agent-offline-cleanups"
+      ],
+      "surfaces": ["engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/agent-registration-actions.test.ts",
+          "name": "offers Revoke and Restore to manage_devices only"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/agents/[id]/revocation/server.test.ts",
+          "name": "revokes, records the admin and audits before and after"
+        }
+      ]
+    },
+    {
+      "id": "console.devices.clone-detection",
+      "title": "The console flags a device key presented from two machines as a possible clone",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["engine", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/e2e/enrollment-fleet-user-keys.e2e.ts",
+          "name": "the fleet table flags the possible clone and the device at its user limit"
+        }
+      ],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "A possible clone is one device key presented from two machines; the engine lane runs one engine per host and profile and cannot present its key from a second machine, so no case can trigger the flag; harness need: two hosts or a forged second hostname. Proved by packages/admin-console/src/lib/server/enrollment/clone-detection.postgres.test.ts."
+        }
+      ]
+    },
+    {
+      "id": "console.devices.device-caller-gate",
+      "title": "Device endpoints accept only the matching enrolled-device credential for each purpose",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["/api/v1/device/*"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "console.devices.device-routes-device-callers-only",
+      "title": "Device routes refuse a console browser session with device_caller_required in every enrolled device mode",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["/api/v1/device/*"],
+      "surfaces": ["console-api"]
+    }
+  ]
+}

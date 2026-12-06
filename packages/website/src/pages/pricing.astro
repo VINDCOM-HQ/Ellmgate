@@ -1,0 +1,28 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import Nav from "@/components/Nav.astro"
+import PricingSection from "@/components/Pricing.astro"
+import Licensing from "@/components/Licensing.astro"
+import Footer from "@/components/Footer.astro"
+import { ELLMGATE_PRICING_FAQ, ELLMGATE_PRICING_TAGLINE } from "@vindcom/platform-core/pricing/ellmgate-pricing"
+import { faqPageJsonLd } from "@/lib/structured-data"
+
+const structuredData = [faqPageJsonLd(ELLMGATE_PRICING_FAQ, "/pricing/")]
+---
+
+<BaseLayout
+  title="Ellmgate pricing - Community and Enterprise editions"
+  description={ELLMGATE_PRICING_TAGLINE}
+  structuredData={structuredData}
+>
+  <header>
+    <Nav />
+  </header>
+
+  <main id="main" class="pt-14">
+    <PricingSection standalone />
+    <Licensing />
+  </main>
+
+  <Footer />
+</BaseLayout>

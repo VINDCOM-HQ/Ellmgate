@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Private support and security reports
+    url: mailto:support@vindcom.com.au
+    about: Email support@vindcom.com.au for security weaknesses (see SECURITY.md) or anything you cannot share in public. Never open a public issue for a vulnerability.

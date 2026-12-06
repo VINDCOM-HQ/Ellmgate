@@ -1,0 +1,418 @@
+---
+title: "Users and Roles"
+description: "Add, disable, suspend and delete user accounts, reset local passwords, and define the roles that decide who can sign in to the console and what each person can do."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleUsersLight from "../../../assets/screenshots/admin-console/users-light.webp"
+import adminConsoleUsersDark from "../../../assets/screenshots/admin-console/users-dark.webp"
+import adminConsoleUsersAddDialogLight from "../../../assets/screenshots/admin-console/users-add-dialog-light.webp"
+import adminConsoleUsersAddDialogDark from "../../../assets/screenshots/admin-console/users-add-dialog-dark.webp"
+import adminConsoleRolesLight from "../../../assets/screenshots/admin-console/roles-light.webp"
+import adminConsoleRolesDark from "../../../assets/screenshots/admin-console/roles-dark.webp"
+
+Two pages under **Identity & Access** control who can use Ellmgate and what they can do:
+
+- **Users** (`/users`): every account in your deployment. In Community Edition you create local accounts here. With an Enterprise identity provider, accounts are created automatically the first time someone signs in through it.
+- **Roles** (`/roles`): bundles of console permissions and an agent thinking-effort cap, applied to everyone, to people you pick, or (with an identity provider) to identity provider groups.
+
+:::caution[Only console users can sign in to the console]
+Being a user does not open the Admin Console. Only people whose roles include **Sign in to the management console** can sign in to it. Everyone else signs in to the Ellmgate apps (terminal, Desktop, VS Code, WebUI) only. The console refuses any change that would leave nobody able to sign in to it, or nobody holding Global Administrator. See [Sign-in and Passwords](/admin-console/sign-in-and-passwords).
+:::
+
+---
+
+## Users
+
+Open **Identity & Access → Users**. The page heading reads **User Management**. The line under it depends on the edition. In Community Edition it says these are local accounts that you add here. With an Enterprise identity provider it says accounts are created the first time someone signs in.
+
+### Who Can Open and Change It
+
+| Action                                                                  | Permission needed                                                                                                                                                                                     |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open the Users page                                                     | Any of **Manage users**, **Assign end-user roles**, **Manage administrator roles**, **Manage roles**, **Manage departments**, **View all usage**, **View department usage** or **View configuration** |
+| Add, enable, disable, suspend, restore or delete users; reset passwords | **Manage users** (`manage_users`)                                                                                                                                                                     |
+| Do any of those to someone who can sign in to the console               | **Manage administrator roles** (`manage_admin_roles`) as well, which only Global Administrator holds among the built-in roles                                                                         |
+| See a user's departments                                                | **Manage departments**, **View all usage** or **View department usage**                                                                                                                               |
+| Assign a primary department                                             | **Manage departments** (`manage_departments`)                                                                                                                                                         |
+| Arm RLS break-glass                                                     | The owner account only                                                                                                                                                                                |
+
+Holders of any of the opening permissions except **View department usage** see the whole directory. Someone who only holds **View department usage** sees the people in the [department usage scope](#department-usage-scope) set on their role and the departments below it, plus themselves. Without a scope they see only themselves.
+
+Each user's matched roles (`matchedRoleIds`) are only sent to callers who can open the Roles page. **View department usage** on its own does not include them.
+
+The page offers only the actions you may take. Without **Manage users**, every row shows **Read only** instead of its actions, **Add user** is hidden, and the page says "Read only. Changing users needs the Manage users permission." With **Manage users** but not **Manage administrator roles**, the row of anyone who can sign in to the console shows **Global Administrator only**, and their detail panel shows their state without the Disable, Suspend or Restore buttons and the line "Only a Global Administrator can change someone who can sign in to the management console."
+
+The server enforces the same rule. A request to suspend, restore, disable, enable or delete someone who can sign in to the console without **Manage administrator roles**, for example through the API, gets "Only a Global Administrator can suspend, restore, disable, enable or delete someone who can sign in to the management console." The refusal is written to the audit trail as `user.change_refused`.
+
+### What You See
+
+Above the table:
+
+<Screenshot
+  light={adminConsoleUsersLight}
+  dark={adminConsoleUsersDark}
+  alt="The Users page listing people with their status, department, roles and last sign-in."
+/>
+
+| Control                                               | What it does                                                                                                                        |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **Add user**                                          | Creates a local member account. Shown only to **Manage users**, on a Community deployment without an identity provider.             |
+| **Show service accounts** / **Hide service accounts** | Shows or hides the service accounts that [integration keys](/admin-console/integration-access-keys) act as. Hidden by default. |
+| **N active** / **N disabled**                         | How many accounts are enabled and disabled.                                                                                         |
+| Help (**?**)                                          | Opens a short guide to the page.                                                                                                    |
+
+Filters: a search box (name, email or integration key label), **All statuses** (Active, Disabled), **All departments** (or Unassigned), **All roles**, **All keys** (Has keys, No keys), a sort (Name, Last login, Recently added, Status) and **Never logged in**. **Clear filters** resets them.
+
+| Column         | Description                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| **User**       | Display name and email. Integration accounts carry a **Service account** badge.                                |
+| **Status**     | **Active** or **Disabled**, plus an amber **Suspended** badge when suspended.                                  |
+| **Department** | The person's primary department and its code, or **Unassigned**.                                               |
+| **Roles**      | Up to two role names, then `+N`.                                                                               |
+| **Keys**       | Integration keys assigned to the account. Revoked keys are struck through.                                     |
+| **Last Login** | How long ago the person last signed in, or **Never**.                                                          |
+| **Actions**    | **Disable** or **Enable**, and **Delete** where deleting is allowed. Service accounts show **Manage in Keys**. |
+
+Click a row to open the user's detail panel. It shows the account state, **Suspend user**, **Reset password** (when allowed), the identity (**IdP User ID**, **Internal ID**, **Email**), timestamps (**First seen**, **Last login**, **Updated**), the integration keys assigned to the account, **Matched Roles** and **Primary Department**.
+
+:::note[Matched Roles]
+**Matched Roles** lists the roles that apply to the person:
+
+- roles they are picked on under **Specific users**
+- roles whose identity provider groups include a group they held at their last sign-in
+- roles that apply to everyone
+
+The owner account also matches roles bound to the built-in owner group (`local_admin_group`), such as Global Administrator. A service account shows the roles on its integration keys. The server works the list out and returns it as `matchedRoleIds` on each user in `GET /api/v1/users`. The **All roles** filter uses the same list.
+:::
+
+### How to Add a User
+
+On a Community deployment without an identity provider:
+
+<Screenshot
+  light={adminConsoleUsersAddDialogLight}
+  dark={adminConsoleUsersAddDialogDark}
+  alt="The Add user dialog with name, email, department and role fields."
+/>
+
+1. Click **Add user**.
+2. Enter the person's **Email** (3 to 320 characters).
+3. Enter a **Temporary password**. It must meet the [password rules](/admin-console/sign-in-and-passwords#password-rules).
+4. Click **Create user**.
+5. Give the person the temporary password over a trusted channel. They must choose their own password the first time they sign in, within 72 hours.
+6. Give them console or app access through a role on the **Roles** page. A new account receives only the roles that apply to everyone, such as the built-in **User** and **Developer** roles.
+
+The console refuses a second account with the same email ("A user with that email already exists."). The creation is written to the audit trail with action `create` on resource `user`.
+
+With an identity provider configured, **Add user** is hidden and the API answers 403 `local_accounts_disabled`. People appear on the page after their first sign-in through the identity provider.
+
+### Enabling and Disabling Users
+
+Click **Disable** in the table, or **Disable User** in the detail panel. Click **Enable** or **Enable User** to undo it.
+
+A disabled user cannot sign in anywhere. When you disable someone:
+
+- Their console sessions end straight away.
+- App sign-ins issued before the disable stop working: refresh tokens are refused at once, and console API calls with an older access token are refused.
+- The gateway refuses model requests made with an older access token within about 36 seconds. A gateway that does not read the console's revocation feed still accepts that token until it expires (an hour by default).
+- Bots acting for the user stop.
+- The change is written to the audit trail as `user.disable`, with the number of sessions and app sign-ins ended. Re-enabling is written as `user.enable`.
+
+Disabling does not delete the account or its usage history. After you enable the account again the person signs in again, because nothing issued before the disable comes back.
+
+### Suspend a User
+
+**Suspend** is the immediate stop for someone who must lose access now, for example a departing employee or a compromised account.
+
+1. Open the user's detail panel.
+2. Under **Suspend user**, click **Suspend**, then confirm.
+
+While a user is suspended:
+
+- The gateway refuses their model requests with 403, header `x-ellmgate-error-code: account_suspended`, and the message "Your account has been suspended by your organisation." Apps show that message.
+- Agent bootstrap and configuration (`/api/v1/device/bootstrap`, `/api/v1/device/config`) answer 403 with code `account_suspended`, and the heartbeat reports the app as blocked.
+- Console sign-in is refused and existing console sessions end straight away. Chat history is kept.
+
+To lift it, open the panel and click **Restore**. Sessions and app sign-ins from before the suspension stay invalid, so the person signs in again.
+
+You cannot suspend your own account or the owner account. Integration service accounts are managed on Integration Keys instead. Each change is written to the audit trail as `user.suspend` or `user.restore`, with the number of sessions ended.
+
+### Deleting a User
+
+Click **Delete** in the table row and confirm. Deleting removes the account and its role assignments and cannot be undone.
+
+| You can delete                                        | You cannot delete                                                                                                                                                      |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A local account (Community)                           | Your own account ("You cannot delete your own account.")                                                                                                               |
+| An identity provider account that has never signed in | The owner account ("The owner account cannot be deleted.")                                                                                                             |
+|                                                       | An identity provider account that has signed in. Disable it here and remove the person in your identity provider; otherwise they are re-created at their next sign-in. |
+|                                                       | A user who still owns integration keys. Reassign or delete those keys first.                                                                                           |
+|                                                       | An integration service account (manage it on Integration Keys).                                                                                                        |
+
+### Resetting a Local User's Password
+
+When a local member has forgotten their password, an administrator with **Manage users** can reset it.
+
+1. Open the user's detail panel and click **Reset password**.
+2. Enter **your own** password to confirm it is you. These re-authentication attempts are rate-limited per account and per network address.
+3. Click **Reset password**.
+4. The console shows a generated temporary password **once**, for two minutes. Click **Copy**, then **Done**. Give it to the person over a trusted channel.
+
+The temporary password is 20 random characters from an alphabet without look-alike characters, made with the server's cryptographic random generator. You cannot choose it, and it cannot be shown again. If you copy it, the console clears the clipboard after a minute, if the clipboard still holds it and the browser allows the console to read it.
+
+The reset takes effect at once:
+
+- The person must choose a new password at their next sign-in, within 72 hours.
+- They are signed out everywhere, the same as a [password change](/admin-console/sign-in-and-passwords#what-a-password-change-does). If some sessions could not be ended at that moment, the confirmation says the old credentials no longer work but some sessions could not be ended immediately.
+- When they next sign in to the console, the password page tells them which administrator reset their password and when.
+- The reset is written to the audit trail as `user.password_reset`, with its expiry and the number of sessions and sign-ins ended. A refused reset is recorded too, with `outcome: "denied"`. No password is recorded.
+
+A reset needs an interactive console session; an API token cannot do it. **Reset password** does not appear for your own account, the owner account, an integration service account, an account that signs in through an identity provider or a disabled account. Enable a disabled account first; a reset sent for one anyway, for example through the API, is refused with HTTP 409 `user_disabled` and "This account is disabled. Enable it before resetting its password." Only the owner sees **Reset password** on another administrator; a reset sent by anyone else is refused with "Only the owner can reset another administrator's password."
+
+### Assigning a Primary Department
+
+1. Open the user's detail panel.
+2. Under **Primary Department**, pick a department. Only active departments are listed.
+3. Click **Assign Primary Department**.
+
+The new department applies from now, and the previous assignment ends. The panel lists the person's department history with dates. To assign many people at once, use **Import CSV** on the [Departments](/admin-console/departments#assigning-users-in-bulk) page.
+
+### RLS Break-glass (Owner Only)
+
+The owner's detail panel has an **Unlock RLS (break-glass)** control, shown only to the owner. It turns off the row-level security (RLS) checks that bind data to this deployment, for the owner's current console session only, across the console and gateway databases. Use it only for recovery work you have been told needs it.
+
+1. Open your own (owner) detail panel and click **Unlock RLS (break-glass)...**.
+2. On a Community deployment, enter your password under **Confirm your password to arm** and click **Arm break-glass**. A deployment that signs the owner in through an identity provider requires an MFA sign-in instead.
+3. The panel shows **Active** and when it expires. Click **Disarm** as soon as you have finished.
+
+It expires after 60 minutes by default. Set `ADMIN_RLS_BYPASS_WINDOW_MINUTES` on the console to change this, from 5 to 240 minutes. Arming and disarming are written to the audit trail as `admin_rls_bypass_arm` and `admin_rls_bypass_disarm`.
+
+---
+
+## Roles
+
+Open **Identity & Access → Roles**. The page heading reads **Role Builder**.
+
+<Screenshot
+  light={adminConsoleRolesLight}
+  dark={adminConsoleRolesDark}
+  alt="The Roles page listing built-in and custom roles with their permissions and who each applies to."
+/>
+
+A role bundles **console permissions** and an **agent thinking-effort cap**, and says **who it applies to**. A person receives every role that applies to them. Their console permissions add up, and the lowest effort cap wins.
+
+Tool, file and content rules are not part of a role. They live on [Policies](/admin-console/policies), where each policy can be scoped to roles. Model access lives on [Models](/admin-console/models), where each model can be limited to roles. The role panel lists both under **Tools, files and models**, read-only, with links to change them.
+
+### Who Can Open and Change It
+
+| Action                                                              | Permission needed                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open the Roles page                                                 | Any of **Manage administrator roles**, **Assign end-user roles**, **Manage users**, **Manage roles**, **Manage policies**, **Manage security**, **Manage AI configuration**, **Manage usage limits**, **Manage HiveMind knowledge**, **Manage departments**, **View all usage** or **View configuration** |
+| Create, change and delete end-user roles                            | **Assign end-user roles** (`manage_role_assignments`) or **Manage administrator roles**                                                                                                                                                                                                                   |
+| Create, change, assign or delete a role with any console permission | **Manage administrator roles** (`manage_admin_roles`), held by Global Administrator                                                                                                                                                                                                                       |
+| Change who a built-in role applies to                               | **Manage administrator roles**                                                                                                                                                                                                                                                                            |
+
+Anyone else who tries gets HTTP 403 `admin_role_change_forbidden`, and the attempt is written to the audit trail. Nobody can give themselves a role they could not give to someone else.
+
+### What You See
+
+| Column          | Description                                                             |
+| --------------- | ----------------------------------------------------------------------- |
+| **Name**        | The role name. Built-in roles show a one-line description.              |
+| **Applies to**  | `Everyone`, `N users`, `N IdP groups`, or `Nobody yet`                  |
+| **Permissions** | Up to two console permissions, then `+N`, or **No console permissions** |
+| **Type**        | **System** for the built-in roles, **Custom** for roles you create      |
+
+Click a row to open the role panel. Custom roles have a delete (bin) button; built-in roles do not.
+
+### Built-in Roles
+
+Every deployment has these roles, marked **System**. You cannot delete or rename them or change their permissions. You choose who holds them and their thinking effort.
+
+| Role                              | What it can do                                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Global Administrator**          | Everything, including who holds administrator roles. Cannot read conversation content.                        |
+| **Security Administrator**        | Policies, sandbox policies, security settings, Advisor, threat feeds and Shadow AI; reads the audit trail     |
+| **User Administrator**            | Users and departments; creates and assigns end-user roles, but no administrator roles                         |
+| **Device Administrator**          | Device enrolment, enrolled devices, user keys and the agent fleet                                             |
+| **AI Administrator**              | Models, personas, instructions, MCP servers, plugins, web search, integration keys, bot hosts and evaluations |
+| **Usage & Billing Administrator** | Token limits, budgets, quotas and departments; reads usage and exports chargeback reports                     |
+| **Knowledge Administrator**       | HiveMind Wiki administration (Enterprise, coming soon)                                                        |
+| **Global Reader**                 | Opens every console page read-only. Cannot change anything or read conversation content.                      |
+| **Audit Reader**                  | The audit trail and operational logs only                                                                     |
+| **User**                          | Everyone. Signs in to the Ellmgate apps only                                                                  |
+| **Developer**                     | Everyone. Uses the Ellmgate apps with tools; no console access                                                |
+
+- The first owner holds **Global Administrator**. On an upgrade, the old **Admin** role becomes Global Administrator in place, so everyone who held Admin keeps full control. Custom roles that held the old **Full administrator** permission get every new permission, so nobody gains or loses access; review and narrow them afterwards. The old **Viewer** role becomes **User**, and **Ops Viewer** becomes an ordinary custom role.
+- The Global Administrator role must always keep at least one assigned user (`admin_role_requires_assignment`, HTTP 409), and the console refuses any change that would leave no active Global Administrator (`global_administrator_last_holder`, HTTP 409).
+- No built-in role can read the prompts and replies inside sessions. Grant **View conversation content** on a custom role if someone needs it.
+
+### Who a Role Applies To
+
+| Choice                           | Who gets the role                                                                                                                |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Everyone in the organisation** | Every person who signs in (`tenant_default`)                                                                                     |
+| **Specific users**               | Only the people you pick from the user directory (`explicit_subjects`). The default for a new role.                              |
+| **Identity provider groups**     | People whose sign-in token lists one of the group IDs (`explicit_groups`). Only offered when an identity provider is configured. |
+
+The user picker searches by name or email and lists enabled people only; integration and service accounts are hidden. A person appears in the directory once an administrator creates their account (Community) or after their first sign-in through the identity provider (Enterprise).
+
+On a deployment without an identity provider the group option is not offered. A role that already uses groups, such as the Global Administrator role bound to the built-in owner group, still shows them so nothing is lost on save.
+
+A role with administrator permissions (**Sign in to the management console** or any **Manage** permission) or reviewer permissions (**View configuration**, **View all usage**, **Export chargeback reports**, **View the agent fleet**, **View the audit trail**, **View operational logs**, **View observability dashboards**) cannot apply to everyone. Pick specific users instead.
+
+### Console Permissions
+
+| Group                      | Permission                        | Flag                              | Edition    |
+| -------------------------- | --------------------------------- | --------------------------------- | ---------- |
+| Console sign-in            | Sign in to the management console | `console_access`                  | Community  |
+| Identity & access          | Manage administrator roles        | `manage_admin_roles`              | Community  |
+| Identity & access          | Assign end-user roles             | `manage_role_assignments`         | Community  |
+| Identity & access          | Manage users                      | `manage_users`                    | Community  |
+| Identity & access          | Manage roles                      | `manage_roles`                    | Community  |
+| Identity & access          | Manage policies                   | `manage_policies`                 | Community  |
+| Configuration              | Manage security                   | `manage_security`                 | Community  |
+| Configuration              | Manage devices                    | `manage_devices`                  | Community  |
+| Configuration              | Manage AI configuration           | `manage_ai`                       | Community  |
+| Configuration              | Manage the platform               | `manage_platform`                 | Community  |
+| Configuration              | Manage HiveMind knowledge         | `manage_knowledge`                | Enterprise |
+| Configuration              | View configuration                | `view_configuration`              | Community  |
+| Usage & departments        | Manage usage limits               | `manage_usage`                    | Community  |
+| Usage & departments        | Manage departments                | `manage_departments`              | Community  |
+| Usage & departments        | View all usage                    | `view_all_usage`                  | Community  |
+| Usage & departments        | View department usage             | `view_department_usage`           | Community  |
+| Usage & departments        | Export chargeback reports         | `export_chargeback`               | Community  |
+| Operations & observability | View the agent fleet              | `view_fleet`                      | Community  |
+| Operations & observability | View the audit trail              | `view_audit_trail`                | Enterprise |
+| Operations & observability | View operational logs             | `view_operational_logs`           | Enterprise |
+| Operations & observability | View observability dashboards     | `view_observability_dashboards`   | Enterprise |
+| Operations & observability | Manage dashboards and alerts      | `manage_observability_dashboards` | Enterprise |
+| Operations & observability | View conversation content         | `view_observability_content`      | Enterprise |
+
+`console_access` decides whether someone can sign in to the console at all; the other permissions only decide what they see once inside, and do nothing without it. Pages a person's roles do not cover are hidden from the sidebar and show "You don't have access to this page". Enterprise permissions can be granted on any edition; the screens they unlock need an Enterprise licence. Other flags already on a role (for example `use_agent` on the built-in Developer role) are kept as they are.
+
+The old **Full administrator** (`admin`) permission no longer exists; upgrading split it into the permissions above.
+
+### Thinking Effort
+
+Each role can cap how hard agents may think for the people who hold it:
+
+| Field                      | Options                                              | Default for a new role |
+| -------------------------- | ---------------------------------------------------- | ---------------------- |
+| **Max effort**             | Off (no thinking), Low, Medium, High, Max (no limit) | Max (no limit)         |
+| **Default effort**         | Auto (adaptive), Off, Low, Medium, High, Max         | Auto (adaptive)        |
+| **Allow auto effort mode** | On or off                                            | On                     |
+
+When several roles apply, the lowest cap wins. Agents receive the merged policy from `/api/v1/device/bootstrap` and `/api/v1/device/config`.
+
+### Department Usage Scope
+
+A role that grants **View department usage** or **Export chargeback reports** shows a **Department usage scope** picker. Pick a department to confine those permissions to it and the departments below it.
+
+| Permission                    | With a scope                              | With no scope (**No department scope**)                                |
+| ----------------------------- | ----------------------------------------- | ---------------------------------------------------------------------- |
+| **View department usage**     | Usage for the department and its subtree  | Cannot open usage reports (HTTP 403 `department_scope_not_configured`) |
+| **Export chargeback reports** | Chargeback for the department and subtree | Chargeback for the whole organisation                                  |
+
+- Only a Global Administrator (**Manage administrator roles**) can create, change, clear or assign a role that carries a scope. Built-in roles show their scope read-only.
+- A scope on a role without either permission is refused with HTTP 400 ("A department usage scope only applies to a role with View department usage or Export chargeback.").
+- When you set or change the scope, only an active department in your deployment is accepted ("Pick a current department for the role's usage scope."). A scope that already points at an archived department does not block other edits to the role; the picker shows it as **Unknown or archived department**.
+- The console reads scopes only from roles that grant one of the two permissions. If a person's roles carry different scopes, department-scoped usage, chargeback and session observability refuse with HTTP 403 `department_scope_conflict`. Leave each person one scoped role. People who can see usage across the whole organisation are not affected.
+
+The scope is stored as `department_scope_id` in the role's permissions. Departments are set up on [Departments](/admin-console/departments).
+
+### How to Create or Edit a Role
+
+1. Click **Create Role**, or click a role row. **Create Role** is shown only to **Assign end-user roles** and **Manage administrator roles**.
+2. Enter a **Role name** (up to 255 characters). Built-in role names cannot be changed.
+3. Choose who the role applies to. For **Specific users**, pick the people. For **Identity provider groups**, add the group IDs (up to 200).
+4. Tick the console permissions. Built-in roles show their permissions read-only. If the role grants **View department usage** or **Export chargeback reports**, pick a [department usage scope](#department-usage-scope).
+5. Set the thinking effort.
+6. Click **Create Role** or **Save Changes**.
+
+Every change is written to the audit trail and reaches connected agents within seconds; nobody needs to restart.
+
+The role panel offers only what you may change, and one line under the name says why the rest is read only:
+
+| You hold                       | The role                                                                         | What you can change                                                  | The line you see                                                                                         |
+| ------------------------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Neither role permission        | Any role                                                                         | Nothing; the panel has **Close** only                                | "Read only. Changing roles needs the Manage administrator roles or Assign end-user roles permission."    |
+| **Assign end-user roles** only | A role with console permissions, a department usage scope or an Advisor override | Nothing; the panel has **Close** only and the role has no bin button | "Only a Global Administrator can create, change, assign or remove roles that carry console permissions." |
+| **Assign end-user roles** only | The built-in User or Developer role                                              | The thinking effort                                                  | "Only a Global Administrator can change who a built-in role applies to."                                 |
+| **Assign end-user roles** only | A custom end-user role, or a new role                                            | Everything except the console permissions                            | "Only a Global Administrator can grant console permissions."                                             |
+| **Manage administrator roles** | Any role                                                                         | Everything, except a built-in role's name and permissions            | None                                                                                                     |
+
+### How to Delete a Role
+
+1. Click the bin button on a custom role.
+2. Confirm in **Delete Role**.
+
+Deleting a role removes its permissions from everyone it applied to. Built-in roles cannot be deleted, and only a Global Administrator can delete a role with console permissions.
+
+### Mapping Built-in Roles to Identity Provider Groups
+
+With an Enterprise identity provider, a Global Administrator can map any built-in role to groups. For Microsoft Entra ID: create a security group such as `Ellmgate Global Admins`, make sure your app registration sends the `groups` claim, then open **Global Administrator** on the Roles page, choose **Identity provider groups** and add the group's object ID (for example `3f2a9c1e-7b4d-4e0a-9c61-2d8f5b7e1a90`). Do the same for **Audit Reader** with an auditors group. Members get the role the next time they sign in.
+
+### Role Errors
+
+| Message                                                                                                | Fix                                                                                    |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| A role with administrator permissions can't apply to everyone. Pick specific users instead.            | Choose **Specific users** or **Identity provider groups**.                             |
+| A role that can see usage, logs, dashboards, the audit trail or the fleet can't apply to everyone.     | Choose **Specific users** or **Identity provider groups**.                             |
+| Pick at least one user for this role.                                                                  | Add a person, or choose a different option.                                            |
+| Add at least one identity provider group, or choose a different option.                                | Add a group ID.                                                                        |
+| Only a Global Administrator can create, change, assign or remove roles that carry console permissions. | Ask a Global Administrator.                                                            |
+| Built-in roles keep their name and permissions. You can still change who holds them.                   | Create a custom role for different permissions.                                        |
+| The Global Administrator role must keep at least one user, or nobody could manage the console.         | Add another person before removing the last one.                                       |
+| This change would leave nobody able to manage administrator roles.                                     | Give another active user the Global Administrator role first.                          |
+| Another role already uses that name.                                                                   | Choose a different name.                                                               |
+| One or more selected users can't be given this role. Refresh the page and try again.                   | A picked person was disabled, deleted or is a service account. Refresh and pick again. |
+
+### Role API
+
+| Method and path                             | Auth                                              | Body / response                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/roles`                         | Any permission that opens the Roles page          | `{ data: Role[] }`; each role carries `assignedUserCount` (active user assignments)                                                                                                                                                                                                                     |
+| `POST /api/v1/roles`                        | `manage_admin_roles` or `manage_role_assignments` | Strict `{ name, applicability, permissions: Record<string, boolean>, effortPolicy?, departmentScopeId?, advisorPolicy?, idpGroupIds?, entraGroupIds?, assignedUserIds? }`                                                                                                                               |
+| `PATCH /api/v1/roles/{id}`                  | `manage_admin_roles` or `manage_role_assignments` | Any subset of the POST fields. Fields you leave out keep their stored values. `assignedUserIds` replaces the active user set; `effortPolicy: null`, `departmentScopeId: null` and `advisorPolicy: null` clear the cap, the scope and the [Advisor override](/admin-console/advisor#role-overrides) |
+| `GET /api/v1/roles/{id}/assignments`        | Any permission that opens the Users page          | A page `{ data: [{ id, displayName, email }], nextCursor }` (`cursor`, `limit` up to 500), scoped to the caller's directory view                                                                                                                                                                        |
+| `GET /api/v1/roles/{id}/assignment-summary` | Any permission that opens the Users page          | `{ data: { visibleUserCount, hiddenUserCount, unmatchedSubjectCount } }`                                                                                                                                                                                                                                |
+
+`assignedUserIds` (up to 500 unique user IDs) is only accepted when the role applies to specific users. The console checks every ID is an enabled, non-service user in your deployment and writes the role and its assignments in one transaction. Removed users are marked revoked; re-added users are reactivated. Errors come back as reason codes, which the role panel translates.
+
+`effortPolicy`, `department_scope_id` and `advisorPolicy` are not permission flags. Send them as top-level fields; inside `permissions` they are refused. A save that only changes flags keeps the role's effort cap, scope and Advisor override. The audit entry for a change records the scope and the Advisor override before and after when the request sets them.
+
+---
+
+## Best Practices
+
+- **Least privilege.** Give administrators the narrowest built-in role that does the job, rather than Global Administrator.
+- **Keep two Global Administrators.** One person on leave should not lock you out of role changes.
+- **Team-based roles.** Create end-user roles that mirror your teams, and scope policies and models to them.
+- **Use identity provider groups where you have them.** With Enterprise SSO, mapping roles to groups keeps access in step with your directory.
+- **Suspend first, delete later.** Suspending stops access at once and keeps the account for investigation.
+
+---
+
+## Troubleshooting
+
+| Symptom                                       | Likely cause                                                   | Resolution                                                                                         |
+| --------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| A person cannot see any models                | No enabled model is open to any of their roles                 | Check the role panel's model list, then change the model's allowed roles on the Models page        |
+| A person does not appear on the Users page    | Community: no account yet. Enterprise: they have not signed in | Add them with **Add user**, or ask them to sign in through the identity provider                   |
+| A person is missing from a role               | They are not picked on the role, or their groups do not match  | Pick them under **Specific users**, or check the group IDs against your identity provider          |
+| A person gets "No console access"             | No role grants **Sign in to the management console**           | Give them an administrator role, or a custom role with that permission, assigned to specific users |
+| A disabled user's app still works briefly     | A model request with an access token from before the disable   | The gateway refuses that token within about 36 seconds                                             |
+| "Only a Global Administrator can suspend ..." | The target can sign in to the console                          | Ask a Global Administrator                                                                         |
+
+---
+
+## See Also
+
+- [Sign-in and Passwords](/admin-console/sign-in-and-passwords) -- Password rules, temporary passwords, lockout and sessions
+- [Departments](/admin-console/departments) -- Primary departments for usage and limits
+- [Policies](/admin-console/policies) -- Tool and file rules scoped to roles
+- [Models](/admin-console/models) -- Limiting models to roles
+- [Integration Keys](/admin-console/integration-access-keys) -- Service accounts for integrations
+- [Identity and SSO](/platform/identity-and-sso) -- Connecting an identity provider (Enterprise)

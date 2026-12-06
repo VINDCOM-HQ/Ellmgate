@@ -1,0 +1,9 @@
+{
+  "tool": "github__search_issues",
+  "policyName": "github.search_issues",
+  "result": "2 issues",
+  "isError": false,
+  "generation": "1a2b000000000000000000000000000000000000000000000000000000000000",
+  "generationStale": false,
+  "gate": "approved"
+}

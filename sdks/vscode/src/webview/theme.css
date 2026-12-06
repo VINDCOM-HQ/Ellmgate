@@ -1,0 +1,11 @@
+@import "../../../../packages/ui/src/styles/brand-tokens.css";
+@import "../../../../packages/ui/src/theme/roles.css";
+
+:root {
+  --type-sans:
+    "Ellmgate Sans", "Ellmgate Sans Metrics", var(--vscode-font-family), system-ui, -apple-system, "Segoe UI",
+    sans-serif;
+  --type-mono:
+    "Ellmgate Mono", "Ellmgate Mono Metrics", var(--vscode-editor-font-family), ui-monospace, "SF Mono", monospace;
+  --type-display: "Ellmgate Display", var(--type-sans);
+}

@@ -1,0 +1,343 @@
+{
+  "description": "Shared cases for the RFC 8628 device authorization reply and token polling answers. A reply needs a non-empty device_code, a user_code of 1-64 ASCII letters, digits, hyphens or spaces, an https verification_uri (verification_url is accepted) of at most 2048 characters and a positive expires_in. expires_in is capped at 1800 seconds and interval defaults to 5 and is clamped to 1-60. A verification_uri_complete on another origin, or not https, is dropped. Polling: a 2xx reply with a non-empty access_token and token_type Bearer (any case) is a grant, and a missing expires_in means 3600 seconds; authorization_pending, slow_down, expired_token and access_denied are classified; any other error names only a sanitised code (lower-case letters and underscores, at most 64, otherwise unknown_error), and a body without an error code names only the status. TypeScript: packages/enterprise-core/src/oidc/device-authorization.ts. Rust: packages/desktop-oidc/src/device.rs.",
+  "authorizations": [
+    {
+      "name": "a well-formed reply",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "https://idp.example/device",
+        "verification_uri_complete": "https://idp.example/device?user_code=WDJB-MJHT",
+        "expires_in": 900,
+        "interval": 7
+      },
+      "expected": {
+        "deviceCode": "dev-123",
+        "userCode": "WDJB-MJHT",
+        "verificationUri": "https://idp.example/device",
+        "verificationUriComplete": "https://idp.example/device?user_code=WDJB-MJHT",
+        "expiresIn": 900,
+        "interval": 7
+      }
+    },
+    {
+      "name": "the verification_url spelling",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB-MJHT",
+        "verification_url": "https://idp.example/device",
+        "expires_in": 900
+      },
+      "expected": {
+        "deviceCode": "dev-123",
+        "userCode": "WDJB-MJHT",
+        "verificationUri": "https://idp.example/device",
+        "verificationUriComplete": null,
+        "expiresIn": 900,
+        "interval": 5
+      }
+    },
+    {
+      "name": "a user code with a space",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB MJHT",
+        "verification_uri": "https://idp.example/device",
+        "expires_in": 900
+      },
+      "expected": {
+        "deviceCode": "dev-123",
+        "userCode": "WDJB MJHT",
+        "verificationUri": "https://idp.example/device",
+        "verificationUriComplete": null,
+        "expiresIn": 900,
+        "interval": 5
+      }
+    },
+    {
+      "name": "bounds on the interval and lifetime",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "https://idp.example/device",
+        "expires_in": 86400,
+        "interval": 86400
+      },
+      "expected": {
+        "deviceCode": "dev-123",
+        "userCode": "WDJB-MJHT",
+        "verificationUri": "https://idp.example/device",
+        "verificationUriComplete": null,
+        "expiresIn": 1800,
+        "interval": 60
+      }
+    },
+    {
+      "name": "a zero interval",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "https://idp.example/device",
+        "expires_in": 900,
+        "interval": 0
+      },
+      "expected": {
+        "deviceCode": "dev-123",
+        "userCode": "WDJB-MJHT",
+        "verificationUri": "https://idp.example/device",
+        "verificationUriComplete": null,
+        "expiresIn": 900,
+        "interval": 1
+      }
+    },
+    {
+      "name": "a complete link on another origin",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "https://idp.example/device",
+        "verification_uri_complete": "https://phish.example/device?user_code=WDJB-MJHT",
+        "expires_in": 900
+      },
+      "expected": {
+        "deviceCode": "dev-123",
+        "userCode": "WDJB-MJHT",
+        "verificationUri": "https://idp.example/device",
+        "verificationUriComplete": null,
+        "expiresIn": 900,
+        "interval": 5
+      }
+    },
+    {
+      "name": "a complete link that is not https",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "https://idp.example/device",
+        "verification_uri_complete": "http://idp.example/device?user_code=WDJB-MJHT",
+        "expires_in": 900
+      },
+      "expected": {
+        "deviceCode": "dev-123",
+        "userCode": "WDJB-MJHT",
+        "verificationUri": "https://idp.example/device",
+        "verificationUriComplete": null,
+        "expiresIn": 900,
+        "interval": 5
+      }
+    },
+    {
+      "name": "a plain http verification address",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "http://idp.example/device",
+        "expires_in": 900
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "a script verification address",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "javascript:alert(1)",
+        "expires_in": 900
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "a verification address with credentials",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "https://user:pw@idp.example/device",
+        "expires_in": 900
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "an oversized verification address",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "https://idp.example/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires_in": 900
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "a user code carrying terminal control text",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "AB\u001b[2J",
+        "verification_uri": "https://idp.example/device",
+        "expires_in": 900
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "a user code with a line break",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "AB\nCD",
+        "verification_uri": "https://idp.example/device",
+        "expires_in": 900
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "a user code with markup",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "ABCD<script>",
+        "verification_uri": "https://idp.example/device",
+        "expires_in": 900
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "an over-long user code",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "verification_uri": "https://idp.example/device",
+        "expires_in": 900
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "an empty user code",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "",
+        "verification_uri": "https://idp.example/device",
+        "expires_in": 900
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "no device code",
+      "body": {
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "https://idp.example/device",
+        "expires_in": 900
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "an empty device code",
+      "body": {
+        "device_code": "",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "https://idp.example/device",
+        "expires_in": 900
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "a zero lifetime",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "https://idp.example/device",
+        "expires_in": 0
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "no lifetime",
+      "body": {
+        "device_code": "dev-123",
+        "user_code": "WDJB-MJHT",
+        "verification_uri": "https://idp.example/device"
+      },
+      "expected": "malformed"
+    },
+    {
+      "name": "not JSON",
+      "body": "<html>",
+      "expected": "malformed"
+    }
+  ],
+  "polls": [
+    {
+      "name": "a grant",
+      "status": 200,
+      "body": "{\"access_token\":\"a\",\"token_type\":\"Bearer\",\"id_token\":\"i\",\"refresh_token\":\"r\",\"expires_in\":3600}",
+      "expected": "granted"
+    },
+    {
+      "name": "a grant without tokens",
+      "status": 200,
+      "body": "{}",
+      "expected": "malformed"
+    },
+    {
+      "name": "a grant without a token type",
+      "status": 200,
+      "body": "{\"access_token\":\"a\",\"expires_in\":3600}",
+      "expected": "malformed"
+    },
+    {
+      "name": "a grant for another token type",
+      "status": 200,
+      "body": "{\"access_token\":\"a\",\"token_type\":\"DPoP\"}",
+      "expected": "malformed"
+    },
+    {
+      "name": "a grant without expires_in",
+      "status": 200,
+      "body": "{\"access_token\":\"a\",\"token_type\":\"bearer\"}",
+      "expected": "granted"
+    },
+    {
+      "name": "pending",
+      "status": 400,
+      "body": "{\"error\":\"authorization_pending\"}",
+      "expected": "pending"
+    },
+    {
+      "name": "pending with a 401",
+      "status": 401,
+      "body": "{\"error\":\"authorization_pending\"}",
+      "expected": "pending"
+    },
+    {
+      "name": "slow down",
+      "status": 400,
+      "body": "{\"error\":\"slow_down\"}",
+      "expected": "slow_down"
+    },
+    {
+      "name": "expired",
+      "status": 400,
+      "body": "{\"error\":\"expired_token\"}",
+      "expected": "expired"
+    },
+    {
+      "name": "denied",
+      "status": 400,
+      "body": "{\"error\":\"access_denied\"}",
+      "expected": "denied"
+    },
+    {
+      "name": "another error names only its code",
+      "status": 400,
+      "body": "{\"error\":\"invalid_client\",\"error_description\":\"secret\"}",
+      "expected": "Device sign-in failed: invalid_client"
+    },
+    {
+      "name": "an unsafe error code is not echoed",
+      "status": 400,
+      "body": "{\"error\":\"bad\\u001b[2J\"}",
+      "expected": "Device sign-in failed: unknown_error"
+    },
+    {
+      "name": "a body without an error code",
+      "status": 500,
+      "body": "<html>",
+      "expected": "Device sign-in failed (500)"
+    }
+  ]
+}

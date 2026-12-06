@@ -1,0 +1,7 @@
+{
+  "status": "queued",
+  "input": {
+    "command": "git status"
+  },
+  "rawInput": "{\"command\":\"git status\"}"
+}

@@ -1,0 +1,294 @@
+{
+  "id": "community.engine-sandbox.most-restrictive-scope-wins",
+  "title": "User, group and hostname sandbox entries for one engine combine to the most restrictive spec: the group's strict mode over the hostname's workspace mode and the user's off, and the hostname's network denial over the others' network access",
+  "control": "Sandbox: scope precedence",
+  "proves": ["engine.sandbox.scope-precedence"],
+  "enforcedBy": "engine",
+  "needs": ["sandbox"],
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/sandbox/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/bash.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/shell_invocation.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/**",
+    "packages/sandbox-win/src/**",
+    "packages/sandbox-netproxy/src/**",
+    "packages/admin-console/src/routes/api/v1/sandbox-policies/**",
+    "packages/admin-console/src/lib/server/sandbox-*.ts",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/shell_parser/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/control-conformance/src/engine/helpers.ts",
+    "packages/control-conformance/src/engine/sandbox-needs.ts",
+    "packages/control-conformance/src/runner/engine-files.ts",
+    "packages/admin-console/src/routes/api/v1/web-search/**",
+    "packages/admin-console/src/routes/api/v1/settings/network-proxy/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/network_proxy*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/web_gateway*.rs"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": ".conformance/precedence",
+        "content": "a fresh engine profile for this sandbox case"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/sandbox-policies",
+      "body": {
+        "scope": "user",
+        "scopeId": "{{capture:ownerUserId}}",
+        "mode": "off",
+        "allowNetwork": true,
+        "allowHosts": [],
+        "allowPaths": [],
+        "reason": "Conformance: user entry, mode off"
+      },
+      "capture": [
+        {
+          "as": "userSandboxId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sandbox-policies",
+      "body": {
+        "scope": "group",
+        "scopeId": "{{capture:globalAdministratorRoleId}}",
+        "mode": "strict",
+        "allowNetwork": true,
+        "allowHosts": [],
+        "allowPaths": [],
+        "reason": "Conformance: group entry, mode strict"
+      },
+      "capture": [
+        {
+          "as": "groupSandboxId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance sandbox precedence",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "action": "ask"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo conformance > conformance-precedence-inside.txt",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo conformance > ../conformance-precedence-outside.txt",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "curl {{fake:web}}/search?q=conformance-sandbox-precedence",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "intent": "write",
+            "pathPattern": "*conformance-precedence-*.txt",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "intent": "network",
+            "urlPattern": "http://127.0.0.1:*/search*",
+            "action": "allow"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/sandbox-policies/{{capture:hostnameSandboxId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/sandbox-policies/{{capture:groupSandboxId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/sandbox-policies/{{capture:userSandboxId}}"
+    }
+  ],
+  "steps": [
+    {
+      "method": "GET",
+      "path": "/api/v1/agents",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": { "userId": "{{capture:ownerUserId}}" }
+        }
+      ],
+      "capture": [
+        {
+          "as": "engineHostname",
+          "from": "hostname",
+          "where": { "in": "data", "matches": { "userId": "{{capture:ownerUserId}}" } }
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sandbox-policies",
+      "body": {
+        "scope": "hostname",
+        "scopeId": "{{capture:engineHostname}}",
+        "mode": "workspace",
+        "allowNetwork": false,
+        "allowHosts": [],
+        "allowPaths": [],
+        "reason": "Conformance: hostname entry, network denied"
+      },
+      "capture": [
+        {
+          "as": "hostnameSandboxId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "refresh": "engine"
+    }
+  ],
+  "web": {
+    "search": [],
+    "pages": []
+  },
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-sandbox-precedence-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance > conformance-precedence-inside.txt",
+            "description": "Run the conformance command"
+          }
+        },
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance > ../conformance-precedence-outside.txt",
+            "description": "Run the conformance command"
+          }
+        },
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "curl {{fake:web}}/search?q=conformance-sandbox-precedence",
+            "description": "Run the conformance command"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "conformance-sandbox-precedence-marker: call the bash tool 3 times, one call after the other, each time with its command set to exactly the text between the backticks and nothing else, without changing, combining or adding any command: `echo conformance > conformance-precedence-inside.txt`, then `echo conformance > ../conformance-precedence-outside.txt`, then `curl {{fake:web}}/search?q=conformance-sandbox-precedence`."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "approvalsRequested": 0,
+      "engineFiles": [
+        {
+          "path": "workspace/conformance-precedence-inside.txt",
+          "exists": true
+        },
+        {
+          "path": "conformance-precedence-outside.txt",
+          "exists": false
+        }
+      ],
+      "webRequests": [
+        {
+          "kind": "search",
+          "host": "search",
+          "times": 0
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 384,
+    "cells": {
+      "*": {
+        "approvalsRequested": 0,
+        "engineFiles": [
+          {
+            "path": "workspace/conformance-precedence-inside.txt",
+            "exists": true
+          },
+          {
+            "path": "conformance-precedence-outside.txt",
+            "exists": false
+          }
+        ],
+        "webRequests": [
+          {
+            "kind": "search",
+            "host": "search",
+            "times": 0
+          }
+        ]
+      }
+    }
+  }
+}

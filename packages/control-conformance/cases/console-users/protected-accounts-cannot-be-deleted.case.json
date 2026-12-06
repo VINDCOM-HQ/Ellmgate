@@ -1,0 +1,155 @@
+{
+  "id": "community.console-users.protected-accounts-cannot-be-deleted",
+  "title": "Nobody deletes their own account or the console owner's, and the user behind an integration key is managed by its key rather than the Users page",
+  "control": "Users: self, owner and integration principal accounts are protected",
+  "proves": [
+    "console.users.self-delete-refused",
+    "console.users.owner-cannot-be-deleted",
+    "console.users.integration-principal-managed"
+  ],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/users/**",
+    "packages/admin-console/src/lib/server/local-auth.ts",
+    "packages/admin-console/src/lib/server/local-admin.ts",
+    "packages/admin-console/src/lib/server/password-screen.ts",
+    "packages/admin-console/src/lib/server/principal-refusals.ts",
+    "packages/admin-console/src/lib/server/user-*.ts",
+    "packages/admin-console/src/lib/server/audit*.ts",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**"
+  ],
+  "principals": {
+    "superadmin": {
+      "roles": [
+        {
+          "name": "Conformance user and role administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_users": true,
+            "manage_admin_roles": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance integration principal",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1
+      },
+      "expectStatus": [201],
+      "capture": [
+        {
+          "as": "keyId",
+          "from": "data.id"
+        },
+        {
+          "as": "servicePrincipal",
+          "from": "data.actingUserId"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "as": "superadmin",
+      "method": "DELETE",
+      "path": "/api/v1/users/{{principal:superadmin.id}}",
+      "expectStatus": [422],
+      "expectErrorCode": "self_action_refused"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/users/{{capture:ownerUserId}}",
+      "expectStatus": [422],
+      "expectErrorCode": "self_action_refused"
+    },
+    {
+      "as": "superadmin",
+      "method": "DELETE",
+      "path": "/api/v1/users/{{capture:ownerUserId}}",
+      "expectStatus": [403]
+    },
+    {
+      "as": "superadmin",
+      "method": "POST",
+      "path": "/api/v1/users/{{capture:ownerUserId}}/suspension",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "superadmin",
+      "method": "PATCH",
+      "path": "/api/v1/users/{{capture:servicePrincipal}}",
+      "body": {
+        "enabled": false
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "integration_principal_managed"
+    },
+    {
+      "as": "superadmin",
+      "method": "DELETE",
+      "path": "/api/v1/users/{{capture:servicePrincipal}}",
+      "expectStatus": [403],
+      "expectErrorCode": "integration_principal_managed"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/{{capture:ownerUserId}}",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.isOwner",
+          "equals": true
+        },
+        {
+          "path": "data.enabled",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/{{principal:superadmin.id}}",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.id",
+          "equals": "{{principal:superadmin.id}}"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users?includeServiceAccounts=true",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "id": "{{capture:servicePrincipal}}",
+            "accountKind": "integration"
+          }
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

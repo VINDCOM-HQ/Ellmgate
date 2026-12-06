@@ -1,0 +1,6 @@
+{
+  "event": "turn.text.appended",
+  "data": {
+    "content": "Hello"
+  }
+}

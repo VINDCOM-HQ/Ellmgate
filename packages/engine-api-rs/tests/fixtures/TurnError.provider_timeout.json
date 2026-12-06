@@ -1,0 +1,8 @@
+{
+  "code": "provider_timeout",
+  "message": "Message for provider_timeout",
+  "retryable": true,
+  "details": {
+    "upstreamStatus": 504
+  }
+}

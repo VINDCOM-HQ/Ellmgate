@@ -1,0 +1,171 @@
+{
+  "id": "community.console-enrolment.agent-registration-revoke-and-restore",
+  "title": "Only manage_devices revokes and restores the engine's agent registration, both audited; a revoked registration must be restored before it can be cleaned up, and the restored engine keeps working",
+  "control": "Devices: agent registration revocation",
+  "proves": ["console.devices.agent-registration-revoke"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/agents/**",
+    "packages/admin-console/src/routes/api/v1/device/heartbeats/**",
+    "packages/admin-console/src/lib/server/agent-registration.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/**"
+  ],
+  "principals": {
+    "devices": {
+      "roles": [
+        {
+          "name": "Conformance device administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_devices": true
+          }
+        }
+      ]
+    },
+    "fleet": {
+      "roles": [
+        {
+          "name": "Conformance fleet viewer",
+          "permissions": {
+            "console_access": true,
+            "view_fleet": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    },
+    "driver": {}
+  },
+  "steps": [
+    {
+      "method": "GET",
+      "path": "/api/v1/agents?limit=1",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.0.integrationKeyId",
+          "equals": null
+        },
+        {
+          "path": "data.0.userEmail",
+          "equals": "{{principal:driver.email}}"
+        }
+      ],
+      "capture": [
+        {
+          "as": "agentId",
+          "from": "data.0.id"
+        }
+      ]
+    },
+    {
+      "as": "fleet",
+      "method": "POST",
+      "path": "/api/v1/agents/{{capture:agentId}}/revocation",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "devices",
+      "method": "POST",
+      "path": "/api/v1/agents/{{capture:agentId}}/revocation",
+      "body": {},
+      "expectStatus": [200],
+      "expectAudit": [
+        {
+          "actor": "devices",
+          "action": "revoke",
+          "resourceId": "{{capture:agentId}}"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/agents?limit=1",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.0.id",
+          "equals": "{{capture:agentId}}"
+        },
+        {
+          "path": "data.0.revokedAt",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "as": "devices",
+      "method": "DELETE",
+      "path": "/api/v1/agents/{{capture:agentId}}",
+      "expectStatus": [409]
+    },
+    {
+      "as": "fleet",
+      "method": "DELETE",
+      "path": "/api/v1/agents/{{capture:agentId}}/revocation",
+      "expectStatus": [403]
+    },
+    {
+      "as": "devices",
+      "method": "DELETE",
+      "path": "/api/v1/agents/{{capture:agentId}}/revocation",
+      "expectStatus": [200, 204],
+      "expectAudit": [
+        {
+          "actor": "devices",
+          "resourceId": "{{capture:agentId}}"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/agents?limit=1",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.0.id",
+          "equals": "{{capture:agentId}}"
+        },
+        {
+          "path": "data.0.revokedAt",
+          "equals": null
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "restored engine reply"
+    }
+  ],
+  "request": {
+    "as": "driver",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the words restored engine reply."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["restored engine reply"],
+      "upstreamRequests": 1
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "cells": {
+      "*": {
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

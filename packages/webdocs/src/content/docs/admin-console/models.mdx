@@ -1,0 +1,263 @@
+---
+title: "Models"
+description: "Add the AI models your organisation can use, store provider API keys centrally, restrict models to roles, and set the prices used for cost tracking and budgets."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleModelsLight from "../../../assets/screenshots/admin-console/models-light.webp"
+import adminConsoleModelsDark from "../../../assets/screenshots/admin-console/models-dark.webp"
+import adminConsoleModelsAddLight from "../../../assets/screenshots/admin-console/models-add-light.webp"
+import adminConsoleModelsAddDark from "../../../assets/screenshots/admin-console/models-add-dark.webp"
+import adminConsoleModelsCatalogueLight from "../../../assets/screenshots/admin-console/models-catalogue-light.webp"
+import adminConsoleModelsCatalogueDark from "../../../assets/screenshots/admin-console/models-catalogue-dark.webp"
+
+The Models page is where you choose which AI models people in your organisation can use. Each entry names a provider and a model, holds the credential for that provider, and can be limited to certain roles. People cannot add their own providers or API keys: the apps only offer the models you configure here.
+
+Open **Configuration → AI → Models** in the Admin Console (`/models`). The page heading reads **Model Catalog**.
+
+Provider API keys stay on the server. Agents receive the list of models they may use, not the keys: every request goes through the Ellmgate gateway, which adds the stored credential when it calls the provider.
+
+---
+
+## Who Can Open and Change It
+
+| Action                                                          | Permission needed                                                                          |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the Models page                                            | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Add, edit, enable, disable or delete a model                    | **Manage AI configuration** (`manage_ai`)                                                  |
+| Refresh the model catalogue or market data                      | **Manage AI configuration** (`manage_ai`)                                                  |
+| Use **Model Options** (temperature, top P and other parameters) | **Manage AI configuration** and an Enterprise licence                                      |
+
+The built-in **Global Administrator** and **AI Administrator** roles can change models. **Global Reader** can view them. See [Users and Roles](/admin-console/users-and-roles).
+
+---
+
+## The Page at a Glance
+
+The page has three tabs.
+
+<Screenshot
+  light={adminConsoleModelsLight}
+  dark={adminConsoleModelsDark}
+  alt="The Models page with models grouped by provider and the configured models table."
+/>
+
+| Tab                   | What it shows                                                                                                                                                              |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Configured models** | Charts of your models by type and by provider, a filter bar, and the table of configured models.                                                                           |
+| **Catalog**           | The model catalogue from models.dev, which you can browse and use to start a new model entry. See [Adding a Model from the Catalogue](#adding-a-model-from-the-catalogue). |
+| **LLM Market**        | Market prices and benchmarks from the Price Per Token MCP server. See [Market Intelligence](/admin-console/market-intelligence).                                           |
+
+Click a slice of the **Models by Type** chart to filter the table to that type. The filter bar filters by text (provider or model ID) and by provider; **Clear** resets all filters.
+
+### Configured Models Table
+
+| Column               | Description                                                                                    |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| **Type**             | **LLM / Chat** or **Embedding**.                                                               |
+| **Provider**         | The provider ID, for example `anthropic` or `openai-compatible`.                               |
+| **Model**            | The model ID sent to the provider.                                                             |
+| **API Key**          | **Configured** when a key is stored on this entry, otherwise **Not set**.                      |
+| **Status**           | **Enabled** or **Disabled**. Click the badge to switch it.                                     |
+| **Pricing (In/Out)** | Input and output price per million tokens, tagged **catalogue**, **override** or **unpriced**. |
+| **Allowed Roles**    | The roles that may use the model, or **All roles**.                                            |
+| **Options**          | How many model options are set, if any.                                                        |
+| **Actions**          | **Delete**. Click anywhere else on the row to edit the model.                                  |
+
+---
+
+## Supported Providers
+
+The **Provider** list in the editor offers these providers:
+
+| Provider in the list            | Provider ID         |
+| ------------------------------- | ------------------- |
+| Anthropic (Claude)              | `anthropic`         |
+| OpenAI                          | `openai`            |
+| Google AI (Gemini)              | `google`            |
+| Google Vertex AI                | `google-vertex`     |
+| AWS Bedrock                     | `amazon-bedrock`    |
+| Azure AI Foundry / Azure OpenAI | `azure`             |
+| Ollama (self-hosted)            | `ollama`            |
+| Mistral                         | `mistral`           |
+| Cohere                          | `cohere`            |
+| xAI (Grok)                      | `xai`               |
+| Groq                            | `groq`              |
+| DeepSeek                        | `deepseek`          |
+| OpenRouter                      | `openrouter`        |
+| Perplexity                      | `perplexity`        |
+| Together AI                     | `togetherai`        |
+| DeepInfra                       | `deepinfra`         |
+| Fireworks AI                    | `fireworks-ai`      |
+| Cerebras                        | `cerebras`          |
+| Vercel AI Gateway               | `vercel`            |
+| Custom (OpenAI-compatible)…     | `openai-compatible` |
+
+Choose **Custom (OpenAI-compatible)…** for any other service or self-hosted runtime that speaks the OpenAI API, such as LM Studio, vLLM or NVIDIA NIM. The entry is saved with the provider ID `openai-compatible` and needs a **Base URL** set to the service's endpoint. A host outside the built-in vendor list must also be added to `GATEWAY_ALLOWED_PROVIDER_HOSTS` on the gateway.
+
+The console accepts only the provider IDs above. Any other ID, for example AWS SageMaker, is refused with the message "This provider is not supported by the gateway", because the gateway cannot route it.
+
+Consumer subscription sign-in, such as Claude Pro or Max or ChatGPT Plus or Pro, is not supported anywhere in Ellmgate. Every model uses a provider API key or provider-specific credentials.
+
+For an **Embedding** model the provider list is limited to OpenAI, Azure, Cohere, Ollama and Custom (OpenAI-compatible).
+
+---
+
+## How to Add a Model
+
+1. Click **Add Model**. A side panel opens, with a **Providers** tracker beside it that turns a provider green once it has at least one model.
+2. Fill in the fields in the table below. **Provider** and **Model ID** are required; **Create Model** stays disabled until both are set.
+3. Click **Create Model**. The console shows **Model created.** and the model appears in the table.
+
+<Screenshot
+  light={adminConsoleModelsAddLight}
+  dark={adminConsoleModelsAddDark}
+  alt="The Add Model form with provider, model ID, API key and pricing fields."
+/>
+
+| Field                                          | Shown for   | Description                                                                                                                                                                                                                                             |
+| ---------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Model Type**                                 | New models  | **LLM / Chat** (the default) or **Embedding**. Only LLM / Chat models are offered in the apps. Cannot be changed after saving.                                                                                                                          |
+| **Provider**                                   | All         | The provider. Up to 128 characters. Cannot be changed after saving.                                                                                                                                                                                     |
+| **Model ID**                                   | All         | The model identifier the provider expects, for example `claude-sonnet-4-5-20250929`. Up to 255 characters. Cannot be changed after saving.                                                                                                              |
+| **Authentication Type**                        | All         | **API Key** is the only option.                                                                                                                                                                                                                         |
+| **API Key**                                    | All         | The provider's API key, or the bearer token for a self-hosted runtime. Encrypted at rest and never shown again.                                                                                                                                         |
+| **Base URL**                                   | All         | Optional for most providers. Needed for Ollama and Custom (OpenAI-compatible). Must be a valid URL. See [Base URLs and Private Endpoints](#base-urls-and-private-endpoints).                                                                            |
+| **API Version**                                | Azure       | Leave empty to use Azure's v1 API. Set a dated version such as `2025-04-01-preview` only to pin a preview. For Azure the **Model ID** must equal your deployment name and the **Base URL** is the resource root, `https://<resource>.openai.azure.com`. |
+| **Data Residency Region**                      | OpenAI      | Sets the Base URL to a regional OpenAI endpoint. US and EU cover storage and processing; the other regions cover storage only.                                                                                                                          |
+| **AWS Region**                                 | AWS Bedrock | The region where your Bedrock access is provisioned, for example `ap-southeast-2`. Defaults to `us-east-1` when empty. Enter the plain model ID; the agent adds cross-region prefixes itself.                                                           |
+| **Enabled**                                    | All         | On by default. Disabled models are not offered or callable.                                                                                                                                                                                             |
+| **Fast model for lightweight tasks**           | LLM / Chat  | The agent uses this model for titles, summaries and other light calls. Flag only one model.                                                                                                                                                             |
+| **Reasoning-capable (enable thinking/effort)** | LLM / Chat  | Turns on the low, medium and high effort picker in the apps for this model. Leave off for models that do not reason.                                                                                                                                    |
+| **Pricing**                                    | All         | Shows the catalogue price and lets you override it. See [Pricing](#pricing).                                                                                                                                                                            |
+| **Restrict to Roles (optional)**               | All         | Click roles to select them. With no roles selected the model is available to everyone. See [Restricting a Model to Roles](#restricting-a-model-to-roles).                                                                                               |
+| **Model Options**                              | LLM / Chat  | Enterprise only; shows a lock in Community Edition. See [Model Options](#model-options-enterprise).                                                                                                                                                     |
+
+:::note
+A model is only usable when its provider has a stored key. The key can be on this entry or on another enabled model of the same provider: if any enabled `anthropic` model has a key, every enabled `anthropic` model can be used.
+:::
+
+### Adding a Model from the Catalogue
+
+1. Open the **Catalog** tab.
+2. Choose a provider, a capability (**Reasoning**, **Tools** or **Vision**), or type in **Search models…**.
+3. Click a model card. Models you already have are marked so you can tell them apart.
+4. The **Add Model** panel opens with the provider, model ID, reasoning flag and maximum output pre-filled. Add the API key and click **Create Model**.
+
+<Screenshot
+  light={adminConsoleModelsCatalogueLight}
+  dark={adminConsoleModelsCatalogueDark}
+  alt="The model catalogue listing models available from each provider."
+/>
+
+The catalogue comes from models.dev. The console stores it and refreshes it every six hours. Click **Refresh** on the Catalog tab to fetch it now.
+
+---
+
+## Base URLs and Private Endpoints
+
+The console checks every Base URL when you save. A Base URL must be an HTTPS address that does not resolve to an internal, private or cloud metadata address. To use a runtime on your own network, such as Ollama or vLLM:
+
+1. Put the runtime behind a reverse proxy that requires a bearer token, and enter that token as the **API Key**.
+2. Add the runtime's host name to `ELLMGATE_OUTBOUND_ALLOWLIST` on the Admin Console (comma-separated host names).
+3. Add the same host to `GATEWAY_ALLOWED_PROVIDER_HOSTS` on the gateway.
+
+Hosts on the console allowlist may use `http:` or `https:`. Cloud metadata addresses are always refused.
+
+---
+
+## Pricing
+
+Every model is priced from the model catalogue: the models.dev data, plus built-in rates for a few embedding models that models.dev does not list. When you choose a provider and model ID, the editor shows the catalogue rates (input, output, cache read and cache write, in US dollars per million tokens) and their source. If the model is not in the catalogue, the editor says no cost will be recorded unless you set an override.
+
+To use your own rates, for example negotiated prices or a private deployment:
+
+1. Tick **Override catalogue pricing**. Four rate fields appear, pre-filled with the catalogue rates when there are any.
+2. Enter **Input / 1M tokens** and **Output / 1M tokens**. Both are required.
+3. Optionally enter **Cache Read / 1M** and **Cache Write / 1M**. Left blank, a cache rate uses the catalogue cache rate, or the input rate when there is none.
+4. Click **Create Model**, or **Update Model** for an existing model.
+
+Rates must be zero or a positive number. Enter `0` to record the model as free. Untick **Override catalogue pricing** to go back to catalogue rates.
+
+These prices drive the costs on the [Dashboard](/admin-console/dashboard) and [Usage & Limits](/admin-console/usage-and-limits), and the cost-based limits and budgets there.
+
+:::caution
+Earlier versions saved an empty rate as `0`, which records the model as free. If a model shows **override** with $0 rates that you did not intend, open it and untick **Override catalogue pricing**.
+:::
+
+---
+
+## Restricting a Model to Roles
+
+With no roles selected, every person can use the model. When you select roles, only people who hold at least one of them see and can call the model. The restriction is enforced twice: agents only receive the models their roles allow, and the gateway refuses requests for any other model.
+
+People hold roles through direct assignment on the [Roles](/admin-console/users-and-roles) page or, with an Enterprise external identity provider, through IdP group mapping. The built-in **User** and **Developer** roles apply to everyone, so restricting a model to one of them does not narrow it.
+
+---
+
+## Model Options (Enterprise)
+
+**Model Options** sets request parameters that the gateway enforces for everyone who uses the model, in every app and for integrations. Leave a field empty to use the provider's default. In Community Edition the section is locked, and the API refuses any option other than the fast-model and reasoning flags and the input types with "Advanced model configuration requires an Enterprise license." If the Enterprise licence lapses, the options you set are kept but stop applying until it is active again. Saving a model in Community Edition keeps them unchanged, and the editor says so; only an Enterprise licence can change or clear them.
+
+| Option                                      | Range or values                                                                              | What happens to a request                                                                                   | Sent to                                         |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| **Max Output Tokens**                       | Whole number, 1 or more                                                                      | Used when the request sets no limit; a larger limit is lowered to it                                        | All providers                                   |
+| **Seed**                                    | Whole number                                                                                 | Used when the request sets no seed                                                                          | OpenAI and compatible providers, Gemini, Cohere |
+| **Temperature Default**, **Min**, **Max**   | 0 to 2                                                                                       | The default is used when the request sets none; any temperature is kept between Min and Max                 | All providers that accept a temperature         |
+| **Top P**                                   | 0 to 1                                                                                       | Used when the request sets none; a larger value is lowered to it                                            | All except the OpenAI Responses API             |
+| **Top K**                                   | Whole number, 1 or more                                                                      | Always used                                                                                                 | Anthropic, Gemini, Vertex AI, Cohere            |
+| **Frequency Penalty**, **Presence Penalty** | -2 to 2                                                                                      | Used when the request sets none                                                                             | OpenAI and compatible providers, Cohere         |
+| **Stop Sequences**                          | Comma-separated                                                                              | Always used, before the request's own; a request that adds too many for the provider is refused             | All except the OpenAI Responses API             |
+| **Response Format**                         | Default, Text, JSON mode                                                                     | Text refuses requests for JSON output; JSON mode makes every reply JSON and refuses requests for plain text | OpenAI and compatible providers, Gemini         |
+| **Service Tier**                            | Default, Auto, Standard, Flex                                                                | Always used; apps and integrations cannot choose a tier                                                     | OpenAI                                          |
+| **Inference Geography**                     | Default (global), US only, Global                                                            | Stored, not applied yet                                                                                     | Anthropic                                       |
+| **Cross-Region Inference Prefix**           | Default, Global, US, US Government, EU, Asia Pacific, Australia, Canada, Japan               | Stored, not applied yet                                                                                     | AWS Bedrock                                     |
+| **Safe Prompt**                             | Default, Enabled, Disabled                                                                   | Always used                                                                                                 | Mistral                                         |
+| **Safety Mode**                             | Default, Contextual, Strict, Off                                                             | Always used                                                                                                 | Cohere                                          |
+| Google safety thresholds                    | Per category: Harassment, Hate Speech, Sexually Explicit, Dangerous Content, Civic Integrity | Always used                                                                                                 | Google AI, Vertex AI                            |
+
+An option a provider does not support is left out of requests to that provider. A refused request answers `400 invalid_request` and never reaches the provider; on the OpenAI-compatible API the error names the field (`response_format` or `stop`).
+
+---
+
+## Editing, Disabling and Deleting
+
+**To edit a model**, click its row, change the fields and click **Update Model**. Provider, model ID and model type are fixed. The stored API key shows as dots: click **Replace key** to enter a new one, or leave it and the existing key is kept.
+
+**To disable a model** without losing its settings, click its **Enabled** badge in the table, or clear **Enabled** in the editor. A disabled model is not offered in the apps and the gateway refuses requests for it. Its key is not used, including to make other models of the same provider usable.
+
+**To delete a model**, click **Delete** on its row and confirm. The entry and its stored key are removed. Conversations that use the model fail on their next request until people pick another model.
+
+---
+
+## What Happens When You Save
+
+- The change is stored and connected agents are told to fetch their configuration again straight away, so it normally reaches them within seconds.
+- Agents receive only enabled LLM / Chat models whose provider has a key and whose role restriction allows the person. They receive the provider and model ID, not the key.
+- The gateway reads the model list and credentials from the console when it handles a request, so it applies the change from the next request.
+- Every create, update and delete is recorded in the [Audit Trail](/admin-console/audit-trail) with the resource `models`. Catalogue refreshes are recorded as `catalog.refresh`.
+
+---
+
+## Troubleshooting
+
+| Message or symptom                                                                                                    | Cause and fix                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "This provider is not supported by the gateway…"                                                                      | The provider is not one the gateway can call, for example AWS SageMaker. Use a supported provider, or **Custom (OpenAI-compatible)** with a Base URL.                         |
+| "Base URL rejected: it must be an HTTPS endpoint that does not resolve to an internal, private, or metadata address…" | The URL points at a private address. Follow [Base URLs and Private Endpoints](#base-urls-and-private-endpoints).                                                              |
+| "Enter input and output rates, or untick Override catalogue pricing."                                                 | Fill in both required rates, or turn the override off.                                                                                                                        |
+| "Advanced model configuration requires an Enterprise license."                                                        | Model Options need an Enterprise licence. Send only the fast-model, reasoning and input type settings, or see [Licensing and Activation](/platform/licensing-and-activation). |
+| A request fails with `invalid_request` naming `response_format` or `stop`                                             | The model's **Response Format** or **Stop Sequences** option does not allow what the request asked for. Change the request, or the option.                                    |
+| A model does not appear in the apps                                                                                   | Check it is **Enabled**, is an LLM / Chat model, its provider has a key (**API Key: Configured** on at least one enabled model), and the person holds one of its roles.       |
+| Costs show as $0 or are missing                                                                                       | The model is **unpriced** (not in the catalogue) or has an all-zero override. Set an override.                                                                                |
+| The catalogue is empty or "has not loaded yet"                                                                        | The console could not reach models.dev. Click **Refresh** on the Catalog tab once outbound access works.                                                                      |
+
+---
+
+## See Also
+
+- [Market Intelligence](/admin-console/market-intelligence) -- Compare market prices and benchmarks
+- [Personas](/admin-console/personas) -- Fix a persona to a model
+- [Usage & Limits](/admin-console/usage-and-limits) -- Token and cost limits that use these prices
+- [Users and Roles](/admin-console/users-and-roles) -- Roles used to restrict models
+- [Context and Sessions](/admin-console/memory-and-context) -- Choose a model for conversation summaries

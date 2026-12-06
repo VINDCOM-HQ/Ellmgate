@@ -1,0 +1,82 @@
+---
+title: "Dashboard"
+description: "The console home page: agent, user, role and policy counts, this month's tokens and cost, usage and model charts, the agent fleet, recent activity and quick links."
+---
+
+The Dashboard is the console's home page (`/`). It gives a read-only summary of your deployment: how many agents are online, how many users, roles and policies you have, this month's token use and cost, and recent administrative activity. Nothing can be changed from it; every card links to the page where you make changes.
+
+Open it by clicking **Dashboard** at the top of the sidebar.
+
+:::note[Getting Started comes first]
+Until every required step on the [Getting Started checklist](/admin-console/getting-started#the-getting-started-checklist) is complete, opening the Dashboard takes you to **Getting Started** instead. The checklist is checked again each time, so if a required step stops being true (for example, every model is disabled), the Dashboard redirects there again.
+:::
+
+---
+
+## Who Can See What
+
+Every signed-in console user can open the Dashboard. Each card reads the same API as its full page, so it follows that page's permission rule. A card you do not have access to shows `0`, a dash or an empty panel.
+
+| Card or panel                                               | Needs                                                                                                                                                              |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Active Agents**, **Agent Fleet**                          | **View the agent fleet**, **View all usage** or **Manage devices**                                                                                                 |
+| **Users**                                                   | Any permission that opens the Users page (see [Users and Roles](/admin-console/users-and-roles#who-can-open-and-change-it))                                   |
+| **Roles**                                                   | Any permission that opens the Roles page                                                                                                                           |
+| **Policies**, **Models by Type**                            | Any signed-in console user                                                                                                                                         |
+| **Monthly Tokens**, **Monthly Cost (USD)**, **Token Usage** | **View all usage**, **View department usage** or **Manage departments**                                                                                            |
+| **Recent Activity**                                         | **View the audit trail**. Works in every edition; the arrow opens the **Audit Log**. |
+
+---
+
+## Stat Cards
+
+Six cards run across the top. Click a card to open its page.
+
+| Card                   | What it shows                                                                    | Opens          |
+| ---------------------- | -------------------------------------------------------------------------------- | -------------- |
+| **Active Agents**      | Registered agents with a heartbeat in the last 2 minutes                         | Agents         |
+| **Users**              | Accounts in the directory you can see, not counting integration service accounts | Users          |
+| **Roles**              | All roles, built-in and custom                                                   | Roles          |
+| **Policies**           | All policies                                                                     | Policies       |
+| **Monthly Tokens**     | Tokens used this calendar month, across all token types                          | Usage & Limits |
+| **Monthly Cost (USD)** | Known cost this calendar month, from usage and your model pricing                | Usage & Limits |
+
+If some requests this month have no price, a line under the cards reads "Known cost excludes N unpriced requests this month." Add pricing on [Models](/admin-console/models) to include them. If usage cannot be loaded, a line says that usage could not be refreshed, and the missing values show a dash.
+
+---
+
+## Charts and Panels
+
+| Panel               | What it shows                                                                                                                                                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Token Usage**     | Tokens and cost over time. Choose **Bar**, **Line** or **Pie**, and the period: **Day** (every day this month), **Month** (every month this year) or **Year** (two years either side of this one). The subtitle shows the total for the period. |
+| **Models by Type**  | Your models grouped by type. Choose **Bar**, **Line** or **Pie**, and show configured types only or every supported type. Click a segment to open **Models** filtered by that type.                                                             |
+| **Agent Fleet**     | Online, stale and offline share of all registered agents: **Online** (heartbeat within 2 minutes), **Stale** (2 to 10 minutes ago), **Offline** (10 minutes or more, or never connected).                                                       |
+| **Recent Activity** | The 8 latest audit trail entries. The arrow opens the Audit Trail.                                                                                                                                                                              |
+| **Quick Actions**   | Shortcuts to Agent Fleet, Models, Policies, Usage & Limits, Audit Trail, Shadow AI, Add Users and Settings.                                                                                                                                     |
+
+Help (**?**) next to the heading opens a short guide to the page.
+
+---
+
+## Refreshing
+
+The Dashboard reloads its data every 60 seconds while it is open. You do not need to reload the page.
+
+---
+
+## Using the Dashboard
+
+- **Health check.** A sudden drop in **Active Agents** can mean a network problem or agents that were revoked. Check **Operations → Agents**.
+- **Adoption.** Compare **Active Agents** with **Users** to see how many people are using Ellmgate.
+- **Spend.** If **Monthly Cost** rises faster than expected, open **Usage & Limits** for the breakdown by person, model and department, and consider token limits.
+- **After a change.** After changing roles, policies or models, check that the counts changed and that agents stayed online.
+
+---
+
+## See Also
+
+- [Getting Started](/admin-console/getting-started) -- First-run setup and the setup checklist
+- [Usage and Limits](/admin-console/usage-and-limits) -- Usage breakdowns, limits and budgets
+- [Agents Monitoring](/admin-console/agents-monitoring) -- The full agent list
+- [Audit Trail](/admin-console/audit-trail) -- Every recorded event (Enterprise)

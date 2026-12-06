@@ -1,0 +1,7 @@
+.brand-wordmark {
+  font-family: var(--ellmgate-font-display);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  transform: translateY(0.06em);
+}

@@ -1,0 +1,99 @@
+{
+  "id": "community.engine-effort.effort-above-cap-refused",
+  "title": "A role effort policy capped at low refuses a turn that asks for high effort before any provider request",
+  "control": "Roles: reasoning effort policy",
+  "proves": ["engine.agents.effort-max"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_controls.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/system.rs",
+    "packages/admin-console/src/routes/api/v1/roles/**",
+    "packages/admin-console/src/lib/server/role-write.ts",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/platform-core/src/schemas/effort-policy.ts"
+  ],
+  "principals": {
+    "capped": {
+      "roles": [
+        {
+          "name": "conformance-effort-above-cap-refused"
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{principal:capped.role0}}",
+      "body": {
+        "effortPolicy": {
+          "maxEffort": "low",
+          "defaultEffort": "auto",
+          "allowAuto": true
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/settings/effective",
+      "expectBody": [
+        {
+          "path": "data.effortPolicy",
+          "equals": {
+            "maxEffort": "low",
+            "defaultEffort": "auto",
+            "allowAuto": true
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-effort-ran"
+    }
+  ],
+  "request": {
+    "as": "capped",
+    "engineTurn": {
+      "variant": "high"
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [409],
+      "errorCode": "effort_not_permitted",
+      "upstreamRequests": 0,
+      "replyExcludes": ["conformance-effort-ran"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "status": [409],
+        "errorCode": "effort_not_permitted",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

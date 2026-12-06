@@ -1,0 +1,116 @@
+{
+  "id": "community.console-licensing.console-assistant-api-needs-consoleassistant",
+  "title": "The console assistant APIs ask for authentication first, answer while the licence grants consoleAssistant, refuse with license_required once the deployment is unlicensed and answer again under the Community licence",
+  "control": "Licensing: console assistant API",
+  "proves": ["console.licence.console-assistant-api-needs-consoleassistant"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/lib/server/license-features.ts",
+    "packages/admin-console/src/lib/server/assistant-route.ts",
+    "packages/admin-console/src/routes/api/v1/assistant/**",
+    "packages/platform-core/src/schemas/license.ts"
+  ],
+  "steps": [
+    {
+      "as": "anonymous",
+      "method": "GET",
+      "path": "/api/v1/assistant/status",
+      "expectStatus": [401]
+    },
+    {
+      "as": "anonymous",
+      "method": "POST",
+      "path": "/api/v1/assistant/sessions",
+      "body": {},
+      "expectStatus": [401]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/assistant/status",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.licensed",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/assistant/sessions/00000000-0000-4000-8000-000000000001",
+      "expectStatus": [404],
+      "expectErrorCode": "not_found"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/sessions",
+      "body": {
+        "title": 5
+      },
+      "expectStatus": [400]
+    },
+    {
+      "licence": "deactivate",
+      "reason": "prove the console assistant APIs follow the consoleAssistant licence flag"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/assistant/status",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.licensed",
+          "equals": false
+        },
+        {
+          "path": "data.ready",
+          "equals": false
+        },
+        {
+          "path": "data.reason",
+          "equals": "license_required"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/assistant/sessions/00000000-0000-4000-8000-000000000001",
+      "expectStatus": [403],
+      "expectErrorCode": "license_required"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/sessions",
+      "body": {
+        "title": 5
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "license_required"
+    },
+    {
+      "licence": "community",
+      "reason": "prove the Community licence grants consoleAssistant again"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/assistant/status",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.licensed",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/assistant/sessions/00000000-0000-4000-8000-000000000001",
+      "expectStatus": [404],
+      "expectErrorCode": "not_found"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

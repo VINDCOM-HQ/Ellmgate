@@ -1,0 +1,7 @@
+{
+  "event": "subagent.text.appended",
+  "data": {
+    "id": "call_3",
+    "content": "Searching"
+  }
+}

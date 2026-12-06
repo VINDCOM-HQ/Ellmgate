@@ -1,0 +1,2 @@
+ALTER TABLE "integration_access_key" ADD COLUMN IF NOT EXISTS "rotation_receipt_request_id" uuid, ADD COLUMN IF NOT EXISTS "rotation_receipt_token_enc" text, ADD COLUMN IF NOT EXISTS "rotation_receipt_expires_at" timestamp with time zone;
+ALTER TABLE "integration_access_key" ADD CONSTRAINT "integration_access_key_rotation_receipt_pair_check" CHECK (("rotation_receipt_request_id" IS NULL) = ("rotation_receipt_token_enc" IS NULL) AND ("rotation_receipt_token_enc" IS NULL) = ("rotation_receipt_expires_at" IS NULL));

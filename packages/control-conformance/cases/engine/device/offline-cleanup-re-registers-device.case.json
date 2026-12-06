@@ -1,0 +1,124 @@
+{
+  "id": "community.engine-device.offline-cleanup-re-registers-device",
+  "title": "Offline device cleanup removes the engine's stale registration, the engine registers again on its next heartbeat and keeps running turns",
+  "control": "Devices: offline cleanup",
+  "proves": ["engine.device.offline-cleanup"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/heartbeat.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/heartbeat_device.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/agent_cycle.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/turn_error.rs",
+    "packages/admin-console/src/routes/api/v1/device/heartbeats/**",
+    "packages/admin-console/src/lib/server/agent-registration.ts",
+    "packages/admin-console/src/routes/api/v1/agent-offline-cleanups/**",
+    "packages/admin-console/src/lib/utils/agent-fleet-status.ts"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "steps": [
+    {
+      "method": "GET",
+      "path": "/api/v1/agents",
+      "until": {
+        "timeoutMs": 90000,
+        "intervalMs": 3000
+      },
+      "expectBody": [
+        {
+          "path": "data.0.userId",
+          "equals": "{{principal:member.id}}"
+        }
+      ],
+      "capture": [
+        {
+          "as": "registrationId",
+          "from": "data.0.id"
+        }
+      ]
+    },
+    {
+      "clock": {
+        "advance": "PT15M"
+      },
+      "reason": "age the device's last heartbeat past the ten minute offline threshold"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/agent-offline-cleanups",
+      "expectBody": [
+        {
+          "path": "data.deleted",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/agents",
+      "expectBody": [
+        {
+          "path": "data",
+          "lacks": {
+            "id": "{{capture:registrationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/agents",
+      "until": {
+        "timeoutMs": 90000,
+        "intervalMs": 3000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "userId": "{{principal:member.id}}",
+            "revokedAt": null,
+            "status": "online"
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [202],
+      "replyIncludes": ["ready"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [202],
+        "upstreamIncludes": ["Reply with the single word ready."]
+      }
+    }
+  }
+}

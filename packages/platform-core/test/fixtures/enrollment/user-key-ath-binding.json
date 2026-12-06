@@ -1,0 +1,102 @@
+{
+  "cases": [
+    {
+      "name": "heartbeat proof with the bearer hash",
+      "kind": "proof",
+      "purpose": "heartbeat",
+      "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "aOZMHs1B6MxJgG41fUgo_ZHs6QYv-2UAXr4M6IovCb83DRFXYUuh_OHgh3m9i8XPYPx8hIEEA7a0QFq2VgmKCQ",
+      "valid": true
+    },
+    {
+      "name": "relinquish proof with an empty ath",
+      "kind": "proof",
+      "purpose": "relinquish",
+      "ath": "",
+      "signature": "5ZMMPq7f1v30pO-WsrYRpNYLXLFbTFV3TfeTIZABOac2rnn9h8gb7LIYz18_5cGqVi662hO5Fls97eDqDhcEDA",
+      "valid": true
+    },
+    {
+      "name": "heartbeat proof with an empty ath",
+      "kind": "proof",
+      "purpose": "heartbeat",
+      "ath": "",
+      "signature": "w2tXfxBO3nxhs_CobZ4elEr_Z0UyPgiN2x15lcRJuKamc8zivzkizQoSS37jslwZW3qv1U2WZbB3RP19ebdrBA",
+      "valid": false
+    },
+    {
+      "name": "config proof with an empty ath",
+      "kind": "proof",
+      "purpose": "config",
+      "ath": "",
+      "signature": "6z4kbZfLQPWjjzjAXkcFyBA5l_QZPqIOuQf6cAfiWBcedNMVt03Z6YYuIG9Bwu-fQaQEHDxr8M70VJ09p_1cAg",
+      "valid": false
+    },
+    {
+      "name": "relinquish proof bound to a bearer",
+      "kind": "proof",
+      "purpose": "relinquish",
+      "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "4amVLd5gwDV0hZ7OdbUnspUurz03Su9fJ91_GNsKCavDjA9X3dez93YEnrghRWXNw_-ZF7VWtXFjSzyAX91PDg",
+      "valid": false
+    },
+    {
+      "name": "bootstrap proof with a padded ath",
+      "kind": "proof",
+      "purpose": "bootstrap",
+      "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4=",
+      "signature": "ScBagOW8Jrw0NlPnDFIm5k37NqLrj5hezXdLlPyBggbs8ogpWSjKV3ZQ6QtWi-clfTlr-y4qI8Ls8zA080nkAA",
+      "valid": false
+    },
+    {
+      "name": "bootstrap proof with a 42-character ath",
+      "kind": "proof",
+      "purpose": "bootstrap",
+      "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc",
+      "signature": "zUNBAzcpRbNRgt3IKTs-Cwv9VA-ryPImsbUlPhmtVm7Q_l9Fjw0UonqxxRJf0uAU_INtjbZc33mmZZGFB34zAA",
+      "valid": false
+    },
+    {
+      "name": "heartbeat attestation with the bearer hash",
+      "kind": "heartbeat",
+      "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "KWJ2OI58VF0NsLKxECGoFYdKORm7nnWxnCkzS1ht5I90gLH-EHnyAScEwi02ko3WzGs7fvf2hTE3ZwSWnZ-ABw",
+      "valid": true
+    },
+    {
+      "name": "heartbeat attestation with an empty ath",
+      "kind": "heartbeat",
+      "ath": "",
+      "signature": "0k9CiaL4xtLjotMoHjumgW2W95IMO861WdOC0m4chZ5sdZgvJ9Ky2eTpQDVYdox2C7Azb0vIBMPkIK8LIbHIZA",
+      "valid": false
+    },
+    {
+      "name": "device assertion with the bearer hash",
+      "kind": "assertion",
+      "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "dfKpL2I4Kme501zhO107Ub-OfJVCgbETo0HMuK8H5UPJAqvH5ABpQwM6dAa1gPnvLLwP8hJ2Hmq--oVijEavBQ",
+      "valid": true
+    },
+    {
+      "name": "device assertion with an empty ath",
+      "kind": "assertion",
+      "ath": "",
+      "signature": "f4bGIiYaYVVyAnWEBilzcKN9yxDCSumHVUOTZNsJMRq_A30XJp1qVoN9fXQ_3QvKJqBC-JA8R9YVU8KsnBHDDw",
+      "valid": false
+    },
+    {
+      "name": "registration with the bearer hash",
+      "kind": "register",
+      "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+      "valid": true
+    },
+    {
+      "name": "registration with an empty ath",
+      "kind": "register",
+      "ath": "",
+      "signature": "aFrGPfSp-z9vpaeY5yfCngP4g5x5288COc7QCnkqBXEsuYrZ5D47W3YFZM66gpZglk6spxTeE5qHJ_IxGSyZAQ",
+      "valid": false
+    }
+  ]
+}

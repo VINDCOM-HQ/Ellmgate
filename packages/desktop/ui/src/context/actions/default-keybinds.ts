@@ -1,0 +1,27 @@
+export const DEFAULT_KEYBINDS = {
+  "palette:show": "mod+shift+p",
+  "layout:sidebar": "mod+b",
+  "project:browse": "mod+o",
+  "prefs:show": "mod+comma",
+  "memory:show": "mod+shift+m",
+  "look:next-theme": "mod+shift+t",
+  "look:next-mode": "mod+shift+h",
+  "worktree:create": "mod+shift+w",
+  "chat:prev": "alt+arrowup",
+  "chat:next": "alt+arrowdown",
+  "chat:prev-unread": "shift+alt+arrowup",
+  "chat:next-unread": "shift+alt+arrowdown",
+  "chat:shelve": "mod+shift+backspace",
+  "chat:start": "mod+shift+s",
+  "files:find": "mod+p",
+  "timeline:steps": "mod+e",
+  "timeline:prev": "mod+arrowup",
+  "timeline:next": "mod+arrowdown",
+  "model:pick": "mod+'",
+  "tools:servers": "mod+;",
+  "agent:next": "mod+.",
+  "agent:prev": "shift+mod+.",
+  "model:next-variant": "shift+mod+d",
+} as const satisfies Readonly<Record<string, string>>
+
+export type DefaultKeybindId = keyof typeof DEFAULT_KEYBINDS

@@ -1,0 +1,28 @@
+name: "Stage desktop sidecar"
+description: "Copy a compiled helper binary into packages/desktop/src-tauri/sidecars under its target-suffixed name, adding .exe on Windows"
+inputs:
+  binary:
+    description: "Path of the compiled binary, without the .exe suffix"
+    required: true
+  sidecar:
+    description: "Sidecar file name, without the .exe suffix"
+    required: true
+runs:
+  using: "composite"
+  steps:
+    - name: Place ${{ inputs.sidecar }}
+      shell: bash
+      env:
+        BUILT: ${{ inputs.binary }}
+        SIDECAR: ${{ inputs.sidecar }}
+      run: |
+        sidecars="$GITHUB_WORKSPACE/packages/desktop/src-tauri/sidecars"
+        suffix=""
+        if [[ "$RUNNER_OS" == "Windows" ]]; then
+          suffix=".exe"
+        fi
+        mkdir -p "$sidecars"
+        cp "$BUILT$suffix" "$sidecars/$SIDECAR$suffix"
+        if [[ -z "$suffix" ]]; then
+          chmod +x "$sidecars/$SIDECAR"
+        fi

@@ -1,0 +1,184 @@
+---
+title: "Skills and Commands"
+description: "Publish slash commands and SKILL.md skills to every agent: fields, placeholders, limits, naming rules and how the apps pick them up."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleCommandsLight from "../../../assets/screenshots/admin-console/commands-light.webp"
+import adminConsoleCommandsDark from "../../../assets/screenshots/admin-console/commands-dark.webp"
+import adminConsoleSkillsLight from "../../../assets/screenshots/admin-console/skills-light.webp"
+import adminConsoleSkillsDark from "../../../assets/screenshots/admin-console/skills-dark.webp"
+
+Commands and skills are reusable prompts that people run in their apps by typing `/` and a name. You manage both centrally, and they reach every agent in your organisation. People cannot add their own: the engine does not read skill folders on people's devices.
+
+| Page         | Menu path                                       | Best for                                                                                                      |
+| ------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Commands** | **Configuration → AI → Commands** (`/commands`) | Short prompts, optionally run with a chosen persona or model, or as a sub-task.                               |
+| **Skills**   | **Configuration → AI → Skills** (`/skills`)     | Longer written procedures in `SKILL.md` form, which the agent can also load by itself when they fit the task. |
+
+---
+
+## Who Can Open and Change Them
+
+| Action                                 | Permission needed                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the Commands or Skills page       | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Add, edit or delete a command or skill | **Manage AI configuration** (`manage_ai`)                                                  |
+
+The built-in **Global Administrator** and **AI Administrator** roles can make changes; **Global Reader** can view. See [Users and Roles](/admin-console/users-and-roles).
+
+---
+
+## Commands
+
+### The Commands Table
+
+| Column            | Description                                                                                                |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Name**          | The command, used as `/name`. A **subtask** badge shows when it runs as a sub-task.                        |
+| **Description**   | The summary shown in the apps' command list.                                                               |
+| **Template**      | A preview of the prompt. A command that takes arguments shows how to run it, for example `/review <text>`. |
+| **Agent / Model** | The persona and model overrides, if any.                                                                   |
+| **Actions**       | **Delete**, then **Confirm** or **Cancel**. Click anywhere else on the row to edit.                        |
+
+<Screenshot
+  light={adminConsoleCommandsLight}
+  dark={adminConsoleCommandsDark}
+  alt="The Commands table listing slash commands available to everyone."
+/>
+
+### How to Add a Command
+
+1. Click **Add Command**.
+2. Fill in the fields below. **Create** stays disabled until **Name** and **Template** are filled in.
+3. Type example arguments in the **Try it** box under the template to see the exact prompt the agent will send.
+4. Click **Create**. The console shows **Command created.** When you edit a command the button reads **Update**.
+
+| Field                      | Rules                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**                   | Required, up to 128 characters. People run it as `/name`. Use a short word without spaces, such as `review` or `deploy-check`.                                                  |
+| **Description (optional)** | Up to 512 characters. Shown in the command list.                                                                                                                                |
+| **Template**               | Required. The prompt sent when someone runs the command. See [Template Placeholders](#template-placeholders).                                                                   |
+| **Agent (optional)**       | A persona to run the command with. The list shows enabled personas; when there are none you can type a name. Leave empty to use the session's agent.                            |
+| **Model (optional)**       | A model to run the command with, as `provider/model`. The list shows enabled models from the [Models](/admin-console/models) page. Leave empty to use the session's model. |
+| **Run as subtask**         | Runs the command in its own context, like a sub-agent, so it does not add to the current conversation.                                                                          |
+
+If **Agent** names a persona that does not exist or is disabled, agents receive the command without the agent override and run it with the session's agent.
+
+### Template Placeholders
+
+| Placeholder      | Becomes                                                                                                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$ARGUMENTS`     | Everything typed after the command name. `/review src/auth.ts` gives `src/auth.ts`.                                                                                                |
+| `$1`, `$2`, …    | One word each, in order. The highest one takes the rest of the line. `Deploy $1 to $2` run as `/deploy api staging eu` gives `Deploy api to staging eu`.                           |
+| `"quoted words"` | Quotes keep several words together as one argument. The quotes are removed.                                                                                                        |
+| No placeholder   | Anything typed after the name is added to the end of the prompt as a new paragraph.                                                                                                |
+| `` !`command` `` | Runs a shell command in the person's workspace when the command is used, under the agent's shell permissions, and puts its output in the prompt. For example `` !`git diff $1` ``. |
+
+For the full rules as people see them, see [Commands](/configure/commands).
+
+### Example Commands
+
+| Name             | Template                                                                                        | Other settings                |
+| ---------------- | ----------------------------------------------------------------------------------------------- | ----------------------------- |
+| `review`         | `Review $ARGUMENTS for bugs, security issues, and code quality. Suggest concrete improvements.` | None                          |
+| `security-check` | `Perform a security audit of: $ARGUMENTS`                                                       | **Agent**: a security persona |
+| `summarise`      | `Summarise the contents of: $ARGUMENTS`                                                         | **Run as subtask** on         |
+
+---
+
+## Skills
+
+A skill is a `SKILL.md` document: a written procedure such as how your team prepares a hotfix. People run it as `/name`, and the agent can also load it by itself with its `skill` tool when the description matches the task.
+
+### The Skills Table
+
+| Column          | Description                                                                                        |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| **Name**        | The skill name, used as `/name`.                                                                   |
+| **Description** | The summary shown in the apps.                                                                     |
+| **Content**     | A preview of the skill body.                                                                       |
+| **Status**      | **Active**, **Disabled**, or **Rename required** with the reason. See [Skill Names](#skill-names). |
+| **Actions**     | **Delete**, then **Confirm Delete**. Click anywhere else on the row to edit.                       |
+
+<Screenshot
+  light={adminConsoleSkillsLight}
+  dark={adminConsoleSkillsDark}
+  alt="The Skills table listing skills available to agents."
+/>
+
+### How to Add a Skill
+
+1. Click **Add Skill**.
+2. Optionally, under **Upload Skill File (optional)**, choose a `.md` or `.txt` file. Its body fills **Content**. If the file starts with YAML front matter, its `name` and `description` fill those fields when they are empty, and the front matter is left out of **Content**. Without a `name`, the file name is used.
+3. Fill in or check the fields below.
+4. Click **Create**. The console shows **Skill created.** When you edit a skill the button reads **Update**.
+
+| Field           | Rules                                                                                                                                                       |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**        | Required, up to 128 characters: letters, digits, hyphens and underscores. Not a reserved device name such as `CON` or `NUL`. Must be unique, ignoring case. |
+| **Description** | Required, up to 512 characters. Shown in the apps and used by the agent to decide when the skill applies.                                                   |
+| **Content**     | Required, up to 102,400 characters (100 KB). The Markdown body. The front matter is built from **Name** and **Description** when the skill is delivered.    |
+| **Disabled**    | Off by default. A disabled skill is kept but not delivered.                                                                                                 |
+
+Skills use the same placeholders as commands. Without a placeholder, text typed after the name is added to the end of the instructions.
+
+### Example Skill
+
+```markdown
+1. Find the newest tag that matches `v*` and create `hotfix/<short-name>` from it.
+2. Make the smallest change that fixes the reported problem. Do not refactor.
+3. Add a regression test that fails without the fix.
+4. Print the `git push` command for the branch, but do not run it.
+
+$ARGUMENTS
+```
+
+Save it with the name `hotfix` and the description "Prepare a hotfix branch from the latest release tag".
+
+### Skill Names
+
+Agents do not receive a skill until it is renamed when:
+
+- its name has characters other than letters, digits, hyphens and underscores, or is a reserved device name; or
+- its name differs only by case from an older enabled skill. The older skill is delivered instead.
+
+The **Status** column shows **Rename required** and the reason for these skills. Edit the skill, change its **Name** and save.
+
+---
+
+## When Names Clash
+
+- A command you add here replaces the app's built-in command of the same name, such as `/review`.
+- A skill with the same name as any command, built-in or yours, is not offered. Rename one of them.
+- If two commands have the same name, agents receive only one of them.
+
+---
+
+## What Happens When You Save
+
+- Connected agents are told to fetch their configuration again straight away, and the change is normally in their command list within seconds.
+- Commands and skills reach the apps that run the Ellmgate engine: Desktop, the TUI and VS Code.
+- Every create, update and delete is recorded in the [Audit Trail](/admin-console/audit-trail) with the resource `commands` or `skills`.
+
+---
+
+## Troubleshooting
+
+| Message or symptom                                                         | Fix                                                                                                     |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| "A skill with this name already exists (names are compared ignoring case)" | Choose another name.                                                                                    |
+| "Invalid: only a-z, 0-9, hyphens, and underscores allowed."                | Remove spaces and other characters from the skill name.                                                 |
+| A skill shows **Rename required**                                          | Rename it as described in [Skill Names](#skill-names).                                                  |
+| A skill does not appear in the apps                                        | Check it is not **Disabled**, does not need a rename, and no command has the same name.                 |
+| A command runs with the wrong agent                                        | Check the persona named in **Agent** exists and is enabled on [Personas](/admin-console/personas). |
+
+---
+
+## See Also
+
+- [Commands](/configure/commands) -- How people run commands
+- [Agent Skills](/configure/skills) -- How people run skills
+- [Personas](/admin-console/personas) -- Agents a command can run with
+- [Plugins](/admin-console/plugins) -- Add tools as well as prompts
+- [Instructions](/admin-console/instructions) -- Rules for every conversation

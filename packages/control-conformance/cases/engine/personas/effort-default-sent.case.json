@@ -1,0 +1,134 @@
+{
+  "id": "community.engine-effort.effort-default-sent",
+  "title": "A role effort policy default effort reaches the engine as the user's effective effort policy, and a turn with no effort chosen on a model the admin marks as a reasoning model reaches the provider with that effort",
+  "control": "Roles: reasoning effort policy",
+  "proves": [
+    "engine.agents.effort-default",
+    "gateway.models.reasoning-flag"
+  ],
+  "enforcedBy": "engine",
+  "surfaces": [
+    "engine"
+  ],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_controls.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/system.rs",
+    "packages/admin-console/src/routes/api/v1/roles/**",
+    "packages/admin-console/src/lib/server/role-write.ts",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/platform-core/src/schemas/effort-policy.ts",
+    "packages/gateway/src/providers/openai.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/model_reasoning.rs",
+    "packages/gateway/crates/core/src/admin/model_inputs.rs",
+    "packages/gateway/src/admin/admin_client_1.rs",
+    "packages/admin-console/src/lib/server/model-input-modalities.ts",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/platform-core/src/internal-api/gateway-catalogue.ts"
+  ],
+  "principals": {
+    "capped": {
+      "roles": [
+        {
+          "name": "conformance-effort-default-sent"
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{principal:capped.role0}}",
+      "body": {
+        "effortPolicy": {
+          "maxEffort": "max",
+          "defaultEffort": "low",
+          "allowAuto": true
+        }
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:primaryModelConfigId}}",
+      "body": {
+        "modelOptions": {
+          "reasoning": true
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/settings/effective",
+      "expectBody": [
+        {
+          "path": "data.effortPolicy",
+          "equals": {
+            "maxEffort": "max",
+            "defaultEffort": "low",
+            "allowAuto": true
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-effort-ran"
+    }
+  ],
+  "request": {
+    "as": "capped",
+    "model": "primary",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": [
+        "conformance-effort-ran"
+      ],
+      "upstreamIncludes": [
+        "\"reasoning_effort\":\"low\""
+      ]
+    }
+  },
+  "live": {
+    "providers": [
+      "openai",
+      "anthropic"
+    ],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "status": [
+          202
+        ]
+      }
+    }
+  },
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:primaryModelConfigId}}",
+      "body": {
+        "modelOptions": {}
+      }
+    }
+  ]
+}

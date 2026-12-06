@@ -1,0 +1,2 @@
+/usr/libexec/ellmgate/ellmgate-logdir	--	gen_context(system_u:object_r:ellmgate_logdir_exec_t,s0)
+/var/log/ellmgate(/.*)?		gen_context(system_u:object_r:ellmgate_log_t,s0)

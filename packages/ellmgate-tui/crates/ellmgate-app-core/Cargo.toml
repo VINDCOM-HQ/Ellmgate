@@ -1,0 +1,34 @@
+[package]
+name = "ellmgate-app-core"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[features]
+testing = ["ellmgate-tui-core/testing"]
+
+[dependencies]
+ellmgate-client = { path = "../ellmgate-client" }
+ellmgate-engine-api = { path = "../../../engine-api-rs" }
+ellmgate-tui-core = { path = "../ellmgate-tui-core" }
+tokio.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+ellmgate-local-storage = { path = "../../../local-storage-rs", features = ["test-support"] }
+futures-util.workspace = true
+tracing = "0.1"
+ratatui = "0.29"
+crossterm = { version = "0.28", features = ["event-stream"] }
+unicode-width = "0.2"
+tui-textarea = "0.7.0"
+arboard = { version = "3", default-features = false, features = ["image-data"] }
+png = "0.17"
+
+[dev-dependencies]
+ellmgate-client = { path = "../ellmgate-client", features = ["testing"] }
+ellmgate-local-storage = { path = "../../../local-storage-rs", features = ["deny-real-data"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

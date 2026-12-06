@@ -1,0 +1,10 @@
+rules:
+  dangerous-triggers:
+    ignore:
+      - cla.yml
+      - merge-develop-release.yml
+  self-repository:
+    disable: true
+  archived-uses:
+    ignore:
+      - cla.yml

@@ -1,0 +1,1 @@
+ALTER TABLE "branding" ADD COLUMN IF NOT EXISTS "org_name" varchar(255) DEFAULT '' NOT NULL;

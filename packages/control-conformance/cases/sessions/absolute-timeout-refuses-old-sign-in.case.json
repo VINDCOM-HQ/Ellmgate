@@ -1,0 +1,90 @@
+{
+  "id": "community.sessions.absolute-timeout-refuses-old-sign-in",
+  "title": "A signed-in WebUI or engine session older than the agent absolute timeout is refused before the provider",
+  "control": "Settings: agent absolute timeout",
+  "proves": ["gateway.sessions.absolute-timeout"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui", "engine"],
+  "covers": [
+    "packages/gateway/src/auth*.rs",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/lib/server/oidc-token-response.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "agentAbsoluteTimeoutHours": 1
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "agentAbsoluteTimeoutHours": 24
+      }
+    },
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "steps": [
+    {
+      "clock": {
+        "advance": "PT2H"
+      },
+      "reason": "move past the one hour agent absolute timeout"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "signIn": "before-steps",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [401],
+      "upstreamRequests": 0
+    },
+    "*@engine": {
+      "errorCode": "session_expired",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [401],
+        "upstreamRequests": 0
+      },
+      "*@engine": {
+        "errorCode": "session_expired",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

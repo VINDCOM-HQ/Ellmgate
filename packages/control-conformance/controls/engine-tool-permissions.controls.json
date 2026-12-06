@@ -1,0 +1,196 @@
+{
+  "area": "engine-tool-permissions",
+  "controls": [
+    {
+      "id": "engine.permission.pattern-rule",
+      "title": "Per-pattern rules (for example edit *.env ask, edit * allow) give different outcomes for different arguments",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/policies", "PATCH /api/v1/policies/[id]", "page /policies"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.permission.ask-allow-session",
+      "title": "Action ask_allow_session lets the user approve once for the rest of the session only",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/policies", "PATCH /api/v1/policies/[id]", "page /policies"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_2.rs",
+          "name": "allow_always_requires_a_confirmation_stage_when_patterns_exist"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/pages/chat/policy-outcomes.test.tsx",
+          "name": "offers the engine's decisions and reports the one the user picks"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/permission-choice.test.ts",
+          "name": "maps the session choice to allow_always, which the engine scopes to the session"
+        }
+      ]
+    },
+    {
+      "id": "engine.permission.ask-refuses-allow-always",
+      "title": "With plain ask the engine refuses an 'allow always' reply",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/policies", "PATCH /api/v1/policies/[id]", "page /policies"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-tui/src/turn_refusal.rs",
+          "name": "a_session_approval_refused_by_policy_requeues_the_question"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/pages/chat/use-permission-reply.test.tsx",
+          "name": "shows an error toast with the engine's message when an always reply is refused with allow_always_not_permitted"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/pages/chat/use-permission-reply.test.tsx",
+          "name": "keeps the approval prompt answerable after the engine refuses an always reply, so the user can still allow once or deny"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/approval-decision.test.ts",
+          "name": "allows once and says so when the policy asks every time"
+        }
+      ]
+    },
+    {
+      "id": "engine.permission.managed-deny-narrows-always-offer",
+      "title": "When the organisation has a deny rule on a permission, the 'always' patterns offered on an ask are narrowed to the asked patterns",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/policies", "PATCH /api/v1/policies/[id]", "page /policies"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.permission.local-override-cannot-widen",
+      "title": "Local user config and ELLMGATE_PERMISSION cannot loosen a managed tool policy",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/policies", "PATCH /api/v1/policies/[id]", "page /policies"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.permission.intent-delete",
+      "title": "A shell intent rule for delete matched by pathPattern (with recursive and force flags) governs parsed shell commands",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/policies",
+        "PATCH /api/v1/policies/[id]",
+        "page /policies",
+        "rule fields: intent=delete, pathPattern, recursive, force (page /policies PolicyRuleIntentFields.svelte)"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.permission.intent-write",
+      "title": "A shell intent rule for write matched by pathPattern governs parsed shell commands",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/policies",
+        "PATCH /api/v1/policies/[id]",
+        "page /policies",
+        "rule fields: intent=write, pathPattern (page /policies PolicyRuleIntentFields.svelte)"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.permission.intent-read",
+      "title": "A shell intent rule for read matched by pathPattern governs parsed shell commands",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/policies",
+        "PATCH /api/v1/policies/[id]",
+        "page /policies",
+        "rule fields: intent=read, pathPattern (page /policies PolicyRuleIntentFields.svelte)"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.permission.intent-network",
+      "title": "A shell intent rule for network matched by urlPattern governs parsed shell commands",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/policies",
+        "PATCH /api/v1/policies/[id]",
+        "page /policies",
+        "rule fields: intent=network, urlPattern (page /policies PolicyRuleIntentFields.svelte)"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.permission.intent-env",
+      "title": "A shell intent rule for env matched by envPattern governs parsed shell commands",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/policies",
+        "PATCH /api/v1/policies/[id]",
+        "page /policies",
+        "rule fields: intent=env, envPattern (page /policies PolicyRuleIntentFields.svelte)"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.permission.policy-scope",
+      "title": "A tool policy targeted at roles or users reaches only devices of matching users (global when no targets), ordered by priority",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/policies",
+        "PATCH /api/v1/policies/[id]",
+        "page /policies",
+        "policy fields roleIds, userIds, priority"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.permission.policy-enabled-toggle",
+      "title": "Disabling a tool policy removes its rules from devices",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/policies",
+        "PATCH /api/v1/policies/[id]",
+        "page /policies",
+        "policy field enabled"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.permission.policy-refresh-revokes-approvals",
+      "title": "A changed managed policy revokes standing session approvals on the device",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/policies", "PATCH /api/v1/policies/[id]", "page /policies"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.permission.mcp-tool-rule",
+      "title": "A tool policy rule on an MCP tool permission stops the call before it reaches the MCP gateway",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/policies",
+        "PATCH /api/v1/policies/[id]",
+        "page /policies",
+        "permission key is the MCP tool name"
+      ],
+      "surfaces": ["engine"]
+    }
+  ]
+}

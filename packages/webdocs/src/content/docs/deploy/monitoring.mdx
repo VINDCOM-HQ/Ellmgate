@@ -1,0 +1,77 @@
+---
+title: "Monitoring"
+description: "Health and readiness probes, the gateway's Prometheus metrics, service logs, and what to alert on in an Ellmgate deployment."
+---
+
+Watch three things: whether each service is up and ready, whether the gateway is recording usage, and what the service logs say. The probe and metric details are in [Ports and Endpoints](/reference/ports-and-endpoints).
+
+---
+
+## Probes
+
+| Service       | Liveness               | Readiness    | Readiness checks                                                      |
+| ------------- | ---------------------- | ------------ | --------------------------------------------------------------------- |
+| Admin Console | `GET /health`          | `GET /ready` | The database                                                          |
+| Gateway       | `GET /health`          | `GET /ready` | Draining, the revocation feed (first sync), the database, token trust |
+| SearXNG       | `GET /healthz` on 8080 | None         | None                                                                  |
+
+`/health` always answers `200 {"status":"ok"}` while the process runs. Point restart policies at it. `/ready` answers `503` with `Retry-After: 5` and names the first failing dependency, for example `{"status":"unavailable","dependency":"database"}`. Point load balancers at it.
+
+Neither probe needs a credential, and neither returns versions or detail. An administrator can see database and Redis state with latency on **System → Settings → General → Infrastructure**, or from `GET /api/v1/system/diagnostics`.
+
+The bundled Compose file already runs these as container health checks.
+
+---
+
+## Gateway Metrics
+
+The gateway serves Prometheus metrics at `GET /metrics` on a separate listener, `GATEWAY_METRICS_BIND_ADDR`, which defaults to `127.0.0.1:9464` inside the container. To scrape it, set `GATEWAY_METRICS_BIND_ADDR=0.0.0.0:9464` and reach the container from your monitoring network. Never publish that port. The public port answers `404` for `/metrics`.
+
+Labels are bounded: no metric carries a user, tenant or model.
+
+### What to Alert On
+
+| Condition                                                         | Meaning                                                                                                           |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `gateway_accounting_ready == 0`                                   | The gateway cannot record usage                                                                                   |
+| `gateway_usage_oldest_pending_seconds` keeps rising               | Usage records are not reaching the console                                                                        |
+| `increase(gateway_usage_provisional_dead_lettered_total[1h]) > 0` | A usage entry could not be settled and needs review. The audit trail shows "Usage accounting entry needs review". |
+| `gateway_token_trust_loaded == 0`                                 | The gateway has no token trust and refuses every sign-in                                                          |
+| `gateway_revocation_feed_state{state="grace_elapsed"} == 1`       | The revocation feed has not synced within its grace period                                                        |
+| `increase(gateway_revocation_feed_failures_total[15m]) > 0`       | The gateway cannot fetch the revocation feed                                                                      |
+| `rate(gateway_http_responses_total{status_class="5xx"}[5m])` high | Provider or internal failures                                                                                     |
+| `increase(gateway_enrolled_device_refused_total[1h])` high        | Devices refused by enrolled device policy                                                                         |
+
+The full metric list is in [Ports and Endpoints](/reference/ports-and-endpoints#gateway-metrics).
+
+The console has no Prometheus endpoint. Enterprise Edition can send OpenTelemetry traces with `OTEL_EXPORTER_OTLP_ENDPOINT`.
+
+---
+
+## Logs
+
+| Service       | Format             | Where                                                                         | Level setting                                                         |
+| ------------- | ------------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Admin Console | JSON lines         | Standard output, and `/app/logs/admin-console.log` (rotated at 10 MB, 3 kept) | `ADMIN_CONSOLE_LOG_LEVEL`: `debug`, `info` (default), `warn`, `error` |
+| Gateway       | JSON lines         | Standard output, and `/app/logs/gateway.log` (rotated daily)                  | `GATEWAY_LOG_LEVEL` (default `info`); `RUST_LOG` overrides it         |
+| Containers    | Docker `json-file` | 10 MB per file, 3 files per container, set in the Compose file                | None                                                                  |
+
+Read them with `docker compose logs <service>`. Ship standard output to your log platform; the files inside containers are lost when a container is recreated.
+
+Ellmgate never logs passwords, tokens or session IDs, and removes card numbers and track data from its service logs. The first-run setup code is the one secret the console logs on purpose, and only until setup is done.
+
+With an Enterprise licence the console also collects operational logs from devices and the gateway, and can export them to your SIEM. See [Session Observability](/admin-console/session-observability).
+
+---
+
+## Device Health
+
+The **Agents** page shows each registered client's last heartbeat and version. A device that has not sent a heartbeat for several minutes is offline or cannot reach the console. See [Agents Monitoring](/admin-console/agents-monitoring).
+
+---
+
+## See Also
+
+- [Ports and Endpoints](/reference/ports-and-endpoints) -- Probe responses and the metric list
+- [Audit Events](/reference/audit-events) -- What the audit trail records
+- [Troubleshooting](/deploy/troubleshooting) -- What failing probes mean

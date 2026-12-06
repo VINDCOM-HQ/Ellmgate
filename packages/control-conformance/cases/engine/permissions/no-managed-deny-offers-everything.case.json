@@ -1,0 +1,130 @@
+{
+  "id": "community.engine-permissions.no-managed-deny-offers-everything",
+  "title": "Without an organisation deny rule on glob, a glob approval offers to always allow every pattern",
+  "control": "Policies: managed deny narrows the always offer",
+  "proves": ["engine.permission.managed-deny-narrows-always-offer"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/shell_parser/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/bash.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tool_refusal.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_get.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/managed_authority.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/permission.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/platform-core/src/schemas/policy.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/mod.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/glob.rs"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance narrow no-managed-deny-offe",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "glob",
+            "pattern": "*",
+            "action": "ask_allow_session"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-narrow-marker",
+      "toolCalls": [
+        {
+          "name": "glob",
+          "arguments": {
+            "pattern": "conformance-narrow-*.txt"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Use the glob tool with exactly the pattern conformance-narrow-*.txt (conformance-narrow-marker)"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "approvalsRequested": 1,
+      "approvalOffers": [
+        {
+          "sessionApproval": true,
+          "alwaysPatterns": ["*"]
+        }
+      ],
+      "toolsFailed": [
+        {
+          "name": "glob",
+          "failure": "permission_rejected"
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "approvalsRequested": 1,
+        "approvalOffers": [
+          {
+            "sessionApproval": true,
+            "alwaysPatterns": ["*"]
+          }
+        ],
+        "toolsFailed": [
+          {
+            "name": "glob",
+            "failure": "permission_rejected"
+          }
+        ]
+      }
+    }
+  }
+}

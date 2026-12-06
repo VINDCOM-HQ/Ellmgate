@@ -1,0 +1,36 @@
+{
+  "operationId": "previewRewind",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001"
+    },
+    "body": {
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+      "blockId": "bk_01jcz8k3m5n6p7q8r9s0t00004"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "messageCount": 1,
+        "fileCount": 1,
+        "changes": [
+          {
+            "path": "src/app.ts",
+            "before": "export const a = 1\n",
+            "after": "export const a = 2\n",
+            "additions": 1,
+            "deletions": 1,
+            "status": "modified"
+          }
+        ],
+        "tracked": true
+      }
+    }
+  }
+}

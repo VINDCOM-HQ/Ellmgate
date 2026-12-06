@@ -1,0 +1,87 @@
+{
+  "id": "community.console-platform.system-diagnostics-readers",
+  "title": "System diagnostics open to manage_platform and view_configuration, uncached, and to nobody else",
+  "control": "Platform: system diagnostics readers",
+  "proves": ["console.platform.system-diagnostics"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": ["packages/admin-console/src/routes/api/v1/system/**", "packages/admin-console/src/lib/server/auth.ts"],
+  "principals": {
+    "reader": {
+      "roles": [
+        {
+          "name": "Conformance configuration reader",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    },
+    "platform": {
+      "roles": [
+        {
+          "name": "Conformance platform administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_platform": true
+          }
+        }
+      ]
+    },
+    "other": {
+      "roles": [
+        {
+          "name": "Conformance AI and security administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_ai": true,
+            "manage_security": true,
+            "manage_users": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/system/diagnostics",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data",
+          "exists": true
+        }
+      ],
+      "expectHeaders": [
+        {
+          "name": "cache-control",
+          "includes": "no-store"
+        }
+      ]
+    },
+    {
+      "as": "platform",
+      "method": "GET",
+      "path": "/api/v1/system/diagnostics",
+      "expectStatus": [200]
+    },
+    {
+      "as": "other",
+      "method": "GET",
+      "path": "/api/v1/system/diagnostics",
+      "expectStatus": [403]
+    },
+    {
+      "as": "anonymous",
+      "method": "GET",
+      "path": "/api/v1/system/diagnostics",
+      "expectStatus": [401]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

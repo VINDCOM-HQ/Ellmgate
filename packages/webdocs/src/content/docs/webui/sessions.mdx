@@ -1,0 +1,118 @@
+---
+title: "Chats and Sharing"
+description: "Find, rename, organise, archive, export, delete and share your WebUI chats."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import webuiSessionMenuLight from "../../../assets/screenshots/webui/session-menu-light.webp"
+import webuiSessionMenuDark from "../../../assets/screenshots/webui/session-menu-dark.webp"
+
+Every WebUI chat is kept by your organisation's gateway, encrypted for your account. You see the same chats from any browser once you sign in. WebUI chats are separate from the sessions in Desktop, VS Code and the TUI, which stay on your device; see [Sessions](/configure/sessions) for how sessions work across clients.
+
+---
+
+## The Chat List
+
+Your chats are in the sidebar under **Sessions**, the most recently active first. Select **Sessions** to fold or unfold the list.
+
+| Task          | How                                                                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Start a chat  | Select **New chat**, or press **Ctrl+Shift+O** (**⌘+Shift+O** on macOS). Sending a message from an empty screen also starts one. |
+| Open a chat   | Select its title                                                                                                                 |
+| Find a chat   | Type in **Search chats…** at the top of the list. The search matches chat titles.                                                |
+| Rename a chat | Double-click its title, or choose **Rename** from its menu. Press **Enter** to save or **Esc** to cancel.                        |
+
+Each chat is titled after its first message until you rename it. When you have the WebUI open in more than one tab, the chat list stays the same in all of them.
+
+---
+
+## The Chat Menu
+
+Hover over a chat and select **⋯** (**Chat actions**) to open its menu.
+
+<Screenshot
+  light={webuiSessionMenuLight}
+  dark={webuiSessionMenuDark}
+  alt="The WebUI chat menu with rename, share and archive actions."
+/>
+
+| Item                | What it does                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------- |
+| **Pin** / **Unpin** | Keep the chat at the top of the list. Pins are kept in this browser only.                               |
+| **Rename**          | Change the title                                                                                        |
+| **Export**          | Download the chat as a Markdown file. See [Exporting a chat](#exporting-a-chat).                        |
+| **Edit tags…**      | Add tags, separated by commas. Press **Enter** to save or **Esc** to cancel.                            |
+| **Share…**          | Share a read-only copy with colleagues. See [Sharing a chat](#sharing-a-chat).                          |
+| **Unshare**         | Stop sharing the chat                                                                                   |
+| **Archive**         | Move the chat to **Archived** at the bottom of the list                                                 |
+| **Move to folder**  | Put the chat in a folder, take it out with **Remove from folder**, or create one with **+ New folder…** |
+| **Delete**          | Delete the chat and its history. The WebUI asks you to confirm. This cannot be undone.                  |
+
+---
+
+## Folders and Tags
+
+Folders and tags are kept with your chats, so they follow you to any browser.
+
+Once you have a folder, a row of folder buttons appears above the list. Select one to show only the chats in it, or **Ungrouped** for chats in no folder. With a folder selected, **Rename** and **Delete** change or remove it. Deleting a folder keeps its chats; they become ungrouped.
+
+Tags appear under a chat's title and as buttons above the list. Select a tag to show only the chats that carry it. Select it again to clear the filter.
+
+---
+
+## Archived Chats
+
+Archived chats are listed under **Archived** at the bottom of the chat list, with a count. Select **Archived** to unfold it, select a chat to read it, or select **Restore** to move it back.
+
+---
+
+## Exporting a Chat
+
+Choose **Export** from a chat's menu. The WebUI downloads a Markdown file named after the chat and the date, for example `billing-region-risks-2026-11-25.md`. It holds the title, the export time and the messages, each headed **You** or **Assistant** with the model name.
+
+Attachments are not included in the file.
+
+---
+
+## Sharing a Chat
+
+You can share a read-only copy of a chat with named colleagues, roles or departments, when your administrator allows it. See [Session Sharing](/platform/session-sharing) for what a share includes and how long it lasts.
+
+1. Choose **Share…** from the chat's menu.
+2. Choose a **Purpose**: **Colleagues**, **Support team** or **Archive**. A support share goes to your organisation's support roles, which you tick in the list.
+3. Choose when the link **Expires after**. Your organisation sets the longest time allowed.
+4. Under **Share with**, search for people, roles or departments and select them. For a department, tick **sub-departments** to include them too. Remove a choice with its cross.
+5. Select **Create link**, then **Copy** to copy the link.
+
+Only the people you chose can open the link, and only until it expires. Messages you add after sharing are not included. Sharing the chat again replaces the link. To stop sharing, choose **Unshare** from the chat's menu or **Stop sharing** in the dialog.
+
+### Opening a shared chat
+
+Open the link in your browser and sign in to the WebUI. The shared chat shows who shared it, its purpose and when it expires. Select **Show earlier messages** to load the start of a long chat.
+
+If the chat has expired, was unshared, or was not shared with you, the WebUI shows "This shared chat isn’t available". Ask the person who shared it to add you.
+
+---
+
+## Projects
+
+The second button in the sidebar opens a list of projects for the persona you have chosen. Its name follows the persona: for example **Builds** for `build`, **Reviews** for `code-review` and **Plans** for `plan`.
+
+Type a name and select **Add** to add a project, or select the bin next to one to remove it. You can also add one from the composer with **+**, then **Add to project**, then **Create project…**.
+
+Projects are a list of names kept in this browser only. They do not group chats and are not shared with other browsers or people.
+
+---
+
+## Chats That Cannot Be Read
+
+If your organisation changes the gateway's encryption key, older chats can no longer be decrypted. Their titles show in italics, and the composer shows how many chats are affected. Their history cannot be recovered. Select **Remove unreadable chats** to delete them, or delete them one at a time from each chat's menu.
+
+---
+
+## See Also
+
+- [Chat](/webui/chat)
+- [Session Sharing](/platform/session-sharing)
+- [Shared Sessions](/admin-console/shared-sessions): what administrators allow
+- [Troubleshooting](/webui/troubleshooting)

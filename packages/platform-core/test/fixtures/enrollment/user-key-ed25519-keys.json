@@ -1,0 +1,44 @@
+{
+  "cases": [
+    {
+      "name": "the user key",
+      "key": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+      "valid": true
+    },
+    {
+      "name": "the device key",
+      "key": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+      "valid": true
+    },
+    {
+      "name": "the identity point",
+      "key": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "valid": false
+    },
+    {
+      "name": "x = 0 with the sign bit set",
+      "key": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA",
+      "valid": false
+    },
+    {
+      "name": "a point of order 4",
+      "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "valid": false
+    },
+    {
+      "name": "a point of order 8",
+      "key": "xxdqcD1N2E-6PAt2DRBnDyogU_osOczGTsf9d5KsA3o",
+      "valid": false
+    },
+    {
+      "name": "a non-canonical y encoding",
+      "key": "8P_______________________________________38",
+      "valid": false
+    },
+    {
+      "name": "a y with no point on the curve",
+      "key": "AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "valid": false
+    }
+  ]
+}

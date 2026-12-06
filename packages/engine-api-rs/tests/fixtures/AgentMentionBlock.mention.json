@@ -1,0 +1,13 @@
+{
+  "id": "bk_01",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 3,
+  "type": "agent_mention",
+  "agentName": "plan",
+  "mention": {
+    "value": "@plan",
+    "start": 0,
+    "end": 5
+  }
+}

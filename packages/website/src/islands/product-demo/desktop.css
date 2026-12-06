@@ -1,0 +1,408 @@
+.pd-desktop {
+  --pd-d-border-soft: color-mix(in srgb, var(--border) 40%, transparent);
+  --pd-d-secondary: color-mix(in srgb, var(--card) 70%, var(--background));
+
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--type-sans);
+}
+.pd-desktop .pd-titlebar {
+  padding: 0 14px;
+  height: 44px;
+  background: var(--background);
+  border-bottom: 1px solid var(--pd-d-border-soft);
+}
+.pd-desktop-bar-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: 18px;
+  color: var(--muted-foreground);
+}
+.pd-desktop-bar-center {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding-right: 88px;
+}
+.pd-desktop-file-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(320px, 100%);
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+.pd-desktop-shell {
+  display: flex;
+  height: var(--pd-pane-height);
+}
+.pd-desktop-sidebar {
+  width: 16rem;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--background);
+  border-right: 1px solid var(--pd-d-border-soft);
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.pd-desktop-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--pd-d-border-soft);
+}
+.pd-desktop-logo-img {
+  width: 24px;
+  height: 24px;
+  opacity: 0.7;
+  object-fit: contain;
+}
+.pd-desktop-glyph {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+}
+.pd-desktop-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px 4px;
+}
+.pd-desktop-tab {
+  flex: 1;
+  padding: 6px 12px;
+  border-radius: 6px;
+  text-align: center;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.pd-desktop-tab.active {
+  background: var(--selected);
+  color: var(--link);
+}
+.pd-desktop-newchat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px 12px 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 500;
+}
+.pd-desktop-search {
+  margin: 0 12px 8px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--pd-d-border-soft);
+  background: var(--inset);
+  color: var(--subtle-foreground);
+  font-size: 0.875rem;
+}
+.pd-desktop-sessions {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 8px 8px;
+}
+.pd-desktop-srow {
+  padding: 8px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.875rem;
+}
+.pd-desktop-srow.active {
+  background: var(--selected);
+  color: var(--foreground);
+}
+.pd-desktop-sidebar-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--pd-d-border-soft);
+}
+.pd-desktop-account {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pd-desktop-avatar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.pd-desktop-account-name {
+  max-width: 6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-desktop-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+}
+.pd-desktop-hero {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 24px;
+}
+.pd-desktop-hero-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+.pd-desktop-hero-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--subtle-foreground);
+  text-align: center;
+}
+.pd-desktop-folder-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 60%, transparent);
+  font-size: 0.8125rem;
+}
+.pd-desktop-folder-label {
+  color: var(--subtle-foreground);
+}
+.pd-desktop-folder-name {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.pd-desktop-msgs {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.pd-desktop-user {
+  align-self: flex-start;
+  max-width: 90%;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--pd-d-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.pd-desktop-tool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+.pd-desktop-tool-label {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.pd-desktop-tool-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--destructive) 40%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--destructive) 12%, transparent);
+  color: var(--destructive);
+  font-size: 0.8125rem;
+}
+.pd-desktop-tool-error-title {
+  font-weight: 500;
+}
+.pd-desktop-assistant {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.pd-desktop-composer-wrap {
+  padding: 12px 24px 16px;
+}
+.pd-desktop-composer {
+  max-width: 50rem;
+  margin: 0 auto;
+  border-radius: 28px;
+  background: var(--card);
+  box-shadow: var(--depth-input);
+  overflow: hidden;
+}
+.pd-desktop-editor {
+  min-height: 44px;
+  padding: 14px 18px 0;
+  font-size: 0.875rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.pd-desktop-hint {
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pd-caret-desktop {
+  color: var(--foreground);
+}
+.pd-desktop-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px 12px;
+}
+.pd-desktop-toolbar-left,
+.pd-desktop-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.pd-desktop-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  color: var(--foreground);
+}
+.pd-desktop-ghost-icon {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.pd-desktop-provider {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  background: currentColor;
+  -webkit-mask: url("/logos/providers/anthropic.svg") center / contain no-repeat;
+  mask: url("/logos/providers/anthropic.svg") center / contain no-repeat;
+}
+.pd-desktop-iconbtn {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+}
+.pd-desktop-send {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  margin-left: 4px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  transition: opacity 0.15s ease;
+}
+.pd-desktop-send.idle {
+  opacity: 0.5;
+}
+.pd-desktop-toast {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(360px, calc(100% - 32px));
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  color: var(--popover-foreground);
+  background: color-mix(in srgb, var(--destructive) 7%, var(--popover));
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--destructive) 30%, var(--overlay-border)),
+    var(--overlay-highlight),
+    var(--elevation-4);
+}
+.pd-desktop-toast-icon {
+  flex-shrink: 0;
+  color: var(--destructive);
+}
+.pd-desktop-toast-close {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 640px) {
+  .pd-desktop-sidebar,
+  .pd-desktop-bar-nav {
+    display: none;
+  }
+  .pd-desktop-shell {
+    height: auto;
+    min-height: var(--pd-pane-height);
+  }
+  .pd-desktop-msgs {
+    padding: 14px;
+    gap: 10px;
+  }
+  .pd-desktop-composer-wrap {
+    padding: 10px 12px 14px;
+  }
+  .pd-desktop-user,
+  .pd-desktop-assistant {
+    font-size: 0.8125rem;
+    max-width: 100%;
+  }
+  .pd-desktop-bar-center {
+    padding-right: 0;
+  }
+  .pd-desktop-toolbar-left .pd-desktop-ghost:first-child {
+    display: none;
+  }
+}

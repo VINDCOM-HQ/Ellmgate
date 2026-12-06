@@ -1,0 +1,80 @@
+{
+  "id": "community.console-access.engine-token-without-console-access",
+  "title": "The app token an engine signs in with through the authorisation challenge runs the user's turns but cannot call permission-gated console APIs when the user's roles lack console_access",
+  "control": "Console access: app tokens without console_access are refused by console APIs",
+  "proves": ["console.access.bearer-without-console-access-refused", "console.signin.app-sign-in-challenge"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/server/console-access*.ts",
+    "packages/admin-console/src/routes/api/oidc/authorize-challenge/**",
+    "packages/admin-console/src/routes/api/oidc/token/**"
+  ],
+  "principals": {
+    "builder": {
+      "roles": [
+        {
+          "name": "Conformance builder without console access",
+          "permissions": {
+            "use_agent": true,
+            "manage_ai": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "builder",
+      "auth": "bearer",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expectStatus": [403],
+      "expectErrorCode": "console_access_required"
+    },
+    {
+      "as": "builder",
+      "auth": "bearer",
+      "method": "POST",
+      "path": "/api/v1/skills",
+      "body": {},
+      "expectStatus": [403],
+      "expectErrorCode": "console_access_required"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "builder"
+    }
+  ],
+  "request": {
+    "as": "builder",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word builder."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["builder"],
+      "upstreamRequests": 1
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "cells": {
+      "*": {
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

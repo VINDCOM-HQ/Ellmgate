@@ -1,0 +1,109 @@
+{
+  "id": "community.engine.tool-policy-asks-before-bash",
+  "title": "A console tool policy set to ask makes the engine ask before running bash",
+  "control": "Policies: tool permissions (engine)",
+  "proves": ["engine.tool-policy.ask"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tool_refusal.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/admin-console/src/routes/api/v1/device/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance bash ask",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "action": "ask"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "conformance-engine-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance-engine-ran",
+            "description": "Print a marker"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Use the bash tool to run exactly: echo conformance-engine-ran (conformance-engine-marker)"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "approvalsRequested": 1,
+      "toolsFailed": [
+        {
+          "name": "bash",
+          "failure": "permission_rejected"
+        }
+      ],
+      "toolsNeverRun": ["bash"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "approvalsRequested": 1,
+        "toolsFailed": [
+          {
+            "name": "bash",
+            "failure": "permission_rejected"
+          }
+        ],
+        "toolsNeverRun": ["bash"]
+      }
+    }
+  }
+}

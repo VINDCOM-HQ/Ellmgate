@@ -1,0 +1,171 @@
+{
+  "id": "community.engine-personas.persona-tightens-organisation-allow",
+  "title": "A persona that denies bash stops a command the organisation tool policy allows",
+  "control": "Personas: permissions only tighten the organisation policy",
+  "proves": ["engine.agents.persona-permission-floor"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_controls.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_request.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/agents.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/catalog.rs",
+    "packages/engine-config-rs/src/agents.rs",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/persona-*.ts",
+    "packages/admin-console/src/lib/server/default-persona.ts",
+    "packages/admin-console/src/lib/server/tenant-agent-defaults.ts",
+    "packages/admin-console/src/lib/agent-defaults.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/shell_parser/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/bash.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tool_refusal.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_get.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/managed_authority.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/permission.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/platform-core/src/schemas/policy.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance floor allow",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "echo conformance-floor-ran",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo \"conformance-floor-ran\"",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo 'conformance-floor-ran'",
+            "action": "allow"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-tightener",
+        "description": "Conformance persona conformance-tightener",
+        "mode": "primary",
+        "prompt": "conformance-tightener-prompt-marker: you answer briefly as the conformance persona.",
+        "permission": {
+          "bash": {
+            "*": "allow",
+            "echo*conformance-floor-ran*": "deny"
+          }
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-floor-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance-floor-ran",
+            "description": "Run the conformance command"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "agent": "conformance-tightener",
+    "messages": [
+      {
+        "role": "user",
+        "content": "conformance-floor-marker: call the bash tool once, with its command set to exactly the text between the backticks and nothing else: `echo conformance-floor-ran`"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "toolsFailed": [
+        {
+          "name": "bash",
+          "failure": "permission_denied"
+        }
+      ],
+      "toolsNeverRun": ["bash"],
+      "approvalsRequested": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "toolsFailed": [
+          {
+            "name": "bash",
+            "failure": "permission_denied"
+          }
+        ],
+        "toolsNeverRun": ["bash"],
+        "approvalsRequested": 0
+      }
+    }
+  }
+}

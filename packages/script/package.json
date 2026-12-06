@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json.schemastore.org/package",
+  "name": "@ellmgate-ai/script",
+  "version": "0.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN ../../licence.md",
+  "scripts": {
+    "typecheck": "tsgo --noEmit -p tsconfig.json && tsgo --noEmit -p ../../script/tsconfig.json"
+  },
+  "dependencies": {
+    "@vindcom/platform-core": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "@typescript/native-preview": "catalog:"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./notices": "./src/notices/index.ts"
+  }
+}

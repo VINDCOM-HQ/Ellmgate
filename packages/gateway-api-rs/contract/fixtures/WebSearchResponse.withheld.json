@@ -1,0 +1,16 @@
+{
+  "query": "rust release",
+  "results": [
+    {
+      "title": "Rust 1.90",
+      "url": "https://blog.rust-lang.org/",
+      "snippet": "Released",
+      "engines": [
+        "duckduckgo"
+      ],
+      "publishedDate": "2026-09-18"
+    }
+  ],
+  "withheld": 1,
+  "text": "Search results for \"rust release\":\n\n1. Rust 1.90\n   https://blog.rust-lang.org/\n   Released\n\n1 result was withheld by this organisation's web access policy."
+}

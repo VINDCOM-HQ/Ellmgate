@@ -1,0 +1,55 @@
+---
+title: Config
+description: Where the Ellmgate engine's settings come from, how they reach your device, and what happens before they arrive.
+---
+
+Every setting that shapes what the agent can do comes from your organisation's admin console. The engine behind the TUI, Desktop and VS Code has no configuration file of its own: it applies the signed configuration your admin console sends and nothing else. There is no `ellmgate.json` to edit, and a file with that name in your project or home folder is not read.
+
+---
+
+## What the admin console sets
+
+| Setting                                       | Where your administrator manages it                                                                                                       |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Models and providers                          | [Models](/admin-console/models); see [Models](/configure/models)                                                                |
+| Permission rules                              | [Policies](/admin-console/policies); see [Permissions](/configure/permissions)                                                  |
+| Agents, the default agent and thinking effort | [Personas](/admin-console/personas) and [Users and Roles](/admin-console/users-and-roles); see [Agents](/configure/agents) |
+| MCP servers                                   | [MCP servers](/admin-console/mcp-servers); see [MCP servers](/configure/mcp-servers)                                            |
+| Commands and skills                           | [Skills and Commands](/admin-console/skills-and-commands)                                                                            |
+| Plugins                                       | [Plugins](/admin-console/plugins)                                                                                                    |
+| Project rules template                        | [AGENTS.md templates](/admin-console/agents-md); see [Rules](/configure/rules)                                                  |
+| Sandbox                                       | [Sandbox Policies](/admin-console/sandbox-policies); see [Sandbox](/configure/sandbox)                                          |
+| Web access, memory and network proxy          | The matching pages under **Configuration** in the admin console; see [Network](/getting-started/network)                             |
+
+Display choices that do not change what the agent may do, such as the TUI colour theme, stay on your device. See [Themes & Customization](/tui/themes-and-customization#themes).
+
+---
+
+## How the configuration reaches your device
+
+1. After you sign in, the engine asks the admin console for its configuration.
+2. The admin console answers with one signed body. The engine checks the signature against the key it trusts for your deployment and refuses anything that does not verify.
+3. The engine checks the configuration format inside the signed body. A format this version of Ellmgate does not support is refused: nothing from it is applied, any configuration kept from before is removed, and the engine waits for one it can read.
+4. The engine stores the verified configuration in a per-user cache, signed again with a key held in your operating system's credential store, and refreshes it from the admin console from then on.
+
+---
+
+## Before the configuration arrives
+
+Until a verified configuration is in place, model requests are refused with a "configuration pending" error. This also happens when the admin console sends a format the engine does not support: update Ellmgate, or ask your administrator whether the admin console needs updating.
+
+If the admin console cannot be reached, the engine keeps using the last verified configuration until it expires; your administrator sets how long that is.
+
+---
+
+## Developer builds
+
+Development builds of the engine, never installed ones, accept a JSON override in the `ELLMGATE_CONFIG_CONTENT` environment variable for local testing. Installed builds ignore it, and no build reads configuration files from your project or home folder.
+
+---
+
+## See Also
+
+- [Enrolment and Sign-in](/getting-started/enrol-and-sign-in)
+- [Network](/getting-started/network)
+- [Troubleshooting](/getting-started/troubleshooting)

@@ -1,0 +1,105 @@
+{
+  "enforcedBy": "gateway",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/gateway/src/device_policy.rs",
+    "packages/gateway/src/device_assertion/**",
+    "packages/gateway/src/client_claim.rs",
+    "packages/gateway/src/auth*.rs",
+    "packages/admin-console/src/routes/api/v1/user-key-settings/**",
+    "packages/admin-console/src/routes/api/v1/user-keys/**",
+    "packages/admin-console/src/routes/api/v1/enrollment-activations/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs"
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "the enrolled engine answered"
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "id": "community.device.enforce-mode-serves-enrolled-engine",
+  "title": "In enforce mode a signed-in engine on an enrolled device is served, while an app token without the device is refused",
+  "control": "Device enrolment: require an enrolled device",
+  "proves": ["gateway.device.enrolled-device-enforce"],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "requireEnrolledDeviceMode": "off",
+        "attestationMaxAgeHours": 24,
+        "password": "{{owner:password}}"
+      },
+      "expectStatus": [200]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "agentIdleTimeoutMinutes": 60
+      }
+    }
+  ],
+  "steps": [
+    {
+      "method": "GET",
+      "path": "/api/v1/enrolled-device-readiness",
+      "until": {
+        "timeoutMs": 90000,
+        "intervalMs": 2000
+      },
+      "expectBody": [
+        {
+          "path": "data.gateway.state",
+          "equals": "confirmed"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "requireEnrolledDeviceMode": "enforce"
+      },
+      "expectStatus": [200]
+    },
+    {
+      "auth": "bearer",
+      "method": "GET",
+      "path": "/api/v1/device/config",
+      "expectStatus": [403],
+      "expectErrorCode": "enrolled_device_required"
+    },
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "cells": {
+    "*": {
+      "upstreamRequests": 1,
+      "replyIncludes": ["the enrolled engine answered"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

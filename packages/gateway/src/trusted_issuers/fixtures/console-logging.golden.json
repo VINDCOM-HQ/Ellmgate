@@ -1,0 +1,154 @@
+{
+  "cases": [
+    {
+      "name": "unset",
+      "expectedLevel": null,
+      "expectedDebugUntil": null,
+      "document": {
+        "revision": "8b511bee4ae6c82b02424d9930e442f552481dc33e818c267562a7c60e6e6952",
+        "issuers": [
+          {
+            "kind": "local",
+            "issuer": "https://console.example.com",
+            "audiences": ["ellmgate-gateway"],
+            "jwks": {
+              "keys": [
+                {
+                  "kty": "RSA",
+                  "n": "AQAB",
+                  "e": "AQAB",
+                  "alg": "RS256",
+                  "use": "sig",
+                  "kid": "local-1"
+                }
+              ]
+            },
+            "tenantDirectoryId": null,
+            "tenantClaim": "tid",
+            "userIdClaim": null,
+            "allowedClientIds": null,
+            "requireAuthTime": true
+          }
+        ],
+        "sessionPolicy": {
+          "absoluteTimeoutHours": 24
+        }
+      }
+    },
+    {
+      "name": "default-only",
+      "expectedLevel": "warn",
+      "expectedDebugUntil": null,
+      "document": {
+        "revision": "595a55fecd526c2b8dc2343e72dd35a219528616c2ecaac19e56e2ee250bfff7",
+        "issuers": [
+          {
+            "kind": "local",
+            "issuer": "https://console.example.com",
+            "audiences": ["ellmgate-gateway"],
+            "jwks": {
+              "keys": [
+                {
+                  "kty": "RSA",
+                  "n": "AQAB",
+                  "e": "AQAB",
+                  "alg": "RS256",
+                  "use": "sig",
+                  "kid": "local-1"
+                }
+              ]
+            },
+            "tenantDirectoryId": null,
+            "tenantClaim": "tid",
+            "userIdClaim": null,
+            "allowedClientIds": null,
+            "requireAuthTime": true
+          }
+        ],
+        "sessionPolicy": {
+          "absoluteTimeoutHours": 24
+        },
+        "logging": {
+          "level": "warn"
+        }
+      }
+    },
+    {
+      "name": "component-overrides",
+      "expectedLevel": "warn",
+      "expectedDebugUntil": null,
+      "document": {
+        "revision": "595a55fecd526c2b8dc2343e72dd35a219528616c2ecaac19e56e2ee250bfff7",
+        "issuers": [
+          {
+            "kind": "local",
+            "issuer": "https://console.example.com",
+            "audiences": ["ellmgate-gateway"],
+            "jwks": {
+              "keys": [
+                {
+                  "kty": "RSA",
+                  "n": "AQAB",
+                  "e": "AQAB",
+                  "alg": "RS256",
+                  "use": "sig",
+                  "kid": "local-1"
+                }
+              ]
+            },
+            "tenantDirectoryId": null,
+            "tenantClaim": "tid",
+            "userIdClaim": null,
+            "allowedClientIds": null,
+            "requireAuthTime": true
+          }
+        ],
+        "sessionPolicy": {
+          "absoluteTimeoutHours": 24
+        },
+        "logging": {
+          "level": "warn"
+        }
+      }
+    },
+    {
+      "name": "debug-with-end",
+      "expectedLevel": "debug",
+      "expectedDebugUntil": "2030-01-01T00:00:00.000Z",
+      "document": {
+        "revision": "a35bcfaf0d10eed0f3eedf7e7f2359d6a322cf1bac703028b9ba9afaf3b7e46d",
+        "issuers": [
+          {
+            "kind": "local",
+            "issuer": "https://console.example.com",
+            "audiences": ["ellmgate-gateway"],
+            "jwks": {
+              "keys": [
+                {
+                  "kty": "RSA",
+                  "n": "AQAB",
+                  "e": "AQAB",
+                  "alg": "RS256",
+                  "use": "sig",
+                  "kid": "local-1"
+                }
+              ]
+            },
+            "tenantDirectoryId": null,
+            "tenantClaim": "tid",
+            "userIdClaim": null,
+            "allowedClientIds": null,
+            "requireAuthTime": true
+          }
+        ],
+        "sessionPolicy": {
+          "absoluteTimeoutHours": 24
+        },
+        "logging": {
+          "level": "debug",
+          "debugUntil": "2030-01-01T00:00:00.000Z"
+        }
+      }
+    }
+  ]
+}

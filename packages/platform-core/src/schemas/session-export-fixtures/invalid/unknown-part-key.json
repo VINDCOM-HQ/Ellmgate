@@ -1,0 +1,29 @@
+{
+  "exportedAt":"2026-10-14T00:00:00.000Z",
+  "format": "ellmgate.session-export",
+  "messages": [
+    {
+      "createdAt":"2026-10-13T23:00:00.000Z",
+      "id": "msg_01",
+      "parts": [{ "html": "<b>x</b>", "text": "Why does the login test fail on CI?", "type": "text" }],
+      "role": "user"
+    },
+    {
+      "createdAt":"2026-10-13T23:00:10.000Z",
+      "id": "msg_02",
+      "model": "anthropic/claude-sonnet-4-6",
+      "parts": [{ "text": "The test races the session cookie. Await the redirect first.", "type": "text" }],
+      "role": "assistant"
+    }
+  ],
+  "producer": { "engineVersion": "0.9.0", "kind": "engine", "surface": "tui" },
+  "redaction": { "counts": {}, "scanner": "ellmgate-secrets", "version": "1.0.0" },
+  "session": {
+    "createdAt":"2026-10-13T23:00:00.000Z",
+    "models": ["anthropic/claude-sonnet-4-6"],
+    "title": "Fix the flaky login test",
+    "updatedAt":"2026-10-13T23:59:59.000Z"
+  },
+  "stats": { "diffs": 0, "durationMs": 3599000, "messages": 2, "parts": 2, "toolCalls": 0 },
+  "version": 2
+}

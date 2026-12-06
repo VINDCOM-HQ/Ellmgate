@@ -1,0 +1,21 @@
+{
+  "event": "usage.status.changed",
+  "workspace": null,
+  "data": {
+    "blocked": false,
+    "reason": null,
+    "blockedUntil": null,
+    "license": {
+      "tier": "enterprise",
+      "licensed": true,
+      "features": {
+        "hivemind": true
+      },
+      "expiresAt": "2027-11-17T00:00:00.000Z",
+      "status": "active",
+      "warnings": [],
+      "gracePeriodUntil": null,
+      "enforced": true
+    }
+  }
+}

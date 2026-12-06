@@ -1,0 +1,156 @@
+{
+  "id": "community.engine-usage.exhausted-limit-blocks-device",
+  "title": "Once a role token limit is used up the console's heartbeat tells the engine, which refuses the member's next turn itself before the provider",
+  "control": "Usage limits: token limits",
+  "proves": ["engine.device.quota-exceeded"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/heartbeat.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/quota_error.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/agent_cycle.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/turn_error.rs",
+    "packages/admin-console/src/routes/api/v1/token-limits/**",
+    "packages/admin-console/src/lib/server/token-limit-evaluator.ts",
+    "packages/admin-console/src/routes/api/v1/device/heartbeats/**"
+  ],
+  "principals": {
+    "member": {
+      "roles": [
+        {
+          "name": "Conformance quota role"
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/token-limits",
+      "body": {
+        "name": "conformance engine quota",
+        "target": "role",
+        "roleId": "{{principal:member.role0}}",
+        "period": "daily",
+        "limitType": "tokens",
+        "maxTokens": 200000,
+        "startsAt": "2026-01-01T00:00:00.000Z",
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "limitId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/token-limits/{{capture:limitId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Reply with the word ready (quota-spend-marker)."
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "waitMs": 65000,
+      "reason": "let the engine's next one minute heartbeat carry the console's verdict"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "quota-spend-marker",
+      "repeat": true,
+      "text": "Quota reply ready.",
+      "usage": {
+        "input": 300000,
+        "output": 1
+      }
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [202],
+      "errorCode": "license_blocked",
+      "upstreamRequests": 1
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [202]
+      }
+    }
+  }
+}

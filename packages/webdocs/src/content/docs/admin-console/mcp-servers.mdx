@@ -1,0 +1,353 @@
+---
+title: "MCP Servers"
+description: "Connect remote Model Context Protocol servers, choose how each one authenticates, and keep their tool lists current. Agents reach only the servers you configure here."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleMcpServersLight from "../../../assets/screenshots/admin-console/mcp-servers-light.webp"
+import adminConsoleMcpServersDark from "../../../assets/screenshots/admin-console/mcp-servers-dark.webp"
+import adminConsoleMcpServersAddLight from "../../../assets/screenshots/admin-console/mcp-servers-add-light.webp"
+import adminConsoleMcpServersAddDark from "../../../assets/screenshots/admin-console/mcp-servers-add-dark.webp"
+
+Model Context Protocol (MCP) servers give the AI agent tools beyond its built-in ones, such as searching a project tracker, querying an observability platform or reading records in a CRM. You decide which MCP servers exist for your organisation. People cannot add their own: every client offers only the servers configured on this page.
+
+Open **Configuration → Integrations → MCP Servers** in the Admin Console (`/mcp-servers`). MCP servers are part of Community Edition.
+
+Every server is a **remote server reached over Streamable HTTP** at an HTTPS address. No client starts an MCP server as a local program, and devices have no local MCP configuration.
+
+---
+
+## Who Can Open and Change It
+
+| Action                                                                                    | Permission needed                                                                          |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the page and read servers, tools and access settings                                 | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Add, edit, enable, disable or delete a server; test a connection; refresh tools           | **Manage AI configuration** (`manage_ai`)                                                  |
+| Change tool access, accept or block tool definitions, run **Simulate**, manage OAuth apps | **Manage AI configuration** (`manage_ai`)                                                  |
+| Edit the **Tool allowlist** tab                                                           | **Manage AI configuration** (`manage_ai`)                                                  |
+
+---
+
+## How MCP Tools Reach People
+
+The Gateway, not the person's machine, talks to your MCP servers.
+
+1. You add a server here. The console lists its tools (see [Tool discovery](#tool-discovery)).
+2. Each client (the TUI, Desktop, VS Code and the WebUI) asks the Gateway which MCP tools it may offer. The Gateway answers from the servers, tools and access rules configured here.
+3. When the AI calls a tool, the client sends the call to the Gateway. The Gateway checks access again, adds the credential, and calls the MCP server.
+
+Changes you save here reach clients on their next configuration sync. Nothing needs installing or restarting on people's machines.
+
+Before a tool call runs, the Gateway also checks any web addresses in its arguments against your [Web Search Policy](/admin-console/web-search-policy). What the MCP server does on its own after that is outside Ellmgate's control, so choose servers on the basis of what they connect to.
+
+---
+
+## The Page
+
+The page has three tabs.
+
+| Tab                    | What it is for                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Configured servers** | The servers you have added. This is the tab you land on.                                                                                         |
+| **Catalog**            | 44 presets for hosted MCP services, grouped by category, with search and a category filter.                                                      |
+| **Tool allowlist**     | Tool names an [integration access key](/admin-console/integration-access-keys) may call. See [below](#tool-allowlist-for-integration-keys). |
+
+The **?** button opens a short reference panel.
+
+### Configured servers
+
+| Column             | What it shows                                                                                                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Server**         | The name, the optional description and the endpoint. Hover a long endpoint to read it in full.                                                                                                             |
+| **Authentication** | **None**, **Shared API key** or **Per-user OAuth**, with a line beneath: **Held by each person**, **Key stored**, or **No key stored yet** in the warning colour, plus any variables, secrets and headers. |
+| **Tools**          | How many tools are listed, or why there are none. Select the count to open [Tools and access](/admin-console/mcp-tools-and-access). See [The Tools column](#the-tools-column).                        |
+| **Status**         | **Enabled** or **Disabled**. Click it to switch. An **Archived** or **Not approved** badge can appear beside it.                                                                                           |
+| **Actions**        | **Refresh now** (circular arrow), **Tools and access** and **Delete**.                                                                                                                                     |
+
+<Screenshot
+  light={adminConsoleMcpServersLight}
+  dark={adminConsoleMcpServersDark}
+  alt="The MCP Servers page listing remote servers with their authentication mode and tools."
+/>
+
+Click the server name, the endpoint or an empty part of the row to open the server's form.
+
+### Catalog
+
+Narrow the catalogue with the category filter, or search by name, description or category. There is no type filter, because every preset is a remote server.
+
+Each card shows the service, a short description and a switch. Click the switch to open a pre-filled form with setup hints and a link to the provider's own documentation. A card shows as switched on when a server with the preset's name already exists. Clicking it still opens a new form, so to change an existing server, open it from **Configured servers** instead; saving a second server with the same name is refused.
+
+| Category                 | Presets                                                            |
+| ------------------------ | ------------------------------------------------------------------ |
+| Source control & CI      | GitHub, GitLab, Azure DevOps, Bitbucket, CircleCI                  |
+| Work tracking            | Atlassian, Linear, Asana, monday.com, ClickUp, Shortcut            |
+| Knowledge & comms        | Notion, Slack, Google Workspace, Microsoft Teams, Airtable         |
+| Automation               | n8n, Zapier, Make                                                  |
+| Observability & platform | Sentry, Vercel, Cloudflare, Datadog, New Relic, PagerDuty, Grafana |
+| Data & databases         | Supabase, Neon, MongoDB, Elasticsearch                             |
+| Design                   | Figma, Canva, Webflow, Miro                                        |
+| Developer tools          | Context7, Firecrawl, Tavily, Semgrep, Price Per Token              |
+| Business & billing       | Stripe, HubSpot, Salesforce, Square, PayPal                        |
+
+Some presets contain a placeholder you must replace, for example your own n8n or Kibana address, your Azure DevOps organisation, or the Salesforce server name. Atlassian and Bitbucket use `https://mcp.atlassian.com/v2/mcp`.
+
+---
+
+## How to Add a Server
+
+1. Click **Add Server** for a blank form, or pick a card on the **Catalog** tab for a pre-filled one.
+2. Enter the **Name** and **URL**.
+3. Choose the **Authentication** mode and fill in what it asks for (see [Authentication modes](#authentication-modes)).
+4. Add any **Additional HTTP headers** the server needs for routing or versioning.
+5. Click **Test connection** and read the result (see [Testing a connection](#testing-a-connection)).
+6. Leave **Enabled** ticked and click **Create Server**.
+
+<Screenshot
+  light={adminConsoleMcpServersAddLight}
+  dark={adminConsoleMcpServersAddDark}
+  alt="The Add MCP Server form with the server URL and authentication fields."
+/>
+
+The console lists the server's tools within about a minute. Open **Tools and access** if you want to narrow what people may call.
+
+### Fields
+
+| Field                       | Required                 | Rules and defaults                                                                                                                                                       |
+| --------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Name**                    | Yes                      | 1 to 128 characters, unique in this deployment. People see it when tools are listed, so make it descriptive. **Create Server** stays disabled until you enter one.       |
+| **Description (optional)**  | No                       | Up to 512 characters. Shown under the name in the list.                                                                                                                  |
+| **URL**                     | Yes                      | A valid `https://` address, up to 2,048 characters, for example `https://mcp.example.com/mcp`. Plain `http://` is refused.                                               |
+| **Authentication**          | Yes                      | **None** (default), **Shared API key** or **Per-user OAuth**.                                                                                                            |
+| **Key**                     | Under **Shared API key** | Up to 8,192 printable characters. Write-only: encrypted under this deployment's key and never returned by the API.                                                       |
+| **Header**                  | Under **Shared API key** | The header the key is sent in. Default `Authorization`. Must be a valid HTTP header name.                                                                                |
+| **Scheme (blank for none)** | Under **Shared API key** | The prefix before the key. Default `Bearer`. Leave blank to send the key on its own. Up to 32 characters.                                                                |
+| **OAuth application**       | Under **Per-user OAuth** | How people authorise. See [MCP Per-User OAuth Setup](/admin-console/mcp-per-user-oauth).                                                                            |
+| **Additional HTTP headers** | No                       | One `Name: value` per line, for example `X-Workspace-Id: acme`. Not for credentials: put those under **Authentication**. Stored encrypted and shown masked after saving. |
+| **Enabled**                 | No                       | Ticked by default. A disabled server keeps its settings but no client is offered it.                                                                                     |
+
+### Call settings
+
+These four settings are set through the MCP servers API (`POST` or `PATCH /api/v1/mcp-servers`); the form has no fields for them yet.
+
+| Setting             | Default     | Range or values             | Effect                                                                                                                                                                                                                    |
+| ------------------- | ----------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `connectTimeoutMs`  | 30000       | 1000 to 300000 milliseconds | How long the gateway waits to open a session with the server and list its tools. A server that takes longer is reported as unreachable for that turn. Tool discovery in the console uses the same limit.                  |
+| `toolCallTimeoutMs` | 30000       | 1000 to 300000 milliseconds | How long the gateway waits for one tool call. A call that takes longer fails: clients that call tools directly get `504` with the error code `mcp_tool_timeout`, and in the web app the model is told the tool timed out. |
+| `annotationTrust`   | `untrusted` | `untrusted`, `trusted`      | Whether the server's read only and destructive hints may set a tool's risk. See [MCP Tools and Access](/admin-console/mcp-tools-and-access#what-each-block-shows).                                                   |
+| `capturePayloads`   | `false`     | `true`, `false`             | Records every tool call to this server for audit. See [Captured tool calls](#captured-tool-calls).                                                                                                                        |
+
+### Captured tool calls
+
+With `capturePayloads` on, the gateway records each tool call to the server, from desktop, terminal and VS Code clients and from the web app: who called it, the tool, the outcome (completed, timed out or failed), whether the tool reported an error, and how long it took.
+
+- **Arguments and results are kept only after redaction.** They are stored once the data protection scanner (Enterprise Edition) has processed them, and are encrypted with this deployment's data key. Without that scanner, as in Community Edition, or when its policy cannot be read, only the call details are kept and the page says the payload was not stored.
+- Each payload is cut at 64 KiB.
+- Records are removed when the trace retention window ends (30 days unless changed in observability retention).
+- Recording never slows a tool call down or makes it fail.
+
+**Tools and access** lists the latest 25 captured calls under **Captured tool calls**. Only people who can manage AI settings can read them, and every read is recorded in the audit trail.
+
+---
+
+## Authentication Modes
+
+| Mode               | Use it when                                                             | What the deployment stores                                           |
+| ------------------ | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| **None**           | The endpoint is open, or identifies the caller from a non-secret header | Nothing secret                                                       |
+| **Shared API key** | The server cannot do OAuth and one key for everyone is acceptable       | One encrypted key, used for every person who reaches the server      |
+| **Per-user OAuth** | The server authorises each person with their own account                | Nothing for the person: each person's tokens are held by the Gateway |
+
+### Shared API key
+
+When a key is already stored, the form shows **Key set** with the date it was last updated, and three buttons:
+
+- **Replace** opens a **New key** box. **Keep existing key** cancels the replacement.
+- **Clear** removes the key when you save. **Undo** cancels the removal.
+
+The form will not save a **Shared API key** server with no key: it says **Paste a shared API key before saving this server.** Switching a server to another mode removes its stored key in the same save.
+
+### Per-user OAuth
+
+Each person authorises once, in their browser, the first time they use the server. The Gateway holds their tokens; this console never sees them. In most cases you do not register anything at the provider yourself. The full set-up, including the deployment settings it depends on, is on [MCP Per-User OAuth Setup](/admin-console/mcp-per-user-oauth).
+
+Integration access keys cannot use a per-user OAuth server, because no person is present to authorise.
+
+---
+
+## Testing a Connection
+
+**Test connection** sends a real MCP `initialize` request to the URL and reports what came back. The button needs a URL. For a saved server whose headers you have not edited, the test uses the stored credential and headers; otherwise it uses what is in the form.
+
+The test only calls public HTTPS addresses. Loopback, private, link-local and cloud metadata addresses are refused, so the tester cannot be used to probe your internal network. It waits up to 8 seconds.
+
+| Result headline                            | Status               | Meaning and what to do                                                                                                                                        |
+| ------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Connection successful**                  | `connected`          | The server accepted the request.                                                                                                                              |
+| **Reachable, authorisation required**      | `auth_required`      | The server answered 401 or 403. The endpoint works and wants a credential. If it advertises OAuth, the panel offers **Switch this server to per-user OAuth**. |
+| **Reachable, but the request was refused** | `error_response`     | The server answered with another status, shown as **HTTP** and the code. Check the URL is the MCP endpoint itself.                                            |
+| **Could not reach the endpoint**           | `dns_failure`        | The host name could not be resolved. Check the spelling and DNS.                                                                                              |
+|                                            | `tls_failure`        | The TLS handshake failed. Check the certificate, the names it covers and its chain.                                                                           |
+|                                            | `connection_refused` | The host refused the connection. Check the port and firewalls.                                                                                                |
+|                                            | `timeout`            | No answer in time.                                                                                                                                            |
+|                                            | `unreachable`        | Another transport failure.                                                                                                                                    |
+|                                            | `invalid_config`     | The URL is missing, not HTTPS, or resolves to a blocked address.                                                                                              |
+
+Some servers work without a credential but still advertise OAuth as an option, often for higher rate limits. The test reports these as **Connection successful** and also offers the switch to per-user OAuth. Taking it is your choice.
+
+The panel never repeats sensitive detail. For a failed test, the console's server log records the endpoint's origin, the status and the underlying error code, without credentials, headers, query string or response body.
+
+---
+
+## Tool Discovery
+
+Configuring a server tells the console how to reach it. The console then lists the server's tools on its own, so a correctly configured server is usable without further steps.
+
+| Situation                                   | What happens                                                                              |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| You add a server                            | Tools are listed within about a minute.                                                   |
+| You change the URL, the key or a header     | A new listing is queued straight away.                                                    |
+| You rename a server or edit its description | Nothing. A rename cannot change what the server offers.                                   |
+| The server is healthy                       | It is listed again every six hours.                                                       |
+| A listing fails                             | The console retries after 5 minutes, then 10, 20 and so on, doubling up to once a day.    |
+| A listing succeeds by any route             | The six-hour rhythm starts again.                                                         |
+| The server uses **Per-user OAuth**          | The console cannot list it itself. See [Per-user OAuth servers](#per-user-oauth-servers). |
+
+A newly discovered tool is offered straight away to everyone the access rules allow. A failed listing never removes the tools you already had.
+
+### The Tools column
+
+| Badge                  | Meaning                                                                                                   |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- |
+| **12 tools**           | The tools currently listed. Hover for when they were last listed. Select it to open **Tools and access**. |
+| **Not discovered**     | Nothing listed yet and nothing stopping the console trying. Hover for the next check.                     |
+| **Discovery queued**   | The first listing will run shortly.                                                                       |
+| **Discovery failing**  | The last attempt failed. Hover for the reason, the number of failures in a row and the next retry.        |
+| **Credential refused** | The server rejected the credential. Check it on the server's form.                                        |
+| **Listed per person**  | A per-user OAuth server that nobody has signed in to yet.                                                 |
+
+A count can appear beside **Discovery failing**: you are then governing the last good listing.
+
+### How to refresh tools now
+
+1. Click **Refresh now** (the circular arrow) on the server's row.
+2. Read the message at the top of the screen.
+
+| Message contains                         | What to do                                                                                                             |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Counts such as `3 added, 9 unchanged`    | Nothing. Changed definitions are reported as `changed definition` and need review.                                     |
+| `New tools are offered straight away`    | Added tools are offered at once, within each person's access rules. Block any you do not want on **Tools and access**. |
+| `returned no tools`                      | The server answered but advertised nothing. Check you have the right endpoint.                                         |
+| `needs an observation credential`        | A per-user OAuth server. See below.                                                                                    |
+| `refused the discovery credential`       | Check the key or headers on the server's form.                                                                         |
+| `could not be reached`                   | Use **Test connection** on the server's form for detail.                                                               |
+| `must resolve to a public HTTPS address` | The URL points at a private or loopback address.                                                                       |
+| `The listing was truncated`              | The server returned more than the console accepts in one listing.                                                      |
+
+### Per-user OAuth servers
+
+A per-user OAuth server has no deployment-wide credential, and the console never borrows one person's access to build everybody's catalogue. Instead, the first time someone signs in to the server from their own client, the Gateway passes the tool list it received back to the console. The person's token never leaves the Gateway. A listing seen by one person can only add tools; it never removes any, and it never unblocks a tool you blocked. This happens at most once per person per server every six hours.
+
+Until then the server is still offered to clients, marked as needing authorisation, so someone can start the sign-in.
+
+To see the catalogue before anyone signs in, click **Refresh now**. The console asks for an **Observation credential**: paste an access token you are entitled to use and click **Discover tools**. It is used for that one listing and never stored.
+
+---
+
+## Enabling, Disabling and Deleting
+
+- **Enabled** servers are offered to clients, subject to the access rules.
+- **Disabled** servers keep their URL, authentication and credentials, but no client can reach them. Use this to take a server out of service without losing anything.
+
+There is no separate approval step: configuring a server here approves it. Two badges can still appear:
+
+| Badge            | Meaning                                                       | What to do                                            |
+| ---------------- | ------------------------------------------------------------- | ----------------------------------------------------- |
+| **Archived**     | Decommissioned by a platform upgrade. No client can reach it. | Add a new server if you still need the connector.     |
+| **Not approved** | No client can reach this server.                              | Open the server and save it once. Saving approves it. |
+
+### How to delete a server
+
+:::danger
+**Delete** acts at once, with no confirmation, and cannot be undone. Disable the server first if you are not sure.
+:::
+
+1. Click **Delete** on the server's row.
+2. Read the message. For a per-user OAuth server, the console first asks the Gateway to purge every person's stored tokens for it and, where the provider supports it, to revoke them at the provider.
+
+| Message                                                                  | Meaning                                                                                                  |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `was deleted`, with how many stored credentials were purged and for whom | Done.                                                                                                    |
+| `was deleted` ... `revoke them in the provider's own console`            | The tokens are gone from the Gateway, but the provider did not accept the revocation. Revoke them there. |
+| `was NOT deleted` ... `Try again once the gateway is reachable`          | Nothing changed. The server and the tokens are still there.                                              |
+| `was deleted. No gateway is configured`                                  | There were no per-user tokens to purge.                                                                  |
+
+The console refuses to delete a per-user OAuth server it cannot purge, because the tokens would otherwise stay valid at the provider with nothing left to identify them.
+
+---
+
+## Tool Allowlist for Integration Keys
+
+The **Tool allowlist** tab limits which tool names one [integration access key](/admin-console/integration-access-keys) may use. The Gateway always enforces it on chat completions (streaming and not) and on the Responses API; there is no off switch.
+
+- Tools the Gateway runs for the key, such as the MCP tools of its servers and the default persona's web search (`websearch`), web fetch (`webfetch`) and sub-agent tasks (`task`), are offered only when their name is on the list. The others are left out and the request goes ahead without them, and a call to one of them is never run.
+- A request that declares its own tools is refused with `403 tool_not_allowed` unless every name is on the list, or the key has **Allow this integration to declare its own tools** turned on.
+
+An empty allowlist therefore offers the key no Gateway tools and refuses every tool it declares. The list never grants a tool that MCP access rules or the persona do not; it only narrows.
+
+### How to add an allowlist entry
+
+1. Open the **Tool allowlist** tab.
+2. Choose the **Integration key**. Its existing entries appear in the table.
+3. Choose the **Capability kind**: `mcp_tool` or `function_tool`.
+4. Enter the **Capability name**, for example `search.docs`. Names are up to 128 characters of letters, digits and `_ . / : -`, are stored in lower case, and cannot start with `/` or `.` or contain `..`.
+5. Leave **Allowed** ticked to allow the name, or untick it to deny it. Leave **Enabled** ticked for the entry to apply.
+6. Click **Save allowlist entry**. Saving a name that already exists for the key updates that entry.
+
+Click **Delete** on a row to remove an entry. Entries hold names only, never tool arguments or results.
+
+---
+
+## Audit Events
+
+Every change is recorded in the [audit trail](/admin-console/audit-trail) against the person who made it. The `details.operation` field names what happened:
+
+| Operation                                                     | Recorded when                                                                                |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `mcp.server.create`, `mcp.server.update`, `mcp.server.delete` | A server is added, changed (including enabling or disabling) or deleted                      |
+| `mcp.tools.refresh`                                           | You click **Refresh now**                                                                    |
+| `mcp.tools.auto_refresh`                                      | An automatic listing fails or changes the catalogue (actor `mcp-discovery-scheduler`)        |
+| `mcp.tools.gateway_observed`                                  | A catalogue arrives from someone's per-user sign-in (actor `mcp-gateway-observed-catalogue`) |
+| `mcp.tool.approve`, `mcp.tool.blocked`, `mcp.tools.bulk`      | A tool definition is accepted or blocked, or **Accept every changed definition** is used     |
+| `mcp.grant.set`, `mcp.grant.delete`, `mcp.grant.simulate`     | Access is saved, a grant is removed, or **Simulate** is run                                  |
+| `mcp.oauth_client.create`, `mcp.oauth_client.delete`          | An OAuth application is added or removed                                                     |
+| `mcp.server.tool_calls.read`                                  | Someone reads a server's captured tool calls (the count is recorded, never the content)      |
+
+Connection tests and tool allowlist changes are recorded too.
+
+---
+
+## Troubleshooting
+
+| Symptom                                                            | Cause and fix                                                                                                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Save fails with **An MCP server with that name already exists**    | Names are unique. Choose another name, or edit the existing server.                                                                              |
+| Save fails with **MCP endpoint URL must be a valid HTTPS address** | Use an `https://` URL.                                                                                                                           |
+| **Create Server** is greyed out                                    | Enter a **Name**. For **Shared API key**, paste a key.                                                                                           |
+| The server does not appear in people's clients                     | Check it is **Enabled**, that it has tools, and that **Tools and access** does not withdraw it. Wait for the next configuration sync.            |
+| **No key stored yet** in the warning colour                        | The server is set to **Shared API key** with no key, so it cannot connect. Open it and paste the key.                                            |
+| **Discovery failing** or **Credential refused**                    | Hover the badge for the reason. Fix the URL or credential, then click **Refresh now**.                                                           |
+| A tool has disappeared from clients                                | Its definition probably changed and is waiting for review. Open **Tools and access** and look for **Definition changed** or **Wording changed**. |
+| An integration key cannot select a server                          | Only enabled servers set to **None** or **Shared API key** can be used by a key.                                                                 |
+| A tool call fails with `mcp_tool_timeout`                          | The server did not answer within its `toolCallTimeoutMs`. Raise the setting for that server if its tools are slow by design.                     |
+
+---
+
+## See Also
+
+- [MCP Tools and Access](/admin-console/mcp-tools-and-access) -- Narrowing which tools people may call, and reviewing changed definitions
+- [MCP Per-User OAuth Setup](/admin-console/mcp-per-user-oauth) -- Deployment settings, OAuth applications and the GitHub walkthrough
+- [Integration Access Keys](/admin-console/integration-access-keys) -- Giving automation access to MCP tools through the Gateway
+- [Plugins](/admin-console/plugins) -- Turning an HTTP API into tools with no server to host
+- [Web Search Policy](/admin-console/web-search-policy) -- Domain rules that also apply to addresses in tool arguments
+- [MCP Servers & Extensions (TUI)](/tui/mcp-and-extensions) -- What people see in the TUI

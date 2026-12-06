@@ -1,0 +1,107 @@
+{
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts"
+  ],
+  "id": "community.integration-key.client-declared-tools-pass-through",
+  "title": "With client-declared tools allowed and no gateway tools, the client's tools reach the provider and its tool call reaches the client",
+  "control": "Integration access keys: client-declared tools",
+  "proves": ["gateway.integration-key.client-declared-tools-allowed"],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance toolKey key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 4,
+        "rateLimitRpm": 10000,
+        "allowClientDeclaredTools": true
+      },
+      "capture": [
+        {
+          "as": "toolKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "toolKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:toolKeyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "toolCalls": [
+        {
+          "name": "conformance_lookup",
+          "arguments": {
+            "q": "conformance-needle"
+          }
+        }
+      ]
+    }
+  ],
+  "request": {
+    "key": "toolKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Look up conformance-needle with the tool."
+      }
+    ],
+    "tools": [
+      {
+        "name": "conformance_lookup",
+        "description": "Look up a conformance record",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "q": {
+              "type": "string"
+            }
+          },
+          "required": ["q"]
+        }
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "toolCalls": 1,
+      "upstreamRequests": 1,
+      "upstreamIncludes": ["\"conformance_lookup\""]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamIncludes": ["\"conformance_lookup\""]
+      }
+    }
+  }
+}

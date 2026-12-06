@@ -1,0 +1,124 @@
+{
+  "id": "community.console-enrolment.enrolment-token-revoke-and-delete",
+  "title": "Revoking an enrolment token is audited once and repeats harmlessly, an active token cannot be deleted, and a revoked unused token can",
+  "control": "Devices: enrolment token revocation and deletion",
+  "proves": ["console.devices.enrolment-token-revoke-and-delete"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/enrollments/**",
+    "packages/admin-console/src/lib/server/enrollment/**",
+    "packages/platform-core/src/schemas/enrollment-token.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "devices": {
+      "roles": [
+        {
+          "name": "Conformance device administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_devices": true
+          }
+        }
+      ]
+    },
+    "fleet": {
+      "roles": [
+        {
+          "name": "Conformance fleet viewer",
+          "permissions": {
+            "console_access": true,
+            "view_fleet": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "devices",
+      "method": "POST",
+      "path": "/api/v1/enrollments",
+      "body": {
+        "tokenClass": "bulk",
+        "label": "Conformance revoke",
+        "maxActivations": 3,
+        "expiresInHours": 24,
+        "hourlyCap": 3
+      },
+      "expectStatus": [201],
+      "capture": [
+        {
+          "as": "tokenId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "as": "devices",
+      "method": "DELETE",
+      "path": "/api/v1/enrollments/{{capture:tokenId}}",
+      "expectStatus": [409],
+      "expectErrorCode": "enrollment_token_active"
+    },
+    {
+      "as": "fleet",
+      "method": "POST",
+      "path": "/api/v1/enrollments/{{capture:tokenId}}/revocation",
+      "expectStatus": [403]
+    },
+    {
+      "as": "devices",
+      "method": "POST",
+      "path": "/api/v1/enrollments/{{capture:tokenId}}/revocation",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.revoked",
+          "equals": true
+        }
+      ],
+      "expectAudit": [
+        {
+          "actor": "devices",
+          "resourceId": "{{capture:tokenId}}"
+        }
+      ]
+    },
+    {
+      "as": "devices",
+      "method": "POST",
+      "path": "/api/v1/enrollments/{{capture:tokenId}}/revocation",
+      "expectStatus": [200],
+      "expectAudit": [
+        {
+          "resourceId": "{{capture:tokenId}}",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "as": "devices",
+      "method": "DELETE",
+      "path": "/api/v1/enrollments/{{capture:tokenId}}",
+      "expectStatus": [204],
+      "expectAudit": [
+        {
+          "actor": "devices",
+          "resourceId": "{{capture:tokenId}}"
+        }
+      ]
+    },
+    {
+      "as": "devices",
+      "method": "DELETE",
+      "path": "/api/v1/enrollments/{{capture:tokenId}}",
+      "expectStatus": [404]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

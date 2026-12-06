@@ -1,0 +1,10 @@
+{
+  "event": "workspace.instructions.synced",
+  "workspace": "/home/dev/projects/atlas",
+  "data": {
+    "action": "replaced",
+    "worktreePath": "/home/dev/projects/atlas",
+    "templateName": "default",
+    "backupPath": "/home/dev/.local/state/ellmgate/agents-md/r1/AGENTS.md.1"
+  }
+}

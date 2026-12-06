@@ -1,0 +1,16 @@
+src/**
+script/**
+**/*.ts
+**/*.map
+bin/**
+out/**
+node_modules/**
+.vscode/**
+.vscode-test/**
+**/.vscode-test.*
+**/tsconfig*.json
+**/eslint.config.mjs
+esbuild.js
+bunfig.toml
+bun.lock
+.gitignore

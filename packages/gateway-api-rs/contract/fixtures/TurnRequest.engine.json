@@ -1,0 +1,50 @@
+{
+  "model": "gpt-5",
+  "providerId": "openai",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are helpful."
+    },
+    {
+      "role": "user",
+      "content": "List the files"
+    },
+    {
+      "role": "assistant",
+      "content": "",
+      "toolCalls": [
+        {
+          "id": "call_1",
+          "type": "function",
+          "function": {
+            "name": "list",
+            "arguments": "{}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "content": "README.md",
+      "toolCallId": "call_1"
+    }
+  ],
+  "temperature": 0.5,
+  "personaName": "build",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "list",
+        "description": "List files",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    }
+  ],
+  "toolChoice": "auto",
+  "reasoningEffort": "medium"
+}

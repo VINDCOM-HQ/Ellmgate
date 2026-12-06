@@ -1,0 +1,158 @@
+{
+  "id": "community.console-rbac.manage-users-required-for-writes",
+  "title": "User writes need manage_users: a holder of every other console permission is refused, while the holder creates, suspends, restores and deletes a member",
+  "control": "Roles: manage_users for user writes",
+  "proves": ["console.rbac.manage-users-required-for-writes"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/users/**",
+    "packages/admin-console/src/lib/server/user-*.ts",
+    "packages/admin-console/src/lib/server/admin-target-authority.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/access-permissions.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "areaadmin": {
+      "roles": [
+        {
+          "name": "Conformance manage_users holder",
+          "permissions": {
+            "console_access": true,
+            "manage_users": true
+          }
+        }
+      ]
+    },
+    "otheradmin": {
+      "roles": [
+        {
+          "name": "Conformance holder of all but manage_users",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true,
+            "view_all_usage": true,
+            "manage_platform": true,
+            "manage_security": true,
+            "manage_devices": true,
+            "manage_ai": true,
+            "manage_usage": true,
+            "manage_departments": true,
+            "manage_knowledge": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/users",
+      "body": {
+        "email": "cc-refused-{{synthetic:canary#mail}}@conformance.example.com",
+        "password": "{{synthetic:canary#pw}}A1"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "areaadmin",
+      "method": "POST",
+      "path": "/api/v1/users",
+      "body": {
+        "email": "cc-made-{{synthetic:canary#mail}}@conformance.example.com",
+        "password": "{{synthetic:canary#pw}}A1"
+      },
+      "expectStatus": [201],
+      "capture": [
+        {
+          "as": "memberId",
+          "from": "data.id"
+        }
+      ],
+      "expectAudit": [
+        {
+          "actor": "areaadmin",
+          "action": "create",
+          "resource": "user",
+          "resourceId": "{{capture:memberId}}"
+        }
+      ]
+    },
+    {
+      "as": "otheradmin",
+      "method": "PATCH",
+      "path": "/api/v1/users/{{capture:memberId}}",
+      "body": {
+        "enabled": false
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/users/{{capture:memberId}}/suspension",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/users/{{capture:memberId}}/password-reset",
+      "body": {
+        "adminPassword": "{{principal:otheradmin.password}}"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "DELETE",
+      "path": "/api/v1/users/{{capture:memberId}}",
+      "expectStatus": [403]
+    },
+    {
+      "as": "areaadmin",
+      "method": "POST",
+      "path": "/api/v1/users/{{capture:memberId}}/suspension",
+      "body": {},
+      "expectStatus": [200, 201, 204],
+      "expectAudit": [
+        {
+          "actor": "areaadmin",
+          "action": "user.suspend",
+          "resourceId": "{{capture:memberId}}"
+        }
+      ]
+    },
+    {
+      "as": "areaadmin",
+      "method": "DELETE",
+      "path": "/api/v1/users/{{capture:memberId}}/suspension",
+      "expectStatus": [200, 204],
+      "expectAudit": [
+        {
+          "actor": "areaadmin",
+          "action": "user.restore",
+          "resourceId": "{{capture:memberId}}"
+        }
+      ]
+    },
+    {
+      "as": "areaadmin",
+      "method": "DELETE",
+      "path": "/api/v1/users/{{capture:memberId}}",
+      "expectStatus": [204]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/users/{{capture:memberId}}",
+      "expectStatus": [204, 404]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,156 @@
+---
+title: "Session Exports"
+description: "Share a sealed, read-only snapshot of a session with named colleagues for a limited time, and govern how your organisation does it."
+---
+
+A session export is an immutable snapshot of a conversation. Its owner chooses who can see it (people, roles or departments) and for how long. The console checks the snapshot for secrets, seals the title and transcript with your deployment's data key, and records every access in the [Audit Trail](/admin-console/audit-trail). There are no public links and no link tokens.
+
+People create exports from their Ellmgate apps (see [Session Sharing](/platform/session-sharing)). The console is where everyone finds what was shared with them, and where administrators set the policy and manage exports.
+
+Open **Operations → Quality → Session Exports** in the Admin Console (`/sessions`). Every signed-in person can open it; what they see depends on the rules below.
+
+---
+
+## Purposes
+
+| Purpose   | Use it for                                                     | Audience                                  | Edition    |
+| --------- | -------------------------------------------------------------- | ----------------------------------------- | ---------- |
+| Colleague | Hand-offs, code review context, knowledge sharing (default)    | Chosen users, roles and departments       | Community  |
+| Support   | Asking your internal support team for help                     | Locked to the support roles in the policy | Community  |
+| Archive   | Keeping a record for compliance, with retention beyond 90 days | Chosen users, roles and departments       | Enterprise |
+
+---
+
+## Who Can Do What
+
+On this page, an **administrator** is anyone whose roles carry **Manage the platform** (`manage_platform`). Reading someone else's transcript as an administrator also needs **View conversation content** (`view_observability_content`), an Enterprise permission that no built-in role holds.
+
+Access is decided every time an export is opened, not when it is shared. If someone leaves a role or department, they lose access straight away.
+
+| Action                             | Who                                                                                                                                               |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| See the export and its provenance  | The owner, administrators, and the audience while the export is live                                                                              |
+| Read the transcript                | The owner and the audience while the export is live; administrators who also hold **View conversation content**, when the policy allows (audited) |
+| Change the audience, expiry or tag | The owner or an administrator, while the export is live, through the API. The console viewer does not edit exports.                               |
+| Revoke                             | The owner or an administrator                                                                                                                     |
+| Delete                             | Administrators, and the owner when the policy allows it, unless the export is on legal hold                                                       |
+| Place or release a legal hold      | Administrators (Enterprise)                                                                                                                       |
+| See the access log                 | The owner and administrators                                                                                                                      |
+
+Anyone else gets the same "not found" answer whether or not the export exists. Once an export has expired or been revoked, nobody can open the transcript, including the owner. An administrator with **View conversation content** can still open a transcript that is on legal hold.
+
+---
+
+## The Session Exports Page
+
+The page has up to three tabs:
+
+- **Mine** lists everything you shared, including expired and revoked exports.
+- **Shared with me** lists live exports whose audience includes you, one of your roles or your department.
+- **All** is shown to administrators and lists every export in the tenant.
+
+Each row shows the title, owner, purpose, audience, status, expiry and message count. A **Review** badge means the transcript contains text that looks like a prompt injection attempt. A **Legal hold** badge means the export cannot be deleted or purged.
+
+### Viewing an Export
+
+Select a title to open the viewer. It shows:
+
+- **Provenance**: status, purpose, expiry, the app and version that produced it, counts, size, what the console redacted at upload, and the content digest.
+- **Transcript**: read-only messages. Markdown is rendered and sanitised; images, embedded HTML and scripts are never shown. Tool calls, reasoning and diffs are collapsed.
+- **Audience**: the users, roles and departments the export is shared with.
+- **Actions** for the owner or an administrator: **Revoke**, **Delete** and, on Enterprise, the legal hold button. Revoke and Delete ask you to confirm.
+- **Access log** for the owner and administrators: the latest 100 accesses, with who opened the export, when, and whether access came from ownership, the audience or administrator rights.
+
+### Revoke or delete an export
+
+1. Open **Operations → Quality → Session Exports** and select the export's title.
+2. Click **Revoke** to close it for everyone at once, or **Delete** to remove it. Confirm.
+
+Revoking cannot be undone; the owner shares again to give access back. Delete is refused while the export is on legal hold.
+
+---
+
+## What the Console Checks at Upload
+
+| Check                | What happens                                                                                                                                                                              |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Size                 | The upload is read as a stream and refused with 413 the moment it passes the policy limit (default 10 MiB, ceiling 25 MiB).                                                               |
+| Format               | Only bundle format 2 (`application/vnd.ellmgate.session-export.v2+json`) is accepted. Unknown fields, more than 5000 messages, 50000 parts or 32 levels of nesting are refused with 400.  |
+| Title and tag        | The title is at most 200 characters with no control characters. A tag is lowercase letters, digits and hyphens, at most 64 characters.                                                    |
+| Secrets              | The console scans every message, tool call, diff and the title for secrets such as API keys, tokens and private keys. Depending on policy it redacts them or refuses the upload with 422. |
+| Personal data        | On Enterprise with data protection, personal data, card numbers and your custom patterns are also redacted or refused.                                                                    |
+| Reasoning and output | Model reasoning is removed unless the policy includes it. Tool output can be kept (truncated) or removed.                                                                                 |
+| Prompt injection     | Text that looks like an attempt to instruct a model sets the **Review** flag. The upload is still accepted.                                                                               |
+| Audience             | Every user, role and department must exist in your organisation. A support export can only go to the support roles.                                                                       |
+
+Uploads can carry an `Idempotency-Key` header. Retrying with the same key and the same bundle returns the original export; the same key with a different bundle returns 409.
+
+---
+
+## Expiry, Revocation and Purge
+
+- Every export has an expiry. The default is 30 days and the maximum is 90 days. Archive exports on Enterprise can last up to 3650 days.
+- Revoking closes the export immediately for everyone.
+- Expired and revoked exports are deleted permanently 7 days later by a background job that runs every hour, unless they are on legal hold. Each purge is recorded in the audit trail with a count.
+
+---
+
+## Policy (Settings, Session Exports)
+
+Set the policy on the **Session Exports** tab of [Settings](/admin-console/settings) (**System → Settings**), then click **Save policy**. Anyone signed in can read it; saving needs **Manage the platform**. People without it see **Only administrators can change this policy. You are viewing the current values.** Desktop, terminal and VS Code apps receive the policy with their configuration on their next refresh, and hide sharing when it is off.
+
+| Setting                          | Default                                                  | Notes                                                                                    |
+| -------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Sharing enabled**              | On                                                       | Off stops new exports. Existing exports stay readable until they expire.                 |
+| **Maximum size (MiB)**           | 10 MiB                                                   | 0.0625 (64 KiB) to 25 MiB.                                                               |
+| **Default expiry (days)**        | 30                                                       | 1 up to the maximum expiry.                                                              |
+| **Maximum expiry (days)**        | 90                                                       | 1 to 90. Above 90 days, up to 3650, needs Enterprise and applies to the archive purpose. |
+| **Allowed purposes**             | Colleague, Support                                       | Archive needs Enterprise.                                                                |
+| **Who people can share with**    | Named users, Roles, Departments, Include sub-departments | Each can be turned off.                                                                  |
+| **Support roles**                | None                                                     | The only audience for support exports. Create roles on the Roles page first.             |
+| **Include reasoning**            | Off                                                      | Off removes model reasoning before the export is sealed.                                 |
+| **Tool output**                  | Keep, truncated                                          | Or **Remove**.                                                                           |
+| **Secrets found at upload**      | Redact and accept                                        | Or **Reject the upload**.                                                                |
+| **Owners can delete**            | On                                                       | Administrators can always delete unless an export is on legal hold.                      |
+| **Administrator content access** | All exports (audited)                                    | Or **Support and legal hold only**.                                                      |
+
+---
+
+## Audit Records
+
+Every action is written to the [Audit Trail](/admin-console/audit-trail) with resource `session_export`, including refusals. Audit records never contain titles or transcript text.
+
+| Action                                                                     | Recorded when                                                    |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `session_export.upload`                                                    | An export is created                                             |
+| `session_export.upload_blocked`                                            | An upload is refused (size, format, secrets, audience, policy)   |
+| `session_export.upload_replayed`                                           | An upload is retried with the same Idempotency-Key               |
+| `session_export.list`, `.view`                                             | The list or an export's details are opened                       |
+| `session_export.read_content`                                              | A transcript is read                                             |
+| `session_export.update`, `.revoke`, `.delete`                              | An export is changed, revoked or deleted                         |
+| `session_export.legal_hold_set`, `.legal_hold_released`                    | A legal hold changes                                             |
+| `session_export.denied`                                                    | Any refused access, including attempts on exports you cannot see |
+| `session_export.rate_limited`                                              | A user passes the upload or read rate limit                      |
+| `session_export.policy_read`, `.policy_update`                             | The policy is read or changed                                    |
+| `session_export.audience_candidates`                                       | An app looks up people, roles or departments to share with       |
+| `session_export.gateway_register`, `.gateway_authorize`, `.gateway_delete` | The web app shares, opens or deletes a conversation              |
+| `session_export.purge`                                                     | The background purge deletes expired or revoked exports          |
+
+Uploads are limited to 10 a minute and 100 a day per user, and transcript reads to 60 a minute per user.
+
+---
+
+## Security
+
+- Titles and transcripts are encrypted with AES-256-GCM under your deployment's data key (see [Encryption and Keys](/admin-console/encryption-and-keys)). The encryption is bound to the deployment, export, owner, format and content digest, so a sealed transcript cannot be moved to another export or altered without detection.
+- The stored digest is computed after redaction over a canonical form of the bundle, and is checked every time the transcript is read.
+- Export rows are bound to your deployment's tenant id and protected by row-level security as a second line of defence.
+
+---
+
+## See Also
+
+- [Session Sharing](/platform/session-sharing) -- Sharing from the apps
+- [Settings](/admin-console/settings) -- Where the policy lives
+- [Audit Trail](/admin-console/audit-trail) -- Export records
+- [Encryption and Keys](/admin-console/encryption-and-keys) -- The data key that seals exports

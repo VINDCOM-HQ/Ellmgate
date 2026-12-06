@@ -1,0 +1,25 @@
+[package]
+name = "ellmgate-sse"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license-file = "../../licence.md"
+
+[lib]
+name = "ellmgate_sse"
+path = "src/lib.rs"
+
+[features]
+stream = ["dep:futures-util", "dep:tokio"]
+
+[dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"], optional = true }
+tokio = { version = "1", features = ["time"], optional = true }
+
+[dev-dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+tokio = { version = "1", features = ["time", "macros", "rt", "sync", "test-util"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

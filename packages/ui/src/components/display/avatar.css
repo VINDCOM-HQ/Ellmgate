@@ -1,0 +1,40 @@
+[data-component="persona"] {
+  --avatar-fill: var(--info-soft);
+  --avatar-ink: var(--foreground);
+  --avatar-size: 1.5rem;
+
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--avatar-fill);
+  color: var(--avatar-ink);
+  font-family: var(--type-mono);
+  font-size: calc(var(--avatar-size) * 0.66);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  text-transform: uppercase;
+
+  &[data-size="sm"] {
+    --avatar-size: 1.25rem;
+  }
+
+  &[data-size="lg"] {
+    --avatar-size: 2rem;
+  }
+
+  &[data-has-image] {
+    border: 0;
+    background: transparent;
+  }
+
+  [data-slot="persona-img"] {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+  }
+}

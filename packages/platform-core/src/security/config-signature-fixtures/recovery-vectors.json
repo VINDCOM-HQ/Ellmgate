@@ -1,0 +1,317 @@
+{
+  "note": "Test-only keys, frozen once. Private keys here are fixture material derived from public labels and must never be used outside tests. Parsed by the TypeScript recovery tests and the Rust engine recovery tests.",
+  "deploymentId": "11111111-1111-4111-8111-111111111111",
+  "foreignDeploymentId": "33333333-3333-4333-8333-333333333333",
+  "userId": "22222222-2222-4222-8222-222222222222",
+  "iat": 1791417600,
+  "nonce": "fixture-nonce-0123456789abcdef",
+  "configBody": "{\"version\":\"2026-10-17T00:00:00.000Z\",\"approvedModels\":[],\"enabledProviders\":[]}",
+  "domains": {
+    "configLink": "ellmgate.config-key-link.v1",
+    "recoveryEndorsement": "ellmgate.recovery-endorsement.v1",
+    "recoveryRotation": "ellmgate.recovery-key-rotation.v1",
+    "recoverySheet": "ellmgate.recovery-key-sheet.v1"
+  },
+  "keys": {
+    "recovery": {
+      "kid": "k1_qzVu3Z_U9U4H4GQ6",
+      "publicKey": "vUTQ4LqY5fpsqbwWmVyHrG6iCzTYBFJCVpPt2trQMcM"
+    },
+    "rotatedRecovery": {
+      "kid": "k1_UHeDrkDE5MfbQcDy",
+      "publicKey": "ke8Mbg905PdS8VCXb_aMKB-y8pmu1uNzm5ivOjbGTtQ"
+    },
+    "oldSigning": {
+      "kid": "k1_V_MitbCiF3UqRyCF",
+      "publicKey": "pKzanSb0dDHyD9XwcpjeDYZn5eBFk1GltlGlqYQEUug"
+    },
+    "restoredSigning": {
+      "kid": "k1_xCfcouX9qLea2pbL",
+      "publicKey": "Va8X1IsNTAdLkQoTDxPBbC3TsDgWUsq21HQ3WQimoJ4"
+    },
+    "foreignRecovery": {
+      "kid": "k1_7Lk5Bv_iCxy0quMQ",
+      "publicKey": "3euoBzey4-6IXpqbs96v8F0klZYm2PEthOzmcsXcBZo"
+    },
+    "chainEndorser": {
+      "kid": "k1_6ed8vmPh9mo13Q6B",
+      "publicKey": "kojAW3kYDuGwdkrsmjKZ1Dv3YSAULP2dyt-vxLXMpwI"
+    }
+  },
+  "recoverySheet": {
+    "type": "ellmgate.recovery-key",
+    "v": 1,
+    "deploymentId": "11111111-1111-4111-8111-111111111111",
+    "kid": "k1_qzVu3Z_U9U4H4GQ6",
+    "publicKey": "vUTQ4LqY5fpsqbwWmVyHrG6iCzTYBFJCVpPt2trQMcM",
+    "privateKey": "MC4CAQAwBQYDK2VwBCIEIFlwub50HyKoKkxP-muPa6dv2U-VGpe53BeWB8KvfO3p",
+    "createdAt": "2026-10-17T00:00:00.000Z",
+    "checksum": "98dc-dca8-4ff2-0162"
+  },
+  "links": {
+    "recoveryEndorsement": {
+      "kid": "k1_xCfcouX9qLea2pbL",
+      "publicKey": "Va8X1IsNTAdLkQoTDxPBbC3TsDgWUsq21HQ3WQimoJ4",
+      "endorsedBy": "k1_qzVu3Z_U9U4H4GQ6",
+      "sig": "Dtm6vy1apFXa_5Ztakb0yDwQ0TZK_8bWWHStHGXPtH-OffJUvH_1Ic3m3ovnXcy6Dj_XzNrA8ZwD0uNsHiuXBQ"
+    },
+    "configDomainForgery": {
+      "kid": "k1_xCfcouX9qLea2pbL",
+      "publicKey": "Va8X1IsNTAdLkQoTDxPBbC3TsDgWUsq21HQ3WQimoJ4",
+      "endorsedBy": "k1_qzVu3Z_U9U4H4GQ6",
+      "sig": "WRvCKH9G_ACarq07rCvOeZzlML-Dhn1g8y20KFeGjsvndxcoZPmuh1jeP6g7RH6ukGz619pHK6zU721qEa7UDw"
+    },
+    "foreignDeploymentEndorsement": {
+      "kid": "k1_xCfcouX9qLea2pbL",
+      "publicKey": "Va8X1IsNTAdLkQoTDxPBbC3TsDgWUsq21HQ3WQimoJ4",
+      "endorsedBy": "k1_qzVu3Z_U9U4H4GQ6",
+      "sig": "nOvdgRMwuY6aIS2TeKe9ArnRdxal9sXn7XaTz0o4MpNc1WPrnRSAGE1jESgXWbYmU4mXmiA5cIOW70yFS-bqDg"
+    },
+    "foreignRecoveryEndorsement": {
+      "kid": "k1_xCfcouX9qLea2pbL",
+      "publicKey": "Va8X1IsNTAdLkQoTDxPBbC3TsDgWUsq21HQ3WQimoJ4",
+      "endorsedBy": "k1_7Lk5Bv_iCxy0quMQ",
+      "sig": "j_CA6DVoygAUgX7Jl8h58dxN4NdLohAsJpEbu7AfKH8nybhu_PxOvNUmcaeluk9VcJbv4DIEkJ4k7ArYuGOsBQ"
+    },
+    "recoveryRotation": {
+      "kid": "k1_UHeDrkDE5MfbQcDy",
+      "publicKey": "ke8Mbg905PdS8VCXb_aMKB-y8pmu1uNzm5ivOjbGTtQ",
+      "endorsedBy": "k1_qzVu3Z_U9U4H4GQ6",
+      "sig": "rH0zeYFmycFzqgQVFXzJJWlzlWy0ly1IDm6gVMOE0itr-RiV_hlGP8nHaMMlla5f5fVJb2qdkEzUzp2VThmSDA"
+    }
+  },
+  "messages": {
+    "recoveryEndorsement": "ellmgate.recovery-endorsement.v1\n11111111-1111-4111-8111-111111111111\nk1_xCfcouX9qLea2pbL\nVa8X1IsNTAdLkQoTDxPBbC3TsDgWUsq21HQ3WQimoJ4\nk1_qzVu3Z_U9U4H4GQ6",
+    "recoveryRotation": "ellmgate.recovery-key-rotation.v1\n11111111-1111-4111-8111-111111111111\nk1_UHeDrkDE5MfbQcDy\nke8Mbg905PdS8VCXb_aMKB-y8pmu1uNzm5ivOjbGTtQ\nk1_qzVu3Z_U9U4H4GQ6"
+  },
+  "headers": {
+    "restoredConfig": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoiY29uZmlnIiwia2lkIjoiazFfeENmY291WDlxTGVhMnBiTCIsInRlbmFudElkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwidXNlcklkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwidmVyc2lvbiI6IjIwMjYtMTAtMTdUMDA6MDA6MDAuMDAwWiIsImlhdCI6MTc5MTQxNzYwMCwiZXhwIjoxNzkxNDE3OTAwLCJub25jZSI6ImZpeHR1cmUtbm9uY2UtMDEyMzQ1Njc4OWFiY2RlZiIsImJvZHlTaGEyNTYiOiI1YmI3OTgzZGExY2Q1NDMxYzc0NGRhMzhhMDEzNDA4ZDcwZDZlNDFkNzVlOTJkYmJlZDY5MTBmMDdlMGQzNDJjIiwiY2hhaW4iOlt7ImtpZCI6ImsxX3hDZmNvdVg5cUxlYTJwYkwiLCJwdWJsaWNLZXkiOiJWYThYMUlzTlRBZExrUW9URHhQQmJDM1RzRGdXVXNxMjFIUTNXUWltb0o0IiwiZW5kb3JzZWRCeSI6ImsxX3F6VnUzWl9VOVU0SDRHUTYiLCJzaWciOiJEdG02dnkxYXBGWGFfNVp0YWtiMHlEd1EwVFpLXzhiV1dIU3RIR1hQdEgtT2ZmSlV2SF8xSWMzbTNvdm5YY3k2RGpfWHpOckE4WndEMHVOc0hpdVhCUSJ9XSwicmVjb3ZlcnkiOnsia2lkIjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInB1YmxpY0tleSI6InZVVFE0THFZNWZwc3Fid1dtVnlIckc2aUN6VFlCRkpDVnBQdDJ0clFNY00ifX0.v3JcriQHdxW92-5s1iQ7SF5C7B7_SnYBMzOZP_7PHvgZ7qPXiK7yfNSr_vmxHZtdn8FcL9_rz-P6TxhrZNgNCQ",
+    "restoredConfigConfigDomainForgery": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoiY29uZmlnIiwia2lkIjoiazFfeENmY291WDlxTGVhMnBiTCIsInRlbmFudElkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwidXNlcklkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwidmVyc2lvbiI6IjIwMjYtMTAtMTdUMDA6MDA6MDAuMDAwWiIsImlhdCI6MTc5MTQxNzYwMCwiZXhwIjoxNzkxNDE3OTAwLCJub25jZSI6ImZpeHR1cmUtbm9uY2UtMDEyMzQ1Njc4OWFiY2RlZiIsImJvZHlTaGEyNTYiOiI1YmI3OTgzZGExY2Q1NDMxYzc0NGRhMzhhMDEzNDA4ZDcwZDZlNDFkNzVlOTJkYmJlZDY5MTBmMDdlMGQzNDJjIiwiY2hhaW4iOlt7ImtpZCI6ImsxX3hDZmNvdVg5cUxlYTJwYkwiLCJwdWJsaWNLZXkiOiJWYThYMUlzTlRBZExrUW9URHhQQmJDM1RzRGdXVXNxMjFIUTNXUWltb0o0IiwiZW5kb3JzZWRCeSI6ImsxX3F6VnUzWl9VOVU0SDRHUTYiLCJzaWciOiJXUnZDS0g5R19BQ2FycTA3ckN2T2VaemxNTC1EaG4xZzh5MjBLRmVHanN2bmR4Y29aUG11aDFqZVA2ZzdSSDZ1a0d6NjE5cEhLNnpVNzIxcUVhN1VEdyJ9XSwicmVjb3ZlcnkiOnsia2lkIjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInB1YmxpY0tleSI6InZVVFE0THFZNWZwc3Fid1dtVnlIckc2aUN6VFlCRkpDVnBQdDJ0clFNY00ifX0.qSGn-jJDr38X42i1eiBefO2p4HNGKCF0wQ5qb19FqVb7jEHXylRxSxsXiT92NEKIqT_d-rU5BzlSdkM8wbg5Cg",
+    "restoredConfigForeignDeployment": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoiY29uZmlnIiwia2lkIjoiazFfeENmY291WDlxTGVhMnBiTCIsInRlbmFudElkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwidXNlcklkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwidmVyc2lvbiI6IjIwMjYtMTAtMTdUMDA6MDA6MDAuMDAwWiIsImlhdCI6MTc5MTQxNzYwMCwiZXhwIjoxNzkxNDE3OTAwLCJub25jZSI6ImZpeHR1cmUtbm9uY2UtMDEyMzQ1Njc4OWFiY2RlZiIsImJvZHlTaGEyNTYiOiI1YmI3OTgzZGExY2Q1NDMxYzc0NGRhMzhhMDEzNDA4ZDcwZDZlNDFkNzVlOTJkYmJlZDY5MTBmMDdlMGQzNDJjIiwiY2hhaW4iOlt7ImtpZCI6ImsxX3hDZmNvdVg5cUxlYTJwYkwiLCJwdWJsaWNLZXkiOiJWYThYMUlzTlRBZExrUW9URHhQQmJDM1RzRGdXVXNxMjFIUTNXUWltb0o0IiwiZW5kb3JzZWRCeSI6ImsxX3F6VnUzWl9VOVU0SDRHUTYiLCJzaWciOiJuT3ZkZ1JNd3VZNmFJUzJUZUtlOUFyblJkeGFsOXNYbjdYYVR6MG80TXBOYzFXUHJuUlNBR0UxakVTZ1hXYlltVTRtWG1pQTVjSU9XNzB5RlMtYnFEZyJ9XSwicmVjb3ZlcnkiOnsia2lkIjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInB1YmxpY0tleSI6InZVVFE0THFZNWZwc3Fid1dtVnlIckc2aUN6VFlCRkpDVnBQdDJ0clFNY00ifX0.XfsVPjFo4WEp0eofGi1KRKjO4dpGszijF_NDPC6_gGNACsBQGVjWmw6KeWvtgWnBedXt0sFOtg0rXDrC-r3ADw",
+    "restoredConfigForeignRecovery": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoiY29uZmlnIiwia2lkIjoiazFfeENmY291WDlxTGVhMnBiTCIsInRlbmFudElkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwidXNlcklkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwidmVyc2lvbiI6IjIwMjYtMTAtMTdUMDA6MDA6MDAuMDAwWiIsImlhdCI6MTc5MTQxNzYwMCwiZXhwIjoxNzkxNDE3OTAwLCJub25jZSI6ImZpeHR1cmUtbm9uY2UtMDEyMzQ1Njc4OWFiY2RlZiIsImJvZHlTaGEyNTYiOiI1YmI3OTgzZGExY2Q1NDMxYzc0NGRhMzhhMDEzNDA4ZDcwZDZlNDFkNzVlOTJkYmJlZDY5MTBmMDdlMGQzNDJjIiwiY2hhaW4iOlt7ImtpZCI6ImsxX3hDZmNvdVg5cUxlYTJwYkwiLCJwdWJsaWNLZXkiOiJWYThYMUlzTlRBZExrUW9URHhQQmJDM1RzRGdXVXNxMjFIUTNXUWltb0o0IiwiZW5kb3JzZWRCeSI6ImsxXzdMazVCdl9pQ3h5MHF1TVEiLCJzaWciOiJqX0NBNkRWb3lnQVVnWDdKbDhoNThkeE40TmRMb2hBc0pwRWJ1N0FmS0g4bnliaHVfUHhPdk5VbWNhZWx1azlWY0pidjRESUVrSjRrN0FyWXVHT3NCUSJ9XSwicmVjb3ZlcnkiOnsia2lkIjoiazFfN0xrNUJ2X2lDeHkwcXVNUSIsInB1YmxpY0tleSI6IjNldW9CemV5NC02SVhwcWJzOTZ2OEYwa2xaWW0yUEV0aE96bWNzWGNCWm8ifX0.qvbUbUwye7i6P6Xs5LG6s94p1qHRag5a-2ZE_2C8LLFRkUTZYDn0G9EuVfg0Mfa1TFhvGCMl7ozeS0pAp85sAw",
+    "signedByRecoveryKey": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoiY29uZmlnIiwia2lkIjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInRlbmFudElkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwidXNlcklkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwidmVyc2lvbiI6IjIwMjYtMTAtMTdUMDA6MDA6MDAuMDAwWiIsImlhdCI6MTc5MTQxNzYwMCwiZXhwIjoxNzkxNDE3OTAwLCJub25jZSI6ImZpeHR1cmUtbm9uY2UtMDEyMzQ1Njc4OWFiY2RlZiIsImJvZHlTaGEyNTYiOiI1YmI3OTgzZGExY2Q1NDMxYzc0NGRhMzhhMDEzNDA4ZDcwZDZlNDFkNzVlOTJkYmJlZDY5MTBmMDdlMGQzNDJjIiwicmVjb3ZlcnkiOnsia2lkIjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInB1YmxpY0tleSI6InZVVFE0THFZNWZwc3Fid1dtVnlIckc2aUN6VFlCRkpDVnBQdDJ0clFNY00ifX0.TF2_SH_VYVfpEaQQMmRy48cxy6o6v9NElalSn_SCMkTunJHovJlx6byY5HpAwDf8CeKMix7XEihtSA6hXg67Cg",
+    "oldConfigAnnouncingRecovery": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoiY29uZmlnIiwia2lkIjoiazFfVl9NaXRiQ2lGM1VxUnlDRiIsInRlbmFudElkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwidXNlcklkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwidmVyc2lvbiI6IjIwMjYtMTAtMTdUMDA6MDA6MDAuMDAwWiIsImlhdCI6MTc5MTQxNzYwMCwiZXhwIjoxNzkxNDE3OTAwLCJub25jZSI6ImZpeHR1cmUtbm9uY2UtMDEyMzQ1Njc4OWFiY2RlZiIsImJvZHlTaGEyNTYiOiI1YmI3OTgzZGExY2Q1NDMxYzc0NGRhMzhhMDEzNDA4ZDcwZDZlNDFkNzVlOTJkYmJlZDY5MTBmMDdlMGQzNDJjIiwicmVjb3ZlcnkiOnsia2lkIjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInB1YmxpY0tleSI6InZVVFE0THFZNWZwc3Fid1dtVnlIckc2aUN6VFlCRkpDVnBQdDJ0clFNY00ifX0.PGEdv_u_p54Va0JV_wXSUylBY652tO9vqpGUzobfGSG1WihMrJbiAON-_a00iQM-QjvJKHiEDfZTO7wDuuu6CQ",
+    "oldConfigAnnouncingRotation": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoiY29uZmlnIiwia2lkIjoiazFfVl9NaXRiQ2lGM1VxUnlDRiIsInRlbmFudElkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwidXNlcklkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwidmVyc2lvbiI6IjIwMjYtMTAtMTdUMDA6MDA6MDAuMDAwWiIsImlhdCI6MTc5MTQxNzYwMCwiZXhwIjoxNzkxNDE3OTAwLCJub25jZSI6ImZpeHR1cmUtbm9uY2UtMDEyMzQ1Njc4OWFiY2RlZiIsImJvZHlTaGEyNTYiOiI1YmI3OTgzZGExY2Q1NDMxYzc0NGRhMzhhMDEzNDA4ZDcwZDZlNDFkNzVlOTJkYmJlZDY5MTBmMDdlMGQzNDJjIiwicmVjb3ZlcnkiOnsia2lkIjoiazFfVUhlRHJrREU1TWZiUWNEeSIsInB1YmxpY0tleSI6ImtlOE1iZzkwNVBkUzhWQ1hiX2FNS0IteThwbXUxdU56bTVpdk9qYkdUdFEiLCJlbmRvcnNlZEJ5IjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInNpZyI6InJIMHplWUZteWNGenFnUVZGWHpKSldsemxXeTBseTFJRG02Z1ZNT0UwaXRyLVJpVl9obEdQOG5IYU1NbGxhNWY1ZlZKYjJxZGtFelV6cDJWVGhtU0RBIn19.lgZumLASuSJHTg8bU2MBsj62RbubAvClbtFRsBZArgNPv-q1NX5jttpPtiLW_mrHrIReYbWcm9gHXxqQ1a6fBg",
+    "recoveryAnnouncedBySigner": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoiY29uZmlnIiwia2lkIjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInRlbmFudElkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwidXNlcklkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwidmVyc2lvbiI6IjIwMjYtMTAtMTdUMDA6MDA6MDAuMDAwWiIsImlhdCI6MTc5MTQxNzYwMCwiZXhwIjoxNzkxNDE3OTAwLCJub25jZSI6ImZpeHR1cmUtbm9uY2UtMDEyMzQ1Njc4OWFiY2RlZiIsImJvZHlTaGEyNTYiOiI1YmI3OTgzZGExY2Q1NDMxYzc0NGRhMzhhMDEzNDA4ZDcwZDZlNDFkNzVlOTJkYmJlZDY5MTBmMDdlMGQzNDJjIiwicmVjb3ZlcnkiOnsia2lkIjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInB1YmxpY0tleSI6InZVVFE0THFZNWZwc3Fid1dtVnlIckc2aUN6VFlCRkpDVnBQdDJ0clFNY00ifX0.TF2_SH_VYVfpEaQQMmRy48cxy6o6v9NElalSn_SCMkTunJHovJlx6byY5HpAwDf8CeKMix7XEihtSA6hXg67Cg",
+    "anchorKeyAnnouncedAsRecovery": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoiY29uZmlnIiwia2lkIjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInRlbmFudElkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwidXNlcklkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwidmVyc2lvbiI6IjIwMjYtMTAtMTdUMDA6MDA6MDAuMDAwWiIsImlhdCI6MTc5MTQxNzYwMCwiZXhwIjoxNzkxNDE3OTAwLCJub25jZSI6ImZpeHR1cmUtbm9uY2UtMDEyMzQ1Njc4OWFiY2RlZiIsImJvZHlTaGEyNTYiOiI1YmI3OTgzZGExY2Q1NDMxYzc0NGRhMzhhMDEzNDA4ZDcwZDZlNDFkNzVlOTJkYmJlZDY5MTBmMDdlMGQzNDJjIiwicmVjb3ZlcnkiOnsia2lkIjoiazFfVl9NaXRiQ2lGM1VxUnlDRiIsInB1YmxpY0tleSI6InBLemFuU2IwZERIeUQ5WHdjcGplRFlabjVlQkZrMUdsdGxHbHFZUUVVdWcifX0.xga9lXIxLyVHVt6EjB4OrNRYvAym4TiSyP1sJw3H4EgXhLPJFvCdOOF7UB4IlMqbQzO1FYQzUHbHl88D509ABw",
+    "recoverySelfEndorsedChainLink": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoiY29uZmlnIiwia2lkIjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInRlbmFudElkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwidXNlcklkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwidmVyc2lvbiI6IjIwMjYtMTAtMTdUMDA6MDA6MDAuMDAwWiIsImlhdCI6MTc5MTQxNzYwMCwiZXhwIjoxNzkxNDE3OTAwLCJub25jZSI6ImZpeHR1cmUtbm9uY2UtMDEyMzQ1Njc4OWFiY2RlZiIsImJvZHlTaGEyNTYiOiI1YmI3OTgzZGExY2Q1NDMxYzc0NGRhMzhhMDEzNDA4ZDcwZDZlNDFkNzVlOTJkYmJlZDY5MTBmMDdlMGQzNDJjIiwiY2hhaW4iOlt7ImtpZCI6ImsxX3F6VnUzWl9VOVU0SDRHUTYiLCJwdWJsaWNLZXkiOiJ2VVRRNExxWTVmcHNxYndXbVZ5SHJHNmlDelRZQkZKQ1ZwUHQydHJRTWNNIiwiZW5kb3JzZWRCeSI6ImsxX3F6VnUzWl9VOVU0SDRHUTYiLCJzaWciOiJJSXpPQ1ZYd0RHaGNid2x3WGJwUHlDUWhRMmtVTkZuVjJpUkljTUhkWDZTZEpGcVQwQWo4ZEdVSEZuaWhrbFk4dHM1dXpWa1Y4aERNWGdaTndTVDFDZyJ9XSwicmVjb3ZlcnkiOnsia2lkIjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInB1YmxpY0tleSI6InZVVFE0THFZNWZwc3Fid1dtVnlIckc2aUN6VFlCRkpDVnBQdDJ0clFNY00ifX0.80V46biViu4OLG95z0dLJVozYes5v5Ekd8dWjq5kIdxQhivjttI2K6ubLqo6ripMk8d_ZhsuZ0haFmGHi4K_Ag",
+    "recoveryEndorsedByTrustedSigner": "eyJ2IjoyLCJhbGciOiJFZDI1NTE5IiwidHlwIjoiY29uZmlnIiwia2lkIjoiazFfcXpWdTNaX1U5VTRINEdRNiIsInRlbmFudElkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIiwidXNlcklkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIiwidmVyc2lvbiI6IjIwMjYtMTAtMTdUMDA6MDA6MDAuMDAwWiIsImlhdCI6MTc5MTQxNzYwMCwiZXhwIjoxNzkxNDE3OTAwLCJub25jZSI6ImZpeHR1cmUtbm9uY2UtMDEyMzQ1Njc4OWFiY2RlZiIsImJvZHlTaGEyNTYiOiI1YmI3OTgzZGExY2Q1NDMxYzc0NGRhMzhhMDEzNDA4ZDcwZDZlNDFkNzVlOTJkYmJlZDY5MTBmMDdlMGQzNDJjIiwiY2hhaW4iOlt7ImtpZCI6ImsxX3F6VnUzWl9VOVU0SDRHUTYiLCJwdWJsaWNLZXkiOiJ2VVRRNExxWTVmcHNxYndXbVZ5SHJHNmlDelRZQkZKQ1ZwUHQydHJRTWNNIiwiZW5kb3JzZWRCeSI6ImsxXzZlZDh2bVBoOW1vMTNRNkIiLCJzaWciOiJoSXY5ckRLazVOU0gyUGNDR2tVaWNqa0duUkMxTS1xNmN3ckFWbUtGS0k0TTFERm1neDMzbjQ4cEJDTjJZb0NQWW5NbnBBQWNUWWxuTXM0Z2FOY3REdyJ9XX0.MKkrNRF6h-Y65DHxr93Le6dfDypRq7tTJsAOCAKZwLPfKbLUfPswGDOokWyxUslGAv4GvLpNrEhzXVRoY3OpBg"
+  },
+  "cases": [
+    {
+      "name": "a rebuilt console endorsed by the pinned recovery key is accepted and the recovery key stays pinned",
+      "header": "restoredConfig",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["oldSigning"],
+        "recovery": "recovery"
+      },
+      "expect": {
+        "ok": true,
+        "anchorKeys": ["restoredSigning"],
+        "anchorRecovery": "recovery"
+      }
+    },
+    {
+      "name": "a recovery endorsement is refused when no recovery key is pinned",
+      "header": "restoredConfig",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["oldSigning"],
+        "recovery": null
+      },
+      "expect": {
+        "ok": false,
+        "reason": "unknown-key"
+      }
+    },
+    {
+      "name": "a recovery endorsement is refused when a different recovery key is pinned",
+      "header": "restoredConfig",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["oldSigning"],
+        "recovery": "foreignRecovery"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "unknown-key"
+      }
+    },
+    {
+      "name": "a recovery key signature under the config key link domain is refused",
+      "header": "restoredConfigConfigDomainForgery",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["oldSigning"],
+        "recovery": "recovery"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "unknown-key"
+      }
+    },
+    {
+      "name": "a recovery endorsement issued for another deployment is refused",
+      "header": "restoredConfigForeignDeployment",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["oldSigning"],
+        "recovery": "recovery"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "unknown-key"
+      }
+    },
+    {
+      "name": "an endorsement by an unpinned recovery key is refused even when the envelope announces it",
+      "header": "restoredConfigForeignRecovery",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["oldSigning"],
+        "recovery": "recovery"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "unknown-key"
+      }
+    },
+    {
+      "name": "the recovery key can never sign configuration directly",
+      "header": "signedByRecoveryKey",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["oldSigning"],
+        "recovery": "recovery"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "unknown-key"
+      }
+    },
+    {
+      "name": "a foreign-deployment negative control is refused before any chain is followed",
+      "header": "restoredConfig",
+      "anchor": {
+        "deploymentId": "33333333-3333-4333-8333-333333333333",
+        "keys": ["oldSigning"],
+        "recovery": "recovery"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "tenant-mismatch"
+      }
+    },
+    {
+      "name": "an anchor without a recovery key learns the announced one",
+      "header": "oldConfigAnnouncingRecovery",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["oldSigning"],
+        "recovery": null
+      },
+      "expect": {
+        "ok": true,
+        "anchorKeys": ["oldSigning"],
+        "anchorRecovery": "recovery"
+      }
+    },
+    {
+      "name": "a pinned recovery key is never replaced by an unendorsed announcement",
+      "header": "oldConfigAnnouncingRecovery",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["oldSigning"],
+        "recovery": "foreignRecovery"
+      },
+      "expect": {
+        "ok": true,
+        "anchorKeys": ["oldSigning"],
+        "anchorRecovery": "foreignRecovery"
+      }
+    },
+    {
+      "name": "a rotation endorsed by the pinned recovery key replaces it",
+      "header": "oldConfigAnnouncingRotation",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["oldSigning"],
+        "recovery": "recovery"
+      },
+      "expect": {
+        "ok": true,
+        "anchorKeys": ["oldSigning"],
+        "anchorRecovery": "rotatedRecovery"
+      }
+    },
+    {
+      "name": "a rotation endorsed by a different recovery key is ignored",
+      "header": "oldConfigAnnouncingRotation",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["oldSigning"],
+        "recovery": "foreignRecovery"
+      },
+      "expect": {
+        "ok": true,
+        "anchorKeys": ["oldSigning"],
+        "anchorRecovery": "foreignRecovery"
+      }
+    },
+    {
+      "name": "a first-learned recovery key that is the envelope signer is never learned",
+      "header": "recoveryAnnouncedBySigner",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["recovery"],
+        "recovery": null
+      },
+      "expect": {
+        "ok": true,
+        "anchorKeys": ["recovery"],
+        "anchorRecovery": null
+      }
+    },
+    {
+      "name": "a first-learned recovery key that is already a trusted signing key is never learned",
+      "header": "anchorKeyAnnouncedAsRecovery",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["recovery", "oldSigning"],
+        "recovery": null
+      },
+      "expect": {
+        "ok": true,
+        "anchorKeys": ["recovery"],
+        "anchorRecovery": null
+      }
+    },
+    {
+      "name": "a chain link naming the pinned recovery key itself is refused",
+      "header": "recoverySelfEndorsedChainLink",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["oldSigning"],
+        "recovery": "recovery"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "unknown-key"
+      }
+    },
+    {
+      "name": "a trusted signing key can never endorse the pinned recovery key into the signer set",
+      "header": "recoveryEndorsedByTrustedSigner",
+      "anchor": {
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "keys": ["chainEndorser"],
+        "recovery": "recovery"
+      },
+      "expect": {
+        "ok": false,
+        "reason": "unknown-key"
+      }
+    }
+  ]
+}

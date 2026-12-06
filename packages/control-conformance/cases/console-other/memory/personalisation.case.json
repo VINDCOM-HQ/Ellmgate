@@ -1,0 +1,132 @@
+{
+  "id": "community.memory.personalisation",
+  "title": "Personal memory is refused while personalisation is off, and once manage_ai turns it on each user keeps at most the configured number of memories, each expiring after the retention window",
+  "control": "Memory: console assistant personalisation",
+  "proves": ["console.memory.personalisation"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/memory/**",
+    "packages/admin-console/src/routes/api/v1/user-memory/**",
+    "packages/admin-console/src/lib/server/memory-service.ts",
+    "packages/admin-console/src/lib/server/memory-config-store.ts",
+    "packages/admin-console/src/lib/server/memory-config-audit.ts",
+    "packages/admin-console/src/lib/server/user-memory-owner.ts",
+    "packages/platform-core/src/schemas/memory-config.ts",
+    "packages/platform-core/src/schemas/user-memory.ts"
+  ],
+  "principals": {
+    "reader": {
+      "roles": [
+        { "name": "Conformance memory reader", "permissions": { "console_access": true, "view_configuration": true } }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": { "personalisationEnabled": false },
+      "expectBody": [{ "path": "data.personalisationEnabled", "equals": false }]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/user-memory",
+      "body": { "content": "conformance memory while off" },
+      "expectStatus": [403],
+      "expectAudit": [{ "action": "memory.create", "absent": true }]
+    },
+    {
+      "as": "reader",
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": { "personalisationEnabled": true },
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/memory",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.personalisationEnabled", "equals": false }]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": {
+        "personalisationEnabled": true,
+        "autoExtractMemories": false,
+        "maxMemoriesPerUser": 2,
+        "memoryRetentionDays": 7
+      },
+      "expectBody": [
+        { "path": "data.personalisationEnabled", "equals": true },
+        { "path": "data.autoExtractMemories", "equals": false },
+        { "path": "data.maxMemoriesPerUser", "equals": 2 },
+        { "path": "data.memoryRetentionDays", "equals": 7 }
+      ],
+      "expectAudit": [{ "actor": "owner" }]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/user-memory",
+      "body": { "content": "conformance memory one" },
+      "expectStatus": [201],
+      "expectAudit": [{ "action": "memory.create", "resource": "user_memory", "actor": "reader" }]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/user-memory",
+      "body": { "content": "conformance memory two" },
+      "expectStatus": [201]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/user-memory",
+      "body": { "content": "conformance memory three" },
+      "expectStatus": [201]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/user-memory",
+      "expectBody": [
+        { "path": "data", "length": 2 },
+        { "path": "data", "contains": { "content": "conformance memory three" } },
+        { "path": "data.0.expiresAt", "exists": true },
+        { "path": "data.1.expiresAt", "exists": true }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": { "maxMemoriesPerUser": 0 },
+      "expectStatus": [400]
+    }
+  ],
+  "teardown": [
+    {
+      "as": "reader",
+      "method": "DELETE",
+      "path": "/api/v1/user-memory",
+      "expectStatus": [200, 204]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": {
+        "personalisationEnabled": false,
+        "autoExtractMemories": true,
+        "maxMemoriesPerUser": 100,
+        "memoryRetentionDays": null
+      }
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

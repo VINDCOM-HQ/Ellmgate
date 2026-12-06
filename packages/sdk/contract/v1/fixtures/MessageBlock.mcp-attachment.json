@@ -1,0 +1,19 @@
+{
+  "id": "bk_01jcz8k3m5n6p7q8r9s0t00015",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+  "order": 15,
+  "type": "attachment",
+  "mediaType": "application/json",
+  "url": "mcp://docs/runbook",
+  "origin": {
+    "type": "mcp_resource",
+    "serverName": "docs",
+    "uri": "docs://runbook",
+    "excerpt": {
+      "value": "@docs:runbook",
+      "start": 0,
+      "end": 13
+    }
+  }
+}

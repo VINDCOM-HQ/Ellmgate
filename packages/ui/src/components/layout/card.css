@@ -1,0 +1,34 @@
+[data-component="tile"] {
+  --card-tone: var(--border);
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 6px 12px;
+  overflow: clip;
+  border: 1px solid var(--card-tone);
+  border-radius: var(--radius-md);
+  background: var(--inset);
+
+  &[data-tone="error"] {
+    --card-tone: color-mix(in srgb, var(--destructive) 40%, transparent);
+    background: var(--destructive-soft);
+    color: var(--destructive);
+    font-size: var(--type-sm);
+  }
+
+  &[data-tone="warning"] {
+    --card-tone: color-mix(in srgb, var(--warning) 40%, transparent);
+    background: var(--warning-soft);
+  }
+
+  &[data-tone="success"] {
+    --card-tone: color-mix(in srgb, var(--success) 40%, transparent);
+    background: var(--success-soft);
+  }
+
+  &[data-tone="info"] {
+    --card-tone: color-mix(in srgb, var(--info) 40%, transparent);
+    background: var(--info-soft);
+  }
+}

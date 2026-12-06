@@ -1,0 +1,287 @@
+import { connectionString, credentialUrl } from "./credential-fixtures"
+
+export interface MustRedactCase {
+  readonly text: string
+  readonly leaks: readonly string[]
+}
+
+export const MUST_REDACT: readonly MustRedactCase[] = [
+  { text: `{"password":"Summer2024"}`, leaks: ["Summer2024"] },
+  { text: `{"clientSecret":"abc123xyz"}`, leaks: ["abc123xyz"] },
+  { text: "GITHUB_TOKEN=abcdefghijklmnop123", leaks: ["abcdefghijklmnop123"] },
+  {
+    text: connectionString([
+      ["Password", "Sup3rValue"],
+      ["Server", "db"],
+      ["Database", "app"],
+    ]),
+    leaks: ["Sup3rValue"],
+  },
+  {
+    text: credentialUrl({
+      scheme: "postgres",
+      user: "app",
+      password: "s3cretPassw0rd",
+      host: "db",
+      port: 5432,
+      path: "/x",
+    }),
+    leaks: ["s3cretPassw0rd"],
+  },
+  {
+    text: credentialUrl({ scheme: "https", user: "alice", password: "hunter22", host: "idp.example", path: "/cb" }),
+    leaks: ["hunter22"],
+  },
+  { text: credentialUrl({ scheme: "redis", password: "Rt9-pw77", host: "cache", port: 6379 }), leaks: ["Rt9-pw77"] },
+  { text: "sent Bearer abcdefghijklmnopqrstuvwxyz0123 upstream", leaks: ["abcdefghijklmnopqrstuvwxyz0123"] },
+  { text: `DB_PASSWORD="hunter2!x"`, leaks: ["hunter2!x"] },
+  { text: "api_key: k-1234567", leaks: ["k-1234567"] },
+  { text: "https://idp.example/cb?token=Zq9Lm2Np4x&next=home", leaks: ["Zq9Lm2Np4x"] },
+  { text: "access_key := 'Ak9-Lm2Np'", leaks: ["Ak9-Lm2Np"] },
+  { text: "private_key: Pk9_Lm2Np7", leaks: ["Pk9_Lm2Np7"] },
+  { text: "client_secret=abcdefghijkl1234", leaks: ["abcdefghijkl1234"] },
+  {
+    text: connectionString(
+      [
+        ["Server", "db"],
+        ["Uid", "sa"],
+        ["Pwd", "S3cret!"],
+      ],
+      { terminated: true },
+    ),
+    leaks: ["S3cret!"],
+  },
+  {
+    text: connectionString(
+      [
+        ["Data Source", "db"],
+        ["User ID", "sa"],
+        ["Password", "Sup3r Secret Value"],
+      ],
+      { terminated: true },
+    ),
+    leaks: ["Sup3r Secret Value"],
+  },
+  {
+    text: connectionString([
+      ["Driver", "{SQL Server}"],
+      ["Server", "db"],
+      ["PWD", "letmein"],
+    ]),
+    leaks: ["letmein"],
+  },
+  { text: `{"pwd":"S3cret!x"}`, leaks: ["S3cret!x"] },
+  { text: "mysql --password hunter2! -h db", leaks: ["hunter2!"] },
+  { text: "app --password or4nge-Secret --host db", leaks: ["or4nge-Secret"] },
+  { text: "app --token andromeda-77 --verbose", leaks: ["andromeda-77"] },
+  { text: "tool --api-key=k-12345 run", leaks: ["k-12345"] },
+  { text: "Authorization: Basic dXNlcjpwYXNz", leaks: ["dXNlcjpwYXNz"] },
+  { text: "Authorization: Bearer abc123", leaks: ["abc123"] },
+  { text: "Authorization: Token abc123", leaks: ["abc123"] },
+  { text: `{"Authorization":"Bearer abc123"}`, leaks: ["abc123"] },
+  { text: "Cookie: session=abc123; theme=dark", leaks: ["abc123"] },
+  { text: "Set-Cookie: sid=xyz789; Path=/; HttpOnly", leaks: ["xyz789"] },
+  {
+    text: connectionString(
+      [
+        ["Server", "db"],
+        ["Pwd", "/S3cret"],
+      ],
+      { terminated: true },
+    ),
+    leaks: ["/S3cret"],
+  },
+  {
+    text: `Authorization: Digest username="bob", realm="api", response="6629fae49393a05397450978507c4ef1"`,
+    leaks: ["6629fae4"],
+  },
+  { text: "Proxy-Authorization: Negotiate YIIGhgYGKwYBBQUCoIIGejCC", leaks: ["YIIGhgYGKwYBBQUCoIIGejCC"] },
+  { text: `authorization = "Bearer abcdefgh12"`, leaks: ["abcdefgh12"] },
+  { text: "Set-Cookie: refresh=Zq9Lm2Np4x; Domain=app.example; Secure", leaks: ["Zq9Lm2Np4x"] },
+  {
+    text: connectionString([
+      ["Server", "db"],
+      ["Database", "app"],
+      ["Pwd", "Zq9!Lm2Np"],
+      ["Encrypt", "true"],
+    ]),
+    leaks: ["Zq9!Lm2Np"],
+  },
+  { text: "deploy --client-secret=Cs9-Lm2Np --verbose", leaks: ["Cs9-Lm2Np"] },
+  { text: "tool --passwd 'pass phrase 99'", leaks: ["pass phrase 99"] },
+  { text: "DB_PASS=hunter2x9", leaks: ["hunter2x9"] },
+  { text: "smtp_passphrase: Pw9x-Lm2Np", leaks: ["Pw9x-Lm2Np"] },
+  { text: `{"userPwd":"Zq9-Lm2Np"}`, leaks: ["Zq9-Lm2Np"] },
+  { text: `"api_key" => "k-12345678"`, leaks: ["k-12345678"] },
+  { text: "password=hunter2", leaks: ["hunter2"] },
+  { text: "DB_PASSWORD=correcthorsebattery", leaks: ["correcthorsebattery"] },
+  { text: `{"password":"letmein"}`, leaks: ["letmein"] },
+  { text: "secret=supersecretvalue", leaks: ["supersecretvalue"] },
+  { text: "api_key=abcdefghijklmnopqrstuvwx", leaks: ["abcdefghijklmnopqrstuvwx"] },
+  { text: "POSTGRES_PASSWORD: Opensesame", leaks: ["Opensesame"] },
+  { text: `{"client_secret":"abcdefghij"}`, leaks: ["abcdefghij"] },
+  { text: "egt_0f3a9c.QmFzZTY0U2VjcmV0VmFsdWU", leaks: ["QmFzZTY0U2VjcmV0VmFsdWU"] },
+  { text: "integration key igk_0123456789abcdef0123456789abcdef", leaks: ["0123456789abcdef0123456789abcdef"] },
+  { text: "xoxe-1234567890-abcdef", leaks: ["1234567890-abcdef"] },
+  { text: "sk-admin-abcdefghijklmnopqrstuvwx", leaks: ["abcdefghijklmnopqrstuvwx"] },
+  { text: `{"password":"todo"}`, leaks: [`"todo"`] },
+  { text: `{"password":"Summer"}`, leaks: ["Summer"] },
+  { text: `{"password":"Jänner"}`, leaks: ["Jänner"] },
+  { text: `{"token":"Opensesame"}`, leaks: ["Opensesame"] },
+  { text: `{"password":"hunter2"}`, leaks: ["hunter2"] },
+  { text: "pwd='hunter2'", leaks: ["hunter2"] },
+  { text: "pwd=s3cr3t!", leaks: ["s3cr3t!"] },
+  { text: "DB_PASSWORD=hunter2", leaks: ["hunter2"] },
+  { text: `POSTGRES_PASSWORD="hunter2"`, leaks: ["hunter2"] },
+  { text: "PGPASSWORD=hunter2 psql -h db", leaks: ["hunter2"] },
+  { text: `{"db_password":"hunter2"}`, leaks: ["hunter2"] },
+  { text: `{"userPassword":"hunter2"}`, leaks: ["hunter2"] },
+  { text: "login password=hunter2 ok", leaks: ["hunter2"] },
+  { text: `password := "hunter2"`, leaks: ["hunter2"] },
+  { text: `"password" => "hunter2"`, leaks: ["hunter2"] },
+]
+
+export const MUST_KEEP: readonly string[] = [
+  "authorization: &DeviceAuthorization,",
+  `authorization: "FolderSecure",`,
+  "server.args = token => token.trim()",
+  "const compass = bypass_value9",
+  "bearerToken: bearerToken!,",
+  `"provider.connect.method.apiKey": "API-Schlüssel",`,
+  `onepassword: "1Password",`,
+  "DATABASE_URL=postgresql://app:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@db:5432/app",
+  "app-password=secretref:teams-app-password",
+  "--from-file=password=supervisor_password\\nkubectl",
+  `{"pwd":"/home/dev/project","cwd":"/tmp"}`,
+  `{"pwd":"~/src/app"}`,
+  `{"pwd":"C:\\\\Users\\\\dev"}`,
+  "export PWD=$(pwd)",
+  "PWD=${PWD} make build",
+  "cd $PWD && pwd=$PWD",
+  `{"token":"API token","secret":"Bearer"}`,
+  `{"token":"Access token","secret":"Secret key","api_key":"Your API key"}`,
+  `{"token":"required","secret":"none"}`,
+  `{"secret":"Password"}`,
+  `{"password":"Mot de passe"}`,
+  `{"password":"Enter your password"}`,
+  `{"password":"Confirm new password"}`,
+  `{"password":"<password>","secret":"\${SECRET}","token":"****"}`,
+  `{"password":"changeme"}`,
+  "this.password = password;",
+  "self.password = password;",
+  "password = None;",
+  "const password = await hash(input);",
+  "user.password = await bcrypt.hash(pw, 10);",
+  "let password = '';",
+  "user.password=hash;",
+  "UPDATE users SET password = $1 WHERE id = $2;",
+  "const pwd = process.cwd();",
+  "const password = hashPassword(input);",
+  'String password = request.getParameter("password");',
+  "a = 1; password = hash;",
+  "const apiKey = process.env.OPENAI_API_KEY",
+  "const token = import.meta.env.VITE_PUBLIC_TOKEN",
+  "api_key = os.environ['OPENAI_API_KEY']",
+  "secret = os.getenv('APP_SECRET_KEY')",
+  "const token = Deno.env.get('API_TOKEN_VALUE')",
+  "const authToken = req.headers.authorization",
+  "const token = response.data.token",
+  "const password = form.password",
+  "password?: string",
+  "token: string | null",
+  "{ password: undefined, secret: null }",
+  `fetch(url, { credentials: "include" })`,
+  `{"credentials":"same-origin","auth":"basic"}`,
+  "Authorization: Bearer <token>",
+  "the password is required",
+  "--password-file /run/secrets/db",
+  "use either --password or --password-file, not both",
+  "pass --token and --token-file together",
+  "accepts --api-key nor --api-key-file",
+  "--password $DB_PASSWORD",
+  "password: ${DB_PASSWORD}",
+  "token: ${{ secrets.GITHUB_TOKEN }}",
+  "GH_TOKEN: ${{ github.token }}",
+  "password: $(DB_PASSWORD)",
+  "- DATABASE_URL=postgresql://app:${DB_PASSWORD:-${POSTGRES_PASSWORD}}@db:5432/app",
+  "token: z.string()",
+  "secret: Type.String()",
+  "password: z.string().min(12)",
+  "auth: authConfig",
+  "password: hashed_pw",
+  "apiKey = keys[0]",
+  "token = parts[1]",
+  "auth = !!session",
+  "password = row['password']",
+  "host = cfg.host; password = hash;",
+  "server = s; password = encrypted;",
+  "port = 5432; pwd = cwd;",
+  "cookie: false",
+  "<password>{{pw}}</password>",
+  "<password>string</password>",
+  "ALTER ROLE app PASSWORD :'pw';",
+  "Server=db;Database=app;Password=${DB_PASSWORD};",
+  "Server=db;Database=app;Password=$1;",
+  "const oauthToken = info.refresh || info.access",
+  "const token = options.enterprise ? getBearerToken(state) : null",
+  "let stream_token = endpoint.1.clone();",
+  'if (status === 500) archToken = "arm64"',
+  "curl -u $USER:$PASS https://api.example.com",
+  "docker login -u bot -p $REGISTRY_TOKEN registry.example.com",
+  "mkdir -p dist && mysql -p app",
+  "env:\n  - name: DB_HOST\n    value: db",
+  "env:\n  - name: DB_PASSWORD\n    valueFrom:\n      secretKeyRef:\n        name: db",
+  `<add key="ApiKey" value="{{API_KEY}}" />`,
+  `<add key="LogLevel" value="Debug" />`,
+  "const label = String(input)",
+  "password: string = ''",
+  "if (password === confirm) return",
+  "if (password !== other) return",
+  "const pwd = process.cwd()",
+  "UPDATE users SET password = $1 WHERE id = $2",
+  "password = crypt($1, gen_salt('bf'))",
+  "const password = hashPassword(input)",
+  "const password = await hash(input)",
+  "password: string",
+  "max_tokens: 1024",
+  "token_count: 5",
+  "prompt_tokens: 12",
+  "see https://mastodon.social/@user and https://idp.example/a?x=1",
+  "open https://example.com:8443 then mail ops at corp now",
+  "http://localhost:5173/node_modules/@sveltejs/kit/src/runtime.js",
+]
+
+export function hostileInputs(scale: number): readonly string[] {
+  return [
+    `https://${"a:".repeat(5_000 * scale)}`,
+    `https://u:${"x ".repeat(5_000 * scale)}`,
+    `redis://${":".repeat(5_000 * scale)}`,
+    `postgres://u:${"a".repeat(5_000 * scale)}@`,
+    `${"a".repeat(10_000 * scale)}password=`,
+    `${"_".repeat(10_000 * scale)}password: "`,
+    `Server=db;${"Pwd=".repeat(2_000 * scale)}`,
+    `Server=db;${";".repeat(10_000 * scale)}password=x`,
+    `Authorization: ${"Basic ".repeat(2_000 * scale)}`,
+    "<password>".concat("<".repeat(5_000 * scale)),
+  ]
+}
+
+export const HOSTILE_INPUTS: readonly string[] = hostileInputs(1)
+
+export const SAMPLE_AWS_ACCESS_KEY_ID = ["AKIA", "ABCDEFGHIJKLMNOP"].join("")
+
+export function manyMatches(lines: number): string {
+  return `${SAMPLE_AWS_ACCESS_KEY_ID}\n`.repeat(lines)
+}
+
+export function pemMarker(kind: "BEGIN" | "END", label: string): string {
+  return `-----${kind} ${label}-----`
+}
+
+export function pemBlock(body: string, label: string): string {
+  return `${pemMarker("BEGIN", label)}\n${body}\n${pemMarker("END", label)}`
+}
+
+export function unterminatedPemMarkers(count: number): string {
+  return pemMarker("BEGIN", "RSA PRIVATE KEY").repeat(count)
+}

@@ -1,0 +1,146 @@
+---
+title: "Chat Interface"
+description: "What the ellmgate-tui transcript, sidebar and status line show, how to move through and copy a conversation, and the display switches you can flip."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import tuiChatToolDetailsDark from "../../../assets/screenshots/tui/chat-tool-details-dark.webp"
+
+The transcript is the middle of the screen. It shows your prompts and the agent's replies, with everything the agent did along the way. The sidebar and status line around it show the state of the session.
+
+---
+
+## What a Turn Contains
+
+| Part               | How it appears                                                                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Your prompt        | Marked as yours, with any mentions and attachments. A prompt sent while a reply is still running is marked **QUEUED** until it goes out.    |
+| Reasoning          | The model's thinking, in a muted style, for models that produce it. Shown by default; `/thinking` hides or shows it.                        |
+| Reply text         | Rendered Markdown: headings, lists, tables, quotes and highlighted code blocks.                                                             |
+| Tool calls         | One block per call with the tool name, its input and its result. File edits show a diff. `/details` hides or shows the detail of each call. |
+| Subagents          | Work handed to a subagent shows as a task. `/tasks` lists them.                                                                             |
+| Errors and retries | A failed call or a provider error is shown in the turn. When the engine retries, the status line shows `⟳ retry` with a countdown.          |
+
+<Screenshot light={tuiChatToolDetailsDark} alt="A TUI turn with its tool calls expanded to show their details." />
+
+When older turns are summarised to make room, the transcript says "Earlier messages were summarised to make room." You can still scroll back through them. See [Compaction](/tui/sessions-management#compaction).
+
+---
+
+## Sidebar
+
+The sidebar, titled **workspace**, has these sections:
+
+| Section                    | What it shows                                                        |
+| -------------------------- | -------------------------------------------------------------------- |
+| **WORKSPACE**              | The session's working folder (**CWD**)                               |
+| **SOURCE CONTROL**         | The Git branch, or "not tracked"                                     |
+| **PLAN**                   | The agent's to-do list, with how many items are done                 |
+| **CHANGES**                | Files changed in this session, with lines added and removed          |
+| **TOOLS**                  | Recent tool calls: ✔ finished, ✖ failed, ▸ running                 |
+| **AGENTS**                 | Subagents started from this session; ▸ marks the running ones        |
+| **CTX**, **TOK**, **COST** | How full the model's context is, tokens used and the session's spend |
+
+`/sidebar` shows or hides it. It opens by itself when the window is 120 columns or wider.
+
+---
+
+## Status Line
+
+The bottom line shows, from left to right:
+
+- **status:** `ready`, `responding` or `awaiting approval`, with a spinner while the agent works.
+- `⚠ N PERM` when permission requests are waiting, and `[N queued]` for queued prompts.
+- The context gauge (`CTX 42%`), which turns amber from 60% and red from 85%, and the spend.
+- `LIMIT REACHED` when you hit a usage limit, `auto-compaction off (set by your organisation)` when your organisation has turned automatic compaction off, and `A11Y` in screen-reader mode.
+- A hint for the keys that apply right now, such as `y allow · a always · n reject`.
+
+`/statusline` chooses which items appear: session id, model name, agent name, context gauge, token count and spend. Press **Enter** on an item to tick or untick it. Your choice is saved on this device.
+
+---
+
+## Moving Through the Transcript
+
+From the prompt box, **PgUp** and **PgDn** scroll without moving focus, and the mouse wheel scrolls too. With the transcript focused (**Tab** from the session list):
+
+| Key                  | Effect                 |
+| -------------------- | ---------------------- |
+| j / k, or Down / Up  | One line               |
+| d / u                | Five lines             |
+| Page Down / Page Up  | Ten lines              |
+| G or End / g or Home | Bottom / top           |
+| i                    | Back to the prompt box |
+
+Jumping by message:
+
+- `/timeline` opens a list of your prompts in the session; pick one to jump there.
+- `/jump-user` goes to your last prompt; `/next-message` and `/prev-message` step through messages.
+
+When a permission request is waiting below what you are reading, the transcript shows `⚠ 1 approval pending below · G to jump`.
+
+### Following live output
+
+While a reply streams, the transcript follows it. Scroll up and it stops following: what you are reading stays put while new output arrives below. A **↓ Jump to live** button appears on the bottom border, and reads **↓ New output · jump to live** once something new has arrived. Click it, press **End** or **G** in the transcript, or scroll to the bottom to follow again.
+
+---
+
+## Copying Text
+
+| How                                                 | What is copied                                                                                      |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `/copy`                                             | The last reply                                                                                      |
+| `/copy-all`                                         | The whole transcript, as Markdown                                                                   |
+| Drag with the mouse, then right-click or **Ctrl+C** | The selected text                                                                                   |
+| `/select`                                           | Start a keyboard selection; move with j / k, copy with y or **Enter**                               |
+| `/mouse`                                            | Turn off mouse capture so your terminal's own selection works; run it again to turn capture back on |
+
+The TUI writes to the system clipboard. When it cannot reach one, for example over SSH, it sends the text to your terminal with the OSC 52 escape sequence instead, which most modern terminals accept; the message says "copy sent to terminal (OSC 52)".
+
+---
+
+## Display Switches
+
+Each of these is a slash command and a command palette entry (**Ctrl+P**). They apply until you quit; the theme and status line items are the only display choices saved between starts.
+
+| Command           | Default  | Effect                                             |
+| ----------------- | -------- | -------------------------------------------------- |
+| `/details`        | On       | Tool call detail                                   |
+| `/thinking`       | On       | Reasoning blocks                                   |
+| `/timestamps`     | Off      | A time on each message                             |
+| `/conceal`        | Off      | Hide Markdown code markers such as backtick fences |
+| `/diff-wrap`      | Off      | Wrap long lines in diffs                           |
+| `/scrollbar`      | Off      | A scrollbar beside the transcript                  |
+| `/animations`     | On       | Spinners                                           |
+| `/accessibility`  | Off      | Screen-reader mode                                 |
+| `/high-contrast`  | Off      | The `contrast` theme, with animations off          |
+| `/terminal-title` | On       | Set the terminal window title to the session       |
+| `/sidebar`        | By width | The workspace sidebar                              |
+
+---
+
+## Panels
+
+| Command          | What it shows                                                                                         |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `/context`       | The session's messages, output tokens, spend, how full the context window is, and the model and agent |
+| `/status`        | Engine version and health, admin console, sign-in, configuration state and MCP status                 |
+| `/debug`         | The engine address and connection, counts of sessions, models and providers, MCP summary and theme    |
+| `/notifications` | Recent notices, such as finished background sessions or policy messages                               |
+| `/help`, `/keys` | An in-app summary and the full key list                                                               |
+
+Short messages, such as a copy confirmed or a session renamed, appear briefly and clear by themselves.
+
+---
+
+## Notices from Your Organisation
+
+- **Security checks.** In Enterprise Edition your administrator can turn on secret scanning, prompt-injection detection and data protection. When a check fires, the TUI shows a notice; depending on policy the value is redacted before it reaches the model, or the message is not sent. If the security policy cannot be read, the TUI does not send the message and says "The security policy could not be read, so this message was not sent."
+- **Project rules.** When your organisation provides an `AGENTS.md` template, the engine keeps the project's `AGENTS.md` in step with it and tells you, for example "AGENTS.md in … was replaced with …". Your previous file is backed up first. See [Rules](/configure/rules).
+
+---
+
+## See Also
+
+- [Writing Prompts](/tui/writing-prompts)
+- [Keyboard Shortcuts](/tui/keybindings)
+- [Sessions](/tui/sessions-management)

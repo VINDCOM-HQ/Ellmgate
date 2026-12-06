@@ -1,0 +1,25 @@
+{
+  "operationId": "getSession",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "sessionId": "ses_old"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "invalid_id",
+        "message": "The id is not valid",
+        "status": 400,
+        "details": {
+          "field": "sessionId"
+        }
+      }
+    }
+  }
+}

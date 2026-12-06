@@ -1,0 +1,292 @@
+{
+  "cases": [
+    {
+      "description": "a later priority deny overrides an earlier allow for the whole tool",
+      "rules": [
+        {
+          "permission": "bash",
+          "pattern": "*",
+          "action": "allow"
+        },
+        {
+          "permission": "bash",
+          "pattern": "*",
+          "action": "deny"
+        }
+      ],
+      "tool": "bash",
+      "target": "ls",
+      "engine": "deny"
+    },
+    {
+      "description": "a later priority allow overrides an earlier deny for the whole tool",
+      "rules": [
+        {
+          "permission": "bash",
+          "pattern": "*",
+          "action": "deny"
+        },
+        {
+          "permission": "bash",
+          "pattern": "*",
+          "action": "allow"
+        }
+      ],
+      "tool": "bash",
+      "target": "ls",
+      "engine": "allow"
+    },
+    {
+      "description": "a tool deny after an allow for every tool denies that tool",
+      "rules": [
+        {
+          "permission": "*",
+          "pattern": "*",
+          "action": "allow"
+        },
+        {
+          "permission": "webfetch",
+          "pattern": "*",
+          "action": "deny"
+        }
+      ],
+      "tool": "webfetch",
+      "target": "https://example.com",
+      "engine": "deny"
+    },
+    {
+      "description": "an allow for every tool after a tool deny allows that tool again",
+      "rules": [
+        {
+          "permission": "webfetch",
+          "pattern": "*",
+          "action": "deny"
+        },
+        {
+          "permission": "*",
+          "pattern": "*",
+          "action": "allow"
+        }
+      ],
+      "tool": "webfetch",
+      "target": "https://example.com",
+      "engine": "allow"
+    },
+    {
+      "description": "a later ask for one tool asks",
+      "rules": [
+        {
+          "permission": "*",
+          "pattern": "*",
+          "action": "allow"
+        },
+        {
+          "permission": "websearch",
+          "pattern": "*",
+          "action": "ask"
+        }
+      ],
+      "tool": "websearch",
+      "target": "news",
+      "engine": "ask"
+    },
+    {
+      "description": "a policy allowlist: a command allowed after the policy's blanket deny is allowed",
+      "rules": [
+        {
+          "permission": "bash",
+          "pattern": "*",
+          "action": "deny"
+        },
+        {
+          "permission": "bash",
+          "pattern": "git status",
+          "action": "allow"
+        }
+      ],
+      "tool": "bash",
+      "target": "git status",
+      "engine": "allow"
+    },
+    {
+      "description": "a policy allowlist still denies a command it does not name",
+      "rules": [
+        {
+          "permission": "bash",
+          "pattern": "*",
+          "action": "deny"
+        },
+        {
+          "permission": "bash",
+          "pattern": "git status",
+          "action": "allow"
+        }
+      ],
+      "tool": "bash",
+      "target": "rm -rf /",
+      "engine": "deny"
+    },
+    {
+      "description": "an earlier deny still decides a call a later allow does not cover",
+      "rules": [
+        {
+          "permission": "bash",
+          "pattern": "rm *",
+          "action": "deny"
+        },
+        {
+          "permission": "bash",
+          "pattern": "git *",
+          "action": "allow"
+        }
+      ],
+      "tool": "bash",
+      "target": "rm -rf /",
+      "engine": "deny"
+    },
+    {
+      "description": "tied policies delivered loosest first: the stricter overlapping rule decides",
+      "rules": [
+        {
+          "permission": "bash",
+          "pattern": "git *",
+          "action": "allow"
+        },
+        {
+          "permission": "bash",
+          "pattern": "git push *",
+          "action": "deny"
+        }
+      ],
+      "tool": "bash",
+      "target": "git push origin",
+      "engine": "deny"
+    },
+    {
+      "description": "tied policies delivered loosest first still allow what only the looser rule covers",
+      "rules": [
+        {
+          "permission": "bash",
+          "pattern": "git *",
+          "action": "allow"
+        },
+        {
+          "permission": "bash",
+          "pattern": "git push *",
+          "action": "deny"
+        }
+      ],
+      "tool": "bash",
+      "target": "git status",
+      "engine": "allow"
+    },
+    {
+      "description": "a URL allowlist on a gateway tool allows the named site on the engine and on the gateway",
+      "rules": [
+        {
+          "permission": "webfetch",
+          "pattern": "*",
+          "action": "deny"
+        },
+        {
+          "permission": "webfetch",
+          "pattern": "https://docs.example.com/*",
+          "action": "allow"
+        }
+      ],
+      "tool": "webfetch",
+      "target": "https://docs.example.com/a",
+      "engine": "allow"
+    },
+    {
+      "description": "a URL allowlist on a gateway tool still denies a site it does not name",
+      "rules": [
+        {
+          "permission": "webfetch",
+          "pattern": "*",
+          "action": "deny"
+        },
+        {
+          "permission": "webfetch",
+          "pattern": "https://docs.example.com/*",
+          "action": "allow"
+        }
+      ],
+      "tool": "webfetch",
+      "target": "https://other.example.com/a",
+      "engine": "deny"
+    },
+    {
+      "description": "a query allowlist on websearch allows a listed query",
+      "rules": [
+        {
+          "permission": "websearch",
+          "pattern": "*",
+          "action": "deny"
+        },
+        {
+          "permission": "websearch",
+          "pattern": "ellmgate *",
+          "action": "allow"
+        }
+      ],
+      "tool": "websearch",
+      "target": "ellmgate release notes",
+      "engine": "allow"
+    },
+    {
+      "description": "a query allowlist on websearch denies a query it does not name",
+      "rules": [
+        {
+          "permission": "websearch",
+          "pattern": "*",
+          "action": "deny"
+        },
+        {
+          "permission": "websearch",
+          "pattern": "ellmgate *",
+          "action": "allow"
+        }
+      ],
+      "tool": "websearch",
+      "target": "weather today",
+      "engine": "deny"
+    },
+    {
+      "description": "a sub-agent allowlist on task allows the named sub-agent",
+      "rules": [
+        {
+          "permission": "task",
+          "pattern": "*",
+          "action": "deny"
+        },
+        {
+          "permission": "task",
+          "pattern": "explore",
+          "action": "allow"
+        }
+      ],
+      "tool": "task",
+      "target": "explore",
+      "engine": "allow"
+    },
+    {
+      "description": "a sub-agent allowlist on task denies another sub-agent",
+      "rules": [
+        {
+          "permission": "task",
+          "pattern": "*",
+          "action": "deny"
+        },
+        {
+          "permission": "task",
+          "pattern": "explore",
+          "action": "allow"
+        }
+      ],
+      "tool": "task",
+      "target": "general",
+      "engine": "deny"
+    }
+  ]
+}

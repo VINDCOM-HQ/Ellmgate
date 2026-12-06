@@ -1,0 +1,63 @@
+name: Idea or improvement
+description: Propose a new capability or a change to how Ellmgate works today.
+title: "idea: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before you start, please search open and closed issues for the same idea and add your use case there if you find one.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Product area
+      description: Which parts of Ellmgate would this change?
+      multiple: true
+      options:
+        - Admin Console
+        - TUI (terminal client)
+        - Desktop app
+        - VS Code extension
+        - Web app
+        - WebUI (browser chat)
+        - Gateway
+        - Agent engine
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition you use
+      options:
+        - Community
+        - Enterprise
+        - Evaluating, not deployed yet
+    validations:
+      required: false
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem to solve
+      description: Who runs into it, how often, and what they do about it today.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: Describe the outcome you want. Mockups, examples and links to similar products are welcome.
+    validations:
+      required: true
+
+  - type: textarea
+    id: governance
+    attributes:
+      label: Policy and security impact
+      description: Would this change what administrators control, what is logged, or which data leaves your network?
+    validations:
+      required: false

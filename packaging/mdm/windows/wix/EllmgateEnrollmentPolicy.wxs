@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?ifndef ProductVersion ?>
+<?define ProductVersion = "0.0.0" ?>
+<?endif ?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Ellmgate Enrollment Policy" Manufacturer="VINDCOM" Version="$(var.ProductVersion)" UpgradeCode="487DC8AE-E3BD-4680-A0E2-6218388AB737" Scope="perMachine" InstallerVersion="500" Language="1033">
+    <SummaryInformation Description="Ellmgate machine enrolment policy and machine record directory" Manufacturer="VINDCOM" />
+
+    <MajorUpgrade Schedule="afterInstallExecute" DowngradeErrorMessage="A newer version of the Ellmgate Enrollment Policy is already installed." />
+
+    <Icon Id="EllmgateProductIcon.ico" SourceFile="$(sys.SOURCEFILEDIR)..\..\..\..\packages\desktop\src-tauri\icons\prod\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="EllmgateProductIcon.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <Property Id="ELLMGATE_CONSOLE_URL" Secure="yes" />
+    <Property Id="ELLMGATE_DEPLOYMENT_ID" Secure="yes" />
+    <Property Id="ELLMGATE_PINNED_KEYS" Secure="yes" />
+    <Property Id="ELLMGATE_ALLOW_USER_ENROLLMENT" Secure="yes" />
+    <Property Id="ELLMGATE_PROXY_URL" Secure="yes" />
+    <Property Id="ELLMGATE_PROXY_BYPASS" Secure="yes" />
+    <Property Id="ELLMGATE_TRUSTED_CA_CERTIFICATES" Secure="yes" />
+    <Property Id="ELLMGATE_ALLOW_USER_UNENROLL" Secure="yes" />
+    <Property Id="ELLMGATE_ATTEST" Secure="yes" />
+    <Property Id="ELLMGATE_REQUIRE_TPM" Secure="yes" />
+    <Property Id="ELLMGATE_REQUIRE_MAK" Secure="yes" />
+    <Property Id="ELLMGATE_TOKEN_FILE" Secure="yes" />
+    <Property Id="ELLMGATE_CLI" Secure="yes" />
+    <Property Id="QUOTE_CHARACTER" Value="&quot;" />
+    <Property Id="AMPERSAND_CHARACTER" Value="&amp;" />
+    <Property Id="PIPE_CHARACTER" Value="|" />
+    <Property Id="PERCENT_CHARACTER" Value="%" />
+
+    <Property Id="REMEMBERED_CONSOLE_URL" Secure="yes">
+      <RegistrySearch Id="FindConsoleUrl" Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="ConsoleUrl" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="REMEMBERED_DEPLOYMENT_ID" Secure="yes">
+      <RegistrySearch Id="FindExpectedDeploymentId" Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="ExpectedDeploymentId" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="REMEMBERED_PINNED_KEYS" Secure="yes">
+      <RegistrySearch Id="FindPinnedKeys" Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="PinnedKeys" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="REMEMBERED_ALLOW_USER_ENROLLMENT" Secure="yes">
+      <RegistrySearch Id="FindAllowUserEnrollment" Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="AllowUserEnrollment" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="REMEMBERED_ALLOW_USER_UNENROLL" Secure="yes">
+      <RegistrySearch Id="FindAllowUserUnenroll" Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="AllowUserUnenroll" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="REMEMBERED_PROXY_URL" Secure="yes">
+      <RegistrySearch Id="FindProxyUrl" Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="ProxyUrl" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="REMEMBERED_PROXY_BYPASS" Secure="yes">
+      <RegistrySearch Id="FindProxyBypass" Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="ProxyBypass" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="REMEMBERED_TRUSTED_CA_CERTIFICATES" Secure="yes">
+      <RegistrySearch Id="FindTrustedCaCertificates" Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="TrustedCaCertificates" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="REMEMBERED_ELLMGATE_CLI" Secure="yes">
+      <RegistrySearch Id="FindCliPath" Root="HKLM" Key="SOFTWARE\Ellmgate\EnrollmentPolicy" Name="CliPath" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="DETECTED_ELLMGATE_CLI" Secure="yes">
+      <DirectorySearch Id="FindEllmgateInstallDir" Path="[ProgramFiles64Folder]Ellmgate" Depth="0">
+        <FileSearch Id="FindEllmgateEngine" Name="ellmgate-engine.exe" />
+      </DirectorySearch>
+    </Property>
+
+    <SetProperty Id="ELLMGATE_CONSOLE_URL" Action="RecallConsoleUrl" Value="[REMEMBERED_CONSOLE_URL]" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_CONSOLE_URL AND REMEMBERED_CONSOLE_URL" />
+    <SetProperty Id="ELLMGATE_DEPLOYMENT_ID" Action="RecallDeploymentId" Value="[REMEMBERED_DEPLOYMENT_ID]" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_DEPLOYMENT_ID AND REMEMBERED_DEPLOYMENT_ID" />
+    <SetProperty Id="ELLMGATE_PINNED_KEYS" Action="RecallPinnedKeys" Value="[REMEMBERED_PINNED_KEYS]" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_PINNED_KEYS AND REMEMBERED_PINNED_KEYS" />
+    <SetProperty Id="ELLMGATE_ALLOW_USER_ENROLLMENT" Action="RecallAllowUserEnrollmentOff" Value="0" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_ALLOW_USER_ENROLLMENT AND REMEMBERED_ALLOW_USER_ENROLLMENT = &quot;#0&quot;" />
+    <SetProperty Id="ELLMGATE_ALLOW_USER_ENROLLMENT" Action="RecallAllowUserEnrollmentOn" Value="1" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_ALLOW_USER_ENROLLMENT AND REMEMBERED_ALLOW_USER_ENROLLMENT = &quot;#1&quot;" />
+    <SetProperty Id="ELLMGATE_ALLOW_USER_UNENROLL" Action="RecallAllowUserUnenrollOff" Value="0" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_ALLOW_USER_UNENROLL AND REMEMBERED_ALLOW_USER_UNENROLL = &quot;#0&quot;" />
+    <SetProperty Id="ELLMGATE_ALLOW_USER_UNENROLL" Action="RecallAllowUserUnenrollOn" Value="1" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_ALLOW_USER_UNENROLL AND REMEMBERED_ALLOW_USER_UNENROLL = &quot;#1&quot;" />
+    <SetProperty Id="ELLMGATE_PROXY_URL" Action="RecallProxyUrl" Value="[REMEMBERED_PROXY_URL]" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_PROXY_URL AND REMEMBERED_PROXY_URL" />
+    <SetProperty Id="ELLMGATE_PROXY_BYPASS" Action="RecallProxyBypass" Value="[REMEMBERED_PROXY_BYPASS]" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_PROXY_BYPASS AND REMEMBERED_PROXY_BYPASS" />
+    <SetProperty Id="ELLMGATE_TRUSTED_CA_CERTIFICATES" Action="RecallTrustedCaCertificates" Value="[REMEMBERED_TRUSTED_CA_CERTIFICATES]" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_TRUSTED_CA_CERTIFICATES AND REMEMBERED_TRUSTED_CA_CERTIFICATES" />
+    <SetProperty Id="ELLMGATE_CLI" Action="RecallCli" Value="[REMEMBERED_ELLMGATE_CLI]" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_CLI AND REMEMBERED_ELLMGATE_CLI" />
+    <SetProperty Id="ELLMGATE_CLI" Action="DetectCli" Value="[DETECTED_ELLMGATE_CLI]" After="RecallCli" Sequence="first" Condition="NOT ELLMGATE_CLI AND DETECTED_ELLMGATE_CLI" />
+
+    <Launch Condition="Privileged" Message="The Ellmgate Enrollment Policy must be installed per machine by an administrator." />
+    <Launch Condition="VersionNT64" Message="The Ellmgate Enrollment Policy requires 64-bit Windows." />
+    <Launch Condition="Installed OR ELLMGATE_CONSOLE_URL" Message="ELLMGATE_CONSOLE_URL is required, for example ELLMGATE_CONSOLE_URL=https://ellmgate.example.com." />
+    <Launch Condition="Installed OR ELLMGATE_CONSOLE_URL ~&lt;&lt; &quot;https://&quot;" Message="ELLMGATE_CONSOLE_URL must be an https:// URL." />
+    <Launch Condition="NOT (ELLMGATE_CONSOLE_URL ~&gt;&lt; &quot;egt_&quot; OR ELLMGATE_DEPLOYMENT_ID ~&gt;&lt; &quot;egt_&quot; OR ELLMGATE_PINNED_KEYS ~&gt;&lt; &quot;egt_&quot; OR ELLMGATE_PROXY_URL ~&gt;&lt; &quot;egt_&quot; OR ELLMGATE_PROXY_BYPASS ~&gt;&lt; &quot;egt_&quot;)" Message="Ellmgate policy values must never contain an enrolment token. Pass a token only through ELLMGATE_TOKEN_FILE." />
+    <Launch Condition="NOT ELLMGATE_PROXY_URL OR ELLMGATE_PROXY_URL ~&lt;&lt; &quot;http://&quot; OR ELLMGATE_PROXY_URL ~&lt;&lt; &quot;https://&quot;" Message="ELLMGATE_PROXY_URL must be an http:// or https:// URL without credentials." />
+    <Launch Condition="NOT ELLMGATE_PROXY_URL OR NOT (ELLMGATE_PROXY_URL &gt;&lt; &quot;@&quot;)" Message="ELLMGATE_PROXY_URL must not contain credentials. Use a local authenticating helper for an authenticating proxy." />
+    <Launch Condition="NOT ELLMGATE_ALLOW_USER_ENROLLMENT OR ELLMGATE_ALLOW_USER_ENROLLMENT = &quot;0&quot; OR ELLMGATE_ALLOW_USER_ENROLLMENT = &quot;1&quot;" Message="ELLMGATE_ALLOW_USER_ENROLLMENT must be 0 or 1." />
+    <Launch Condition="NOT ELLMGATE_ALLOW_USER_UNENROLL OR ELLMGATE_ALLOW_USER_UNENROLL = &quot;0&quot; OR ELLMGATE_ALLOW_USER_UNENROLL = &quot;1&quot;" Message="ELLMGATE_ALLOW_USER_UNENROLL must be 0 or 1." />
+    <Launch Condition="Installed OR NOT ELLMGATE_TOKEN_FILE OR ELLMGATE_CLI" Message="ELLMGATE_TOKEN_FILE needs ELLMGATE_CLI, the full path to the installed Ellmgate CLI." />
+    <Launch Condition="NOT ELLMGATE_CLI OR (ELLMGATE_CLI ~&lt;&lt; ProgramFiles64Folder AND NOT (ELLMGATE_CLI &gt;&lt; &quot;..&quot;))" Message="ELLMGATE_CLI must be inside the 64-bit Program Files folder, which only administrators can change." />
+    <Launch Condition="NOT ELLMGATE_CLI OR ELLMGATE_CLI ~&gt;&gt; &quot;\ellmgate-engine.exe&quot;" Message="ELLMGATE_CLI must name the Ellmgate engine binary, ellmgate-engine.exe." />
+    <Launch Condition="NOT ELLMGATE_TOKEN_FILE OR NOT (ELLMGATE_TOKEN_FILE &gt;&lt; QUOTE_CHARACTER OR ELLMGATE_TOKEN_FILE &gt;&lt; AMPERSAND_CHARACTER OR ELLMGATE_TOKEN_FILE &gt;&lt; PIPE_CHARACTER OR ELLMGATE_TOKEN_FILE &gt;&lt; PERCENT_CHARACTER)" Message="ELLMGATE_TOKEN_FILE must not contain &quot;, &amp;, | or %." />
+    <Launch Condition="NOT ELLMGATE_ATTEST OR ELLMGATE_ATTEST = &quot;0&quot; OR ELLMGATE_ATTEST = &quot;1&quot;" Message="ELLMGATE_ATTEST must be 0 or 1." />
+    <Launch Condition="NOT ELLMGATE_ATTEST = &quot;1&quot; OR ELLMGATE_CLI" Message="ELLMGATE_ATTEST=1 needs ELLMGATE_CLI, the full path to the installed Ellmgate engine." />
+    <Launch Condition="NOT ELLMGATE_REQUIRE_TPM OR ELLMGATE_REQUIRE_TPM = &quot;0&quot; OR ELLMGATE_REQUIRE_TPM = &quot;1&quot;" Message="ELLMGATE_REQUIRE_TPM must be 0 or 1." />
+    <Launch Condition="NOT ELLMGATE_REQUIRE_MAK OR ELLMGATE_REQUIRE_MAK = &quot;0&quot; OR ELLMGATE_REQUIRE_MAK = &quot;1&quot;" Message="ELLMGATE_REQUIRE_MAK must be 0 or 1." />
+    <Launch Condition="NOT ELLMGATE_REQUIRE_TPM = &quot;1&quot; OR ELLMGATE_TOKEN_FILE OR ELLMGATE_ATTEST = &quot;1&quot;" Message="ELLMGATE_REQUIRE_TPM=1 applies only with ELLMGATE_TOKEN_FILE or ELLMGATE_ATTEST=1." />
+    <Launch Condition="NOT ELLMGATE_REQUIRE_MAK = &quot;1&quot; OR ELLMGATE_TOKEN_FILE" Message="ELLMGATE_REQUIRE_MAK=1 applies only with ELLMGATE_TOKEN_FILE." />
+    <Launch Condition="NOT ELLMGATE_TOKEN_FILE OR (ELLMGATE_DEPLOYMENT_ID AND ELLMGATE_PINNED_KEYS)" Message="ELLMGATE_TOKEN_FILE needs ELLMGATE_DEPLOYMENT_ID and ELLMGATE_PINNED_KEYS: a machine is enrolled only to the deployment and signing key named in policy." />
+
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="EllmgateDataDir" Name="Ellmgate">
+        <Directory Id="EllmgateMachineDir" Name="Machine" />
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="EnrollmentPolicy" Title="Ellmgate enrolment policy" Level="1" AllowAbsent="no">
+      <ComponentGroupRef Id="MachineDirectories" />
+      <ComponentGroupRef Id="PolicyValues" />
+    </Feature>
+
+    <CustomAction Id="CheckEllmgateDataDirOwners" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="RecheckEllmgateDataDirOwners" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="ProtectEllmgateDataDir" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="ProtectEllmgateMachineDir" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="RedeemEnrollmentToken" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="DeleteEnrollmentTokenFile" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="DeleteEnrollmentTokenFileOnRollback" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="rollback" Impersonate="no" Return="ignore" />
+    <CustomAction Id="UnenrollMachine" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="AttestMachine" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <SetProperty Id="RequireTpmArgument" Action="SetRequireTpmArgument" Value="--require-tpm" After="CostFinalize" Sequence="execute" Condition="ELLMGATE_REQUIRE_TPM = &quot;1&quot;" />
+    <SetProperty Id="RequireMakArgument" Action="SetRequireMakArgument" Value="--require-mak" After="CostFinalize" Sequence="execute" Condition="ELLMGATE_REQUIRE_MAK = &quot;1&quot;" />
+    <SetProperty Id="CheckEllmgateDataDirOwners" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command &quot;$d='[EllmgateDataDir]'; if (Test-Path -LiteralPath $d) { $allowed=@('S-1-5-32-544','S-1-5-18','S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'); $items=@(Get-Item -LiteralPath $d -Force); foreach ($c in @(Get-ChildItem -LiteralPath $d -Force)) { $items += $c; if ($c.PSIsContainer -and $c.Name -ne 'logs') { $items += @(Get-ChildItem -LiteralPath $c.FullName -Recurse -Force) } }; foreach ($i in $items) { if ($i.Attributes -band [\[]IO.FileAttributes[\]]::ReparsePoint) { exit 1 }; $o=(Get-Acl -LiteralPath $i.FullName).GetOwner([\[]Security.Principal.SecurityIdentifier[\]]).Value; if ($allowed -notcontains $o) { exit 1 } }; foreach ($n in @('tokens.json','community-tokens.json')) { $f=Join-Path $d $n; if (Test-Path -LiteralPath $f) { if ((Get-Item -LiteralPath $f -Force).Attributes -band [\[]IO.FileAttributes[\]]::ReparsePoint) { exit 1 }; Remove-Item -LiteralPath $f -Force -ErrorAction Stop } } }&quot;" Before="CheckEllmgateDataDirOwners" Sequence="execute" />
+    <SetProperty Id="RecheckEllmgateDataDirOwners" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command &quot;$d='[EllmgateDataDir]'; if (Test-Path -LiteralPath $d) { $allowed=@('S-1-5-32-544','S-1-5-18','S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'); $items=@(Get-Item -LiteralPath $d -Force); foreach ($c in @(Get-ChildItem -LiteralPath $d -Force)) { $items += $c; if ($c.PSIsContainer -and $c.Name -ne 'logs') { $items += @(Get-ChildItem -LiteralPath $c.FullName -Recurse -Force) } }; foreach ($i in $items) { if ($i.Attributes -band [\[]IO.FileAttributes[\]]::ReparsePoint) { exit 1 }; $o=(Get-Acl -LiteralPath $i.FullName).GetOwner([\[]Security.Principal.SecurityIdentifier[\]]).Value; if ($allowed -notcontains $o) { exit 1 } } }&quot;" Before="RecheckEllmgateDataDirOwners" Sequence="execute" />
+    <SetProperty Id="ProtectEllmgateDataDir" Value="&quot;[System64Folder]icacls.exe&quot; &quot;[EllmgateDataDir].&quot; /inheritance:r" Before="ProtectEllmgateDataDir" Sequence="execute" />
+    <SetProperty Id="ProtectEllmgateMachineDir" Value="&quot;[System64Folder]icacls.exe&quot; &quot;[EllmgateMachineDir].&quot; /inheritance:r" Before="ProtectEllmgateMachineDir" Sequence="execute" />
+    <SetProperty Id="RedeemEnrollmentToken" Value="&quot;[ELLMGATE_CLI]&quot; enroll --machine --token-file &quot;[ELLMGATE_TOKEN_FILE]&quot; [RequireTpmArgument] [RequireMakArgument]" Before="RedeemEnrollmentToken" Sequence="execute" />
+    <SetProperty Id="DeleteEnrollmentTokenFile" Value="&quot;[System64Folder]cmd.exe&quot; /d /q /c if exist &quot;[ELLMGATE_TOKEN_FILE]&quot; del /f /q /a &quot;[ELLMGATE_TOKEN_FILE]&quot;" Before="DeleteEnrollmentTokenFile" Sequence="execute" />
+    <SetProperty Id="DeleteEnrollmentTokenFileOnRollback" Value="&quot;[System64Folder]cmd.exe&quot; /d /q /c if exist &quot;[ELLMGATE_TOKEN_FILE]&quot; del /f /q /a &quot;[ELLMGATE_TOKEN_FILE]&quot;" Before="DeleteEnrollmentTokenFileOnRollback" Sequence="execute" />
+    <SetProperty Id="UnenrollMachine" Value="&quot;[ELLMGATE_CLI]&quot; unenroll --machine --yes" Before="UnenrollMachine" Sequence="execute" />
+    <SetProperty Id="AttestMachine" Value="&quot;[ELLMGATE_CLI]&quot; enrollment attest --machine [RequireTpmArgument]" Before="AttestMachine" Sequence="execute" />
+
+    <InstallExecuteSequence>
+      <Custom Action="UnenrollMachine" Before="RemoveFiles" Condition="REMOVE ~= &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND ELLMGATE_CLI" />
+      <Custom Action="CheckEllmgateDataDirOwners" Before="CreateFolders" Condition="NOT (REMOVE ~= &quot;ALL&quot;)" />
+      <Custom Action="ProtectEllmgateDataDir" After="CreateFolders" Condition="NOT (REMOVE ~= &quot;ALL&quot;)" />
+      <Custom Action="ProtectEllmgateMachineDir" After="ProtectEllmgateDataDir" Condition="NOT (REMOVE ~= &quot;ALL&quot;)" />
+      <Custom Action="RecheckEllmgateDataDirOwners" After="ProtectEllmgateMachineDir" Condition="NOT (REMOVE ~= &quot;ALL&quot;)" />
+      <Custom Action="DeleteEnrollmentTokenFileOnRollback" After="WriteRegistryValues" Condition="ELLMGATE_TOKEN_FILE AND NOT (REMOVE ~= &quot;ALL&quot;)" />
+      <Custom Action="RedeemEnrollmentToken" After="DeleteEnrollmentTokenFileOnRollback" Condition="ELLMGATE_TOKEN_FILE AND ELLMGATE_CLI AND NOT (REMOVE ~= &quot;ALL&quot;)" />
+      <Custom Action="DeleteEnrollmentTokenFile" After="RedeemEnrollmentToken" Condition="ELLMGATE_TOKEN_FILE AND NOT (REMOVE ~= &quot;ALL&quot;)" />
+      <Custom Action="AttestMachine" After="DeleteEnrollmentTokenFile" Condition="ELLMGATE_ATTEST = &quot;1&quot; AND ELLMGATE_CLI AND NOT (REMOVE ~= &quot;ALL&quot;)" />
+    </InstallExecuteSequence>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="MachineDirectories">
+      <Component Id="EllmgateDataDirectory" Directory="EllmgateDataDir" Guid="76269319-ACD7-415A-AC6A-F8FC8E8375EE" KeyPath="yes" Bitness="always64">
+        <CreateFolder>
+          <PermissionEx Sddl="O:BAG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)" />
+        </CreateFolder>
+        <RemoveFolder Id="RemoveEllmgateDataDir" On="uninstall" />
+      </Component>
+      <Component Id="EllmgateMachineDirectory" Directory="EllmgateMachineDir" Guid="D1F65C74-8072-4209-8F83-553BFC9EDCD8" KeyPath="yes" Bitness="always64">
+        <CreateFolder>
+          <PermissionEx Sddl="O:BAG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)" />
+        </CreateFolder>
+        <RemoveFile Id="RemoveMachineEnrollmentRecord" Name="enrollment-record.json" On="uninstall" />
+        <RemoveFile Id="RemoveMachineAttestationDocument" Name="machine-attestation.json" On="uninstall" />
+        <RemoveFile Id="RemoveMachineUserKeysDocument" Name="machine-user-keys.json" On="uninstall" />
+        <RemoveFolder Id="RemoveEllmgateMachineDir" On="uninstall" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <ComponentGroup Id="PolicyValues" Directory="EllmgateDataDir">
+      <Component Id="PolicyKey" Guid="D169B5D0-7E69-4137-9CE6-C9EF2D994C8D" Bitness="always64">
+        <RegistryKey Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" ForceCreateOnInstall="yes" ForceDeleteOnUninstall="yes">
+          <PermissionEx Sddl="O:BAG:SYD:PAI(A;CI;KA;;;SY)(A;CI;KA;;;BA)(A;CI;KR;;;BU)" />
+          <RegistryValue Name="ConsoleUrl" Type="string" Value="[ELLMGATE_CONSOLE_URL]" KeyPath="yes" />
+        </RegistryKey>
+      </Component>
+      <Component Id="PolicyExpectedDeploymentId" Guid="D1751132-BFBB-4371-8B53-F2115FCECE96" Bitness="always64" Condition="ELLMGATE_DEPLOYMENT_ID" Transitive="yes">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="ExpectedDeploymentId" Type="string" Value="[ELLMGATE_DEPLOYMENT_ID]" KeyPath="yes" />
+      </Component>
+      <Component Id="PolicyPinnedKeys" Guid="9E8E19A3-3DB7-4AE3-B720-4F6E62BE0D88" Bitness="always64" Condition="ELLMGATE_PINNED_KEYS" Transitive="yes">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="PinnedKeys" Type="string" Value="[ELLMGATE_PINNED_KEYS]" KeyPath="yes" />
+      </Component>
+      <Component Id="PolicyAllowUserEnrollment" Guid="CDA68663-815B-4794-A110-0706CB8B6F75" Bitness="always64" Condition="ELLMGATE_ALLOW_USER_ENROLLMENT = &quot;0&quot; OR ELLMGATE_ALLOW_USER_ENROLLMENT = &quot;1&quot;" Transitive="yes">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="AllowUserEnrollment" Type="integer" Value="[ELLMGATE_ALLOW_USER_ENROLLMENT]" KeyPath="yes" />
+      </Component>
+      <Component Id="PolicyAllowUserUnenroll" Guid="90A1B9E5-572F-4D98-A333-54AC8CD834EF" Bitness="always64" Condition="ELLMGATE_ALLOW_USER_UNENROLL = &quot;0&quot; OR ELLMGATE_ALLOW_USER_UNENROLL = &quot;1&quot;" Transitive="yes">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="AllowUserUnenroll" Type="integer" Value="[ELLMGATE_ALLOW_USER_UNENROLL]" KeyPath="yes" />
+      </Component>
+      <Component Id="PolicyProxyUrl" Guid="27F73BB2-2E22-401A-9BDD-7F652425F86C" Bitness="always64" Condition="ELLMGATE_PROXY_URL" Transitive="yes">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="ProxyUrl" Type="string" Value="[ELLMGATE_PROXY_URL]" KeyPath="yes" />
+      </Component>
+      <Component Id="PolicyProxyBypass" Guid="5EA0C374-412D-45D4-8012-9B61C8E3B66B" Bitness="always64" Condition="ELLMGATE_PROXY_BYPASS" Transitive="yes">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="ProxyBypass" Type="string" Value="[ELLMGATE_PROXY_BYPASS]" KeyPath="yes" />
+      </Component>
+      <Component Id="PolicyTrustedCaCertificates" Guid="B11B4472-D725-4AE5-A195-0A130AA2DE23" Bitness="always64" Condition="ELLMGATE_TRUSTED_CA_CERTIFICATES" Transitive="yes">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="TrustedCaCertificates" Type="string" Value="[ELLMGATE_TRUSTED_CA_CERTIFICATES]" KeyPath="yes" />
+      </Component>
+      <Component Id="PolicyCliPath" Guid="E23FF745-4BC4-4F78-964B-E3B648D53337" Bitness="always64" Condition="ELLMGATE_CLI" Transitive="yes">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Ellmgate\EnrollmentPolicy" Name="CliPath" Type="string" Value="[ELLMGATE_CLI]" KeyPath="yes" />
+        <RemoveRegistryKey Root="HKLM" Key="SOFTWARE\Ellmgate\EnrollmentPolicy" Action="removeOnUninstall" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

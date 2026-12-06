@@ -1,0 +1,22 @@
+{
+  "operationId": "startDeviceEnrollment",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    },
+    "body": {
+      "link": "ellmgate://enrol?token=abc"
+    }
+  },
+  "response": {
+    "status": 503,
+    "body": {
+      "error": {
+        "code": "console_unavailable",
+        "message": "The admin console could not be reached.",
+        "status": 503,
+        "retryAfterSeconds": 30
+      }
+    }
+  }
+}

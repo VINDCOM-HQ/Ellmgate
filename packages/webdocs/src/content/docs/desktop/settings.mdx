@@ -1,0 +1,116 @@
+---
+title: "Settings"
+description: "Every option in the Ellmgate Desktop Settings dialog: appearance, language, notifications, sounds, start-up, updates, shortcuts, device enrolment, the model list and MCP servers."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import desktopSettingsGeneralLight from "../../../assets/screenshots/desktop/settings-general-light.webp"
+import desktopSettingsGeneralDark from "../../../assets/screenshots/desktop/settings-general-dark.webp"
+import desktopSettingsModelsLight from "../../../assets/screenshots/desktop/settings-models-light.webp"
+import desktopSettingsModelsDark from "../../../assets/screenshots/desktop/settings-models-dark.webp"
+
+Open **Settings** with **Ctrl+,** (**Cmd+,** on macOS), the gear at the bottom of the sidebar, or **Go to settings** in the command palette. The dialog has two groups of pages: **Desktop** for this app, and **Server** for what your organisation offers. The app version is shown at the bottom left.
+
+Your settings are kept on this device. They never change what the agent is allowed to do; that comes from your admin console. See [Config](/getting-started/config).
+
+---
+
+## General
+
+### Appearance
+
+<Screenshot
+  light={desktopSettingsGeneralLight}
+  dark={desktopSettingsGeneralDark}
+  alt="Desktop settings on the General tab with appearance and notification options."
+/>
+
+| Setting        | Choices                                                                                                                                                                                                                                     | Default                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| **Language**   | English, 简体中文, 繁體中文, 한국어, Deutsch, Español, Français, Dansk, 日本語, Polski, Русский, العربية, Norsk bokmål, Português do Brasil, Bosanski, ภาษาไทย                                                                              | Your system language, where available |
+| **Appearance** | **Match my system**, **Light**, **Dark**                                                                                                                                                                                                    | Match my system                       |
+| **Theme**      | **Dusk**, **Aqua**, **Amber**, **High contrast**. The same accent colours as the Ellmgate terminal app.                                                                                                                                     | Dusk                                  |
+| **Code font**  | The monospace font for code and terminal output (the rest of the app uses Inter): IBM Plex Mono, Cascadia Code, Fira Code, Hack, Inconsolata, Intel One Mono, Iosevka, JetBrains Mono, Meslo LGS, Roboto Mono, Source Code Pro, Ubuntu Mono | IBM Plex Mono                         |
+
+The command palette also has entries to switch them: **Next theme** (**Ctrl+Shift+T**), **Next colour scheme** (**Ctrl+Shift+H**), **Next language**, and one entry for each theme, scheme and language.
+
+### Desktop notifications
+
+Notifications appear only when the Ellmgate window is not in front.
+
+| Setting       | Notifies you when              | Default |
+| ------------- | ------------------------------ | ------- |
+| **Agent**     | An agent finishes or needs you | On      |
+| **Approvals** | Something needs your approval  | On      |
+| **Errors**    | Something goes wrong           | Off     |
+
+The first time, your operating system may ask whether Ellmgate may show notifications. If you said no, allow it in the system's notification settings.
+
+### Sounds
+
+Pick the sound for **Agent**, **Approvals** and **Errors** from **Chime**, **Pluck**, **Ripple**, **Glass**, **Knock**, **Beacon**, **Drop** and **Buzz**. Choosing one plays it.
+
+### Desktop
+
+| Setting             | What it does                                  | Default |
+| ------------------- | --------------------------------------------- | ------- |
+| **Launch at login** | Start Ellmgate automatically when you sign in | Off     |
+| **Always on top**   | Keep the Ellmgate window above other windows  | Off     |
+
+### Updates
+
+| Setting              | What it does                                    |
+| -------------------- | ----------------------------------------------- |
+| **Check at launch**  | Look for a new version each time Ellmgate opens |
+| **What's new**       | Show what changed after each update             |
+| **Look for updates** | **Run check** looks now                         |
+
+The Desktop App does not download updates itself; IT delivers new versions. A check therefore reports **No update needed**. See [Installation](/desktop/installation#updates).
+
+---
+
+## Shortcuts
+
+**Shortcuts** lists every command that can have a shortcut, under **General**, **Sessions**, **Moving around**, **Models and agents** and **Prompt box**.
+
+To change a shortcut:
+
+1. Find the command. Type in **Filter shortcuts** to search by name or by key.
+2. Choose its shortcut. The row shows **Press a shortcut**.
+3. Press the new keys. **Esc** cancels; **Backspace** or **Delete** removes the shortcut, which then shows **Not set**.
+
+If the keys already run another command, the app says **Shortcut taken** and names it; nothing changes. **Restore defaults** puts every shortcut back. The defaults are in [Keyboard Shortcuts](/desktop/keyboard-shortcuts).
+
+---
+
+## Device
+
+**Device** shows the device's enrolment: status, admin console, deployment fingerprint, who enrolled it and when, and whether your sign-in on this device is registered. It also has the enrolment form and, where allowed, **Unenrol this device**. See [Enrolment and Sign-in](/desktop/enterprise-login#status-and-unenrolling).
+
+---
+
+## Models
+
+**Models** lists every model your administrator enabled for you, grouped by provider. Turn a model's switch off to hide it from **Pick a model**; turn it on to show it again. **Filter models** searches by name or provider.
+
+<Screenshot
+  light={desktopSettingsModelsLight}
+  dark={desktopSettingsModelsDark}
+  alt="Desktop settings on the Models tab listing the models your organisation offers."
+/>
+
+Hiding a model only tidies your list. To get a model that is not listed, ask your administrator. See [Models](/configure/models).
+
+---
+
+## MCP
+
+**MCP** lists the MCP servers your organisation offers, their tools, and the sign-in for servers that act as you. See [MCP Servers](/desktop/mcp-servers).
+
+---
+
+## See Also
+
+- [Keyboard Shortcuts](/desktop/keyboard-shortcuts): the default shortcuts
+- [MCP Servers](/desktop/mcp-servers): sign in to a server
+- [Enrolment and Sign-in](/desktop/enterprise-login): the Device page in detail

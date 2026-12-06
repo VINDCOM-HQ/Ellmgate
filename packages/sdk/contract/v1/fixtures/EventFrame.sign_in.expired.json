@@ -1,0 +1,8 @@
+{
+  "event": "sign_in.expired",
+  "workspace": null,
+  "data": {
+    "code": "session_expired",
+    "reason": "absolute"
+  }
+}

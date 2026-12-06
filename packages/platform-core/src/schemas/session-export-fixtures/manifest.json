@@ -1,0 +1,69 @@
+{
+  "format": "ellmgate.session-export",
+  "version": 2,
+  "canonicalisation": "RFC 8785 JCS",
+  "valid": [
+    {
+      "file": "valid/minimal.json",
+      "sha256": "0c08156e4c060765176160b02d4116d3a6020e0f0dae36c009596c33122432a4"
+    },
+    {
+      "file": "valid/full.json",
+      "sha256": "a7c0086174e7c0c9d745de01de2807b83774be81e5f1879865718b2069d20a43"
+    }
+  ],
+  "invalid": [
+    {
+      "file": "invalid/v1-signature.json",
+      "reason": "version 1 envelope with tenantDirectoryId and signature"
+    },
+    {
+      "file": "invalid/epoch-timestamp.json",
+      "reason": "epoch milliseconds where an RFC 3339 UTC timestamp belongs"
+    },
+    {
+      "file": "invalid/unknown-top-level-key.json",
+      "reason": "unknown key at the top level"
+    },
+    {
+      "file": "invalid/unknown-part-key.json",
+      "reason": "unknown key inside a part"
+    },
+    {
+      "file": "invalid/unknown-part-type.json",
+      "reason": "part type outside the discriminated union"
+    },
+    {
+      "file": "invalid/title-crlf.json",
+      "reason": "CR LF in the title"
+    },
+    {
+      "file": "invalid/title-nul.json",
+      "reason": "NUL in the title"
+    },
+    {
+      "file": "invalid/title-too-long.json",
+      "reason": "title over 200 characters"
+    },
+    {
+      "file": "invalid/bad-tag.json",
+      "reason": "tag outside ^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    {
+      "file": "invalid/absolute-diff-path.json",
+      "reason": "absolute diff path"
+    },
+    {
+      "file": "invalid/traversal-diff-path.json",
+      "reason": "parent traversal in diff path"
+    },
+    {
+      "file": "invalid/stats-mismatch.json",
+      "reason": "stats do not match the contents"
+    },
+    {
+      "file": "invalid/wrong-producer-kind.json",
+      "reason": "producer kind other than engine"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+---
+title: Network
+description: Outbound proxies and extra certificate authorities for Ellmgate devices and the gateway.
+---
+
+Ellmgate takes its proxy and certificate settings from places only administrators control. Nothing on a user's machine, such as `HTTPS_PROXY` or `NODE_EXTRA_CA_CERTS`, changes where an installed engine sends traffic or which certificates it trusts.
+
+---
+
+## Devices
+
+The engine on each device (behind the TUI, Desktop and VS Code) gets its network settings from two sources:
+
+| Source                                                                                     | What it sets                                                                                                                                                                                      | When it applies                                                                       |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Admin console, **Settings → Network Proxy**                                                | Proxy URL, bypass list, optional proxy credentials, whether tools may use those credentials, whether names the device cannot resolve go to the proxy, and up to ten extra certificate authorities | Once the device has its signed configuration; changes arrive without a restart        |
+| Machine policy from device management (`ProxyUrl`, `ProxyBypass`, `TrustedCaCertificates`) | A first-contact proxy without credentials, its bypass list, and extra certificate authorities                                                                                                     | Before the first configuration arrives, so enrolment itself can get through the proxy |
+
+The console's proxy wins once it exists. Certificate authorities from both sources are trusted together with the built-in public roots, and each must be a valid, current CA certificate. Certificate checks are never turned off. See [Settings: Network Proxy](/admin-console/settings#network-proxy) and [MDM Deployment: Corporate Proxy](/admin-console/mdm-deployment#corporate-proxy).
+
+The engine also routes shell commands and other tools through its own local proxy, so the same rules apply to what the agent runs.
+
+Development builds read `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` and `NO_PROXY` when no managed proxy is set. Installed builds do not.
+
+---
+
+## The local engine connection
+
+The TUI, Desktop and VS Code talk to their engine on `127.0.0.1` or through a private socket. That connection is never sent through a proxy.
+
+---
+
+## Gateway
+
+The gateway is a server, so whoever runs it sets its proxy and certificates with environment variables. They work in Community and Enterprise Edition. The gateway ignores `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`.
+
+```bash
+# Proxy for every outbound call the gateway makes: model providers
+# (Bedrock included), web search and fetch, plugins, MCP servers,
+# sign-in key discovery, the admin console, log shipping and the
+# attachment scanner
+GATEWAY_OUTBOUND_PROXY=http://proxy.example.com:3128
+
+# Reached directly: names, domains (which cover subdomains), IPs and CIDR ranges
+GATEWAY_OUTBOUND_NO_PROXY=admin-console,searxng,.internal.example.com,10.0.0.0/8
+
+# Extra trusted roots in PEM, for example a TLS inspection root
+GATEWAY_EXTRA_CA_FILE=/etc/ellmgate/outbound-ca.pem
+```
+
+- Loopback addresses never go through the proxy. Internal services, the admin console included, do unless listed in `GATEWAY_OUTBOUND_NO_PROXY`.
+- HTTPS is tunnelled with `CONNECT`. If the proxy inspects TLS, put its root certificate in `GATEWAY_EXTRA_CA_FILE`.
+- Basic proxy credentials go in the URL's user-information part, in front of the host: the user name and the password, each percent-encoded, joined by a colon and followed by `@`. They are not logged.
+- An invalid value, such as an unreadable CA file or a bypass entry with a port, stops the gateway at start-up with an error naming the setting.
+- Web fetch, image links, plugin calls and MCP sign-in still apply your web access policy and refuse private addresses through the proxy. The gateway resolves those names itself and asks the proxy for the checked address, so the gateway host needs DNS for them.
+- Configure the proxy to refuse loopback, private (RFC 1918), link-local and cloud metadata destinations.
+- If the gateway host cannot resolve external names, set `GATEWAY_OUTBOUND_PROXY_RESOLVES_NAMES=true` so they go to the proxy by name, but only once the proxy enforces the rule above. Names the gateway can resolve are still checked and pinned.
+
+Bot hosts (Enterprise Edition) have matching settings: `ELLMGATE_BOT_OUTBOUND_PROXY`, `ELLMGATE_BOT_OUTBOUND_NO_PROXY`, `ELLMGATE_BOT_OUTBOUND_PROXY_CREDENTIALS_FILE` and `ELLMGATE_BOT_EXTRA_CA_FILE`. See [Bot Hosts](/admin-console/bot-hosts).
+
+---
+
+## See Also
+
+- [Config](/getting-started/config)
+- [Sandbox](/configure/sandbox)
+- [Settings: Network Proxy](/admin-console/settings#network-proxy), for administrators

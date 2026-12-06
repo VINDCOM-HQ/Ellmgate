@@ -1,0 +1,113 @@
+.eg-tool {
+  --eg-tool-edge: var(--border);
+  overflow: hidden;
+  background: var(--inset);
+  border: 1px solid var(--eg-tool-edge);
+  border-radius: var(--eg-panel-radius);
+
+  &.eg-tool--running {
+    --eg-tool-edge: var(--primary);
+  }
+
+  &.eg-tool--error {
+    --eg-tool-edge: var(--destructive);
+  }
+
+  &:is(.eg-tool--rejected, .eg-tool--blocked) .eg-tool-name {
+    text-decoration-line: line-through;
+  }
+}
+
+.eg-tool-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font: var(--eg-mono-small) var(--type-mono);
+}
+
+.eg-tool-glyph {
+  color: var(--primary);
+}
+
+.eg-tool-name {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+:is(.eg-tool-title, .eg-tool-denial) {
+  padding: 0 10px 8px;
+  font-size: 12px;
+}
+
+.eg-tool-title {
+  font-family: var(--type-mono);
+  color: var(--muted-foreground);
+  word-break: break-all;
+}
+
+.eg-tool-denial {
+  color: var(--destructive);
+  word-break: break-word;
+}
+
+.eg-tool-output {
+  overflow: auto;
+  max-block-size: 220px;
+  margin: 0;
+  padding: 8px 10px;
+  font: var(--eg-mono-tiny) var(--type-mono);
+  white-space: pre-wrap;
+  color: var(--muted-foreground);
+  background: var(--pressed);
+  border-block-start: 1px solid var(--border);
+}
+
+.eg-chip {
+  --eg-chip-tone: var(--muted-foreground);
+  --eg-chip-edge: var(--border);
+  margin-inline-start: auto;
+  padding: 2px 7px;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--eg-chip-tone);
+  border: 1px solid var(--eg-chip-edge);
+  border-radius: var(--radius-pill);
+
+  &:is(.eg-chip--running, .eg-chip--completed) {
+    --eg-chip-tone: var(--success);
+    --eg-chip-edge: var(--success);
+  }
+
+  &.eg-chip--running {
+    animation: eg-pulse 1.2s infinite;
+  }
+
+  &:is(.eg-chip--error, .eg-chip--rejected, .eg-chip--blocked) {
+    --eg-chip-tone: var(--destructive);
+    --eg-chip-edge: var(--destructive);
+  }
+}
+
+.eg-typing {
+  display: inline-flex;
+  gap: 4px;
+  padding: 6px 0;
+
+  & span {
+    inline-size: 6px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--primary);
+    opacity: 0.5;
+    animation: eg-bounce 1.2s infinite;
+  }
+
+  & span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  & span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "operationId": "getSystemVersion",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "vscode/2.0.0; api=2; rev=1"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "client_api_unsupported",
+        "message": "Update the Ellmgate extension",
+        "status": 409
+      }
+    }
+  }
+}

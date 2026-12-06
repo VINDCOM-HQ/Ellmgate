@@ -1,0 +1,105 @@
+{
+  "id": "community.session-exports.disabled-refuses-uploads",
+  "title": "With session exports turned off the console refuses a new export before reading it and audits the refusal, and turning them back on lets the upload past that gate",
+  "control": "Session exports: disabled",
+  "proves": ["console.session-export.disabled"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/session-exports/+server.ts",
+    "packages/admin-console/src/routes/api/v1/session-export-policy/**",
+    "packages/admin-console/src/lib/server/session-export/service.ts",
+    "packages/admin-console/src/lib/server/session-export/policy.ts",
+    "packages/admin-console/src/lib/server/session-export/ingest.ts",
+    "packages/admin-console/src/lib/server/session-export/http.ts",
+    "packages/admin-console/src/lib/server/session-export/audit.ts"
+  ],
+  "steps": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": false,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": { "users": true, "roles": true, "departments": true, "includeSubDepartments": true },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      },
+      "expectBody": [{ "path": "data.policy.enabled", "equals": false }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/session-exports",
+      "body": { "bundle": {}, "share": { "purpose": "colleague" } },
+      "expectStatus": [403],
+      "expectErrorCode": "session_exports_disabled",
+      "expectAudit": [
+        {
+          "action": "session_export.upload_blocked",
+          "resource": "session_export",
+          "actor": "owner",
+          "detailsInclude": { "reason": "disabled" }
+        },
+        { "action": "session_export.upload", "absent": true }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": true,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": { "users": true, "roles": true, "departments": true, "includeSubDepartments": true },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      },
+      "expectBody": [{ "path": "data.policy.enabled", "equals": true }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/session-exports",
+      "body": { "bundle": {}, "share": { "purpose": "colleague" } },
+      "expectStatus": [415],
+      "expectAudit": [
+        { "action": "session_export.upload_blocked", "detailsInclude": { "reason": "disabled" }, "absent": true }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": true,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": { "users": true, "roles": true, "departments": true, "includeSubDepartments": true },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      }
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

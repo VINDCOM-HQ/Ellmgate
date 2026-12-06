@@ -1,0 +1,47 @@
+{
+  "name": "@ellmgate-ai/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN ../../licence.md",
+  "type": "module",
+  "scripts": {
+    "stage-sidecars": "bun ./scripts/stage-dev-sidecars.ts",
+    "dev": "vite",
+    "dev:app": "bun run stage-sidecars && tauri dev",
+    "build": "bun run typecheck && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsgo -b --force",
+    "test": "bun test ./test",
+    "generate:installer-assets": "bun ./scripts/generate-installer-assets.ts",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.4",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "@typescript/native-preview": "catalog:",
+    "sharp": "0.35.5",
+    "typescript": "5.6.3",
+    "vite": "catalog:"
+  },
+  "dependencies": {
+    "@ellmgate-ai/sdk": "workspace:*",
+    "@ellmgate-ai/desktop-ui": "workspace:*",
+    "@ellmgate-ai/ui": "workspace:*",
+    "@solid-primitives/i18n": "2.2.1",
+    "@solid-primitives/storage": "catalog:",
+    "@tauri-apps/api": "2.10.1",
+    "@tauri-apps/plugin-deep-link": "2.4.8",
+    "@tauri-apps/plugin-dialog": "2.7.0",
+    "@tauri-apps/plugin-http": "2.5.8",
+    "@tauri-apps/plugin-notification": "2.3.3",
+    "@tauri-apps/plugin-opener": "2.5.3",
+    "@tauri-apps/plugin-os": "2.3.2",
+    "@tauri-apps/plugin-shell": "2.3.5",
+    "@tauri-apps/plugin-store": "2.4.2",
+    "@tauri-apps/plugin-updater": "2.10.1",
+    "@vindcom/platform-core": "workspace:*",
+    "solid-js": "catalog:",
+    "zod": "catalog:"
+  }
+}

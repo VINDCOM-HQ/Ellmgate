@@ -1,0 +1,77 @@
+name: workflow-lint
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-pinned-tool
+        with:
+          tool: actionlint
+      - name: Lint workflows
+        run: actionlint -color
+
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-pinned-tool
+        with:
+          tool: zizmor
+      - name: Audit workflows and actions
+        run: zizmor --offline --config .github/zizmor.yml --format plain .github
+
+  install-pinned-tool:
+    name: install-pinned-tool tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Unit tests
+        working-directory: .github/actions/install-pinned-tool
+        run: bun test ./pinned-tool.test.ts
+
+  workflows-required:
+    name: workflows-required
+    if: always()
+    needs: [actionlint, zizmor, install-pinned-tool]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every workflow check
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in ${RESULTS}; do
+            if [ "${result}" != "success" ]; then
+              echo "::error::a workflow lint job finished with ${result}"
+              exit 1
+            fi
+          done

@@ -1,0 +1,8 @@
+{
+  "code": "quota_exceeded",
+  "message": "Your usage quota is exhausted",
+  "retryable": false,
+  "details": {
+    "upstreamStatus": 429
+  }
+}

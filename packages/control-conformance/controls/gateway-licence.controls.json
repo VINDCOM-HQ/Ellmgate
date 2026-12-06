@@ -1,0 +1,13 @@
+{
+  "area": "gateway-licence",
+  "controls": [
+    {
+      "id": "gateway.licence.activation-required",
+      "title": "An unactivated or invalid deployment licence refuses every gated route",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["/license (activate Community or Enterprise licence; deactivate)"],
+      "surfaces": ["integration", "webui", "engine"]
+    }
+  ]
+}

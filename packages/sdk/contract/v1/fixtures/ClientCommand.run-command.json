@@ -1,0 +1,4 @@
+{
+  "kind": "run_command",
+  "command": "session.new"
+}

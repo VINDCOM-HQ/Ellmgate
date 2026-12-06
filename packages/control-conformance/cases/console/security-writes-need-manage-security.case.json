@@ -1,0 +1,98 @@
+{
+  "id": "community.console-rbac.security-writes-need-manage-security",
+  "title": "A console user without manage_security cannot change a policy, and an app token without console access cannot read the console",
+  "control": "Roles: manage_security for security writes; console access for app tokens",
+  "proves": [
+    "console.rbac.manage-security-required-for-writes",
+    "console.access.bearer-without-console-access-refused"
+  ],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/api/v1/users/+server.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/server/department-auth.ts",
+    "packages/admin-console/src/lib/server/console-access*.ts",
+    "packages/admin-console/src/lib/access-permissions.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "viewer": {
+      "roles": [{ "name": "Conformance viewer", "permissions": { "console_access": true, "view_configuration": true } }]
+    },
+    "member": {
+      "roles": [{ "name": "Conformance member", "permissions": { "view_configuration": true } }]
+    }
+  },
+  "steps": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance rbac policy",
+        "type": "content_filter",
+        "enabled": false,
+        "rules": [{ "pattern": "{{synthetic:canary}}", "reason": "conformance rbac" }]
+      },
+      "capture": [{ "as": "policyId", "from": "data.id" }],
+      "expectAudit": [{ "resourceId": "{{capture:policyId}}", "actor": "owner" }]
+    },
+    {
+      "as": "viewer",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data", "contains": { "email": "{{principal:viewer.email}}" } }]
+    },
+    {
+      "as": "viewer",
+      "method": "PATCH",
+      "path": "/api/v1/policies/{{capture:policyId}}",
+      "body": { "enabled": true },
+      "expectStatus": [403]
+    },
+    {
+      "as": "viewer",
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}",
+      "expectStatus": [403]
+    },
+    {
+      "as": "viewer",
+      "csrf": false,
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}",
+      "expectStatus": [403]
+    },
+    {
+      "as": "member",
+      "auth": "bearer",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expectStatus": [403],
+      "expectErrorCode": "console_access_required"
+    },
+    {
+      "as": "anonymous",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expectStatus": [401]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/policies/{{capture:policyId}}",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.enabled", "equals": false }]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

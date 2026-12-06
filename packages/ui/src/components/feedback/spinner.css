@@ -1,0 +1,30 @@
+[data-component="loader"] {
+  flex-shrink: 0;
+  width: 18px;
+  aspect-ratio: 1;
+  color: inherit;
+  animation: ellm-spin 0.9s linear infinite;
+
+  [data-slot="loader-track"] {
+    stroke: currentColor;
+    opacity: 0.2;
+  }
+
+  [data-slot="loader-arc"] {
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-dasharray: 28 100;
+  }
+}
+
+@keyframes ellm-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component="loader"] {
+    animation-duration: 2.4s;
+  }
+}

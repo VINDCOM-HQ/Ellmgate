@@ -1,0 +1,141 @@
+import { renderMarkdown } from "./markdown"
+import { logoMark } from "./logo"
+import { ChevronRightIcon } from "./icons"
+import type { ToolInfo, TranscriptMessage, TranscriptPart } from "./store"
+import { classifyToolDenial, denialDetail, type ToolDenial } from "./tool-denial"
+
+export function Transcript(props: { messages: TranscriptMessage[]; streaming: boolean }) {
+  if (props.messages.length === 0) {
+    return props.streaming ? (
+      <div class="eg-transcript">
+        <StreamingCue />
+      </div>
+    ) : null
+  }
+  const lastIndex = props.messages.length - 1
+  const awaitingAssistant = props.streaming && props.messages[lastIndex]?.role !== "assistant"
+  return (
+    <div class="eg-transcript">
+      {props.messages.map((message, index) => (
+        <MessageRow key={message.id} message={message} active={props.streaming && index === lastIndex} />
+      ))}
+      {awaitingAssistant ? <StreamingCue /> : null}
+    </div>
+  )
+}
+
+function MessageRow(props: { message: TranscriptMessage; active: boolean }) {
+  const { message } = props
+  if (message.role === "user") {
+    return (
+      <div class="eg-row eg-row--user">
+        <div class="eg-bubble eg-bubble--user">
+          {message.parts.map((part) => (
+            <UserPart key={part.id} part={part} />
+          ))}
+        </div>
+      </div>
+    )
+  }
+  const showTyping = props.active && message.parts.length === 0
+  return (
+    <div class="eg-row eg-row--assistant">
+      <img class="eg-agent-logo" src={logoMark} alt="Ellmgate" draggable={false} />
+      <div class="eg-agent-body">
+        {showTyping ? <TypingDots /> : message.parts.map((part) => <AssistantPart key={part.id} part={part} />)}
+      </div>
+    </div>
+  )
+}
+
+function UserPart(props: { part: TranscriptPart }) {
+  if (props.part.kind !== "text") return null
+  return <div class="eg-user-text">{props.part.text}</div>
+}
+
+function AssistantPart(props: { part: TranscriptPart }) {
+  const { part } = props
+  if (part.kind === "text") {
+    return <div class="eg-markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(part.text ?? "") }} />
+  }
+  if (part.kind === "reasoning") {
+    if (!part.text) return null
+    return (
+      <details class="eg-reasoning">
+        <summary>Thinking</summary>
+        <div class="eg-reasoning-body">{part.text}</div>
+      </details>
+    )
+  }
+  if (part.kind === "tool" && part.tool) {
+    return <ToolCard tool={part.tool} />
+  }
+  return null
+}
+
+function ToolCard(props: { tool: ToolInfo }) {
+  const { tool } = props
+  const denial = tool.status === "error" ? classifyToolDenial(tool.failure, tool.feedback, tool.error) : undefined
+  const modifier = denial?.label ?? tool.status
+  const detail = denial ? denialDetail(denial) : undefined
+  return (
+    <div class={`eg-tool eg-tool--${modifier}`}>
+      <div class="eg-tool-head">
+        <span class="eg-tool-glyph">
+          <ChevronRightIcon size={14} />
+        </span>
+        <span class="eg-tool-name">{tool.name}</span>
+        <StatusChip status={tool.status} denial={denial} />
+      </div>
+      {tool.title ? <div class="eg-tool-title">{tool.title}</div> : null}
+      {denial ? (
+        detail ? (
+          <div class="eg-tool-denial">{detail}</div>
+        ) : null
+      ) : tool.status === "error" && tool.error ? (
+        <div class="eg-tool-denial">{clamp(tool.error)}</div>
+      ) : null}
+      {tool.output ? <pre class="eg-tool-output">{clamp(tool.output)}</pre> : null}
+    </div>
+  )
+}
+
+function StatusChip(props: { status: ToolInfo["status"]; denial?: ToolDenial }) {
+  const label =
+    props.denial?.caption ??
+    (props.status === "running"
+      ? "running"
+      : props.status === "completed"
+        ? "done"
+        : props.status === "error"
+          ? "error"
+          : "pending")
+  const modifier = props.denial?.label ?? props.status
+  return <span class={`eg-chip eg-chip--${modifier}`}>{label}</span>
+}
+
+function TypingDots() {
+  return (
+    <div class="eg-typing">
+      <span></span>
+      <span></span>
+      <span></span>
+    </div>
+  )
+}
+
+function StreamingCue() {
+  return (
+    <div class="eg-row eg-row--assistant">
+      <img class="eg-agent-logo eg-agent-logo--pulse" src={logoMark} alt="Ellmgate" draggable={false} />
+      <div class="eg-agent-body">
+        <TypingDots />
+      </div>
+    </div>
+  )
+}
+
+function clamp(text: string): string {
+  const limit = 4000
+  return text.length > limit ? `${text.slice(0, limit)}\n…` : text
+}

@@ -1,0 +1,221 @@
+{
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/mcp*.rs",
+    "packages/gateway/src/mcp/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/mcp.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/mcp-servers/**",
+    "packages/admin-console/src/routes/api/v1/mcp-grants/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/mcp-*/**",
+    "packages/admin-console/src/lib/server/mcp-*.ts",
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts",
+    "packages/gateway/src/persona_tool_rules*.rs",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/lib/server/persona-permission.ts",
+    "packages/gateway/src/tool_approval.rs",
+    "packages/gateway/src/tool_approval/**",
+    "packages/gateway/src/routes/tool_approvals.rs",
+    "packages/gateway-api-rs/src/approvals.rs",
+    "packages/gateway/src/routes/mcp/persona_call.rs"
+  ],
+  "id": "community.mcp.persona-permission-ask-requires-approval-direct-call",
+  "title": "An integration key that calls an MCP tool directly is refused with approval_required when the persona asks before that tool, and the call never reaches the MCP server",
+  "control": "MCP servers: persona permission rules",
+  "proves": ["gateway.mcp.persona-permission-ask-fails-closed"],
+  "surfaces": ["integration"],
+  "mcp": {
+    "servers": {
+      "lookup": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "find",
+            "description": "Find a conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": ["q"]
+            },
+            "result": "conformance-mcp-result {{synthetic:canary}}"
+          }
+        ]
+      }
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "lookup",
+        "slug": "lookup",
+        "type": "remote",
+        "url": "{{fake:mcp.lookup}}",
+        "credentialMode": "none",
+        "headers": {
+          "Authorization": "Bearer {{fake:mcpSecret}}"
+        }
+      },
+      "capture": [
+        {
+          "as": "serverId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/discovery",
+      "body": {}
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools",
+      "capture": [
+        {
+          "as": "toolId",
+          "from": "data.0.id"
+        },
+        {
+          "as": "toolHash",
+          "from": "data.0.definitionHash"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools/{{capture:toolId}}/approval",
+      "body": {
+        "state": "approved",
+        "definitionHash": "{{capture:toolHash}}"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance MCP key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1,
+        "rateLimitRpm": 10000,
+        "mcpServerNames": ["lookup"]
+      },
+      "capture": [
+        {
+          "as": "mcpKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "mcpKeyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-mcp-tool-allowlists",
+      "body": {
+        "integrationAccessKeyId": "{{capture:mcpKeyId}}",
+        "capabilityKind": "mcp_tool",
+        "capabilityName": "lookup_find"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-mcp-ask-default-persona",
+        "description": "Conformance default persona whose permissions ask before the lookup tool runs",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use tools when asked.",
+        "permission": {
+          "lookup_find": "ask_allow_session"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/mcp-grants",
+      "body": {
+        "principal": {
+          "principalType": "agent_persona",
+          "principalId": "{{capture:personaId}}"
+        },
+        "mcpServerId": "{{capture:serverId}}",
+        "serverEffect": "allow",
+        "pinnedCatalogueVersion": 1,
+        "toolGrants": []
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultPersonaName": "conformance-mcp-ask-default-persona"
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultPersonaName": "conformance-assistant"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:mcpKeyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "steps": [
+    {
+      "gateway": "POST",
+      "key": "mcpKey",
+      "path": "/api/v1/mcp-servers/lookup/tool-calls",
+      "body": {
+        "tool": "lookup_find",
+        "arguments": "{\"q\":\"conformance-needle\"}"
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "approval_required"
+    }
+  ],
+  "cells": {
+    "*": {
+      "mcpCalls": [
+        {
+          "tool": "find",
+          "times": 0
+        }
+      ]
+    }
+  }
+}

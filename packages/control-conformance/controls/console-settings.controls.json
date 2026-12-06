@@ -1,0 +1,288 @@
+{
+  "area": "console-settings",
+  "controls": [
+    {
+      "id": "console.tenant.disable-switch",
+      "title": "Only the owner or an administrator with console access can switch the tenant off or on, the console asks for confirmation before a disable, every change is audited, and unknown fields are refused",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/tenant (enabled)", "/settings"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/tenant/tenant-settings.security.test.ts",
+          "name": "disabling the tenant saves enabled false and audits a tenant.disable row with the change"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/tenant/tenant-settings.security.test.ts",
+          "name": "answers 403 to an app token without console access even when its role carries manage_platform"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/tenant/tenant-settings.security.test.ts",
+          "name": "refuses an unknown field instead of dropping it, and writes nothing"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/tenant-settings.test.ts",
+          "name": "asks for confirmation only when a save would disable an enabled tenant"
+        }
+      ]
+    },
+    {
+      "id": "console.session.absolute-timeout-required",
+      "title": "Console and agent sessions always have an absolute timeout: a session duration of 0 is refused, and a stored 0 is enforced as the default instead of a 0 ms or unlimited lifetime",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/tenant (consoleAbsoluteTimeoutHours, agentAbsoluteTimeoutHours)", "/settings"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/tenant/tenant-settings.security.test.ts",
+          "name": "refuses a console or agent session duration of 0 hours because sessions always have an absolute timeout"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-duration.test.ts",
+          "name": "a stored session duration of 0 still signs in and enforces the 8 hour default absolute timeout"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/session-timeout-policy.test.ts",
+          "name": "sends agents a timeout pair that the bootstrap contract accepts, never 0"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/tenant-settings.test.ts",
+          "name": "loads a stored session duration of 0 as the duration that is enforced"
+        }
+      ]
+    },
+    {
+      "id": "console.update-notice.dismiss-permission",
+      "title": "Dismissing the deployment-wide update notice needs manage_platform with console access and is audited",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/updates/dismissal", "update notice banner on every console page"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/updates/dismissal/server.test.ts",
+          "name": "answers 403 to an app bearer token without console access even when its role carries manage_platform"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/updates/dismissal/server.test.ts",
+          "name": "lets a role with manage_platform dismiss and audits the dismissal"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/UpdateBanner.test.ts",
+          "name": "shows the update notice to everyone but the dismiss button only to manage_platform"
+        }
+      ]
+    },
+    {
+      "id": "console.tenant.slug-immutable",
+      "title": "The tenant slug cannot be changed after creation: the API refuses a body that names it",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/tenant (slug)", "/settings"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/tenant/tenant-settings.security.test.ts",
+          "name": "refuses a slug change after creation with an issue at slug and writes nothing"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/tenant-settings.test.ts",
+          "name": "saves the enabled state and never sends the slug"
+        }
+      ]
+    },
+    {
+      "id": "console.department-idp-rule.manage",
+      "title": "Department IdP group rules can be switched off, reordered and deleted only with manage_departments, with strict validation, audit rows and a 404 for a rule bound to a foreign tenant",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "PATCH /api/v1/department-idp-rules/{id}",
+        "DELETE /api/v1/department-idp-rules/{id}",
+        "/departments"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/department-idp-rules/server.test.ts",
+          "name": "changes enabled and priority of a rule of the caller's tenant and audits the change"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/department-idp-rules/server.test.ts",
+          "name": "deletes a rule of the caller's tenant with 204 and audits the deletion"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/department-idp-rules/server.test.ts",
+          "name": "answers 404 for a rule of another tenant and writes nothing (foreign-tenant negative control)"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/departments/DepartmentIdpRulesCard.test.ts",
+          "name": "offers add, enable, priority and delete controls only to manage_departments"
+        }
+      ]
+    },
+    {
+      "id": "console.settings.email-transport",
+      "title": "Only a platform administrator sets outgoing email: STARTTLS or TLS only (TLS 1.2 or later, certificate and host name verified, never signing in before TLS), the password sealed at rest and never returned or sent to a changed server, CR or LF in any header refused, at most 20 recipients and rate-limited sends, a test email only to the caller, and every change and test audited without addresses",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "GET|PATCH /api/v1/settings/email",
+        "POST /api/v1/settings/email/test-messages",
+        "/settings#email"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/settings/email/server.test.ts",
+          "name": "answers 401 to an unauthenticated caller on every route and changes nothing"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/settings/email/server.test.ts",
+          "name": "answers 403 to a caller without manage_platform on every route"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/settings/email/server.test.ts",
+          "name": "lets a configuration viewer read the settings but not change them or send a test"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/settings/email/server.test.ts",
+          "name": "refuses a change or a test send without the CSRF token"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/settings/email/server.test.ts",
+          "name": "saves for the caller's own tenant and refuses a tenant id in the body"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/settings/email/server.test.ts",
+          "name": "refuses invalid settings: plain text, bad ports, CRLF in any header field and unknown fields"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/settings/email/server.test.ts",
+          "name": "never returns the password, only whether one is stored"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/settings/email/server.test.ts",
+          "name": "audits the change by field name and password action, never the password or any address"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/settings/email/server.test.ts",
+          "name": "sends one plain-text test email to the signed-in administrator only, and audits the count and outcome"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/settings/email/server.test.ts",
+          "name": "refuses a free-text recipient or any other field"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/settings/email/server.test.ts",
+          "name": "rate limits test sends per administrator and audits the refusal"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/smtp-client.test.ts",
+          "name": "upgrades to TLS before signing in and delivers the message to every recipient"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/smtp-client.test.ts",
+          "name": "refuses a server that does not offer STARTTLS and never sends the password in plain text"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/smtp-client.test.ts",
+          "name": "refuses plain-text replies injected after the STARTTLS answer"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/smtp-client.test.ts",
+          "name": "refuses a server that only speaks TLS 1.1"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/smtp-client.test.ts",
+          "name": "refuses a certificate from an authority it does not trust"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/smtp-client.test.ts",
+          "name": "refuses a trusted certificate issued for another host name"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/smtp-message.test.ts",
+          "name": "refuses CR or LF in every header field instead of sending a second header"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/mail-sender.test.ts",
+          "name": "caps recipients and refuses header injection before reaching the server"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/mail-sender.test.ts",
+          "name": "rate limits sends per tenant"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/mail-sender.test.ts",
+          "name": "sends a valid message and logs only the purpose, recipient count and outcome"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/mail-settings-store.postgres.test.ts",
+          "name": "starts unconfigured, then seals the password at rest and opens it only for sending"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/mail-settings-store.postgres.test.ts",
+          "name": "keeps the password only for the same server, port and user name"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/email/mail-settings-store.postgres.test.ts",
+          "name": "row level security keeps a foreign-tenant negative control out of reach"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/email-settings-form.test.ts",
+          "name": "asks for the password again when the server, port or user name changes"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/email-settings-form.test.ts",
+          "name": "refuses values the console would refuse, with a message per field"
+        }
+      ]
+    }
+  ]
+}

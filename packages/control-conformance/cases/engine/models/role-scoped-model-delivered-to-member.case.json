@@ -1,0 +1,90 @@
+{
+  "id": "community.engine-models.role-scoped-model-delivered-to-member",
+  "title": "A model limited to a role is delivered to a member of the role, whose turn runs on it",
+  "control": "Models: limited to roles",
+  "proves": ["engine.models.role-scoped"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/providers.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/providers.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/provider.rs",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/provider-default-model.ts"
+  ],
+  "principals": {
+    "member": {
+      "roles": [
+        {
+          "name": "conformance-model-members"
+        }
+      ]
+    },
+    "outsider": {}
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "allowedRoleIds": ["{{principal:member.role0}}"]
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "allowedRoleIds": []
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    }
+  ],
+  "script": [
+    {
+      "model": "advisor",
+      "repeat": true,
+      "text": "conformance-advisor-model-reply"
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-primary-model-reply"
+    }
+  ],
+  "request": {
+    "as": "member",
+    "model": "advisor",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["conformance-advisor-model-reply"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "status": [202]
+      }
+    }
+  }
+}

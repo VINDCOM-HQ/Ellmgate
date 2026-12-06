@@ -1,0 +1,105 @@
+---
+import FeatureIcon from "./FeatureIcon.astro"
+import type { Edition } from "@/data/features"
+import type { FeatureIconName } from "@/lib/feature-icons"
+
+interface Pillar {
+  readonly icon: FeatureIconName
+  readonly title: string
+  readonly body: string
+  readonly chips: readonly string[]
+  readonly edition: Edition
+}
+
+const pillars: readonly Pillar[] = [
+  {
+    icon: "lock",
+    title: "Signed and encrypted",
+    body: "Agent configuration is Ed25519-signed and verified against the key pinned at enrolment on every sync. Credentials are AES-256-GCM encrypted at rest, and device keys live in the OS keystore.",
+    chips: ["Ed25519", "AES-256-GCM", "OS keystore"],
+    edition: "community",
+  },
+  {
+    icon: "box",
+    title: "Sandboxed commands",
+    body: "Central sandbox policy decides how agent shell commands run: off, workspace or strict. In workspace and strict, Ellmgate's sandbox cuts direct network access and sends traffic through its bundled proxy, which allows only the domains you approve and audits every connection. People cannot loosen it.",
+    chips: ["Off", "Workspace", "Strict", "Egress allowlist"],
+    edition: "community",
+  },
+  {
+    icon: "scan",
+    title: "Scanned exchanges",
+    body: "Secret, prompt-injection, PCI and PII scanning on everything going in and coming out: prompts, attachments, model responses, tool calls and tool results. It covers card numbers, national ID and tax numbers, passports, bank details and more. Redact, block or audit.",
+    chips: ["Redact", "Block", "Audit"],
+    edition: "enterprise",
+  },
+]
+
+const auditSample = [
+  ["action", '"model.update"'],
+  ["actor", '"admin@example.com"'],
+  ["resource", '"model"'],
+  ["created_at", '"2026-11-03T09:14:22.000Z"'],
+  ["prev_hash", '"9c1e…4b07"'],
+  ["row_hash", '"a7f2…c91d"'],
+  ["signature", '"hmac-sha256:3f0a…e612"'],
+] as const
+---
+
+<section id="security" class="site-section">
+  <div class="section-container">
+    <div class="section-head reveal">
+      <p class="eyebrow">Security</p>
+      <h2 class="section-title">Secure every action, prove every change</h2>
+      <p class="section-lede">
+        Controls that are always on in every edition: authentication, scoped authorisation, device enrolment, signed
+        configuration, quota enforcement and audit recording. Enterprise adds content scanning on top, never instead.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {pillars.map((pillar, index) => (
+        <article class="card card-pad card-hover reveal" style={`--reveal-i:${index}`}>
+          <div class="flex items-start justify-between gap-3">
+            <span class="icon-tile">
+              <FeatureIcon icon={pillar.icon} />
+            </span>
+            {pillar.edition === "enterprise" && <span class="badge badge-cyan">Enterprise</span>}
+          </div>
+          <h3 class="mt-4 text-base font-semibold text-foreground">{pillar.title}</h3>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">{pillar.body}</p>
+          <div class="mt-4 flex flex-wrap gap-2">
+            {pillar.chips.map((chip) => <span class="badge badge-gray">{chip}</span>)}
+          </div>
+        </article>
+      ))}
+    </div>
+
+    <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1.2fr] lg:items-center">
+      <div class="reveal">
+        <h3 class="text-lg font-semibold text-foreground">A tamper-evident audit trail</h3>
+        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Every edition records sign-ins, administrative and credential changes, tool calls, model use and policy
+          blocks into an append-only trail in the admin console, kept for at least 365 days and listed on the Audit
+          Log page. Each row is linked into a SHA-256 hash chain and signed, so a removed or edited row breaks the
+          chain.
+        </p>
+        <p class="mt-3 text-sm leading-relaxed text-muted-foreground">
+          <span class="badge badge-cyan mr-1">Enterprise</span>
+          adds one-click chain verification and gap reports, writes audit events to the Windows Event Log, the macOS
+          unified log or the Linux journal and syslog for your security tools, and exports the trail to your SIEM.
+        </p>
+      </div>
+      <figure class="card m-0 overflow-hidden reveal">
+        <figcaption class="flex items-center justify-between border-b border-border px-5 py-3 text-xs text-muted-foreground">
+          <span class="font-medium">Audit event</span>
+          <span>Illustrative</span>
+        </figcaption>
+        <pre class="m-0 overflow-x-auto bg-inset px-5 py-4 font-mono text-[13px] leading-relaxed"><code>{"{"}
+{auditSample.map(([key, value], index) => (
+  <span class="block pl-4"><span class="text-muted-foreground">"{key}"</span>: <span class:list={[key === "signature" || key === "row_hash" ? "text-accent" : "text-foreground"]}>{value}</span>{index < auditSample.length - 1 ? "," : ""}</span>
+))}{"}"}</code></pre>
+      </figure>
+    </div>
+  </div>
+</section>

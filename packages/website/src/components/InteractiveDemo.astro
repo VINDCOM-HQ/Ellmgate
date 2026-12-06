@@ -1,0 +1,63 @@
+---
+import "../styles/product-demo.css"
+import { scenarios } from "@/data/product-demo-scenarios"
+
+const demoScenarioTitles = scenarios.map((scenario) => scenario.title)
+---
+
+<section id="demo" class="site-section">
+  <div class="section-container max-w-5xl">
+    <div class="section-head reveal">
+      <p class="eyebrow">Live demo</p>
+      <h2 class="section-title">The same rules in every app</h2>
+      <p class="section-lede">
+        Watch one policy from the admin console in the terminal, the desktop app, VS Code and the browser: a tool call
+        blocked, a request stopped at a usage limit, and permitted work let through.
+      </p>
+    </div>
+
+    <div class="reveal">
+      <div id="product-demo-mount"></div>
+      <noscript>
+        <div class="card card-pad">
+          <p class="font-medium text-foreground">Three scenarios, the same in every app</p>
+          <ul class="check-list mt-4 text-muted-foreground">
+            {demoScenarioTitles.map((title) => <li>{title}</li>)}
+          </ul>
+        </div>
+      </noscript>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { render } from "solid-js/web"
+  import ProductDemo from "@/islands/ProductDemo"
+
+  const mount = document.getElementById("product-demo-mount")
+  if (mount) {
+    let rendered = false
+    const renderDemo = () => {
+      if (rendered) return
+      rendered = true
+      render(() => ProductDemo(), mount)
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            renderDemo()
+            observer.disconnect()
+          }
+        }
+      },
+      { rootMargin: "200px" },
+    )
+    observer.observe(mount)
+
+    if (mount.getBoundingClientRect().top < window.innerHeight) {
+      renderDemo()
+      observer.disconnect()
+    }
+  }
+</script>

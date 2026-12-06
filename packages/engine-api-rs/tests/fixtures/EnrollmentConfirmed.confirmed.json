@@ -1,0 +1,18 @@
+{
+  "enrollment": {
+    "state": "enrolled",
+    "consoleHost": "console.example.test",
+    "consoleUrl": "https://console.example.test",
+    "deploymentFingerprint": "fp",
+    "enrollmentId": "e1",
+    "enrolledAt": "2026-11-01T00:00:00.000Z",
+    "source": "mdm",
+    "kid": "k1",
+    "userKey": {
+      "state": "active",
+      "binding": "machine_attested",
+      "attestedAgeSeconds": 30
+    }
+  },
+  "restartRequired": false
+}

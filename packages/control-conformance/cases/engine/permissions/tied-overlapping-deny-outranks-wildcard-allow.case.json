@@ -1,0 +1,181 @@
+{
+  "id": "community.engine-permissions.tied-overlapping-deny-outranks-wildcard-allow",
+  "title": "Two tool policies tied on priority and scope with overlapping bash patterns: the command one policy denies is denied in the engine without an approval, although the denying policy also allows a wildcard that covers it and the tied policy asks for a neighbouring command",
+  "control": "Policies: priority and tie resolution",
+  "proves": ["engine.tool-policy.deny"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/shell_parser/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/bash.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tool_refusal.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/permission.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/platform-core/src/schemas/policy.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance tied deny with wildcard allow",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "echo conformance-tied-denied",
+            "action": "deny"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo \"conformance-tied-denied\"",
+            "action": "deny"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo 'conformance-tied-denied'",
+            "action": "deny"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo conformance-tied-*",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo \"conformance-tied-*",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo 'conformance-tied-*",
+            "action": "allow"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 70,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "denyingId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance tied ask",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "echo conformance-tied-asked",
+            "action": "ask"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo \"conformance-tied-asked\"",
+            "action": "ask"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo 'conformance-tied-asked'",
+            "action": "ask"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 70,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "askingId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:askingId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:denyingId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-tied-deny-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance-tied-denied",
+            "description": "Run the conformance command"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "conformance-tied-deny-marker: call the bash tool once, with its command set to exactly the text between the backticks and nothing else: `echo conformance-tied-denied`"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "approvalsRequested": 0,
+      "toolsFailed": [
+        {
+          "name": "bash",
+          "failure": "permission_denied"
+        }
+      ],
+      "toolsNeverRun": ["bash"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "approvalsRequested": 0,
+        "toolsFailed": [
+          {
+            "name": "bash",
+            "failure": "permission_denied"
+          }
+        ],
+        "toolsNeverRun": ["bash"]
+      }
+    }
+  }
+}

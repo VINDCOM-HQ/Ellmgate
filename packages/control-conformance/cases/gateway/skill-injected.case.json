@@ -1,0 +1,71 @@
+{
+  "id": "community.skills.enabled-skill-injected",
+  "title": "An enabled managed skill named on a WebUI turn reaches the provider as a system message",
+  "control": "Skills: managed skills",
+  "proves": ["gateway.skills.injected"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/resolve_names.rs",
+    "packages/admin-console/src/routes/api/v1/skills/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/skills/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/skills",
+      "body": {
+        "name": "conformance-skill",
+        "description": "Conformance skill",
+        "content": "conformance-skill-marker: answer in one word.",
+        "disabled": false
+      },
+      "capture": [
+        {
+          "as": "skillId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/skills/{{capture:skillId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "skillNames": ["conformance-skill"],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "upstreamIncludes": ["# Skill: conformance-skill", "conformance-skill-marker"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "upstreamIncludes": ["# Skill: conformance-skill", "conformance-skill-marker"]
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+@import "@ellmgate-ai/ui/styles/brand";
+@import "@ellmgate-ai/ui/styles/tailwind";
+
+@keyframes voice-cursor-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+.voice-cursor {
+  animation: voice-cursor-blink 0.8s step-end infinite;
+  color: var(--muted-foreground);
+}
+
+[data-component="flip"][data-checked] [data-slot="flip-control"] {
+  border-color: var(--primary);
+  background-color: var(--primary);
+}
+
+[data-component="flip"][data-checked]:hover:not([data-disabled], [data-readonly]) [data-slot="flip-control"] {
+  border-color: var(--primary-hover);
+  background-color: var(--primary-hover);
+}

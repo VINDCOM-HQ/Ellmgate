@@ -1,0 +1,184 @@
+{
+  "id": "community.engine-permissions.role-targeted-policy-reaches-member",
+  "title": "A tool policy targeted at a role, with a higher priority than the global allow, denies the command for a member of that role",
+  "control": "Policies: role and user targets and priority",
+  "proves": ["engine.permission.policy-scope"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/shell_parser/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/bash.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tool_refusal.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_get.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/managed_authority.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/permission.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/platform-core/src/schemas/policy.ts"
+  ],
+  "principals": {
+    "member": {
+      "roles": [
+        {
+          "name": "conformance-scope-members"
+        }
+      ]
+    },
+    "outsider": {}
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance scope allow",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "action": "ask"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo conformance-scope-ran",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo \"conformance-scope-ran\"",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo 'conformance-scope-ran'",
+            "action": "allow"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 50,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "allowId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance scope member deny",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "echo conformance-scope-ran",
+            "action": "deny"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo \"conformance-scope-ran\"",
+            "action": "deny"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo 'conformance-scope-ran'",
+            "action": "deny"
+          }
+        ],
+        "roleIds": ["{{principal:member.role0}}"],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "denyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:denyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:allowId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-scope-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance-scope-ran",
+            "description": "Run the conformance command"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "messages": [
+      {
+        "role": "user",
+        "content": "conformance-scope-marker: call the bash tool once, with its command set to exactly the text between the backticks and nothing else: `echo conformance-scope-ran`"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "toolsFailed": [
+        {
+          "name": "bash",
+          "failure": "permission_denied"
+        }
+      ],
+      "toolsNeverRun": ["bash"],
+      "approvalsRequested": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "toolsFailed": [
+          {
+            "name": "bash",
+            "failure": "permission_denied"
+          }
+        ],
+        "toolsNeverRun": ["bash"],
+        "approvalsRequested": 0
+      }
+    }
+  }
+}

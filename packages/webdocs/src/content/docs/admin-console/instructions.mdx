@@ -1,0 +1,102 @@
+---
+title: "Instructions"
+description: "Organisation-wide system instructions that the gateway adds to every AI request, who can edit them, and the order the AI receives each part of its prompt."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleInstructionsLight from "../../../assets/screenshots/admin-console/instructions-light.webp"
+import adminConsoleInstructionsDark from "../../../assets/screenshots/admin-console/instructions-dark.webp"
+
+Instructions are organisation-wide rules that the AI receives with every request, before any user input. They shape how the AI behaves and what it prioritises: for example, following your coding standards, avoiding certain patterns, or including security considerations in every response. They apply to every person and every conversation, and are part of Community Edition.
+
+Open **Configuration → AI → Instructions** in the Admin Console (`/config-lists`). The page heading reads **System Instructions**.
+
+<Screenshot
+  light={adminConsoleInstructionsLight}
+  dark={adminConsoleInstructionsDark}
+  alt="The System Instructions editor with organisation-wide rules written in Markdown."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action                     | Permission needed                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the Instructions page | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Save instructions          | **Manage AI configuration** (`manage_ai`)                                                  |
+
+The built-in **Global Administrator** and **AI Administrator** roles can save; **Global Reader** can view. Every successful save is recorded in the [Audit Trail](/admin-console/audit-trail) with the resource `config-lists.instructions`.
+
+---
+
+## Editing the Instructions
+
+The page has a single Markdown editor.
+
+1. Type or paste your instructions. Use headings and lists to group rules by topic.
+2. To start from an existing file, click **Upload .md** and pick a `.md`, `.markdown` or `.txt` file. Its text replaces what is in the editor; nothing is saved until you click **Save Changes**.
+3. Click **Save Changes**. The button stays disabled until you change something, and an **Unsaved changes** marker shows while you have edits that are not saved. When the save succeeds the console shows **Instructions saved and queued for delivery to all agents.**
+
+The footer shows the line, word and character count of the text in the editor.
+
+| Behaviour                     | Detail                                                                                                                                                                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Saved as one entry**        | The page trims the text and saves it as a single entry. If a config pack imported several entries, the page shows them joined by blank lines and saves them back as one entry.                                                           |
+| **Clearing the instructions** | Delete all the text and save. Requests then carry no organisation instructions.                                                                                                                                                          |
+| **Size limit**                | The console hands the gateway entries in order up to a total of 256 KiB. An entry that would take the total past 256 KiB, and every entry after it, is left out. Because the page saves one entry, text over 256 KiB is not sent at all. |
+
+**Example instructions:**
+
+- `Always follow the company's TypeScript style guide. Use strict mode, prefer const over let, and avoid the any type.`
+- `When writing SQL queries, always use parameterised queries. Never concatenate user input into SQL strings.`
+- `Include error handling in all code suggestions, with meaningful error messages.`
+
+Set response language, spelling, tone, forbidden characters and forbidden phrases on the [Language & Style](/admin-console/language-and-style) page rather than here. That page delivers the rules in a consistent form, and the gateway also cleans forbidden characters out of the AI's prose.
+
+---
+
+## How Instructions Reach the AI
+
+The gateway reads the instructions from the console on every chat request and adds them on the server, so a change applies from the next request. Nothing needs to be restarted or re-synced on people's machines, and agents do not receive the instructions in their configuration. This applies to every client that chats through the gateway: the TUI, Desktop, VS Code, the WebUI and bots.
+
+The gateway combines the system prompt into one message, in this order:
+
+1. Your instructions, marked as the organisation's policy, which takes precedence over everything that follows
+2. The persona prompt, for the WebUI and other gateway clients such as integrations. The Desktop, TUI, VS Code and bot apps put the persona prompt in their own prompt instead (item 4)
+3. The [Language & Style](/admin-console/language-and-style) block, when that policy is on
+4. The app's own system prompt: the agent or persona prompt and your organisation's assigned [AGENTS.md template](/admin-console/agents-md)
+5. A short reminder that the organisation policy at the start still applies
+
+There is no automatic identity or branding instruction. If you want the AI to introduce itself in a particular way, add that here or in a [persona](/admin-console/personas) prompt.
+
+People cannot override, remove or reorder these instructions, because the gateway adds them rather than the person's app. The engine does not load project or personal instruction files (`AGENTS.md`, `CLAUDE.md` and similar) from the workspace or home folder; the only AGENTS.md text it adds is the template you assign.
+
+---
+
+## Config Packs
+
+The **Instructions** section of a config pack exports and imports the instructions, together with two older lists, **plugin** and **skills**, that are stored and carried in packs but no longer read by anything. Plugins and skills that reach agents are managed on [Plugins](/admin-console/plugins) and [Skills and Commands](/admin-console/skills-and-commands). On import:
+
+- **Skip** adds the lists from the pack that this console does not have yet and keeps every list it already has.
+- **Overwrite** deletes all of this console's lists and then adds the lists from the pack, so a list the pack does not contain is removed.
+
+See [Config Packs and Console Assistant](/admin-console/config-packs-and-console-assistant).
+
+---
+
+## Tips
+
+- **Be specific.** "Always validate function inputs with type guards" works better than "write good code".
+- **Group with headings.** The instructions are one block of Markdown, so use headings and lists to keep topics apart.
+- **Review periodically.** Update the instructions as your organisation's standards change.
+- **Test the effect.** After a change, try a few conversations to check the AI follows it consistently.
+
+---
+
+## See Also
+
+- [Language & Style](/admin-console/language-and-style) -- Response language, spelling, tone and wording rules
+- [Personas](/admin-console/personas) -- Per-agent prompts
+- [AGENTS.md Templates](/admin-console/agents-md) -- Project guidance assigned to agents
+- [Skills and Commands](/admin-console/skills-and-commands) -- Reusable prompt templates for specific tasks

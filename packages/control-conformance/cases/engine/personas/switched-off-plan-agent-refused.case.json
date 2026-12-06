@@ -1,0 +1,104 @@
+{
+  "id": "community.engine-personas.switched-off-plan-agent-refused",
+  "title": "Switching off the built-in plan agent removes it from the engine, which refuses a turn under it before any provider request",
+  "control": "Personas: switch off a built-in agent",
+  "proves": ["engine.agents.disable-native-agent"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_controls.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_request.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/agents.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/catalog.rs",
+    "packages/engine-config-rs/src/agents.rs",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/persona-*.ts",
+    "packages/admin-console/src/lib/server/default-persona.ts",
+    "packages/admin-console/src/lib/server/tenant-agent-defaults.ts",
+    "packages/admin-console/src/lib/agent-defaults.ts"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "disabledNativeAgents": ["plan"]
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "disabledNativeAgents": []
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/agent-profiles",
+      "expectBody": [
+        {
+          "path": "data",
+          "lacks": {
+            "name": "plan"
+          }
+        },
+        {
+          "path": "data",
+          "contains": {
+            "name": "build"
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-plan-ran"
+    }
+  ],
+  "request": {
+    "agent": "plan",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [409],
+      "errorCode": "agent_not_available",
+      "upstreamRequests": 0,
+      "replyExcludes": ["conformance-plan-ran"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "status": [409],
+        "errorCode": "agent_not_available",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "operationId": "revokeSessionExport",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    },
+    "pathParams": {
+      "exportId": "7d1f2e3c-4b5a-4c6d-8e9f-0a1b2c3d4e5f"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "7d1f2e3c-4b5a-4c6d-8e9f-0a1b2c3d4e5f",
+        "revoked": true,
+        "revokedAt": "2026-11-16T10:00:00.000Z"
+      }
+    }
+  }
+}

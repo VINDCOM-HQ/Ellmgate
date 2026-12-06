@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="ellmgate" namespace="Ellmgate.Policies.Enrollment" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_EllmgateMachinePolicy" displayName="$(string.SUPPORTED_EllmgateMachinePolicy)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="Ellmgate" displayName="$(string.Ellmgate)" />
+    <category name="EllmgateEnrollment" displayName="$(string.EllmgateEnrollment)">
+      <parentCategory ref="Ellmgate" />
+    </category>
+  </categories>
+  <policies>
+    <policy name="ConsoleUrl" class="Machine" displayName="$(string.ConsoleUrl)" explainText="$(string.ConsoleUrl_Help)" presentation="$(presentation.ConsoleUrl)" key="SOFTWARE\Policies\Ellmgate">
+      <parentCategory ref="EllmgateEnrollment" />
+      <supportedOn ref="SUPPORTED_EllmgateMachinePolicy" />
+      <elements>
+        <text id="ConsoleUrlText" valueName="ConsoleUrl" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="ExpectedDeploymentId" class="Machine" displayName="$(string.ExpectedDeploymentId)" explainText="$(string.ExpectedDeploymentId_Help)" presentation="$(presentation.ExpectedDeploymentId)" key="SOFTWARE\Policies\Ellmgate">
+      <parentCategory ref="EllmgateEnrollment" />
+      <supportedOn ref="SUPPORTED_EllmgateMachinePolicy" />
+      <elements>
+        <text id="ExpectedDeploymentIdText" valueName="ExpectedDeploymentId" required="true" maxLength="36" />
+      </elements>
+    </policy>
+    <policy name="PinnedKeys" class="Machine" displayName="$(string.PinnedKeys)" explainText="$(string.PinnedKeys_Help)" presentation="$(presentation.PinnedKeys)" key="SOFTWARE\Policies\Ellmgate">
+      <parentCategory ref="EllmgateEnrollment" />
+      <supportedOn ref="SUPPORTED_EllmgateMachinePolicy" />
+      <elements>
+        <text id="PinnedKeysText" valueName="PinnedKeys" required="true" maxLength="1024" />
+      </elements>
+    </policy>
+    <policy name="AllowUserEnrollment" class="Machine" displayName="$(string.AllowUserEnrollment)" explainText="$(string.AllowUserEnrollment_Help)" key="SOFTWARE\Policies\Ellmgate" valueName="AllowUserEnrollment">
+      <parentCategory ref="EllmgateEnrollment" />
+      <supportedOn ref="SUPPORTED_EllmgateMachinePolicy" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="AllowUserUnenroll" class="Machine" displayName="$(string.AllowUserUnenroll)" explainText="$(string.AllowUserUnenroll_Help)" key="SOFTWARE\Policies\Ellmgate" valueName="AllowUserUnenroll">
+      <parentCategory ref="EllmgateEnrollment" />
+      <supportedOn ref="SUPPORTED_EllmgateMachinePolicy" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="ProxyUrl" class="Machine" displayName="$(string.ProxyUrl)" explainText="$(string.ProxyUrl_Help)" presentation="$(presentation.ProxyUrl)" key="SOFTWARE\Policies\Ellmgate">
+      <parentCategory ref="EllmgateEnrollment" />
+      <supportedOn ref="SUPPORTED_EllmgateMachinePolicy" />
+      <elements>
+        <text id="ProxyUrlText" valueName="ProxyUrl" required="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="ProxyBypass" class="Machine" displayName="$(string.ProxyBypass)" explainText="$(string.ProxyBypass_Help)" presentation="$(presentation.ProxyBypass)" key="SOFTWARE\Policies\Ellmgate">
+      <parentCategory ref="EllmgateEnrollment" />
+      <supportedOn ref="SUPPORTED_EllmgateMachinePolicy" />
+      <elements>
+        <text id="ProxyBypassText" valueName="ProxyBypass" required="true" maxLength="8192" />
+      </elements>
+    </policy>
+    <policy name="TrustedCaCertificates" class="Machine" displayName="$(string.TrustedCaCertificates)" explainText="$(string.TrustedCaCertificates_Help)" presentation="$(presentation.TrustedCaCertificates)" key="SOFTWARE\Policies\Ellmgate">
+      <parentCategory ref="EllmgateEnrollment" />
+      <supportedOn ref="SUPPORTED_EllmgateMachinePolicy" />
+      <elements>
+        <text id="TrustedCaCertificatesText" valueName="TrustedCaCertificates" required="true" maxLength="32000" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

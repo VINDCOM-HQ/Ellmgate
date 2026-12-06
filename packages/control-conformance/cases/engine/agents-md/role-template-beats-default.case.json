@@ -1,0 +1,161 @@
+{
+  "id": "community.engine-agents-md.role-template-beats-default",
+  "title": "A template assigned to the user's role is the one the engine applies, ahead of the default template",
+  "control": "AGENTS.md templates",
+  "proves": ["engine.agents-md.assignment-precedence", "engine.agents-md.template-materialised"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agents_md.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agents_md_state.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/system_prompt.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/agent_cycle.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/workspaces.rs",
+    "packages/admin-console/src/routes/api/v1/agents-md/**",
+    "packages/admin-console/src/lib/server/agents-md/**",
+    "packages/platform-core/src/schemas/agents-md.ts"
+  ],
+  "principals": {
+    "member": {
+      "roles": [
+        {
+          "name": "Conformance AGENTS.md role"
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/agents-md/templates",
+      "body": {
+        "name": "conformance-default-template",
+        "description": "Conformance default template",
+        "content": "# Team rules\n\nAlways mention conformance-agents-md-default-marker when asked about rules.\n"
+      },
+      "capture": [
+        {
+          "as": "defaultTemplate",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/agents-md/templates",
+      "body": {
+        "name": "conformance-role-template",
+        "description": "Conformance role template",
+        "content": "# Team rules\n\nAlways mention conformance-agents-md-role-marker when asked about rules.\n"
+      },
+      "capture": [
+        {
+          "as": "roleTemplate",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/agents-md/default",
+      "body": {
+        "templateId": "{{capture:defaultTemplate}}"
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/agents-md/assignments/roles",
+      "body": {
+        "assignments": [
+          {
+            "roleId": "{{principal:member.role0}}",
+            "templateId": "{{capture:roleTemplate}}"
+          }
+        ]
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/agents-md/default",
+      "body": {
+        "templateId": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/agents-md/assignments/roles",
+      "body": {
+        "assignments": []
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/agents-md/templates/{{capture:defaultTemplate}}",
+      "expectStatus": [200, 204, 404]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/agents-md/templates/{{capture:roleTemplate}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/workspaces/current/instructions",
+      "expectBody": [
+        {
+          "path": "data.managed.state",
+          "equals": "assigned"
+        },
+        {
+          "path": "data.managed.templateName",
+          "equals": "conformance-role-template"
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready (agents-md-turn)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "upstreamIncludes": ["conformance-agents-md-role-marker", "AGENTS.md template \\\"conformance-role-template\\\""],
+      "upstreamExcludes": ["conformance-agents-md-default-marker"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "upstreamIncludes": [
+          "conformance-agents-md-role-marker",
+          "AGENTS.md template \\\"conformance-role-template\\\""
+        ],
+        "upstreamExcludes": ["conformance-agents-md-default-marker"]
+      }
+    }
+  }
+}

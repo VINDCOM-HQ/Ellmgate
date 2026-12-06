@@ -1,0 +1,125 @@
+{
+  "id": "community.token-limits.global-limit-refuses-next-turn",
+  "title": "A global daily token limit refuses a user's next turn once that user's recorded usage reaches it",
+  "control": "Usage and limits: global token limit",
+  "proves": ["gateway.token-limits.global-tokens-blocks"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/integration_budget.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/quota.rs",
+    "packages/gateway/crates/core/src/admin/budget.rs",
+    "packages/admin-console/src/routes/api/v1/token-limits/**",
+    "packages/admin-console/src/routes/api/v1/gateway-budget-policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/token-limit-*.ts",
+    "packages/admin-console/src/lib/server/gateway-budget-*.ts",
+    "packages/admin-console/src/lib/server/budget-cost.ts",
+    "packages/platform-core/src/schemas/token-limit.ts"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/token-limits",
+      "body": {
+        "name": "conformance global tokens",
+        "target": "global",
+        "period": "daily",
+        "limitType": "tokens",
+        "maxTokens": 200000,
+        "startsAt": "2026-01-01T00:00:00.000Z"
+      },
+      "capture": [
+        {
+          "as": "conformanceglobaltokensId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/token-limits/{{capture:conformanceglobaltokensId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Quota reply ready.",
+      "usage": {
+        "input": 300000,
+        "output": 1
+      }
+    }
+  ],
+  "request": {
+    "as": "member",
+    "model": "primary",
+    "before": [
+      {
+        "model": "primary",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word ready."
+          }
+        ],
+        "expectStatus": [200, 202]
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [429],
+      "errorCode": "quota_exceeded",
+      "priorStatuses": [200],
+      "upstreamRequests": 1
+    },
+    "*@webui": {
+      "errorCode": "quota_exceeded",
+      "priorStatuses": [200]
+    },
+    "*@engine": {
+      "errorCode": "quota_exceeded",
+      "priorStatuses": [202]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "priorStatuses": [200]
+      },
+      "*@webui": {
+        "priorStatuses": [200]
+      },
+      "*@engine": {
+        "priorStatuses": [202]
+      }
+    }
+  }
+}

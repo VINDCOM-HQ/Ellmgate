@@ -1,0 +1,34 @@
+{
+  "users": [
+    {
+      "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "displayName": "Alice Ng",
+      "email": "alice@example.com"
+    }
+  ],
+  "roles": [
+    {
+      "id": "5b0c7c1e-3f0a-4d8e-9a43-2b1f6d1c9e10",
+      "name": "Support"
+    }
+  ],
+  "departments": [
+    {
+      "id": "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+      "name": "Platform",
+      "code": "PLT"
+    }
+  ],
+  "supportRoles": [
+    {
+      "id": "5b0c7c1e-3f0a-4d8e-9a43-2b1f6d1c9e10",
+      "name": "Support"
+    }
+  ],
+  "audience": {
+    "users": true,
+    "roles": true,
+    "departments": true,
+    "includeSubDepartments": true
+  }
+}

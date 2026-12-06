@@ -1,0 +1,199 @@
+{
+  "id": "community.engine-enrolment.token-limits-refuse-further-enrolment",
+  "title": "The engine's enrolment is refused once a token's activations, hourly cap or expiry are used up, or when the token needs a machine activation key the engine does not present, while a token within its limits starts an enrolment",
+  "control": "Device enrolment: token limits",
+  "proves": ["engine.enrollment.token-limits"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/**",
+    "packages/admin-console/src/routes/api/v1/enrollments/**",
+    "packages/admin-console/src/routes/api/v1/device/enrollments/**",
+    "packages/admin-console/src/lib/server/enrollment/**",
+    "packages/platform-core/src/schemas/enrollment-token.ts"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": "conformance-enrolment-token-limits/marker.txt",
+        "content": "fresh engine profile for enrolment-token-limits"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollments",
+      "body": {
+        "tokenClass": "bulk",
+        "label": "conformance onceLink",
+        "maxActivations": 1,
+        "expiresInHours": 24,
+        "hourlyCap": 100
+      },
+      "capture": [
+        {
+          "as": "onceLink",
+          "from": "data.enrollmentLink"
+        },
+        {
+          "as": "onceLinkId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollments",
+      "body": {
+        "tokenClass": "bulk",
+        "label": "conformance hourlyLink",
+        "maxActivations": 100,
+        "expiresInHours": 24,
+        "hourlyCap": 1
+      },
+      "capture": [
+        {
+          "as": "hourlyLink",
+          "from": "data.enrollmentLink"
+        },
+        {
+          "as": "hourlyLinkId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollments",
+      "body": {
+        "tokenClass": "bulk",
+        "label": "conformance expiringLink",
+        "maxActivations": 100,
+        "expiresInHours": 1,
+        "hourlyCap": 100
+      },
+      "capture": [
+        {
+          "as": "expiringLink",
+          "from": "data.enrollmentLink"
+        },
+        {
+          "as": "expiringLinkId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollments",
+      "body": {
+        "tokenClass": "bulk",
+        "label": "conformance makLink",
+        "maxActivations": 100,
+        "expiresInHours": 24,
+        "hourlyCap": 100,
+        "makRequirement": "required"
+      },
+      "capture": [
+        {
+          "as": "makLink",
+          "from": "data.enrollmentLink"
+        },
+        {
+          "as": "makLinkId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollments/{{capture:onceLinkId}}/revocation",
+      "body": {},
+      "expectStatus": [200, 204, 409]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollments/{{capture:hourlyLinkId}}/revocation",
+      "body": {},
+      "expectStatus": [200, 204, 409]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollments/{{capture:expiringLinkId}}/revocation",
+      "body": {},
+      "expectStatus": [200, 204, 409]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollments/{{capture:makLinkId}}/revocation",
+      "body": {},
+      "expectStatus": [200, 204, 409]
+    }
+  ],
+  "steps": [
+    {
+      "engine": "POST",
+      "path": "/api/v1/device-enrollment/authorizations",
+      "body": {
+        "link": "{{capture:onceLink}}"
+      },
+      "expectStatus": [200, 201, 202]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/device-enrollment/authorizations",
+      "body": {
+        "link": "{{capture:onceLink}}"
+      },
+      "expectStatus": [422],
+      "expectErrorCode": "enrollment_refused"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/device-enrollment/authorizations",
+      "body": {
+        "link": "{{capture:hourlyLink}}"
+      },
+      "expectStatus": [200, 201, 202]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/device-enrollment/authorizations",
+      "body": {
+        "link": "{{capture:hourlyLink}}"
+      },
+      "expectStatus": [422],
+      "expectErrorCode": "enrollment_refused"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/device-enrollment/authorizations",
+      "body": {
+        "link": "{{capture:makLink}}"
+      },
+      "expectStatus": [422],
+      "expectErrorCode": "enrollment_refused"
+    },
+    {
+      "clock": {
+        "advance": "PT2H"
+      },
+      "reason": "move past the one hour enrolment token expiry"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/device-enrollment/authorizations",
+      "body": {
+        "link": "{{capture:expiringLink}}"
+      },
+      "expectStatus": [422],
+      "expectErrorCode": "enrollment_refused"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

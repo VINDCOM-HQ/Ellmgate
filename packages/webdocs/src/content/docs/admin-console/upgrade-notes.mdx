@@ -1,0 +1,46 @@
+---
+title: "Upgrade Notes"
+description: "How to upgrade the admin console and gateway between public releases, and what to do before and after."
+---
+
+This page explains how to move an Ellmgate deployment from one public release to the next, and lists anything a particular release asks you to do. Every component of a release talks only to components of the same release, so upgrade the admin console, the gateway and the apps on people's devices together.
+
+---
+
+## Upgrade the Admin Console and Gateway
+
+1. Read the [changelog](https://github.com/VINDCOM-HQ/ellmgate/blob/main/CHANGELOG.md) entries for every release between yours and the new one. An entry says when a release needs action before or after the upgrade.
+2. Take a backup of both databases and confirm you hold the key-encryption key, as described in [Disaster Recovery](/admin-console/disaster-recovery#back-up-the-console).
+3. Set the new image references for the admin console and the gateway. The release Compose file requires them as `ADMIN_CONSOLE_IMAGE_REF` and `GATEWAY_IMAGE_REF`, and always pulls them.
+4. Start the new admin console. Its schema changes are numbered SQL migrations that apply automatically on start.
+5. Start the new gateway.
+6. Sign in to the console and check **System → Settings → General → Infrastructure** shows the database and Redis as **Connected**.
+7. Roll out the matching Desktop, TUI and VS Code packages to people's devices. The operating system packages upgrade in place.
+
+Each admin console migration ships with a rollback script. If you must go back, restore the backup you took in step 2 rather than mixing versions.
+
+---
+
+## First Public Release
+
+The first public release of Ellmgate is a clean break. There is no upgrade path from development or pilot builds made before it:
+
+- Admin console and gateway databases created by those builds are not supported. Start from empty databases; the migrations run when the release images start.
+- Sessions, device stores and local files written by those builds are not read, converted or imported. Uninstall the earlier builds, delete each user's engine data folder and enrol every device again.
+- The engine API, the gateway API and the provisioning format have no compatibility aliases or fallback routes for older clients.
+
+The full steps are in [MIGRATION.md](https://github.com/VINDCOM-HQ/ellmgate/blob/main/MIGRATION.md).
+
+---
+
+## Later Releases
+
+When a release needs operator action before or after the upgrade, its changelog entry says so and the steps are added here.
+
+---
+
+## See Also
+
+- [Disaster Recovery](/admin-console/disaster-recovery) -- Backing up and restoring
+- [Settings](/admin-console/settings) -- Infrastructure health checks
+- [Troubleshooting](/admin-console/troubleshooting) -- Problems after an upgrade

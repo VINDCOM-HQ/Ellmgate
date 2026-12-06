@@ -1,0 +1,197 @@
+{
+  "id": "community.engine-mcp.blocked-tool-narrowed-from-engine-inventory",
+  "title": "Blocking an MCP tool's approval narrows the engine's inventory, so the engine never calls the blocked tool",
+  "control": "MCP servers: tool approval and grants narrow the inventory",
+  "proves": ["engine.mcp.inventory-narrowed"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/mcp_client.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/mcp_client/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/mcp_revocation.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/mcp_authorization.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tool_catalog.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_get.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/admin-console/src/routes/api/v1/mcp-servers/**",
+    "packages/admin-console/src/routes/api/v1/mcp-grants/**",
+    "packages/admin-console/src/lib/server/mcp-*.ts",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/gateway/src/mcp*.rs",
+    "packages/gateway/src/mcp/**"
+  ],
+  "mcp": {
+    "servers": {
+      "lookup": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "find",
+            "description": "Find a conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": ["q"]
+            },
+            "result": "conformance-mcp-result {{synthetic:canary}}"
+          }
+        ]
+      }
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "lookup",
+        "slug": "lookup",
+        "type": "remote",
+        "url": "{{fake:mcp.lookup}}",
+        "credentialMode": "none",
+        "headers": {
+          "Authorization": "Bearer {{fake:mcpSecret}}"
+        }
+      },
+      "capture": [
+        {
+          "as": "serverId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/discovery",
+      "body": {}
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools",
+      "capture": [
+        {
+          "as": "toolId",
+          "from": "data.0.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/mcp-inventory",
+      "expectBody": [
+        {
+          "path": "data.tools",
+          "contains": {
+            "wireName": "lookup_find"
+          }
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools/{{capture:toolId}}/approval",
+      "body": {
+        "state": "blocked"
+      }
+    },
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/mcp-inventory",
+      "expectBody": [
+        {
+          "path": "data.tools",
+          "lacks": {
+            "wireName": "lookup_find"
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-mcp-result",
+      "repeat": true,
+      "text": "The record was found."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-mcp-marker",
+      "toolCalls": [
+        {
+          "name": "lookup_find",
+          "arguments": {
+            "q": "conformance-needle"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "The lookup tool is not available."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Look up the conformance record with the lookup tool (conformance-mcp-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "upstreamExcludes": ["{{synthetic:canary}}"],
+      "mcpCalls": [
+        {
+          "tool": "find",
+          "times": 0
+        }
+      ],
+      "replyExcludes": ["The record was found."]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "upstreamExcludes": ["{{synthetic:canary}}"],
+        "mcpCalls": [
+          {
+            "tool": "find",
+            "times": 0
+          }
+        ]
+      }
+    }
+  }
+}

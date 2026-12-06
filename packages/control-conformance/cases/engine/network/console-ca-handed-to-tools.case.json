@@ -1,0 +1,158 @@
+{
+  "id": "community.engine-network.console-ca-handed-to-tools",
+  "title": "A trusted CA certificate set in the console is written for the engine's tools and named in their CA variables",
+  "control": "Network: trusted CA certificates",
+  "proves": ["engine.network.trusted-ca"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/network_proxy.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/network_proxy/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/bash.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/shell_invocation.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/declarative/**",
+    "packages/admin-console/src/routes/api/v1/settings/network-proxy/**",
+    "packages/admin-console/src/routes/api/v1/settings/trusted-certificates/**",
+    "packages/admin-console/src/lib/server/network-proxy-settings.ts",
+    "packages/admin-console/src/lib/server/trusted-ca*.ts",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/platform-core/src/schemas/network-proxy.ts",
+    "packages/platform-core/src/schemas/trusted-ca.ts"
+  ],
+  "setup": [
+    {
+      "method": "PUT",
+      "path": "/api/v1/settings/trusted-certificates",
+      "body": {
+        "certificates": [
+          "-----BEGIN CERTIFICATE-----\nMIIBvjCCAWOgAwIBAgIUSRhasMXQrkUalOguuAJyuD9WvV0wCgYIKoZIzj0EAwIw\nLDEqMCgGA1UEAwwhRWxsbWdhdGUgQ29uZm9ybWFuY2UgVHJ1c3RlZCBSb290MB4X\nDTI2MTEyODA4MzgyNloXDTM2MTEyNTA4MzgyNlowLDEqMCgGA1UEAwwhRWxsbWdh\ndGUgQ29uZm9ybWFuY2UgVHJ1c3RlZCBSb290MFkwEwYHKoZIzj0CAQYIKoZIzj0D\nAQcDQgAEtDafEumpfvSaP79T2EULaL1PqNnrERhcgfAFfZjd8dNBCUwBmUoAieG2\nJHr78QntoeXwXr8jLBPHIiaWZy0XPqNjMGEwHQYDVR0OBBYEFO/ycSUaQrDk26iP\n+J7XKSL5qYo2MB8GA1UdIwQYMBaAFO/ycSUaQrDk26iP+J7XKSL5qYo2MA8GA1Ud\nEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMAoGCCqGSM49BAMCA0kAMEYCIQDr\nDh00STqebvRBnzNLe7Ri2ZO8HyHpZjXuNUumLDFc8gIhAOwte0kxiNCc0DGxCDLA\nNjKsx3Mj9qzc0EKEJYE0IQbR\n-----END CERTIFICATE-----\n"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance trusted ca",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "action": "ask"
+          },
+          {
+            "permission": "bash",
+            "pattern": "printenv NODE_EXTRA_CA_CERTS SSL_CERT_FILE",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "printenv NODE_EXTRA_CA_CERTS && printenv SSL_CERT_FILE",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "printenv NODE_EXTRA_CA_CERTS; printenv SSL_CERT_FILE",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo $NODE_EXTRA_CA_CERTS $SSL_CERT_FILE",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo \"$NODE_EXTRA_CA_CERTS\" \"$SSL_CERT_FILE\"",
+            "action": "allow"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/settings/trusted-certificates",
+      "body": {
+        "certificates": []
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-trusted-ca-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "printenv NODE_EXTRA_CA_CERTS SSL_CERT_FILE",
+            "description": "Run the conformance command"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "conformance-trusted-ca-marker: call the bash tool once, with its command set to exactly the text between the backticks and nothing else: `printenv NODE_EXTRA_CA_CERTS SSL_CERT_FILE`"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "approvalsRequested": 0,
+      "toolsSucceeded": ["bash"],
+      "upstreamIncludes": ["extra-ca.pem", "ca-bundle.pem"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "approvalsRequested": 0,
+        "toolsSucceeded": ["bash"],
+        "upstreamIncludes": ["extra-ca.pem", "ca-bundle.pem"]
+      }
+    }
+  }
+}

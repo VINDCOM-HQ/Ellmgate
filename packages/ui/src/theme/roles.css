@@ -1,0 +1,239 @@
+:root {
+  color-scheme: light;
+
+  --background: var(--ellmgate-background);
+  --foreground: var(--ellmgate-text);
+  --card: var(--ellmgate-surface);
+  --card-foreground: var(--ellmgate-text);
+  --popover: var(--ellmgate-surface);
+  --popover-foreground: var(--ellmgate-text);
+  --primary: var(--ellmgate-primary);
+  --primary-hover: var(--ellmgate-primary-light);
+  --primary-foreground: var(--ellmgate-primary-foreground);
+  --secondary: color-mix(in srgb, var(--card) 70%, var(--background));
+  --secondary-foreground: var(--ellmgate-text);
+  --muted: color-mix(in srgb, var(--card) 60%, var(--background));
+  --muted-foreground: var(--ellmgate-text-secondary);
+  --subtle-foreground: color-mix(in srgb, var(--muted-foreground) 70%, var(--background));
+  --accent: var(--ellmgate-accent);
+  --accent-foreground: var(--ellmgate-accent-foreground);
+  --destructive: var(--ellmgate-error);
+  --destructive-foreground: #ffffff;
+  --success: var(--ellmgate-success);
+  --warning: var(--ellmgate-warning);
+  --info: var(--ellmgate-info);
+  --link: color-mix(in srgb, var(--primary) 70%, #000000);
+
+  --border: var(--ellmgate-border);
+  --border-subtle: color-mix(in srgb, var(--border) 60%, transparent);
+  --border-strong: color-mix(in srgb, var(--muted-foreground) 45%, var(--border));
+  --input: var(--ellmgate-border);
+  --ring: var(--primary);
+
+  --hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --pressed: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --selected: color-mix(in srgb, var(--primary) 14%, transparent);
+  --selected-border: color-mix(in srgb, var(--primary) 45%, transparent);
+  --inset: color-mix(in srgb, var(--foreground) 4%, var(--background));
+  --raised: color-mix(in srgb, var(--foreground) 4%, var(--card));
+  --raised-hover: color-mix(in srgb, var(--foreground) 7%, var(--card));
+  --raised-active: color-mix(in srgb, var(--foreground) 10%, var(--card));
+  --inverse: var(--foreground);
+  --inverse-foreground: var(--background);
+
+  --success-soft: color-mix(in srgb, var(--success) 14%, transparent);
+  --warning-soft: color-mix(in srgb, var(--warning) 16%, transparent);
+  --destructive-soft: color-mix(in srgb, var(--destructive) 12%, transparent);
+  --info-soft: color-mix(in srgb, var(--info) 14%, transparent);
+
+  --agent-build: var(--primary);
+  --agent-plan: var(--info);
+  --agent-ask: var(--accent);
+  --agent-docs: var(--warning);
+
+  --diff-add: #1f8a5c;
+  --diff-add-soft: color-mix(in srgb, var(--diff-add) 14%, transparent);
+  --diff-delete: #c43c3c;
+  --diff-delete-soft: color-mix(in srgb, var(--diff-delete) 12%, transparent);
+
+  --code-text: #1d3a35;
+  --code-comment: #6b7a75;
+  --code-keyword: #8a3fb8;
+  --code-string: #3d7a16;
+  --code-number: #a5650c;
+  --code-constant: #b1530f;
+  --code-type: #1f6f9e;
+  --code-function: #146e50;
+  --code-property: #2b5c8a;
+  --code-variable: #8c3a5a;
+  --code-operator: #4a5f6e;
+  --code-punctuation: #5d6b78;
+  --code-regexp: #b03a7a;
+
+  --type-sans: var(--ellmgate-font-sans);
+  --type-mono: var(--ellmgate-font-mono);
+  --type-display: var(--ellmgate-font-display);
+  --type-xs: 12px;
+  --type-sm: 13px;
+  --type-md: 14px;
+  --type-lg: 16px;
+  --type-xl: 20px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --line-normal: 1.5;
+  --line-relaxed: 1.8;
+  --line-loose: 2;
+
+  --radius: 0.625rem;
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-pill: 9999px;
+
+  --elevation-1: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --elevation-2: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -14px rgba(15, 23, 42, 0.16);
+  --elevation-3: 0 2px 6px rgba(15, 23, 42, 0.06), 0 24px 56px -20px rgba(15, 23, 42, 0.28);
+  --elevation-4: 0 4px 12px rgba(15, 23, 42, 0.08), 0 32px 72px -24px rgba(15, 23, 42, 0.36);
+  --overlay-border: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --overlay-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.7);
+  --scrim: color-mix(in srgb, var(--ellmgate-sidebar) 35%, transparent);
+  --scrim-blur: blur(4px);
+  --focus-ring: 0 0 0 2px var(--background), 0 0 0 4px var(--ring);
+  --depth-float: 0 0 0 1px var(--overlay-border), var(--overlay-highlight), var(--elevation-3);
+  --depth-overlay: 0 0 0 1px var(--overlay-border), var(--overlay-highlight), var(--elevation-4);
+  --depth-input: 0 0 0 1px var(--overlay-border), var(--overlay-highlight), var(--elevation-2);
+  --depth-input-focus:
+    0 0 0 1px color-mix(in srgb, var(--ring) 70%, transparent),
+    0 0 0 4px color-mix(in srgb, var(--ring) 16%, transparent), var(--overlay-highlight), var(--elevation-2);
+}
+
+:root.dark,
+:root[data-theme="dark"],
+html[data-webui-theme="dark"] {
+  color-scheme: dark;
+
+  --link: var(--primary-hover);
+  --diff-add: #4fd39d;
+  --diff-delete: #ff6b6b;
+
+  --code-text: #96c8af;
+  --code-comment: #6e7d78;
+  --code-keyword: #c586e8;
+  --code-string: #9ece6a;
+  --code-number: #e0af68;
+  --code-constant: #f29e74;
+  --code-type: #60cdff;
+  --code-function: #3df5a7;
+  --code-property: #9bb0c7;
+  --code-variable: #e88aa8;
+  --code-operator: #b4c4cf;
+  --code-punctuation: #8a9aa6;
+  --code-regexp: #f07ab8;
+
+  --popover: color-mix(in srgb, var(--foreground) 8%, var(--card));
+
+  --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --elevation-2: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 36px -18px rgba(0, 0, 0, 0.65);
+  --elevation-3:
+    0 0 0 1px rgba(0, 0, 0, 0.35), 0 4px 10px -2px rgba(0, 0, 0, 0.45), 0 24px 56px -12px rgba(0, 0, 0, 0.7);
+  --elevation-4: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 8px 18px -4px rgba(0, 0, 0, 0.5), 0 36px 80px -16px rgba(0, 0, 0, 0.8);
+  --overlay-border: color-mix(in srgb, var(--foreground) 14%, transparent);
+  --overlay-highlight: inset 0 1px 0 0 color-mix(in srgb, var(--foreground) 9%, transparent);
+  --scrim: rgba(2, 6, 14, 0.62);
+  --scrim-blur: blur(6px);
+}
+
+:root[data-palette="aqua"] {
+  --primary: #0e7fa8;
+  --primary-hover: #0b6a8d;
+  --primary-foreground: #ffffff;
+  --accent: #2a9a72;
+  --ring: #0e7fa8;
+  --link: #0b6a8d;
+}
+
+:root.dark[data-palette="aqua"],
+:root[data-theme="dark"][data-palette="aqua"] {
+  --primary: #4cc9ee;
+  --primary-hover: #7bd9f4;
+  --primary-foreground: #07111f;
+  --accent: #3fbf8f;
+  --ring: #4cc9ee;
+  --link: #7bd9f4;
+}
+
+:root[data-palette="amber"] {
+  --primary: #a86a0b;
+  --primary-hover: #8d5808;
+  --primary-foreground: #ffffff;
+  --accent: #c2571a;
+  --ring: #a86a0b;
+  --link: #8d5808;
+}
+
+:root.dark[data-palette="amber"],
+:root[data-theme="dark"][data-palette="amber"] {
+  --primary: #f0be64;
+  --primary-hover: #f6d08d;
+  --primary-foreground: #07111f;
+  --accent: #ff965a;
+  --ring: #f0be64;
+  --link: #f6d08d;
+}
+
+:root[data-palette="contrast"] {
+  --background: #ffffff;
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --muted: #f2f2f2;
+  --muted-foreground: #1a1a1a;
+  --subtle-foreground: #333333;
+  --primary: #0033cc;
+  --primary-hover: #002699;
+  --primary-foreground: #ffffff;
+  --accent: #006b7a;
+  --border: #000000;
+  --border-subtle: #4d4d4d;
+  --border-strong: #000000;
+  --input: #000000;
+  --ring: #0033cc;
+  --link: #0033cc;
+  --inverse: #000000;
+  --inverse-foreground: #ffffff;
+  --overlay-border: var(--border);
+  --overlay-highlight: inset 0 0 0 0 transparent;
+}
+
+:root.dark[data-palette="contrast"],
+:root[data-theme="dark"][data-palette="contrast"] {
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #0a0a0a;
+  --card-foreground: #ffffff;
+  --popover: #0a0a0a;
+  --popover-foreground: #ffffff;
+  --muted: #141414;
+  --muted-foreground: #e6e6e6;
+  --subtle-foreground: #c8c8c8;
+  --primary: #ffe600;
+  --primary-hover: #fff27a;
+  --primary-foreground: #000000;
+  --accent: #00e5ff;
+  --border: #ffffff;
+  --border-subtle: #b3b3b3;
+  --border-strong: #ffffff;
+  --input: #ffffff;
+  --ring: #ffe600;
+  --link: #ffe600;
+  --inverse: #ffffff;
+  --inverse-foreground: #000000;
+  --overlay-border: var(--border);
+  --overlay-highlight: inset 0 0 0 0 transparent;
+}

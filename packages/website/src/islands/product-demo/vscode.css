@@ -1,0 +1,292 @@
+.pd-vscode {
+  --pd-vs-chrome: var(--background);
+  --pd-vs-editor: color-mix(in srgb, var(--card) 45%, var(--background));
+  --pd-vs-edge: color-mix(in srgb, var(--border) 70%, transparent);
+
+  display: flex;
+  flex-direction: column;
+  background: var(--pd-vs-chrome);
+  color: var(--foreground);
+  font-family: var(--type-sans);
+  font-size: 0.8125rem;
+}
+
+.pd-vs-titlebar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--pd-vs-edge);
+}
+
+.pd-vs-command {
+  position: absolute;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: min(300px, 46%);
+  height: 22px;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  background: var(--inset);
+  border: 1px solid var(--pd-vs-edge);
+  border-radius: var(--radius-sm);
+  transform: translateX(-50%);
+}
+
+.pd-vs-layout {
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+
+.pd-vs-body {
+  display: flex;
+  height: var(--pd-pane-height);
+  min-height: 0;
+}
+
+.pd-vs-activity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: 46px;
+  padding: 4px 0;
+  border-right: 1px solid var(--pd-vs-edge);
+}
+
+.pd-vs-activity-item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: var(--subtle-foreground);
+}
+
+.pd-vs-activity-item.active {
+  color: var(--foreground);
+}
+
+.pd-vs-activity-item.active::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  content: "";
+  background: var(--primary);
+}
+
+.pd-vs-activity-mark {
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  -webkit-mask: url("/logos/ELLMGATE_LOGO_TRANSPARENT.svg") center / contain no-repeat;
+  mask: url("/logos/ELLMGATE_LOGO_TRANSPARENT.svg") center / contain no-repeat;
+}
+
+.pd-vs-activity-spacer {
+  flex: 1;
+}
+
+.pd-vs-sidebar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 360px;
+  min-width: 0;
+  border-right: 1px solid var(--pd-vs-edge);
+}
+
+.pd-vs-sidebar-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 35px;
+  padding: 0 8px 0 20px;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.pd-vs-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 4px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--foreground);
+}
+
+.pd-vs-pane-collapsed {
+  border-top: 1px solid var(--pd-vs-edge);
+}
+
+.pd-vs-webview {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: var(--background);
+}
+
+.pd-vs-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--pd-vs-editor);
+}
+
+.pd-vs-tabs {
+  display: flex;
+  height: 35px;
+  background: var(--pd-vs-chrome);
+  border-bottom: 1px solid var(--pd-vs-edge);
+}
+
+.pd-vs-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  border-right: 1px solid var(--pd-vs-edge);
+}
+
+.pd-vs-tab.active {
+  color: var(--foreground);
+  background: var(--pd-vs-editor);
+  box-shadow: inset 0 1px 0 var(--primary);
+}
+
+.pd-vs-tab-close {
+  color: var(--muted-foreground);
+}
+
+.pd-vs-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 12px;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.pd-vs-code {
+  margin: 0;
+  padding: 4px 0;
+  overflow: hidden;
+  font-family: var(--type-mono);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--code-text);
+}
+
+.pd-vs-line {
+  display: flex;
+}
+
+.pd-vs-line.current {
+  background: var(--hover);
+}
+
+.pd-vs-gutter {
+  flex-shrink: 0;
+  width: 44px;
+  padding-right: 16px;
+  text-align: right;
+  color: var(--subtle-foreground);
+}
+
+.pd-vs-line.current .pd-vs-gutter {
+  color: var(--foreground);
+}
+
+.pd-vs-text {
+  white-space: pre;
+}
+
+.pd-vs-code-property {
+  color: var(--code-property);
+}
+
+.pd-vs-code-operator {
+  color: var(--code-operator);
+}
+
+.pd-vs-code-string {
+  color: var(--code-string);
+}
+
+.pd-vs-code-number {
+  color: var(--code-number);
+}
+
+.pd-vs-code-comment {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+.pd-vs-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 6px;
+  overflow: hidden;
+  font-size: 0.6875rem;
+  color: var(--muted-foreground);
+  border-top: 1px solid var(--pd-vs-edge);
+  white-space: nowrap;
+}
+
+.pd-vs-status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+}
+
+.pd-vs-status-spacer {
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  .pd-vs-status-meta {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .pd-vs-editor {
+    display: none;
+  }
+
+  .pd-vs-sidebar {
+    flex: 1;
+    width: auto;
+    border-right: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .pd-vs-activity {
+    display: none;
+  }
+
+  .pd-vs-command {
+    width: 52%;
+  }
+
+  .pd-vs-status-item:nth-of-type(-n + 4) {
+    display: none;
+  }
+}

@@ -1,0 +1,278 @@
+name: enrollment-conformance
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "Propagation runs (default 5, nightly 30)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CONFORMANCE_SCHEDULE: ${{ github.event_name == 'schedule' && 'nightly' || github.event_name }}
+  CONFORMANCE_RUNS: ${{ github.event.inputs.runs }}
+  ADMIN_CONSOLE_DOTENV_DISABLED: "1"
+  ADMIN_CONSOLE_URL: http://127.0.0.1:5173
+  REQUIRE_REDIS_TLS: "false"
+  SECURE_COOKIES: "false"
+  ENCRYPTION_KEY: "ci-enrollment-conformance-encryption-key-32bytes"
+  GATEWAY_TO_CONSOLE_TOKEN: "ci-enrollment-conformance-gateway-to-console-token-01"
+  CONSOLE_TO_GATEWAY_TOKEN: "ci-enrollment-conformance-console-to-gateway-token-01"
+  GATEWAY_URL: http://127.0.0.1:8788
+  ENROLLMENT_CONFORMANCE: "1"
+  CONFORMANCE_REQUIRED: "1"
+  CONFORMANCE_EPHEMERAL_RUNNER: "1"
+  CONFORMANCE_CONSOLE_URL: http://127.0.0.1:5173
+  CONFORMANCE_GATEWAY_TO_CONSOLE_TOKEN: "ci-enrollment-conformance-gateway-to-console-token-01"
+  CONFORMANCE_CONSOLE_TO_GATEWAY_TOKEN: "ci-enrollment-conformance-console-to-gateway-token-01"
+  CONFORMANCE_GATEWAY_PORT: "8787"
+  CONFORMANCE_PROXY_PORT: "8788"
+  CONFORMANCE_FAULT_PROXY_PORT: "8789"
+  CONFORMANCE_GATEWAY_METRICS_PORT: "9464"
+
+jobs:
+  harness:
+    name: conformance harness unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-toolchain
+      - name: Harness unit tests (timing maths, artefact writer, proxies, step functions against fakes)
+        working-directory: packages/enrollment-conformance
+        env:
+          ENROLLMENT_CONFORMANCE: ""
+          CONFORMANCE_REQUIRED: ""
+        run: bun test --isolate harness
+      - name: Typecheck
+        working-directory: packages/enrollment-conformance
+        run: bunx tsgo --noEmit
+
+  journey-linux:
+    name: machine enrolment journey (Linux, as root)
+    needs: harness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://console:console@127.0.0.1:5432/admin_console_conformance_test
+      CONFORMANCE_DATABASE_ADMIN_URL: postgresql://test:test@127.0.0.1:5432/admin_console_conformance_test
+      REDIS_URL: redis://127.0.0.1:6379
+      CONFORMANCE_GATEWAY_DATABASE_URL: postgresql://gateway:gateway@127.0.0.1:5432/ellmgate_gateway_conformance_test
+      CONFORMANCE_GATEWAY_REDIS_URL: redis://127.0.0.1:6379/5
+      CONFORMANCE_MACHINE_MODE: sudo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-toolchain
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+      - name: Paths
+        run: |
+          {
+            echo "CARGO_TARGET_DIR=$RUNNER_TEMP/cargo-target"
+            echo "CONFORMANCE_ENGINE_BIN=$RUNNER_TEMP/cargo-target/debug/ellmgate-engine"
+            echo "CONFORMANCE_GATEWAY_BIN=$RUNNER_TEMP/cargo-target/debug/ellmgate-gateway"
+            echo "CONFORMANCE_WORK_DIR=$RUNNER_TEMP/conformance"
+            echo "CONFORMANCE_ARTIFACT_DIR=$RUNNER_TEMP/conformance-artifacts"
+          } >> "$GITHUB_ENV"
+          key=$(openssl rand -hex 32)
+          printf '::%s::%s\n' add-mask "$key"
+          echo "CONFORMANCE_GATEWAY_ENCRYPTION_KEY=$key" >> "$GITHUB_ENV"
+          setup=$(openssl rand -hex 32)
+          printf '::%s::%s\n' add-mask "$setup"
+          echo "ADMIN_SETUP_TOKEN=$setup" >> "$GITHUB_ENV"
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config postgresql-client
+      - name: Build the engine (test storage) and the gateway into one target directory
+        run: |
+          cargo build --locked --manifest-path packages/ellmgate-engine/Cargo.toml -p ellmgate-engine --features insecure-test-storage
+          cargo build --locked --manifest-path packages/gateway/Cargo.toml --bin ellmgate-gateway
+      - name: Console and gateway database roles (no superuser, no BYPASSRLS)
+        env:
+          PGPASSWORD: test
+        run: bash packages/enrollment-conformance/ci/provision-databases.sh 127.0.0.1 5432 test admin_console_conformance_test
+      - name: Apply admin-console migrations
+        working-directory: packages/admin-console
+        run: bun run sync && bun run db:migrate
+      - name: Start the admin console and run the machine enrolment journey
+        run: |
+          mkdir -p "$CONFORMANCE_WORK_DIR" "$CONFORMANCE_ARTIFACT_DIR/logs"
+          (cd packages/admin-console && nohup bash -c "bun run scripts/startup.ts && bun run sync:branding && bunx vite dev --port 5173 --strictPort" \
+            > "$CONFORMANCE_ARTIFACT_DIR/logs/admin-console.log" 2>&1 &)
+          for _ in $(seq 1 90); do
+            curl -fsS -o /dev/null "$CONFORMANCE_CONSOLE_URL/login" && break
+            sleep 2
+          done
+          bun run --cwd packages/enrollment-conformance test:journey
+      - name: Upload conformance artefacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: enrollment-conformance-linux-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/conformance-artifacts
+          if-no-files-found: warn
+          retention-days: 7
+
+  journey-windows:
+    name: machine enrolment journey (Windows, elevated runner, MAK)
+    needs: harness
+    runs-on: windows-2022
+    timeout-minutes: 150
+    env:
+      DATABASE_URL: postgresql://console:console@127.0.0.1:5433/admin_console_conformance_test
+      CONFORMANCE_DATABASE_ADMIN_URL: postgresql://postgres:postgres@127.0.0.1:5433/admin_console_conformance_test
+      REDIS_URL: redis://127.0.0.1:6379
+      CONFORMANCE_GATEWAY_DATABASE_URL: postgresql://gateway:gateway@127.0.0.1:5433/ellmgate_gateway_conformance_test
+      CONFORMANCE_GATEWAY_REDIS_URL: redis://127.0.0.1:6379/5
+      CONFORMANCE_MACHINE_MODE: elevated
+      PGVECTOR_VERSION: v0.8.0
+      PGVECTOR_COMMIT: 2627c5ff775ae6d7aef0c430121ccf857842d2f2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-toolchain
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+      - name: Paths
+        shell: bash
+        run: |
+          {
+            echo "CARGO_TARGET_DIR=$RUNNER_TEMP/cargo-target"
+            echo "CONFORMANCE_ENGINE_BIN=$RUNNER_TEMP/cargo-target/debug/ellmgate-engine.exe"
+            echo "CONFORMANCE_GATEWAY_BIN=$RUNNER_TEMP/cargo-target/debug/ellmgate-gateway.exe"
+            echo "CONFORMANCE_WORK_DIR=$RUNNER_TEMP/conformance"
+            echo "CONFORMANCE_ARTIFACT_DIR=$RUNNER_TEMP/conformance-artifacts"
+          } >> "$GITHUB_ENV"
+          key=$(openssl rand -hex 32)
+          printf '::%s::%s\n' add-mask "$key"
+          echo "CONFORMANCE_GATEWAY_ENCRYPTION_KEY=$key" >> "$GITHUB_ENV"
+          setup=$(openssl rand -hex 32)
+          printf '::%s::%s\n' add-mask "$setup"
+          echo "ADMIN_SETUP_TOKEN=$setup" >> "$GITHUB_ENV"
+      - name: Postgres 17 with pgvector, and a Redis-compatible server
+        shell: pwsh
+        run: packages/enrollment-conformance/ci/windows-services.ps1
+      - name: Build the engine (test storage) and the gateway into one target directory
+        shell: bash
+        run: |
+          cargo build --locked --manifest-path packages/ellmgate-engine/Cargo.toml -p ellmgate-engine --features insecure-test-storage
+          cargo build --locked --manifest-path packages/gateway/Cargo.toml --bin ellmgate-gateway
+      - name: Apply admin-console migrations
+        shell: bash
+        working-directory: packages/admin-console
+        run: bun run sync && bun run db:migrate
+      - name: Start the admin console and run the machine enrolment journey
+        shell: bash
+        run: |
+          mkdir -p "$CONFORMANCE_WORK_DIR" "$CONFORMANCE_ARTIFACT_DIR/logs"
+          (cd packages/admin-console && bash -c "bun run scripts/startup.ts && bun run sync:branding && bunx vite dev --port 5173 --strictPort" \
+            > "$CONFORMANCE_ARTIFACT_DIR/logs/admin-console.log" 2>&1 &)
+          for _ in $(seq 1 120); do
+            curl -fsS -o /dev/null "$CONFORMANCE_CONSOLE_URL/login" && break
+            sleep 2
+          done
+          bun run --cwd packages/enrollment-conformance test:journey
+      - name: Upload conformance artefacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: enrollment-conformance-windows-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/conformance-artifacts
+          if-no-files-found: warn
+          retention-days: 7
+
+  fleet-playwright:
+    name: Playwright fleet user keys
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://console:console@127.0.0.1:5432/admin_console_e2e_fleet_test
+      REDIS_URL: redis://127.0.0.1:6379
+      ADMIN_CONSOLE_URL: http://127.0.0.1:5514
+      PLAYWRIGHT_PORT: "5514"
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:5514
+      E2E_REQUIRE_ADMIN_SESSION: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-toolchain
+      - name: Console database role (no superuser, no BYPASSRLS)
+        env:
+          PGPASSWORD: test
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          bash packages/enrollment-conformance/ci/provision-databases.sh 127.0.0.1 5432 test admin_console_e2e_fleet_test
+      - name: Apply admin-console migrations
+        working-directory: packages/admin-console
+        run: bun run sync && bun run db:migrate
+      - name: Install Playwright Chromium
+        run: bun run test:playwright:install --with-deps
+      - name: Fleet user keys and enrolled device setting journeys
+        run: bun run --cwd packages/admin-console test:e2e -- e2e/enrollment-fleet-user-keys.e2e.ts e2e/enrolled-device-setting.e2e.ts
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fleet-playwright-${{ github.run_attempt }}
+          path: packages/admin-console/e2e/test-results
+          if-no-files-found: ignore

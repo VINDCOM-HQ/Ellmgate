@@ -1,0 +1,270 @@
+name: vscode-extension
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - sdks/vscode/**
+      - packages/platform-core/**
+      - packages/enterprise-core/src/audit/**
+      - package.json
+      - bun.lock
+      - licence.md
+      - .github/workflows/vscode-extension.yml
+  pull_request:
+    branches: [develop]
+    paths:
+      - sdks/vscode/**
+      - packages/platform-core/**
+      - packages/enterprise-core/src/audit/**
+      - package.json
+      - bun.lock
+      - licence.md
+      - .github/workflows/vscode-extension.yml
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Create a GitHub Release with the VSIX"
+        required: false
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      version:
+        description: "Product version from release/version.json; the VSIX must carry exactly this version"
+        required: true
+        type: string
+      release:
+        description: "Also create the vscode-v release; callers that publish their own release pass false"
+        required: false
+        type: boolean
+        default: false
+      source-artifact:
+        description: "Artifact of this run holding an exported Community tree (community.tar.gz) to build from instead of the checkout"
+        required: false
+        type: string
+        default: ""
+    outputs:
+      bundle:
+        description: "Artifact holding the named VSIX, its CycloneDX SBOM and SHA256SUMS"
+        value: ${{ jobs.package.outputs.bundle }}
+
+concurrency:
+  group: vscode-extension-${{ github.ref }}-${{ inputs.version || github.event_name }}-${{ inputs.source-artifact || 'checkout' }}
+  cancel-in-progress: ${{ inputs.version == '' && !inputs.release && !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: sdks/vscode
+
+jobs:
+  verify:
+    name: Type check, lint and unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: ${{ inputs.version != '' || inputs.release == true }}
+          bun-version-file: package.json
+
+      - name: Install monorepo dependencies
+        run: bun install --frozen-lockfile
+        working-directory: .
+
+      - name: Install extension dependencies
+        run: bun install --frozen-lockfile
+
+      - name: The shipped licence matches the repository licence
+        run: cmp ../../licence.md licence.md
+
+      - name: Type check
+        run: bun run check-types
+
+      - name: Lint (ESLint + security plugin)
+        run: bun run lint
+
+      - name: Unit tests
+        run: bun run test:unit
+
+  build:
+    name: Build the VSIX
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' || inputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: ${{ inputs.version != '' || inputs.release == true }}
+          bun-version-file: package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install monorepo dependencies
+        run: bun install --frozen-lockfile
+        working-directory: .
+
+      - name: Install extension dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Create the VSIX without binaries
+        run: bun run package:vsix --out out/ellmgate.vsix
+
+      - name: Upload VSIX artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ellmgate-vscode-${{ github.sha }}
+          path: sdks/vscode/out/ellmgate.vsix
+          if-no-files-found: error
+          retention-days: 7
+
+  package:
+    name: Name the VSIX, SBOM and checksums
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      bundle: ${{ steps.bundle.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Download all VSIX artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ellmgate-vscode-${{ github.sha }}
+          path: dist
+
+      - name: Determine version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/vscode-v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/vscode-v}"
+          else
+            VERSION=$(node -p "require('./sdks/vscode/package.json').version")
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::extension version '$VERSION' is not a semantic version"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+        working-directory: .
+
+      - name: The VSIX carries the caller's product version
+        if: inputs.version != ''
+        working-directory: .
+        env:
+          EXPECTED: ${{ inputs.version }}
+          RESOLVED: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$RESOLVED" != "$EXPECTED" ]; then
+            echo "::error::the VSIX is version '$RESOLVED', expected '$EXPECTED'"
+            exit 1
+          fi
+
+      - uses: ./.github/actions/install-pinned-tool
+        with:
+          tool: syft
+
+      - name: Name the VSIX, generate its CycloneDX SBOM and SHA256SUMS
+        id: bundle
+        working-directory: .
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mv dist/ellmgate.vsix "dist/ellmgate-${VERSION}.vsix"
+          payload="${RUNNER_TEMP}/vsix-payload"
+          rm -rf "${payload}"
+          mkdir -p "${payload}"
+          unzip -q "dist/ellmgate-${VERSION}.vsix" -d "${payload}"
+          syft scan "dir:${payload}" --source-name ellmgate-vscode-extension --source-version "${VERSION}" \
+            --output "cyclonedx-json=dist/ellmgate-${VERSION}.vsix.cdx.json"
+          rm -rf "${payload}"
+          (cd dist && sha256sum -- *.vsix *.cdx.json > SHA256SUMS)
+          echo "name=ellmgate-vscode-release-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the release bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.bundle.outputs.name }}
+          path: |
+            dist/*.vsix
+            dist/*.cdx.json
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Release
+    needs: package
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    if: startsWith(github.ref, 'refs/tags/vscode-v') || inputs.release
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Collect the release bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.package.outputs.bundle }}
+          path: dist
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          if ! compgen -G "dist/*.vsix" > /dev/null; then
+            echo "No VSIX files found in dist/"
+            exit 1
+          fi
+
+          gh release create "vscode-v${VERSION}" \
+            --title "VSCode Extension v${VERSION}" \
+            --generate-notes \
+            --latest=false \
+            dist/*.vsix dist/*.cdx.json dist/SHA256SUMS
+        working-directory: .

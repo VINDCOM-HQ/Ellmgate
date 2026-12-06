@@ -1,0 +1,20 @@
+{
+  "consoleUrl": "https://console.example.com",
+  "edition": "community",
+  "provider": "local",
+  "issuer": "https://console.example.com",
+  "clientIds": {
+    "desktop": "ellmgate-desktop",
+    "tui": "ellmgate-tui",
+    "vscode": "ellmgate-vscode"
+  },
+  "scopes": [
+    "openid",
+    "profile",
+    "email",
+    "groups",
+    "offline_access"
+  ],
+  "apiAudience": "ellmgate-gateway",
+  "tokenExchange": null
+}

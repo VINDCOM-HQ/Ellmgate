@@ -1,0 +1,11 @@
+{
+  "text": "<enterprise-wiki-context>\nRelease policy: two approvals.\n</enterprise-wiki-context>",
+  "sections": [
+    {
+      "sectionKey": "delivery.release-policy",
+      "heading": "Release policy",
+      "classification": "internal",
+      "maturity": "established"
+    }
+  ]
+}

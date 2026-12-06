@@ -1,0 +1,137 @@
+{
+  "id": "community.engine-personas.hidden-persona-never-the-default",
+  "title": "A hidden persona set as the TUI default is not chosen as the default agent, so a turn without an agent runs under the organisation fallback",
+  "control": "Personas: hidden persona",
+  "proves": ["engine.agents.persona-hidden"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_controls.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_request.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/agents.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/catalog.rs",
+    "packages/engine-config-rs/src/agents.rs",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/persona-*.ts",
+    "packages/admin-console/src/lib/server/default-persona.ts",
+    "packages/admin-console/src/lib/server/tenant-agent-defaults.ts",
+    "packages/admin-console/src/lib/agent-defaults.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-hidden",
+        "description": "Conformance persona conformance-hidden",
+        "mode": "primary",
+        "prompt": "conformance-hidden-prompt-marker: you answer briefly as the conformance persona.",
+        "permission": {},
+        "hidden": true
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultAgents": {
+          "tui": "conformance-hidden"
+        }
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultAgents": {
+          "tui": null
+        }
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/agent-profiles",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "name": "conformance-hidden",
+            "hidden": true
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "name": "conformance-hidden",
+            "isDefault": true
+          }
+        },
+        {
+          "path": "data",
+          "contains": {
+            "name": "conformance-assistant",
+            "isDefault": true
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-fallback-reply"
+    }
+  ],
+  "request": {
+    "engineTurn": {
+      "omitAgent": true
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["conformance-fallback-reply"],
+      "upstreamExcludes": ["conformance-hidden-prompt-marker"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "upstreamExcludes": ["conformance-hidden-prompt-marker"]
+      }
+    }
+  }
+}

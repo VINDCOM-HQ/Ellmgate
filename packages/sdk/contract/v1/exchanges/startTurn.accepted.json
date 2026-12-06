@@ -1,0 +1,31 @@
+{
+  "operationId": "startTurn",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas",
+      "idempotency-key": "0192f1c2-7a4e-7b1d-9c3a-000000000012"
+    },
+    "pathParams": {
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001"
+    },
+    "body": {
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00009",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Fix the login redirect"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "data": {
+        "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+        "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00009"
+      }
+    }
+  }
+}

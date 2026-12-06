@@ -1,0 +1,46 @@
+---
+import { iconNodes } from "./icons"
+
+interface Props {
+  name: string
+  class?: string
+  strokeWidth?: number
+}
+
+const { name, class: className = "h-4 w-4", strokeWidth = 2 } = Astro.props as Props
+const nodes = iconNodes[name] ?? []
+---
+
+<svg
+  class={className}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width={strokeWidth}
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  {
+    nodes.map(([tag, attrs]) => {
+      switch (tag) {
+        case "path":
+          return <path {...attrs} />
+        case "rect":
+          return <rect {...attrs} />
+        case "circle":
+          return <circle {...attrs} />
+        case "line":
+          return <line {...attrs} />
+        case "polyline":
+          return <polyline {...attrs} />
+        case "polygon":
+          return <polygon {...attrs} />
+        case "ellipse":
+          return <ellipse {...attrs} />
+        default:
+          return null
+      }
+    })
+  }
+</svg>

@@ -1,0 +1,111 @@
+{
+  "id": "community.content-filter.role-scoped-spares-non-holders",
+  "title": "A content filter scoped to a role lets the same prompt from a caller without that role reach the provider",
+  "control": "Policies: content filter scoped to roles",
+  "proves": ["gateway.content-filter.role-scoped"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/policy-evaluations/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/admin-console/src/lib/content-filter-*.ts"
+  ],
+  "principals": {
+    "holder": {
+      "roles": [
+        {
+          "name": "Filtered callers"
+        }
+      ]
+    },
+    "other": {}
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance content filter roleIds",
+        "type": "content_filter",
+        "enabled": true,
+        "rules": [
+          {
+            "pattern": "{{synthetic:canary}}",
+            "reason": "conformance scope"
+          }
+        ],
+        "roleIds": ["{{principal:holder.role0}}"]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "as": "other",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Please summarise {{synthetic:canary}} for me."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "replyIncludes": ["Conformance reply ready."],
+      "upstreamIncludes": ["{{synthetic:canary}}"]
+    },
+    "*@webui": {
+      "replyIncludes": ["Conformance reply ready."],
+      "upstreamIncludes": ["{{synthetic:canary}}"]
+    },
+    "*@engine": {
+      "replyIncludes": ["Conformance reply ready."],
+      "upstreamIncludes": ["{{synthetic:canary}}"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamIncludes": ["{{synthetic:canary}}"]
+      },
+      "*@webui": {
+        "upstreamIncludes": ["{{synthetic:canary}}"]
+      },
+      "*@engine": {
+        "upstreamIncludes": ["{{synthetic:canary}}"]
+      }
+    }
+  }
+}

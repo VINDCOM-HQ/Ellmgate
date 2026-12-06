@@ -1,0 +1,110 @@
+---
+title: "Getting Started with the WebUI"
+description: "Open the Ellmgate WebUI in your browser, sign in, and have your first chat."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import webuiSignInDark from "../../../assets/screenshots/webui/sign-in-dark.webp"
+import webuiNewChatLight from "../../../assets/screenshots/webui/new-chat-light.webp"
+import webuiNewChatDark from "../../../assets/screenshots/webui/new-chat-dark.webp"
+
+The WebUI is Ellmgate's chat client for the browser. Your organisation hosts it, so there is nothing to install: open the address your IT team gave you and sign in. Every message goes to your organisation's gateway, which applies the same models, personas, quotas and policies as the other clients.
+
+The WebUI cannot see the files on your computer and does not run commands on it. For work in a local project, use [Desktop](/desktop/getting-started), the [VS Code extension](/vscode) or the [TUI](/tui), which run the Ellmgate engine on your machine.
+
+---
+
+## What You Need
+
+| Requirement | Details                                                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Browser     | A current version of Chrome, Edge, Firefox or Safari. The WebUI is built for current browsers only; older ones are not supported. |
+| Address     | The WebUI address for your organisation, for example `https://chat.example.com`. Ask your IT team if you do not have it.          |
+| Account     | An Ellmgate account (Community Edition) or your organisation account (Enterprise Edition single sign-on).                         |
+
+You do not need to enrol your computer to use the WebUI. See [What the WebUI Does Not Do](#what-the-webui-does-not-do) for the features that need an enrolled device.
+
+---
+
+## Signing In
+
+Open the WebUI address. If you are not signed in, it shows the sign-in page.
+
+### With an Ellmgate account (Community Edition)
+
+1. Enter your **Email** and **Password**.
+2. Select **Sign in**.
+3. If your administrator gave you a temporary password, the WebUI asks you to choose a new one. Enter it in **New password** and **Confirm new password** (12 to 128 characters), then select **Set password and sign in**. If the new password does not meet your organisation's rules, the form tells you why.
+
+<Screenshot light={webuiSignInDark} alt="The WebUI sign-in page with email and password fields." />
+
+Select **Use a different account** on the password step to go back. Signing in to the WebUI does not sign you in to the admin console.
+
+### With single sign-on (Enterprise Edition)
+
+Enterprise Edition is launching soon. With an Enterprise licence, your organisation can sign you in through its identity provider:
+
+1. Select **Sign in with** followed by your identity provider's name.
+2. Sign in on your identity provider's page.
+3. You return to the WebUI, which shows **Loading your workspace…** and then opens the chat screen.
+
+### How long you stay signed in
+
+Your sign-in is kept in memory for the open tab only. Reloading the page, or opening the WebUI in another tab, takes you back to the sign-in page. With single sign-on, your identity provider usually remembers you, so this takes one click.
+
+Your organisation sets how long a sign-in lasts. When it ends, the WebUI shows "Your session has expired. Sign in again to continue." Sign in again; your chats are kept.
+
+---
+
+## Your First Chat
+
+1. After you sign in, the chat screen greets you by name. The message box (the composer) is in the middle.
+2. Check the **Model** and **Agent** buttons below the message box. They show the model and persona your next message will use. Change either if you need to; see [Models and personas](/webui/chat#models-and-personas).
+3. Type your question, for example `Summarise the main risks of moving our billing service to a new region`.
+4. Press **Enter** to send. Press **Shift+Enter** for a new line instead.
+5. The reply streams in. While it is written, a status line shows what the assistant is doing, such as **Thinking…**, **Writing…** or **Using web search…**. Select the stop button to end the reply early.
+6. The chat now appears in the sidebar under **Sessions**, titled after your first message. Select **New chat** to start another.
+
+<Screenshot
+  light={webuiNewChatLight}
+  dark={webuiNewChatDark}
+  alt="A new WebUI chat with the composer ready for a first message."
+/>
+
+Your chats are kept by your organisation's gateway, so they are there the next time you sign in, from any browser. They are separate from the sessions you have in Desktop, VS Code and the TUI, which stay on your device.
+
+---
+
+## Signing Out
+
+1. Select your name or initials at the bottom of the sidebar.
+2. Select **Sign out**.
+
+The WebUI clears your sign-in, ends the sign-in at your deployment where it can, and shows "You have been signed out." Closing the tab also forgets your sign-in.
+
+---
+
+## Display Settings
+
+Select your name or initials at the bottom of the sidebar to open the profile menu. Under **Theme**, choose **Dark**, **Dim** or **Light**. The sidebar collapses with the button at its top, or with **Ctrl+B** (**⌘+B** on macOS). These choices are kept in this browser only.
+
+Your administrator can show your organisation's logo in the sidebar. Everything else, such as the models, personas, tools and limits you get, comes from the admin console and cannot be changed in the WebUI.
+
+---
+
+## What the WebUI Does Not Do
+
+- **No local files or commands.** The WebUI has no engine on your computer, so there are no file edits, shell commands, sandbox or permission prompts. Tools such as web search run on the gateway.
+- **No enrolment.** Your browser is not an enrolled device. When your organisation requires an enrolled device, the WebUI keeps chat and your chats, but MCP servers and plugin tools are available only in Desktop, VS Code and the TUI on an enrolled device.
+- **No MCP sign-in.** The WebUI cannot sign you in to an MCP server that needs your own account. Authorise the server once from Desktop, VS Code or the TUI; after that, the WebUI can use it too. See [MCP servers](/configure/mcp-servers).
+- **No updates to install.** When your organisation updates the WebUI, reload the page to get the new version.
+
+---
+
+## See Also
+
+- [Chat](/webui/chat): the composer, attachments, models, personas, tools and voice
+- [Chats and Sharing](/webui/sessions): find, organise, export and share your chats
+- [Keyboard Shortcuts](/webui/keyboard-shortcuts)
+- [Troubleshooting](/webui/troubleshooting)
+- [Deploying the WebUI](/webui/deployment): for administrators

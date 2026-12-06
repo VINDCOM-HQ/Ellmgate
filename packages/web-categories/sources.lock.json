@@ -1,0 +1,103 @@
+{
+  "snapshot": {
+    "date": "2026-09-28",
+    "revision": 1
+  },
+  "repositories": [
+    {
+      "id": "shadowwhisperer",
+      "name": "ShadowWhisperer BlockLists",
+      "repo": "ShadowWhisperer/BlockLists",
+      "commit": "82a0fbae525730f094efe8b9e128efbdd4fbd18e",
+      "committedAt": "2026-09-24T22:13:51Z",
+      "licence": "Unlicense",
+      "licenceFile": {
+        "path": "LICENSE",
+        "sha256": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e",
+        "copy": "licences/ShadowWhisperer-BlockLists-UNLICENSE.txt"
+      },
+      "provenance": "README at the pinned commit: lists are made from the maintainer's own script and manual additions, and the maintainer does not merge other lists."
+    },
+    {
+      "id": "sinfonietta",
+      "name": "Sinfonietta hostfiles",
+      "repo": "Sinfonietta/hostfiles",
+      "commit": "46f3097d7bcfc9eea323fe365074dfd771d0d17c",
+      "committedAt": "2026-09-09T02:09:06Z",
+      "licence": "MIT",
+      "licenceFile": {
+        "path": "LICENSE",
+        "sha256": "b32ce488900c449c858b636ac18aab77ae483586508e3aa2e6a916d7a6ace1ae",
+        "copy": "licences/Sinfonietta-hostfiles-MIT.txt"
+      },
+      "provenance": "README at the pinned commit makes no claim of copying from other lists; commit history shows community reports and manual review against commercial categorisation services."
+    }
+  ],
+  "lists": [
+    {
+      "id": "shadowwhisperer-adult",
+      "repository": "shadowwhisperer",
+      "path": "RAW/Adult",
+      "format": "domains",
+      "category": "adult",
+      "sha256": "aba364e10d90a0b845de93c04805d4c0a53750e36d8bb32d5c7baa2abf07ca9b"
+    },
+    {
+      "id": "shadowwhisperer-gambling",
+      "repository": "shadowwhisperer",
+      "path": "RAW/Gambling",
+      "format": "domains",
+      "category": "gambling",
+      "sha256": "865e15e40ede470db2d348cc467d249f26700a254c191265d3a3f6e86e59a15a"
+    },
+    {
+      "id": "shadowwhisperer-malware",
+      "repository": "shadowwhisperer",
+      "path": "RAW/Malware",
+      "format": "domains",
+      "category": "malware",
+      "sha256": "cdca44d70f911f763559a3347f6652e5b1d427f4ae32202ce81ecb6ee62ebf46"
+    },
+    {
+      "id": "shadowwhisperer-scam",
+      "repository": "shadowwhisperer",
+      "path": "RAW/Scam",
+      "format": "domains",
+      "category": "malware",
+      "sha256": "9483c8631b1bfdd469d7bf30b5611ebed26e1bcd1b940d5f705228edb8cc7c72"
+    },
+    {
+      "id": "sinfonietta-pornography",
+      "repository": "sinfonietta",
+      "path": "pornography-hosts",
+      "format": "hosts",
+      "category": "adult",
+      "sha256": "d5c31a7ee9f1920df47044270449ad42a1b09ad4f3b608410383abaabb27fa1d"
+    },
+    {
+      "id": "sinfonietta-gambling",
+      "repository": "sinfonietta",
+      "path": "gambling-hosts",
+      "format": "hosts",
+      "category": "gambling",
+      "sha256": "55748e7fe622eb7552191f8d50e16b8a96d5a6c54b987f8696de369ecd9c3af0"
+    }
+  ],
+  "publicSuffixList": {
+    "repo": "publicsuffix/list",
+    "commit": "a179a48c465e818cfd8d626691cb317985da87fb",
+    "path": "public_suffix_list.dat",
+    "file": "data/public_suffix_list.dat",
+    "sha256": "7333192f818588d9d0044d27d67210c782acd6d87cf71f54a00dfa20a561cfc9",
+    "licence": "MPL-2.0",
+    "licenceCopy": "licences/publicsuffix-list-MPL-2.0.txt"
+  },
+  "wikidata": {
+    "licence": "CC0-1.0",
+    "endpoint": "https://query.wikidata.org/sparql",
+    "query": "SELECT DISTINCT ?item ?itemLabel ?site ?sitelinks WHERE { ?item wdt:P31/wdt:P279* wd:Q3220391 . ?item wdt:P856 ?site . ?item wikibase:sitelinks ?sitelinks . FILTER NOT EXISTS { ?item wdt:P576 ?dissolved } FILTER NOT EXISTS { ?item wdt:P3999 ?closed } SERVICE wikibase:label { bd:serviceParam wikibase:language \"en\". } } ORDER BY DESC(?sitelinks)",
+    "retrievedAt": "2026-09-28T02:30:00Z",
+    "seed": "curated/wikidata-social-seed.tsv",
+    "sha256": "f2b86e84af4a75785551e87e3d2671dd8ab79d2ecec45ba1addd23b39ba3dffb"
+  }
+}

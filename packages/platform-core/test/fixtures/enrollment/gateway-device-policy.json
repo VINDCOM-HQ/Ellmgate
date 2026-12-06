@@ -1,0 +1,602 @@
+{
+  "description": "The devicePolicy member of the signed gateway trusted-issuers document. The console emits it only while Require enrolled device is in report or enforce mode, and mode is always present: enforce or report. exemptClients lists the first-party browser clients admitted without device headers, each bound to the issuer kind that must have issued the token (local: the admin console; enterprise: the configured identity provider). The gateway matches the verified azp or client_id claim and the issuer kind of the trusted issuer that verified the token. modes pins the mode each valid shape selects; console pins what the console emits for each tenant mode (null: no devicePolicy member).",
+  "valid": [
+    {
+      "name": "required with the first-party browser clients exempt",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console-chat"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      }
+    },
+    {
+      "name": "with a dedicated enterprise WebUI client",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console-chat"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          },
+          {
+            "issuer": "enterprise",
+            "clientId": "webui-spa"
+          }
+        ]
+      }
+    },
+    {
+      "name": "the same client id under both issuers",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "shared-id"
+          },
+          {
+            "issuer": "enterprise",
+            "clientId": "shared-id"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no exemptions",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": []
+      }
+    },
+    {
+      "name": "one hour attestation window",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 1,
+        "exemptClients": []
+      }
+    },
+    {
+      "name": "one week attestation window",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 168,
+        "exemptClients": []
+      }
+    },
+    {
+      "name": "report mode",
+      "value": {
+        "mode": "report",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console-chat"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      }
+    },
+    {
+      "name": "explicit enforce mode",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console-chat"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "missing mode",
+      "value": {
+        "attestationMaxAgeHours": 24,
+        "exemptClients": []
+      }
+    },
+    {
+      "name": "zero hour window",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 0,
+        "exemptClients": []
+      }
+    },
+    {
+      "name": "window above one week",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 169,
+        "exemptClients": []
+      }
+    },
+    {
+      "name": "fractional window",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24.5,
+        "exemptClients": []
+      }
+    },
+    {
+      "name": "window as a string",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": "24",
+        "exemptClients": []
+      }
+    },
+    {
+      "name": "missing exemptions",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24
+      }
+    },
+    {
+      "name": "requireEnrolledDevice member",
+      "value": {
+        "mode": "enforce",
+        "requireEnrolledDevice": true,
+        "attestationMaxAgeHours": 24,
+        "exemptClients": []
+      }
+    },
+    {
+      "name": "unknown field",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [],
+        "exemptAllBrowsers": true
+      }
+    },
+    {
+      "name": "legacy unbound client id list",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClientIds": ["ellmgate-webui"]
+      }
+    },
+    {
+      "name": "snake-case members",
+      "value": {
+        "mode": "enforce",
+        "attestation_max_age_hours": 24,
+        "exempt_clients": []
+      }
+    },
+    {
+      "name": "seventeen exemptions",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "client-01"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-02"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-03"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-04"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-05"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-06"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-07"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-08"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-09"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-10"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-11"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-12"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-13"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-14"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-15"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-16"
+          },
+          {
+            "issuer": "local",
+            "clientId": "client-17"
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown issuer kind",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "any",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      }
+    },
+    {
+      "name": "client without an issuer",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      }
+    },
+    {
+      "name": "client with an unknown member",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui",
+            "origin": "*"
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty client id",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": ""
+          }
+        ]
+      }
+    },
+    {
+      "name": "client id with a space",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate webui"
+          }
+        ]
+      }
+    },
+    {
+      "name": "client id with a control character",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "client id longer than 256 characters",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      }
+    },
+    {
+      "name": "duplicate client",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      }
+    },
+    {
+      "name": "client id that is not a string",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": 42
+          }
+        ]
+      }
+    },
+    {
+      "name": "null",
+      "value": null
+    },
+    {
+      "name": "mode off",
+      "value": {
+        "mode": "off",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console-chat"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      }
+    },
+    {
+      "name": "mode null",
+      "value": {
+        "mode": null,
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console-chat"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      }
+    },
+    {
+      "name": "mode in capitals",
+      "value": {
+        "mode": "REPORT",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console-chat"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      }
+    },
+    {
+      "name": "mode as a boolean",
+      "value": {
+        "mode": true,
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console-chat"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      }
+    }
+  ],
+  "modes": [
+    {
+      "name": "an explicit enforce mode enforces",
+      "value": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console-chat"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      },
+      "mode": "enforce"
+    },
+    {
+      "name": "report mode reports",
+      "value": {
+        "mode": "report",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console-chat"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      },
+      "mode": "report"
+    }
+  ],
+  "console": [
+    {
+      "name": "off publishes no device policy",
+      "mode": "off",
+      "attestationMaxAgeHours": 24,
+      "devicePolicy": null
+    },
+    {
+      "name": "enforce publishes mode enforce",
+      "mode": "enforce",
+      "attestationMaxAgeHours": 24,
+      "devicePolicy": {
+        "mode": "enforce",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console-chat"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      }
+    },
+    {
+      "name": "report publishes mode report",
+      "mode": "report",
+      "attestationMaxAgeHours": 24,
+      "devicePolicy": {
+        "mode": "report",
+        "attestationMaxAgeHours": 24,
+        "exemptClients": [
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-console-chat"
+          },
+          {
+            "issuer": "local",
+            "clientId": "ellmgate-webui"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+---
+title: Editions and Data Handling
+description: What Enterprise Edition adds to Community Edition, and where prompts, credentials, sessions and audit records are kept.
+---
+
+Every Ellmgate deployment is a single-tenant, self-hosted deployment: one organisation, on infrastructure it controls. Nothing in the request path is hosted by Ellmgate. The only outbound connection a deployment needs, apart from the model providers you choose, is the licence check: activation and a periodic status check go from the admin console to the VINDCOM activation service at `https://activation.ellmgate.ai`. The console's model catalogue refresh and release update check are optional and can be switched off; [Networking](/deploy/networking) lists every connection.
+
+---
+
+## Community and Enterprise
+
+**Community Edition** is the baseline, published under the Ellmgate Fair-Code License. It includes the Admin Console, the gateway, every client, and the foundational controls: sign-in and sessions, authorisation by user, department, project and enterprise scope, device enrolment, quotas and budgets, and audit recording into the hash-chained audit trail with a read-only Audit Log. App logs stay on each device for troubleshooting, and the Admin Console and gateway keep their own service logs.
+
+**Enterprise Edition** is launching soon. It adds external SSO, content scanning on the Security page, audit trail verification and gap reports, audit events written to the operating system log (Windows Event Log, macOS unified log, Linux journal and syslog) for your security tools, centralised collection of device and gateway logs in the console, SIEM export, session activity and alerts, Advisor, Shadow AI, evaluations, Ellmgate bots for Slack, Teams and Discord, and the HiveMind Wiki (coming soon). Its capabilities need an Enterprise licence and become available once it is activated on **System → License**. [Licensing and Activation](/platform/licensing-and-activation) has the full list for each edition.
+
+An Enterprise licence only adds capabilities. Community controls keep working exactly as they do without it. A deployment with no licence at all is not a third edition: the gateway refuses model traffic until a licence is activated.
+
+---
+
+## Where Your Data Lives
+
+| Data                                | Where it is kept                                                                                                                                                                                                     |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider API keys and other secrets | Encrypted in your Admin Console database, used by your gateway. Never sent to people's machines.                                                                                                                     |
+| Prompts and replies                 | Sent from the engine on the device, or from the WebUI, to your gateway, and from there to the provider you configured. Which providers you add, and where they process data, is your decision.                       |
+| Configuration                       | Issued by your Admin Console and signed by your deployment. Enrolled devices reject configuration that is not.                                                                                                       |
+| Sessions                            | On the device that created them. A session leaves the device only when its owner exports it to named colleagues, and the export is stored in your deployment. See [Session Sharing](/platform/session-sharing). |
+| Audit records                       | In your deployment's audit trail, hash-chained so changes can be detected and kept for at least 365 days. See [Audit Trail](/admin-console/audit-trail) and [Audit Events](/reference/audit-events).       |
+| App logs                            | On each device, for troubleshooting. With Enterprise Edition and **SIEM and log export** (`siemExport`), device and gateway logs are also collected in the Admin Console. See [Session Observability](/admin-console/session-observability#service-logs). |
+| Licence check                       | The deployment ID, licence key, active seat count and console version, sent to the activation service every 3 days. Nothing else.                                                                                     |
+| Backups                             | Wherever you keep them. See [Backup and Restore](/deploy/backup-and-restore).                                                                                                                                   |
+
+Code and other output produced with Ellmgate belongs to you; Ellmgate claims no rights in it.
+
+---
+
+## Rolling Out
+
+1. Install the Admin Console, database and gateway: [Install Ellmgate](/platform/getting-started).
+2. Activate a licence: [Licensing and Activation](/platform/licensing-and-activation).
+3. With Enterprise Edition, connect your identity provider: [Identity and SSO](/platform/identity-and-sso).
+4. Enrol devices one at a time or through MDM: [Device Enrolment](/admin-console/device-enrollment), [MDM Deployment](/admin-console/mdm-deployment).
+
+The [Security Overview](/platform/security-overview) explains each protection in more detail.
+
+---
+
+## See Also
+
+- [Licensing and Activation](/platform/licensing-and-activation) -- What each edition includes
+- [Networking](/deploy/networking) -- Every connection a deployment makes
+- [Security Overview](/platform/security-overview) -- How your data is protected

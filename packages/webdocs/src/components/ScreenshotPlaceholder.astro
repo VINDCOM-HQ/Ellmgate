@@ -1,0 +1,17 @@
+---
+interface Props {
+  shows: string
+}
+
+const { shows } = Astro.props
+const visible = import.meta.env.DEV
+---
+
+{
+  visible && (
+    <div class="ellmgate-shot-placeholder not-content" role="note">
+      <strong>Screenshot to add</strong>
+      <span>{shows}</span>
+    </div>
+  )
+}

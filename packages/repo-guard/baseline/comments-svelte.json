@@ -1,0 +1,5 @@
+{
+  "rule": "comments-svelte",
+  "reason": "Legacy debt recorded when the rule was introduced; counts may only go down (ratchet). New code is checked line by line.",
+  "counts": {}
+}

@@ -1,0 +1,8 @@
+{
+  "code": "upstream_error",
+  "message": "Message for upstream_error",
+  "retryable": true,
+  "details": {
+    "upstreamStatus": 529
+  }
+}

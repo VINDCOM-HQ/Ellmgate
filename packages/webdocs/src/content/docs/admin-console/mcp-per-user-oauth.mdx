@@ -1,0 +1,223 @@
+---
+title: "MCP Per-User OAuth Setup"
+description: "Set up an MCP server that signs in each person with their own account: the deployment settings it needs, choosing or creating the OAuth application, and fixing sign-in problems."
+---
+
+Some MCP servers authorise the individual rather than the organisation. Set such a server's **Authentication** to **Per-user OAuth** and each person signs in once, in their own browser, with their own account at the provider. The Gateway holds each person's tokens. The Admin Console holds only the OAuth application's identity and never sees anybody's token.
+
+This page covers what the deployment must provide, how the console finds or creates the OAuth application, how to create one yourself when the provider requires it (with GitHub as the worked example), and what to do when sign-in fails. Adding the server itself is described on [MCP Servers](/admin-console/mcp-servers).
+
+You need **Manage AI configuration** (`manage_ai`) to save servers and add or remove OAuth applications. **View configuration** lets you see the list of applications.
+
+---
+
+## Before You Start: What the Deployment Must Provide
+
+### 1. The console must be able to reach the Gateway
+
+The console asks the Gateway to read the MCP server's sign-in metadata. It reaches the Gateway with two settings in the Admin Console environment:
+
+| Setting                    | Value                                                                                                                                                                |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GATEWAY_URL`              | Required. The URL users' devices use to reach the Gateway, for example `https://gateway.example.com`. Internal DNS is fine; it need not be internet-facing. No path. |
+| `CONSOLE_TO_GATEWAY_TOKEN` | The shared token the console uses to call the Gateway.                                                                                                               |
+
+The console does not start without a valid `GATEWAY_URL`. If `CONSOLE_TO_GATEWAY_TOKEN` is missing or the Gateway cannot be reached, saving a per-user OAuth server fails with **The Gateway could not be asked for this server's OAuth authorisation server, so per-user OAuth cannot be set up yet.** Fix the settings or start the Gateway, then save again.
+
+### 2. The Gateway takes its address from the console
+
+The redirect URI for every OAuth application is always `<GATEWAY_URL>/mcp/oauth/callback`. The console builds it from its `GATEWAY_URL` and sends the same address to the Gateway with each OAuth application. The Gateway has no address setting of its own: it builds the launch link on the address the console sent, never on the address a request happened to use, and checks that the redirect URI is on it before it starts any sign-in.
+
+- If the console sent no usable address, every sign-in is refused with **This service is not configured for per-user authorisation.** The Gateway logs that the admin console supplied no gateway URL.
+- If an application's redirect URI is on another address, the sign-in is refused the same way. The Gateway logs that the redirect URI is not on the gateway URL the admin console supplied.
+
+Set `GATEWAY_URL` before you add the first server. The redirect URI is not a field in the console; it is the value you give a provider when you create an application yourself.
+
+### 3. HTTPS from people's browsers
+
+During sign-in the Gateway sets a `Secure` session cookie that lasts 10 minutes. Browsers only keep it over HTTPS. People's browsers must reach these paths under `GATEWAY_URL` over HTTPS:
+
+- `/mcp/oauth/launch/...`
+- `/mcp/oauth/callback`
+
+The provider does not call your Gateway. It redirects the person's browser there, so the Gateway needs no inbound internet access. It must be reachable from wherever your people browse, which for most organisations means the internal network.
+
+### 4. Outbound HTTPS from the console and the Gateway
+
+Both need to reach the MCP server and the provider's sign-in service. Both refuse loopback, private, link-local and cloud metadata addresses, so an MCP server on an internal address cannot use per-user OAuth.
+
+---
+
+## How Signing In Works
+
+Nothing here happens in the Admin Console. It starts the first time a person's agent uses a tool on the server.
+
+1. The client asks the Gateway for a tool on the server. The Gateway answers that authorisation is needed.
+2. The client asks the Gateway to start authorisation. The Gateway checks the OAuth application and returns a one-time launch link.
+3. The client opens the link in the person's browser. The Gateway sets its session cookie and redirects to the provider.
+4. The person signs in and consents. The provider sends the browser back to `/mcp/oauth/callback`.
+5. The Gateway exchanges the code for a token and stores it for that person only. The browser shows **Authorisation complete** and tries to close the tab.
+6. The person runs the request again in their client, and the Gateway calls the tool with their token.
+
+Each token belongs to one person. Nobody inherits anyone else's access.
+
+---
+
+## How the Console Chooses an OAuth Application
+
+You rarely need to register anything at the provider. When you save a per-user OAuth server with **OAuth application** left on **Create one automatically**, the console works through these options in order:
+
+1. **Reuse** an application already recorded here for the same sign-in service (issuer).
+2. **Register automatically** with the provider, if it accepts registrations over its API (dynamic client registration). The registration happens during the save, so it is done once.
+3. **Ask you** for an application you created at the provider, if it offers neither.
+
+It refuses to continue if the provider's sign-in service does not advertise the `S256` PKCE method, because no sign-in could ever complete.
+
+### How to see which route a provider needs
+
+1. Open the server's form and set **Authentication** to **Per-user OAuth**.
+2. Enter the **URL** and click **Test connection**.
+3. Read the panel under **OAuth application**:
+
+| The panel says                                                   | What happens on save                                                                                                     | What you do                                                                             |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| **Run Test connection to see how this provider handles sign-in** | Nothing has been checked yet                                                                                             | Click **Test connection**                                                               |
+| **An application is already set up for this provider**           | The server is linked to the existing application                                                                         | Save                                                                                    |
+| **Ellmgate can set this up automatically**                       | The console registers an application with the provider                                                                   | Save                                                                                    |
+| **The provider will identify Ellmgate by its metadata document** | A metadata-document application is used                                                                                  | Save                                                                                    |
+| **This provider needs an application you create yourself**       | The fields for your own application appear. A **Read the provider's guide** link appears when the provider publishes one | [Create one](#creating-the-application-yourself) and add it                             |
+| **This authorisation server cannot be used**                     | The save is refused                                                                                                      | Ask the provider to support `S256`, or use **Shared API key** if the server accepts one |
+
+The issuer the console found is shown under the message.
+
+### The OAuth application list
+
+| Choice                                        | Use it when                                                                   |
+| --------------------------------------------- | ----------------------------------------------------------------------------- |
+| **Create one automatically** (default)        | You want the console to take the route the test reported.                     |
+| A named application, shown as _name — issuer_ | You want this server to use an application already recorded here.             |
+| **Enter one I created at the provider...**    | You created an application in the provider's own settings and want to add it. |
+
+Once an application is selected, a badge shows its state:
+
+| Badge                       | Meaning                                                                |
+| --------------------------- | ---------------------------------------------------------------------- |
+| **Registered**              | The provider issued this application's client ID to Ellmgate.          |
+| **Created at the provider** | You entered an application you created yourself.                       |
+| **Metadata document**       | The provider identifies the application by a hosted metadata document. |
+| **Not yet registered**      | The provider could not be reached during the save. See below.          |
+
+### When the provider could not be reached during the save
+
+The save still succeeds. The form stays open with **The OAuth application is not registered with the provider yet** and the provider's reason, and the application shows **Not yet registered**. Nobody is blocked: the Gateway registers an application the first time someone signs in.
+
+An application registered that way cannot be removed from the provider by Ellmgate later. To have the console register it properly, save the server again once the provider is reachable. The badge then changes to **Registered**.
+
+---
+
+## Creating the Application Yourself
+
+Some providers only let you register an application in their own web settings. The steps are the same shape for any of them.
+
+1. In the provider's settings, create an OAuth application. Use your organisation's account, not a personal one, so the application does not leave with a person.
+2. Set its callback or redirect URL to `<GATEWAY_URL>/mcp/oauth/callback` exactly, for example `https://gateway.example.com/mcp/oauth/callback`. Providers match it character for character.
+3. Copy the client ID and, if the provider issues one, the client secret.
+4. In the console, open the server, set **Authentication** to **Per-user OAuth**, and choose **Enter one I created at the provider...** under **OAuth application** (the fields also appear on their own when the test says one is needed).
+5. Fill in the fields and click **Add application**:
+
+   | Field             | Rules                                                                                                                     |
+   | ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
+   | **Name**          | Required. A label inside Ellmgate, up to 128 characters, for example `GitHub`.                                            |
+   | **Issuer**        | Required. The provider's sign-in service, as an `https://` address. Filled in from the test when one was found; check it. |
+   | **Client ID**     | Required. As issued by the provider, with no spaces.                                                                      |
+   | **Client secret** | Optional. Leave it blank for a public client that has no secret. Encrypted when saved and never shown again.              |
+
+6. Click **Update Server** or **Create Server**.
+
+There is no redirect URI field: it is always the Gateway's callback.
+
+### Worked example: GitHub
+
+GitHub's MCP endpoint, `https://api.githubcopilot.com/mcp/` (the **GitHub** preset), signs in through `https://github.com/login/oauth`, which accepts neither automatic registration nor metadata documents. The test therefore reports **This provider needs an application you create yourself**.
+
+1. In GitHub, open the settings of the organisation that should own the application, then **Developer settings → OAuth Apps → New OAuth App**.
+2. Enter an **Application name** people will recognise on the consent screen, your Admin Console address as the **Homepage URL**, and `<GATEWAY_URL>/mcp/oauth/callback` as the **Authorization callback URL**.
+3. Register the application, then generate a client secret and copy it straight away. GitHub shows it only once.
+4. In the console, add the application with **Issuer** `https://github.com/login/oauth`, the **Client ID** and the **Client secret**, then save the server.
+
+Register an OAuth app rather than a GitHub App. The access people are asked to grant is the list of scopes the MCP endpoint publishes; read it on the consent screen before you roll the server out, because it can be broad.
+
+### Confirm it with one person first
+
+Ask one person to use a tool on the server. Their browser should end on **Authorisation complete**, and running the request again in their client should work. One successful sign-in proves the deployment settings, the application and the callback URL together.
+
+---
+
+## Removing an OAuth Application
+
+1. Open a server that uses the application and select it under **OAuth application**.
+2. Click **Remove application** and read the confirmation. What it says depends on how the application was added:
+
+   | Badge                       | What removal does                                                                                     |
+   | --------------------------- | ----------------------------------------------------------------------------------------------------- |
+   | **Registered**              | Ellmgate also asks the provider to delete the registration. Cannot be undone.                         |
+   | **Not yet registered**      | Only the record here is removed.                                                                      |
+   | **Created at the provider** | Only the record here is removed. Delete the application at the provider too if you no longer want it. |
+   | **Metadata document**       | Only the record here is removed.                                                                      |
+
+   In every case, anyone who already authorised has to authorise again.
+
+3. Read the result:
+   - **OAuth application removed, and the provider deleted the client registration it had issued.** Done.
+   - **OAuth application removed here, but the provider still holds the client registration it issued...** The provider refused, could not be reached, or gave an unreadable answer. Delete the registration in the provider's console.
+   - A refusal naming servers: the application is still used by those servers. Change their authentication or point them at another application first.
+
+---
+
+## Troubleshooting
+
+### Before you save
+
+| What you see                                                                              | Cause and fix                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Reachable, authorisation required** with a route reported                               | Working as intended. Take the route the panel reports.                                                                                                                                                                                          |
+| **Reachable, authorisation required** but the panel still says **Run Test connection...** | The endpoint publishes no OAuth sign-in metadata, or the console could not ask the Gateway. Check `GATEWAY_URL` and `CONSOLE_TO_GATEWAY_TOKEN` on the console. If they are right, the server cannot use per-user OAuth: use **Shared API key**. |
+| **Connection successful**                                                                 | The endpoint works without signing in. Per-user OAuth is optional here; **None** may be enough.                                                                                                                                                 |
+| **Could not reach the endpoint**                                                          | Fix the URL, DNS, certificate or firewall first.                                                                                                                                                                                                |
+
+### The save was refused
+
+| Message begins                                                                                           | Fix                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Per-user OAuth needs the server's endpoint URL**                                                       | Enter the URL, then test.                                                                                                    |
+| **The Gateway could not be asked for this server's OAuth authorisation server**                          | Set `CONSOLE_TO_GATEWAY_TOKEN` on the console, check `GATEWAY_URL` reaches the Gateway, and check the Gateway is running.    |
+| **This endpoint advertises no OAuth authorisation server**                                               | Check the URL is the MCP endpoint. If the provider publishes nothing, add an application yourself or use **Shared API key**. |
+| **The authorisation server offers neither dynamic client registration nor client ID metadata documents** | [Create the application yourself](#creating-the-application-yourself).                                                       |
+| **The authorisation server advertises no PKCE code challenge method**                                    | There is no workaround. Ask the provider to advertise `S256`.                                                                |
+| **The linked OAuth client is disabled**                                                                  | Choose another application.                                                                                                  |
+
+### What a person saw when signing in
+
+Refusals in the browser show **Authorisation not completed** with the message below and a **Reference** code. The Gateway also logs the code and sends it in the `x-ellmgate-error-code` response header.
+
+| Message                                                                                                            | Cause and fix                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The browser went to `localhost`, or could not open the link                                                        | `GATEWAY_URL` on the console is an address people's machines cannot reach, such as `localhost`. Set it to the address their devices use, restart the console, then save the server again.                          |
+| **This service is not configured for per-user authorisation.** (usually in the client, when it starts the sign-in) | The console supplied no gateway URL, the application's redirect URI is not on the console's `GATEWAY_URL`, or the server has no enabled application linked. The Gateway log names the first two. Check the server. |
+| **Open this link from the client that started the authorisation, in one browser session.**                         | The session cookie was not kept: usually plain HTTP, a different browser, or a private window. Serve the Gateway over HTTPS and let the client open the link.                                                      |
+| **This authorisation link has already been used or has expired. Start again from your client.**                    | Launch links are single use and short lived. Start again.                                                                                                                                                          |
+| **This authorisation has expired. Start again from your client.**                                                  | The provider's page was left open too long. Start again.                                                                                                                                                           |
+| **Authorisation was not granted.**                                                                                 | The person declined, or the provider refused. A callback URL at the provider that does not match `<GATEWAY_URL>/mcp/oauth/callback` exactly also ends here.                                                        |
+| **The response did not come from the expected service. Nothing has been saved.**                                   | The reply did not come from the sign-in service the endpoint named. Test the connection again; if it persists, raise it with the provider.                                                                         |
+| **This authorisation belongs to a different user and has been cancelled.**                                         | Someone else completed the link. Each person starts their own sign-in.                                                                                                                                             |
+| **The service could not be reached. Try again shortly.**                                                           | The Gateway could not reach the MCP server or the provider. Check its outbound access.                                                                                                                             |
+| **Authorisation cannot be completed right now. Try again shortly.**                                                | The Gateway could not store the token. Check the Gateway's logs and database connection.                                                                                                                           |
+
+---
+
+## See Also
+
+- [MCP Servers](/admin-console/mcp-servers) -- Adding servers and the other authentication modes
+- [MCP Tools and Access](/admin-console/mcp-tools-and-access) -- Narrowing what people may call
+- [Integration Access Keys](/admin-console/integration-access-keys) -- Why keys cannot use per-user OAuth servers
+- [MCP Servers & Extensions (TUI)](/tui/mcp-and-extensions) -- What people see when a server asks them to sign in

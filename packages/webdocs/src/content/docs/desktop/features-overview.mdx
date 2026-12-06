@@ -1,0 +1,282 @@
+---
+title: "The Main Window"
+description: "Every part of the Ellmgate Desktop window: the sidebar, title bar, conversation, prompt box, approvals, questions, voice input, notifications, the tray and the macOS menu."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import desktopChatReplyLight from "../../../assets/screenshots/desktop/chat-reply-light.webp"
+import desktopChatReplyDark from "../../../assets/screenshots/desktop/chat-reply-dark.webp"
+import desktopPermissionPromptLight from "../../../assets/screenshots/desktop/permission-prompt-light.webp"
+import desktopPermissionPromptDark from "../../../assets/screenshots/desktop/permission-prompt-dark.webp"
+import desktopModelPickerLight from "../../../assets/screenshots/desktop/model-picker-light.webp"
+import desktopModelPickerDark from "../../../assets/screenshots/desktop/model-picker-dark.webp"
+
+The Desktop App and the TUI run the same Ellmgate engine with the same configuration, policy and tools. This page describes the Desktop window from left to right and top to bottom. Shortcuts are given for Windows and Linux; on macOS use **Cmd** where a shortcut says **Ctrl**, unless the page says otherwise.
+
+---
+
+## Sidebar
+
+Show or hide it with **Ctrl+B** or the panel button at its top. Drag its edge to change the width.
+
+### Chats
+
+**Chats** lists every session from every project you opened, most recent first.
+
+- **New chat** starts a session in the project you used last.
+- **Filter chats…** narrows the list by title.
+- Hover over a session to see a preview of its prompts; choose one to jump straight to it.
+- The archive button on a hovered session archives it, which removes it from the list.
+
+### Projects
+
+**Projects** lists the folders you opened. Choose **Open a project** at the top, or press **Ctrl+O**.
+
+- Choose a project to work in it.
+- Drag projects to change their order.
+- Right-click a project for **Edit** and **Close**. **Edit** opens **Project details**, where you set the **Name**, an **Icon** image, a **Colour**, and a **Setup script** that runs each time a new [workspace](/desktop/sessions#workspaces) is created. **Close** removes the project from the sidebar; its sessions are kept.
+
+### Bottom of the sidebar
+
+| Control       | What it does                                          |
+| ------------- | ----------------------------------------------------- |
+| Gear          | Opens [Settings](/desktop/settings) (**Ctrl+,**) |
+| Question mark | Opens an email to Ellmgate support                    |
+| Your initials | Shows your name and email address, and **Sign out**   |
+
+---
+
+## Title Bar
+
+| Control                   | What it does                                                                                                                                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Back and forward          | Move through the sessions and screens you visited                                                                                                                                                            |
+| **Search in** _project_   | Opens a search box for commands, sessions and project files (**Ctrl+P**). Picking a file attaches the whole file to the prompt.                                                                              |
+| **Status**                | Opens **Connection status** with three tabs: **Servers** (the engine this window uses), **MCP** (the MCP servers offered to you, with **Manage MCP**) and **Plugins** ("Your Admin Console manages plugins") |
+| **Share**                 | Shares a redacted snapshot of the session. Shown only when your organisation allows sharing. See [Sharing Sessions](/desktop/sharing-sessions).                                                         |
+| Minimise, maximise, close | Drawn by Ellmgate on Windows. On Windows 11, hover over maximise for Snap Layouts.                                                                                                                           |
+
+Double-click the title bar to maximise or restore the window. Closing the window quits Ellmgate and stops its engine. The window remembers its size and position.
+
+---
+
+## Conversation
+
+The session's title is at the top. Double-click it to rename the session, or use the **More actions** menu beside it for **Rename**, **Archive** and **Delete**. **Delete** asks first: "Delete this session?"
+
+<Screenshot
+  light={desktopChatReplyLight}
+  dark={desktopChatReplyDark}
+  alt="A Desktop chat showing the agent reading, editing and testing a file, followed by its reply."
+/>
+
+Each of your prompts is followed by the agent's reply:
+
+- While the agent works, a short line says what it is doing, such as **Reading files**, **Looking through the code**, **Running a command** or **Handing work to a sub-agent**.
+- **Show working** under a reply expands each step: tool calls, the files they touched (**Created**, **Changed**, **Deleted**, **Moved**) and command output. **Ctrl+E** shows or hides the working for the current reply.
+- **Copy** on a message copies its text.
+- **Ctrl+Up** and **Ctrl+Down** jump to your previous and next prompt.
+- "Earlier messages were summarised to make room." marks where the session was [compacted](/desktop/sessions#compacting).
+- In a long session, **Show earlier messages** loads older turns. Very long sessions show only the newest messages; older ones stay in the session.
+
+### Links and files in replies
+
+Links open in your default browser. A file path in a reply opens only after you confirm **Open file?**, and only if the file is inside the session's folder. Opening a file starts the app your system uses for it, so open only files you trust.
+
+---
+
+## Prompt Box
+
+The prompt box sits at the bottom of the conversation, or in the middle of an empty session under **What are we working on?**.
+
+<Screenshot
+  light={desktopModelPickerLight}
+  dark={desktopModelPickerDark}
+  alt="The Desktop model picker listing the models your organisation allows."
+/>
+
+| Key or action     | What it does                                            |
+| ----------------- | ------------------------------------------------------- |
+| **Enter**         | Send                                                    |
+| **Shift+Enter**   | New line                                                |
+| **Up** / **Down** | Recall earlier prompts, at the start or end of the text |
+| **Esc**           | Close a list, or stop the reply that is running         |
+| `@`               | Mention a sub-agent or a file                           |
+| `/`               | Run a command or skill                                  |
+| `!`               | At the start of an empty prompt, switch to shell mode   |
+
+[Keyboard Shortcuts](/desktop/keyboard-shortcuts) lists the rest. Your unsent text stays in the box when you switch sessions, until you quit or reload the window.
+
+### Mentions
+
+Type `@` to open a list of sub-agents, recently used files and files that match what you type. **Up** and **Down** move through it; **Enter** or **Tab** inserts the mention. Mentioning a sub-agent hands the work to it. See [Agents](/configure/agents).
+
+### Commands and skills
+
+Type `/` to list the commands you can run. Each one shows a badge for where it comes from:
+
+| Badge    | Source                                                                           |
+| -------- | -------------------------------------------------------------------------------- |
+| `custom` | A command your organisation published. See [Commands](/configure/commands). |
+| `skill`  | A skill. See [Skills](/configure/skills).                                   |
+| `mcp`    | A prompt offered by an MCP server                                                |
+| `plugin` | A plugin your organisation installed                                             |
+| none     | A built-in Desktop command                                                       |
+
+Built-in commands include `/new`, `/model`, `/agent`, `/mcp`, `/undo`, `/redo`, `/compact`, `/fork`, `/tasks`, `/kill`, `/steps`, `/memory`, `/workspace`, `/share` and `/shared`. Each one matches an entry in the command palette.
+
+### Shell mode
+
+Type `!` at the start of an empty prompt. The box shows **Shell** and "Esc to leave", and **Enter** runs what you type as a shell command in the session's folder. **Esc**, or **Backspace** in an empty box, returns to a normal prompt. Shell commands follow the same [sandbox](/configure/sandbox) and policy as the agent's own.
+
+### Attachments
+
+Attach a PNG, JPEG, GIF or WebP image, or a PDF:
+
+- choose the paper clip (**Attach a file**) and pick the file;
+- drop the file on the prompt box ("Drop an image or PDF to attach it"); or
+- paste it.
+
+Other file types are refused with "That can't be pasted here". Attachments show as thumbnails above the text; choose the cross on one to remove it. Whether a model can read images or PDFs is shown in the model list.
+
+### The row under the prompt
+
+| Control            | What it does                                                                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Folder             | The session's working folder. **Chat only** means no folder, so tools are off. Choose it to pick a folder.                                                               |
+| Agent              | The primary agent for the next prompt. **Ctrl+.** and **Ctrl+Shift+.** step through them.                                                                                |
+| Model              | Opens **Pick a model** (**Ctrl+'**). Each model shows what it takes (text, images, PDFs), whether it can reason, and its context window. **Newest** marks recent models. |
+| Effort             | The thinking effort, when the model supports it. **Default** means the model's own. **Ctrl+Shift+D** steps through the levels.                                           |
+| Context meter      | A ring showing how full the model's context is. Hover over it for the tokens used and the cost so far.                                                                   |
+| Paper clip         | Attach a file                                                                                                                                                            |
+| Microphone buttons | Voice input, when your system supports it. See [Voice input](#voice-input).                                                                                              |
+| Send / Stop        | Sends the prompt, or stops the running reply                                                                                                                             |
+
+<Screenshot
+  light={desktopPermissionPromptLight}
+  dark={desktopPermissionPromptDark}
+  alt="A Desktop approval prompt asking whether the agent may run a shell command."
+/>
+
+If a model you used is withdrawn, a notice says the model "is no longer offered here, so Ellmgate moved you to" another, or asks you to **Pick a model**. See [Models](/configure/models).
+
+### When a prompt cannot be sent
+
+The send button stays disabled, with a reason, when:
+
+| Message                         | Meaning                                                                                                                    |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Pick an agent and a model**   | The session has no agent or model yet                                                                                      |
+| **Configuration still loading** | Your organisation's configuration is still being applied. Wait a moment.                                                   |
+| **Model not offered**           | Your deployment does not offer the model you picked. Pick another and send again.                                          |
+| **Device key not available**    | The device cannot check your configuration. See [Troubleshooting](/desktop/troubleshooting#device-key-not-available). |
+
+---
+
+## Approvals
+
+When the agent wants to do something your organisation's policy says to ask about, an **Approval needed** card appears above the prompt box. It names the permission (such as `edit`, `bash` or an MCP tool) and lists the files, commands or patterns involved.
+
+| Button                | Effect                                                                                          |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| **Allow this time**   | Allow this one request                                                                          |
+| **Always allow**      | Allow it and later requests in this session that match the pattern shown, where policy lets you |
+| **Deny**              | Refuse the request                                                                              |
+| **Deny and explain…** | Type what the agent should do instead, then **Send**                                            |
+
+A call your organisation's policy stopped shows **Blocked by policy** in the working steps, with "Reason:" and the reason the agent was given. A call you denied shows **Rejected by you**, with "Your reason:" when you explained. Both follow the language you chose in Settings, and reasons are shown as plain text, cut after 400 characters.
+
+A card titled **Repeated tool call** means the agent keeps calling the same tool with the same input. Allowing it covers that one call. [Permissions](/configure/permissions) explains the rules behind every card.
+
+---
+
+## Questions from the Agent
+
+An agent can ask you questions instead of guessing. A **Questions** card appears above the prompt box.
+
+1. Choose an answer. Questions marked "(pick any that apply)" take several.
+2. To answer in your own words, choose **Write my own answer**, type, and choose **Send** (or **Add** for a multiple-choice question).
+3. Choose **Next** to move on. **Check your answers** shows a summary before you **Send**.
+4. **Dismiss** declines to answer.
+
+---
+
+## Voice Input
+
+The microphone buttons appear only when the system's web view supports speech input, so they may be missing on some machines.
+
+| Button                    | What it does                                                                                                                                                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Start dictation**       | Types what you say into the prompt box. **Ctrl+M** starts and stops it (also **Ctrl** on macOS).                                                                                                                 |
+| **Record a voice note**   | Records a short note, turns it into text and adds it to your prompt                                                                                                                                              |
+| **Start live voice chat** | Opens a voice conversation: you speak, and the reply is read aloud. **Voice settings** chooses **Hands-free** (detects pauses) or **Push to Talk** (hold **Space**) and the voice. **End voice chat** closes it. |
+
+Dictation stops by itself after 10 seconds without speech, after 2 minutes in total, and as soon as the Ellmgate window is hidden or loses focus. Your system asks for microphone permission the first time.
+
+---
+
+## Notifications and Sounds
+
+When the Ellmgate window is not in front, the app shows a desktop notification when an agent finishes or needs you, when something needs your approval (**Approval needed**), when an agent asks a question (**Question for you**), and when something goes wrong. Turn each kind on or off, and pick a sound for each, in [Settings](/desktop/settings#general).
+
+---
+
+## Tray, Global Shortcut and Zoom
+
+- **Ctrl+Shift+Space** (**Cmd+Shift+Space**) brings Ellmgate to the front from any app.
+- The tray icon (notification area on Windows, menu bar on macOS, the app indicator area on Linux) shows or hides the window when clicked. Its menu has **Show Ellmgate**, **Hide** and **Quit Ellmgate**. It follows your system's light or dark theme.
+- **Ctrl+=** and **Ctrl+-** zoom the whole window in and out; **Ctrl+0** resets it.
+
+---
+
+## macOS Menu Bar
+
+On macOS the app adds a menu bar. Windows and Linux use the command palette instead.
+
+| Menu     | Items                                                                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ellmgate | About, **Check for Updates…** (greyed out: IT manages updates), **Reload Interface**, **Restart Ellmgate**, Hide, Quit                               |
+| File     | **Start a Session** (**Shift+Cmd+S**), **Open a Project…** (**Cmd+O**), **Browse Shared Sessions…**, Close Window                                    |
+| Edit     | Undo, Redo, Cut, Copy, Paste, Select All                                                                                                             |
+| View     | **Show/Hide Sidebar** (**Cmd+B**), **Go Back**, **Go Forward**, **Select Session Above** (**Option+Up**), **Select Session Below** (**Option+Down**) |
+| Help     | **Ellmgate User Guide**, **Community Discussions**, **Suggest an Improvement**, **Report a Problem**                                                 |
+
+---
+
+## Links That Open Ellmgate
+
+| Link                                  | What it does                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| `ellmgate://enroll?console=…`         | Starts [enrolment](/desktop/enterprise-login#enrolling-this-device) |
+| `ellmgate://open-project?directory=…` | Opens that folder as a project                                           |
+
+---
+
+## What Your Organisation Controls
+
+The admin console decides which models, agents, MCP servers, plugins, commands and skills you have, and the permission and sandbox rules. Changes reach the app without a restart. If the console cannot be reached, the app keeps using the last configuration it verified and says **Using saved settings**. See [Config](/getting-started/config).
+
+The app always carries the Ellmgate name and logo.
+
+---
+
+## Desktop Compared with the TUI
+
+|                                 | Desktop                                  | TUI                                                |
+| ------------------------------- | ---------------------------------------- | -------------------------------------------------- |
+| Window                          | Native window                            | Your terminal                                      |
+| Shortcuts                       | Changeable in **Settings → Shortcuts**   | Fixed                                              |
+| Single sign-on                  | Your browser on the same machine         | Your browser, or a one-time code on another device |
+| Files                           | File search (**Ctrl+P**), `@` mentions   | `@` mentions                                       |
+| Attachments                     | Images and PDFs by drop, paste or picker | Images by paste or path                            |
+| Voice input                     | Yes, where supported                     | No                                                 |
+| Engine, policy, tools, sessions | Same                                     | Same                                               |
+
+---
+
+## See Also
+
+- [Sessions and Projects](/desktop/sessions): manage, fork and compact sessions
+- [MCP Servers](/desktop/mcp-servers): see your servers and sign in to them
+- [Keyboard Shortcuts](/desktop/keyboard-shortcuts): every shortcut
+- [Settings](/desktop/settings): appearance, notifications and shortcuts

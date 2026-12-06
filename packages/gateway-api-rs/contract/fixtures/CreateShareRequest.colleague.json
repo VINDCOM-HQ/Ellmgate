@@ -1,0 +1,16 @@
+{
+  "grants": {
+    "users": [
+      "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0d"
+    ],
+    "roles": [],
+    "departments": [
+      {
+        "id": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0e",
+        "includeSubDepartments": true
+      }
+    ]
+  },
+  "ttlDays": 30,
+  "purpose": "colleague"
+}

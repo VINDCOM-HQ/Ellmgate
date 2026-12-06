@@ -1,0 +1,53 @@
+{
+  "id": "mg_01jcz8k3m5n6p7q8r9s0t00003",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "role": "assistant",
+  "order": 3,
+  "createdAt": "2024-11-14T02:06:40.050Z",
+  "completedAt": "2024-11-14T02:06:42.000Z",
+  "parentId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+  "providerId": "anthropic",
+  "modelId": "claude-sonnet",
+  "mode": "build",
+  "agent": "build",
+  "workingDirectory": {
+    "cwd": "/home/dev/projects/atlas",
+    "root": "/home/dev/projects/atlas"
+  },
+  "cost": 0.0042,
+  "usage": {
+    "inputTokens": 1200,
+    "outputTokens": 340,
+    "reasoningTokens": 80,
+    "cacheReadTokens": 900,
+    "cacheWriteTokens": 0
+  },
+  "finishReason": "unknown",
+  "blocks": [
+    {
+      "id": "bk_01jcz8k3m5n6p7q8r9s0t00011",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+      "order": 11,
+      "type": "retry_attempt",
+      "attempt": 2,
+      "error": {
+        "code": "upstream_error",
+        "message": "The provider is overloaded",
+        "retryable": true,
+        "details": {
+          "upstreamStatus": 529
+        }
+      },
+      "createdAt": "2024-11-14T02:06:40.800Z"
+    }
+  ],
+  "error": {
+    "code": "upstream_error",
+    "message": "The provider returned an error",
+    "retryable": true,
+    "details": {
+      "upstreamStatus": 529
+    }
+  }
+}

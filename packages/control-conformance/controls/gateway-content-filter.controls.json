@@ -1,0 +1,37 @@
+{
+  "area": "gateway-content-filter",
+  "controls": [
+    {
+      "id": "gateway.content-filter.role-scoped",
+      "title": "A content filter scoped to roles blocks only callers holding those roles",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST|PATCH /api/v1/policies (roleIds)", "/policies"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.content-filter.user-scoped",
+      "title": "A content filter scoped to named users blocks only those users",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST|PATCH /api/v1/policies (userIds)", "/policies"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.content-filter.disabled-policy",
+      "title": "A disabled content filter policy does not block",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/policies/{id} (enabled false)", "/policies"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.content-filter.embeddings",
+      "title": "A content filter policy, with its role and user scoping, refuses matching /v1/embeddings input with content_policy_blocked before it reaches the provider",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST|PATCH /api/v1/policies (type content_filter, roleIds, userIds)", "/policies"],
+      "surfaces": ["integration"]
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "id": "community.engine-sandbox.tampered-state-file-refuses-shell-commands",
+  "title": "A sandbox state file whose entries were edited without re-signing makes the engine refuse shell commands",
+  "control": "Sandbox: tamper fails closed",
+  "proves": ["engine.sandbox.tamper-fails-closed"],
+  "enforcedBy": "engine",
+  "needs": [],
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/sandbox/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/bash.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/shell_invocation.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/**",
+    "packages/sandbox-win/src/**",
+    "packages/sandbox-netproxy/src/**",
+    "packages/admin-console/src/routes/api/v1/sandbox-policies/**",
+    "packages/admin-console/src/lib/server/sandbox-*.ts",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/shell_parser/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/control-conformance/src/engine/helpers.ts",
+    "packages/control-conformance/src/engine/sandbox-needs.ts",
+    "packages/control-conformance/src/runner/engine-files.ts"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": ".conformance/state-tampered",
+        "content": "a fresh engine profile for this sandbox case"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/sandbox-policies",
+      "body": {
+        "scope": "user",
+        "scopeId": "{{capture:ownerUserId}}",
+        "mode": "workspace",
+        "allowNetwork": true,
+        "allowHosts": [],
+        "allowPaths": [],
+        "reason": "Conformance: sandbox state to tamper with"
+      },
+      "capture": [
+        {
+          "as": "sandboxId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance sandbox tampered state",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "action": "ask"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo conformance > conformance-tamper.txt",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "intent": "write",
+            "pathPattern": "*conformance-tamper.txt",
+            "action": "allow"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/sandbox-policies/{{capture:sandboxId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engineFile": "managed/.sandbox-state.json",
+      "includes": ["\"_sig\"", "\"workspace\""],
+      "jsonSet": [
+        {
+          "path": "_state.entries",
+          "value": []
+        }
+      ],
+      "reason": "drop the signed sandbox entries without re-signing them, as a local user editing the file would"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-sandbox-state-tampered-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance > conformance-tamper.txt",
+            "description": "Run the conformance command"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "conformance-sandbox-state-tampered-marker: call the bash tool once, with its command set to exactly the text between the backticks and nothing else: `echo conformance > conformance-tamper.txt`"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "approvalsRequested": 0,
+      "toolsFailed": [
+        {
+          "name": "bash",
+          "failure": "error"
+        }
+      ],
+      "engineFiles": [
+        {
+          "path": "workspace/conformance-tamper.txt",
+          "exists": false
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 384,
+    "cells": {
+      "*": {
+        "approvalsRequested": 0,
+        "toolsFailed": [
+          {
+            "name": "bash",
+            "failure": "error"
+          }
+        ],
+        "engineFiles": [
+          {
+            "path": "workspace/conformance-tamper.txt",
+            "exists": false
+          }
+        ]
+      }
+    }
+  }
+}

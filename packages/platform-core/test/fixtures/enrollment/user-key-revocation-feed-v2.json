@@ -1,0 +1,245 @@
+{
+  "valid": [
+    {
+      "name": "machine and user-key revocations",
+      "value": {
+        "v": 2,
+        "revocations": [
+          {
+            "kind": "enrollment",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+            "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+            "deviceIds": ["0b6a3c1e-2d4f-4a5b-8c6d-7e8f9a0b1c2d"],
+            "revokedAt": "2027-01-15T07:00:00.000Z"
+          },
+          {
+            "kind": "user_key",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+            "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+            "revokedAt": "2027-01-15T07:05:00.000Z"
+          }
+        ],
+        "nextCursor": "eyJ0IjoiMjAyNy0wMS0xNVQwNzowNTowMC4wMDBaIn0",
+        "pollIntervalSeconds": 30
+      }
+    },
+    {
+      "name": "empty last page",
+      "value": {
+        "v": 2,
+        "revocations": [],
+        "nextCursor": null,
+        "pollIntervalSeconds": 30
+      }
+    },
+    {
+      "name": "legacy enrolment without a MAK",
+      "value": {
+        "v": 2,
+        "revocations": [
+          {
+            "kind": "enrollment",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+            "makThumbprint": null,
+            "deviceIds": [],
+            "revokedAt": "2027-01-15T07:00:00.000Z"
+          }
+        ],
+        "nextCursor": "eyJ0IjoiMjAyNy0wMS0xNVQwNzowNTowMC4wMDBaIn0",
+        "pollIntervalSeconds": 30
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "version 1",
+      "value": {
+        "v": 1,
+        "revocations": [
+          {
+            "kind": "enrollment",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+            "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+            "deviceIds": ["0b6a3c1e-2d4f-4a5b-8c6d-7e8f9a0b1c2d"],
+            "revokedAt": "2027-01-15T07:00:00.000Z"
+          },
+          {
+            "kind": "user_key",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+            "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+            "revokedAt": "2027-01-15T07:05:00.000Z"
+          }
+        ],
+        "nextCursor": "eyJ0IjoiMjAyNy0wMS0xNVQwNzowNTowMC4wMDBaIn0",
+        "pollIntervalSeconds": 30
+      }
+    },
+    {
+      "name": "unknown kind",
+      "value": {
+        "v": 2,
+        "revocations": [
+          {
+            "kind": "device",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+            "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+            "revokedAt": "2027-01-15T07:05:00.000Z"
+          }
+        ],
+        "nextCursor": "eyJ0IjoiMjAyNy0wMS0xNVQwNzowNTowMC4wMDBaIn0",
+        "pollIntervalSeconds": 30
+      }
+    },
+    {
+      "name": "entry without kind",
+      "value": {
+        "v": 2,
+        "revocations": [
+          {
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+            "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+            "revokedAt": "2027-01-15T07:05:00.000Z"
+          }
+        ],
+        "nextCursor": "eyJ0IjoiMjAyNy0wMS0xNVQwNzowNTowMC4wMDBaIn0",
+        "pollIntervalSeconds": 30
+      }
+    },
+    {
+      "name": "user-key entry with deviceIds",
+      "value": {
+        "v": 2,
+        "revocations": [
+          {
+            "kind": "user_key",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+            "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+            "revokedAt": "2027-01-15T07:05:00.000Z",
+            "deviceIds": []
+          }
+        ],
+        "nextCursor": "eyJ0IjoiMjAyNy0wMS0xNVQwNzowNTowMC4wMDBaIn0",
+        "pollIntervalSeconds": 30
+      }
+    },
+    {
+      "name": "enrolment entry without makThumbprint",
+      "value": {
+        "v": 2,
+        "revocations": [
+          {
+            "kind": "enrollment",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+            "deviceIds": ["0b6a3c1e-2d4f-4a5b-8c6d-7e8f9a0b1c2d"],
+            "revokedAt": "2027-01-15T07:00:00.000Z"
+          }
+        ],
+        "nextCursor": "eyJ0IjoiMjAyNy0wMS0xNVQwNzowNTowMC4wMDBaIn0",
+        "pollIntervalSeconds": 30
+      }
+    },
+    {
+      "name": "enrolment entry with an uppercase device id",
+      "value": {
+        "v": 2,
+        "revocations": [
+          {
+            "kind": "enrollment",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+            "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+            "deviceIds": ["0B6A3C1E-2D4F-4A5B-8C6D-7E8F9A0B1C2D"],
+            "revokedAt": "2027-01-15T07:00:00.000Z"
+          }
+        ],
+        "nextCursor": "eyJ0IjoiMjAyNy0wMS0xNVQwNzowNTowMC4wMDBaIn0",
+        "pollIntervalSeconds": 30
+      }
+    },
+    {
+      "name": "poll interval above the propagation bound",
+      "value": {
+        "v": 2,
+        "revocations": [
+          {
+            "kind": "enrollment",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+            "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+            "deviceIds": ["0b6a3c1e-2d4f-4a5b-8c6d-7e8f9a0b1c2d"],
+            "revokedAt": "2027-01-15T07:00:00.000Z"
+          },
+          {
+            "kind": "user_key",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+            "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+            "revokedAt": "2027-01-15T07:05:00.000Z"
+          }
+        ],
+        "nextCursor": "eyJ0IjoiMjAyNy0wMS0xNVQwNzowNTowMC4wMDBaIn0",
+        "pollIntervalSeconds": 61
+      }
+    },
+    {
+      "name": "cursor with a dot",
+      "value": {
+        "v": 2,
+        "revocations": [
+          {
+            "kind": "enrollment",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+            "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+            "deviceIds": ["0b6a3c1e-2d4f-4a5b-8c6d-7e8f9a0b1c2d"],
+            "revokedAt": "2027-01-15T07:00:00.000Z"
+          },
+          {
+            "kind": "user_key",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+            "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+            "revokedAt": "2027-01-15T07:05:00.000Z"
+          }
+        ],
+        "nextCursor": "a.b",
+        "pollIntervalSeconds": 30
+      }
+    },
+    {
+      "name": "unknown field",
+      "value": {
+        "v": 2,
+        "revocations": [
+          {
+            "kind": "enrollment",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc",
+            "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+            "deviceIds": ["0b6a3c1e-2d4f-4a5b-8c6d-7e8f9a0b1c2d"],
+            "revokedAt": "2027-01-15T07:00:00.000Z"
+          },
+          {
+            "kind": "user_key",
+            "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+            "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+            "userKeyThumbprint": "HlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI",
+            "revokedAt": "2027-01-15T07:05:00.000Z"
+          }
+        ],
+        "nextCursor": "eyJ0IjoiMjAyNy0wMS0xNVQwNzowNTowMC4wMDBaIn0",
+        "pollIntervalSeconds": 30,
+        "tenantId": "11111111-1111-4111-8111-111111111111"
+      }
+    }
+  ]
+}

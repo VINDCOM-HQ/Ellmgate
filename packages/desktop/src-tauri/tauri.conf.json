@@ -1,0 +1,69 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Ellmgate Dev",
+  "identifier": "au.com.ellmgate.agent.dev",
+  "mainBinaryName": "Ellmgate",
+  "version": "../package.json",
+  "build": {
+    "beforeDevCommand": "bun run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "bun run build",
+    "frontendDist": "../dist",
+    "windows": {
+      "staticVCRuntime": true
+    }
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false
+      }
+    ],
+    "withGlobalTauri": true,
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' http://localhost:* http://127.0.0.1:* https://login.microsoftonline.com https://*.microsoft.com; img-src 'self' data: blob:; font-src 'self' data:"
+    },
+    "macOSPrivateApi": true
+  },
+  "bundle": {
+    "icon": [
+      "icons/dev/32x32.png",
+      "icons/dev/128x128.png",
+      "icons/dev/128x128@2x.png",
+      "icons/dev/icon.icns",
+      "icons/dev/icon.ico"
+    ],
+    "active": true,
+    "targets": ["msi", "app"],
+    "externalBin": ["sidecars/ellmgate-engine", "sidecars/ellmgate-netproxy", "sidecars/ellmgate-tui"],
+    "resources": {
+      "../../../licence.md": "licence.md",
+      "../../../THIRD_PARTY_LICENSES": "THIRD_PARTY_LICENSES",
+      "THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt"
+    },
+    "macOS": {
+      "entitlements": "./macos/hardened-runtime.plist"
+    },
+    "windows": {
+      "wix": {
+        "upgradeCode": "FD013BED-72CB-4BD7-B2E9-6F10E37EA8B6",
+        "fragmentPaths": ["windows/ellmgate-installer.wxs"],
+        "componentGroupRefs": ["EllmgateInstallerActions"],
+        "bannerPath": "installer/wix-banner.bmp",
+        "dialogImagePath": "installer/wix-dialog.bmp"
+      }
+    },
+    "publisher": "VINDCOM",
+    "copyright": "Copyright © 2025–2026 VINDCOM. All rights reserved.",
+    "homepage": "https://ellmgate.ai",
+    "licenseFile": "installer/licence.txt"
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["ellmgate"]
+      }
+    }
+  }
+}

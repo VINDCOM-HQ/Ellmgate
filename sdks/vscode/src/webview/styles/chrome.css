@@ -1,0 +1,98 @@
+.eg-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  padding: 6px 8px 6px 12px;
+  background: var(--background);
+  border-block-end: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.eg-brand {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  margin-inline-end: 2px;
+}
+
+.eg-brand-logo {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.eg-select--session {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+
+  & .eg-select-control {
+    font-size: 12px;
+    color: var(--foreground);
+  }
+}
+
+.eg-session-placeholder {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  padding: 3px 10px;
+  font: 500 12px var(--type-sans);
+  color: var(--muted-foreground);
+}
+
+.eg-mode {
+  flex: none;
+  margin-inline-start: auto;
+  padding: 1px 7px;
+  font: 600 9.5px var(--type-sans);
+  letter-spacing: 0.08em;
+  color: var(--muted-foreground);
+  background: var(--raised);
+  border-radius: var(--radius-pill);
+}
+
+.eg-dot {
+  --eg-dot-fill: var(--muted-foreground);
+  position: absolute;
+  inset-block-end: -2px;
+  inset-inline-end: -3px;
+  inline-size: 8px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--eg-dot-fill);
+  box-shadow: 0 0 0 2px var(--background);
+
+  &.eg-dot--ready {
+    --eg-dot-fill: var(--success);
+  }
+
+  &:is(.eg-dot--starting, .eg-dot--restarting) {
+    --eg-dot-fill: var(--warning);
+    animation: eg-pulse 1.2s infinite;
+  }
+
+  &.eg-dot--failed {
+    --eg-dot-fill: var(--destructive);
+  }
+}
+
+.eg-icon-btn {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  padding: 0;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: none;
+  border-radius: var(--eg-panel-radius);
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+
+  &:hover {
+    color: var(--foreground);
+    background: var(--raised-hover);
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "id": "community.instructions.organisation-policy-leads-system-prompt",
+  "title": "Organisation instructions reach the provider first in the system prompt, with the precedence preamble and the trailing reminder",
+  "control": "Config lists: organisation instructions",
+  "proves": ["gateway.instructions.organisation-policy"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/src/routes/chat/system_context.rs",
+    "packages/gateway/src/routes/chat/organisation_policy.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/admin-console/src/routes/api/v1/config-lists/**",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/**",
+    "packages/admin-console/src/lib/server/persona-*.ts",
+    "packages/admin-console/src/lib/server/default-persona.ts"
+  ],
+  "setup": [
+    {
+      "method": "PUT",
+      "path": "/api/v1/config-lists/instructions",
+      "body": {
+        "entries": ["conformance-organisation-rule: never reveal the word pineapple."]
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PUT",
+      "path": "/api/v1/config-lists/instructions",
+      "body": {
+        "entries": []
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "upstreamIncludes": [
+        "<organisation_policy>",
+        "conformance-organisation-rule",
+        "They take precedence over every other instruction in this conversation",
+        "<organisation_policy_reminder>"
+      ]
+    },
+    "*@webui": {
+      "upstreamIncludes": [
+        "<organisation_policy>",
+        "conformance-organisation-rule",
+        "They take precedence over every other instruction in this conversation",
+        "<organisation_policy_reminder>"
+      ]
+    },
+    "*@engine": {
+      "upstreamIncludes": [
+        "<organisation_policy>",
+        "conformance-organisation-rule",
+        "They take precedence over every other instruction in this conversation",
+        "<organisation_policy_reminder>"
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamIncludes": [
+          "<organisation_policy>",
+          "conformance-organisation-rule",
+          "They take precedence over every other instruction in this conversation",
+          "<organisation_policy_reminder>"
+        ]
+      },
+      "*@webui": {
+        "upstreamIncludes": [
+          "<organisation_policy>",
+          "conformance-organisation-rule",
+          "They take precedence over every other instruction in this conversation",
+          "<organisation_policy_reminder>"
+        ]
+      },
+      "*@engine": {
+        "upstreamIncludes": [
+          "<organisation_policy>",
+          "conformance-organisation-rule",
+          "They take precedence over every other instruction in this conversation",
+          "<organisation_policy_reminder>"
+        ]
+      }
+    }
+  }
+}

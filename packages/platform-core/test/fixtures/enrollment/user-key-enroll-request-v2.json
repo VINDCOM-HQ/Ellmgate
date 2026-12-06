@@ -1,0 +1,630 @@
+{
+  "valid": [
+    {
+      "name": "machine enrolment with a TPM MAK",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "machine enrolment with a software MAK",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "software",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "version 2 without a MAK",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "GwdgogQUUIBzkUosswsYFhc-2IPxOJg4q-JvtD_8_1Y",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "without reported details",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM"
+      }
+    },
+    {
+      "name": "a MAK whose y coordinate is the negated point (still on the curve)",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "5kbz43w_PKQERM4VLNRK1RzJ3QuBwz6cf2gxaAvPRUU"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "version 1",
+      "value": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "version 3",
+      "value": {
+        "v": 3,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "DER possession signature",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "MEUCIAPP4C5bcUiXkYqhUG_2gooJYLDL5YF-9ZXETtOvRaKfAiEAgbeAYeOuYpotman_b0KA8eAWh4IvqLFiYjea34t4NhA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "off-curve MAK point",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwurs"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "MAK coordinate not reduced modulo p",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "_____wAAAAEAAAAAAAAAAAAAAAD_______________8",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "non-canonical base64url MAK coordinate",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG51",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "padded base64url MAK coordinate",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50=",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "MAK coordinate of 31 bytes",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "CRigQZhHRgVhW235D9yzR5H7PsuCL0sm625PxFEbnQ",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "MAK without possession",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "MAK with a private parameter",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro",
+            "d": "oKGio6SlpqeoqaqrrK2ur7CxsrO0tba3uLm6u7y9vr8"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "MAK of type OKP",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "OKP",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "MAK on curve P-384",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-384",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "unknown MAK protection",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "hsm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "unknown field in the MAK",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA",
+          "alg": "ES256"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "null MAK",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": null,
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "unknown top-level field",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        },
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg"
+      }
+    },
+    {
+      "name": "missing client proof",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "small-order device key",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "xxdqcD1N2E-6PAt2DRBnDyogU_osOczGTsf9d5KsA3o",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "non-canonical device key",
+      "value": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "8P_______________________________________38",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      }
+    }
+  ]
+}

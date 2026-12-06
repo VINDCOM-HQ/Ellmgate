@@ -1,0 +1,87 @@
+---
+title: Sessions
+description: What a session holds, where sessions are kept, and how undo, forks, compaction, export and sharing work in every Ellmgate client.
+---
+
+A session is one conversation with the agent: your prompts, its replies, the tools it called and the file changes those calls made. This page explains how sessions work in every client. Each client's own pages show where the buttons and commands are.
+
+---
+
+## Where Sessions Are Kept
+
+| Client                | Where its sessions live                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Desktop, TUI, VS Code | On your device, in the engine's data folder, encrypted. These three clients share one store, grouped by project folder. |
+| WebUI                 | On your organisation's gateway, so they follow you to any browser. They are separate from the sessions on your device.  |
+
+Sessions on your device are encrypted with a key that the operating system's credential store protects. Copying the data folder to another machine or account does not make them readable. Signing out keeps them; they come back when you sign in again as the same person. [Troubleshooting: Local data](/getting-started/troubleshooting#local-data) lists the folders.
+
+A session is tied to the project folder it was started in. Open the same folder in Desktop, the TUI or VS Code and you see the same sessions. A TUI opened from VS Code with **Open TUI in Terminal** uses the extension's own engine, so both show the same sessions.
+
+### How long sessions are kept
+
+Your administrator can set a retention period on the admin console's [Memory and Context](/admin-console/memory-and-context) page. Sessions on your device that have not been used for that many days are deleted when the client starts. Without a retention period, sessions are kept until you delete them. Deleting a session cannot be undone.
+
+---
+
+## Undo and Checkpoints
+
+Before each turn, the engine records the state of the project folder, so it can take back file changes as well as messages.
+
+- **Undo** takes back your last prompt, the reply and the file changes the reply made. Your prompt returns to the prompt box.
+- **Redo** puts back what undo took. Sending a new prompt clears it.
+- In the TUI you can also go back to any earlier message, and save named **checkpoints** to return to later.
+
+Recording needs Git installed. Nothing is recorded when the project folder is your home folder or the file system root, or when your organisation has turned it off. Secrets such as `.env` files and keys, and build folders such as `node_modules/`, `target/` and `dist/`, are never recorded and so never restored.
+
+---
+
+## Forks and Child Sessions
+
+A **fork** copies a session up to one of your earlier prompts into a new session, which you continue from there. The original stays as it was. Forks are named after the original with a counter, for example `Billing refactor (fork #2)`.
+
+When an agent hands work to a [subagent](/configure/agents#two-kinds-of-agent), the subagent works in a **child session** of yours. Its result returns to your session. Child sessions are kept with their parent.
+
+---
+
+## Compaction
+
+Every model has a limit on how much conversation it can take in. As a session nears that limit, the engine summarises the earlier part so the session can continue; the transcript says "Earlier messages were summarised to make room." Your organisation can turn automatic compaction off. You can compact a session yourself at any time.
+
+When a session is too long even after compaction, the client says "This conversation is too long for the selected model. Compact it or start a new session."
+
+---
+
+## Export and Sharing
+
+**Export** writes a session to a Markdown file you keep. **Sharing** seals a redacted, read-only snapshot of a session in the admin console for named colleagues, roles or departments, your support team, or an archive. Sharing is available only when your administrator turns it on, and each share expires. A shared session can be read but not imported back as a session to continue. [Session Sharing](/platform/session-sharing) explains what a share contains and who can see it.
+
+---
+
+## In Each Client
+
+| Task            | TUI                            | Desktop                      | VS Code                                        | WebUI                       |
+| --------------- | ------------------------------ | ---------------------------- | ---------------------------------------------- | --------------------------- |
+| List and resume | `/resume`, or the session list | The sidebar                  | The session picker in the chat header          | **Sessions** in the sidebar |
+| Rename          | `/rename`                      | Double-click the title       | `/rename` in the TUI terminal                  | The chat menu               |
+| Delete          | `/delete`                      | **More actions**, **Delete** | `/resume` in the TUI terminal, then **Ctrl+D** | The chat menu               |
+| Undo and redo   | `/undo`, `/redo`               | `/undo`, `/redo`             | `/undo` in the TUI terminal                    | Not available               |
+| Fork            | `/fork`                        | `/fork`                      | `/fork` in the TUI terminal                    | Not available               |
+| Compact         | `/compact`                     | `/compact`                   | `/compact` in the TUI terminal                 | **Summarize**               |
+| Export          | `/export`                      | Not available                | `/export` in the TUI terminal                  | **Export** in the chat menu |
+| Share           | `/share`                       | `/share`                     | **Ellmgate: Share Session**                    | **Share…** in the chat menu |
+
+The client pages give the details:
+
+- [TUI: Session Management](/tui/sessions-management)
+- [Desktop: Sessions](/desktop/sessions) and [Sharing Sessions](/desktop/sharing-sessions)
+- [VS Code: Chat Panel](/vscode/chat-panel#sessions)
+- [WebUI: Sessions](/webui/sessions)
+
+---
+
+## See Also
+
+- [Session Sharing](/platform/session-sharing)
+- [Agents](/configure/agents)
+- [Troubleshooting](/getting-started/troubleshooting)

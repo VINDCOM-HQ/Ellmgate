@@ -1,0 +1,63 @@
+---
+import LucideIcon from "./LucideIcon.astro"
+import MockTable from "./MockTable.astro"
+import type { MockCell } from "./pages"
+
+const stats = [
+  { label: "Total Tokens", value: "12.0M", icon: "zap" },
+  { label: "Known cost (USD)", value: "$1,000.00", icon: "dollar-sign" },
+  { label: "Requests", value: "5,000", icon: "activity" },
+  { label: "Active Models", value: "4", icon: "cpu" },
+]
+const filters = [
+  { label: "From (UTC)", value: "1 Nov" },
+  { label: "To (UTC)", value: "30 Nov" },
+  { label: "Group By", value: "Day" },
+]
+const limitRows: (readonly MockCell[])[] = [
+  ["Organisation monthly cap", "Token", "global", "monthly", "50M tokens", { badge: "Active", tone: "green" }, { actions: [{ label: "Edit" }, { label: "Delete", danger: true }] }],
+  ["Developer cost limit", "Cost", "role (Developer)", "monthly", "$500.00", { badge: "Active", tone: "green" }, { actions: [{ label: "Edit" }, { label: "Delete", danger: true }] }],
+]
+---
+
+<div class="mb-6">
+  <h3 class="cm-h1">Usage &amp; Limits</h3>
+  <p class="cm-desc max-w-3xl">
+    Companion to Gateway Ops for request-log aggregates and governance status. This page is not billing, durable
+    metrics, SIEM, or raw log explorer.
+  </p>
+</div>
+
+<div class="cm-segmented mb-5">
+  <span class="cm-segmented-on">Usage Analytics</span><span>Token Limits</span><span>Gateway budgets</span>
+</div>
+
+<div class="mb-5 flex flex-wrap items-end gap-3 text-sm">
+  {
+    filters.map((filter) => (
+      <div>
+        <div class="mb-1 text-xs cm-muted">{filter.label}</div>
+        <div class="cm-field py-1.5">{filter.value}</div>
+      </div>
+    ))
+  }
+  <span class="cm-btn-primary">Apply</span>
+  <span class="cm-btn-secondary">Export Chargeback CSV</span>
+</div>
+
+<div class="mb-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
+  {
+    stats.map((stat) => (
+      <div class="cm-glass p-4">
+        <div class="mb-1 flex items-center gap-2">
+          <LucideIcon name={stat.icon} class="h-4 w-4 cm-muted" />
+          <span class="text-xs cm-muted">{stat.label}</span>
+        </div>
+        <div class="text-xl font-bold cm-strong tabular-nums">{stat.value}</div>
+      </div>
+    ))
+  }
+</div>
+
+<h4 class="mb-2 text-sm font-semibold cm-strong">Token Limits</h4>
+<MockTable headers={["Name", "Type", "Target", "Period", "Caps", "Status", "Actions"]} rows={limitRows} minWidth="720px" />

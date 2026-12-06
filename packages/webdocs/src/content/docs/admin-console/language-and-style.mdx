@@ -1,0 +1,134 @@
+---
+title: "Language & Style"
+description: "Set the language, spelling, tone and wording rules the AI follows in every response, in every app your people use."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleLanguageStyleLight from "../../../assets/screenshots/admin-console/language-style-light.webp"
+import adminConsoleLanguageStyleDark from "../../../assets/screenshots/admin-console/language-style-dark.webp"
+
+Language & Style is one policy for your whole organisation. It tells the AI which language and spelling to use, how formal to be, which characters and phrases to avoid, and anything else about house style you want to spell out.
+
+The policy is applied by your Ellmgate gateway, so it covers every surface without any setup on users' machines: the TUI, Desktop, the VS Code extension, the WebUI and integrations that call the gateway. It is part of Community Edition and needs no licence.
+
+Open **Configuration → AI → Language & Style** in the Admin Console (`/language-style`).
+
+The gateway does two things with the policy:
+
+1. **Adds instructions to every request.** The rules are turned into a short block of instructions that is sent with every AI request, after your organisation's [Instructions](/admin-console/instructions) and any persona prompt the gateway adds.
+2. **Tidies forbidden characters out of replies.** As a reply streams back, the gateway replaces forbidden characters in the AI's prose. It never changes code: fenced code blocks, inline code, tool calls and the AI's reasoning are passed through exactly as written.
+
+Forbidden words and phrases are instructions only. The gateway does not rewrite words in replies, because swapping words mechanically produces worse text than letting the AI rephrase.
+
+When the policy is off, nothing is added to requests and nothing in replies is changed. A new deployment starts with the policy off.
+
+<Screenshot
+  light={adminConsoleLanguageStyleLight}
+  dark={adminConsoleLanguageStyleDark}
+  alt="The Language and Style page with response language, spelling and tone settings."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action                     | Permission needed                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the page              | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Change and save the policy | **Manage AI configuration** (`manage_ai`)                                                  |
+
+People without **Manage AI configuration** see the saved values without edit controls. The built-in **Global Administrator** and **AI Administrator** roles can change the policy.
+
+---
+
+## The Language & Style Page
+
+Until the policy has been saved once, the page shows **No policy has been saved yet.**
+
+| Section                           | What it controls                                                                                                                                                 |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Apply a language and style policy | The on and off switch for the whole policy.                                                                                                                      |
+| Language                          | The response language as a BCP 47 tag, for example `en-AU`, `en-GB` or `fr-CA`, up to 35 characters. Pick a common language from the list or type any valid tag. |
+| Spelling                          | US, UK, Australian or Canadian spelling, or **Follow the language** to take the spelling from the language tag (`en-AU` gives Australian spelling).              |
+| Formality                         | **Formal** (no contractions, slang or filler), **Neutral** (direct and professional, the default) or **Casual** (plain language, contractions fine).             |
+| Forbidden characters              | Characters the AI must not use. Common choices are one click away; you can add your own.                                                                         |
+| Forbidden words and phrases       | Words and phrases the AI should avoid and rewrite around. Common choices are one click away; you can add your own.                                               |
+| Style guide                       | Free text, up to 4,000 characters, for anything else. For example: "Use short sentences. Prefer active voice."                                                   |
+
+The panel on the right shows **What the AI receives**: the exact block of instructions the gateway sends, updated as you edit. Below it, **What the gateway also does** shows a before and after example of the automatic clean-up using your current forbidden characters.
+
+Click **Save policy** to apply your changes. The console shows **Language and style policy saved. The gateway applies it within 30 seconds.** Conversations already in progress use the new rules from their next request.
+
+---
+
+## Forbidden characters and how they are replaced
+
+The common characters offered on the page, and what the gateway puts in their place when it finds them in the AI's prose:
+
+| Character | Name                         | Replaced with                                                            |
+| --------- | ---------------------------- | ------------------------------------------------------------------------ |
+| `—`       | em dash                      | a spaced hyphen: "word, em dash, word" becomes `word - word`             |
+| `–`       | en dash                      | a hyphen `-`                                                             |
+| `…`       | ellipsis                     | three full stops `...`                                                   |
+| `“` `”`   | left and right double quotes | a straight double quote `"`                                              |
+| `‘` `’`   | left and right single quotes | a straight single quote `'`, so the apostrophe in "don't" stays readable |
+
+Rules worth knowing:
+
+- Only the characters you list are replaced. Adding the em dash does not touch quotes unless you add those too.
+- A character you add yourself that is not in the table above is removed, and any doubled space it leaves behind is collapsed.
+- An em dash is always written as a spaced hyphen, whether the AI wrote it with spaces around it or not. At the start or end of a line the outer space is left off.
+- Entries longer than one character (for example an emoji with a skin tone modifier) are sent to the AI as instructions but are not cleaned automatically. The page tells you when this applies. Each entry can be up to 16 characters.
+- The backtick cannot be forbidden, because it marks code.
+
+### What is never changed
+
+- Code blocks fenced with three or more backticks or tildes, including the line that opens the block.
+- Inline code in single or double backticks.
+- Tool calls and their arguments, so file edits and commands the AI runs are byte for byte what it wrote.
+- The AI's reasoning or thinking text, where a model shows it.
+
+If a reply ends inside an unclosed code block, everything after the opening fence is treated as code and left alone.
+
+---
+
+## Language & Style and Instructions
+
+Use this page for language, spelling, tone and wording rules, rather than writing them as entries on the [Instructions](/admin-console/instructions) page. Rules set here are delivered in a consistent form, the forbidden characters are enforced by the gateway as well as requested of the AI, and the page shows exactly what the AI receives.
+
+The gateway sends your Instructions first, then the persona prompt when it adds one, then the Language & Style block. See [How Instructions Reach the AI](/admin-console/instructions#how-instructions-reach-the-ai).
+
+---
+
+## Config packs
+
+Language & Style is included in config packs as the **Language & Style** section. A pack without the section imports with the defaults (policy off, `en-US`, neutral tone, nothing forbidden), and a section with missing fields fills them from the same defaults.
+
+---
+
+## Limits
+
+- The policy applies only where AI requests go through the Ellmgate gateway.
+- Forbidden words and phrases depend on the AI following instructions. Models follow them well but not perfectly.
+- Up to 100 forbidden characters and 100 forbidden phrases; each phrase up to 200 characters.
+
+---
+
+## Troubleshooting
+
+| Symptom                             | What to check                                                                                                         |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| The AI ignores the policy           | Check the switch is on and you clicked **Save policy**. Allow up to 30 seconds for the gateway to pick up the change. |
+| A forbidden character still appears | Check whether it is inside code (left alone by design) or whether the entry is longer than one character.             |
+| A forbidden phrase still appears    | Phrases are instructions only. Add a sentence to the style guide explaining why, which often helps the AI comply.     |
+| Users cannot see the controls       | Changing the policy needs **Manage AI configuration**. Others see a read-only view.                                   |
+
+Each save is recorded in the [Audit Trail](/admin-console/audit-trail) under the resource `language-policy`, with the policy before and after the change.
+
+---
+
+## See Also
+
+- [Instructions](/admin-console/instructions) -- Organisation-wide guidance for the AI
+- [Personas](/admin-console/personas) -- Specialised agent configurations
+- [Config Packs and Console Assistant](/admin-console/config-packs-and-console-assistant) -- Move settings between deployments

@@ -1,0 +1,24 @@
+{
+  "refusals": [
+    {
+      "code": "device_assertion_invalid",
+      "status": 401,
+      "message": "The gateway could not verify this device. Try again."
+    },
+    {
+      "code": "device_revoked",
+      "status": 403,
+      "message": "Access from this device was removed."
+    },
+    {
+      "code": "enrolled_device_required",
+      "status": 403,
+      "message": "This organisation requires an enrolled device. Ask IT to enrol this device."
+    },
+    {
+      "code": "device_check_unavailable",
+      "status": 503,
+      "message": "The device check is temporarily unavailable. Try again shortly."
+    }
+  ]
+}

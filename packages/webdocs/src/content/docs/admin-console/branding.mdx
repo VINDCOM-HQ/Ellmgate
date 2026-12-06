@@ -1,0 +1,58 @@
+---
+title: "Branding"
+description: "Why the Admin Console has no branding settings, what the fixed Ellmgate identity covers, and what operators can still change."
+---
+
+Ellmgate ships with a fixed identity in every edition. There is no Branding page and no branding setting: you cannot change the product name, logos, colours, theme or window title, and nothing branding-related is sent to agents. Opening `/branding` in the Admin Console takes you straight to the Dashboard.
+
+---
+
+## What Is Fixed
+
+| Item                  | Value                                                                                                     |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Console name**      | Ellmgate Admin Console (shown in the browser tab title of every page)                                     |
+| **Short name**        | Ellmgate                                                                                                  |
+| **Logos and favicon** | The Ellmgate marks built into the console. They cannot be replaced per deployment.                        |
+| **Theme colour**      | Fixed in the console                                                                                      |
+| **Clients**           | The terminal, desktop, VS Code and web apps use the Ellmgate name and marks                               |
+| **AI identity**       | No identity line is added to the AI's prompt; see [Giving the AI an Identity](#giving-the-ai-an-identity) |
+
+The same identity applies in Community Edition and Enterprise Edition. No licence feature turns branding on.
+
+---
+
+## What You Can Change
+
+### Light and Dark Mode
+
+Each person switches between **System**, **Light** and **Dark** with the theme button in the sidebar; each click moves to the next. The choice is saved in a cookie in that browser only. It is not an organisation setting and does not affect anyone else.
+
+### Organisation Name at First Start
+
+The `APP_NAME` environment variable sets the name of the organisation that the console creates on its first start, or `Ellmgate` when it is unset. The edition is not part of the name. It is read only when the organisation is first created and does not change the console's name or logos. To rename the organisation later, change **Tenant Name** on **System → Settings → General** ([Settings](/admin-console/settings)).
+
+### Root Icon Files
+
+Operators can mount a folder of image files at `BRANDING_DIR` (default `./branding`). The console reads it only for the root icon addresses `/favicon.ico`, `/favicon.svg` and `/apple-touch-icon.png`, and for an `/assets/branding/` file name that is not one of the built-in files. Console pages link to the built-in icons, so this changes only what a client fetching those root addresses directly receives.
+
+| Rule                 | Detail                                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **File types**       | `.ico`, `.svg`, `.png`, `.jpg`, `.webp`. Any other extension returns 404.                                                                                                         |
+| **File names**       | Letters, digits, dots and hyphens only, starting and ending with a letter or digit. Anything else returns 404.                                                                    |
+| **Which copy wins**  | Without `BRANDING_CUSTOM`, the console copies its own image files into the folder on start, and its own files win whenever the folder's asset version differs from the console's. |
+| **Keeping your own** | Set `BRANDING_CUSTOM=1` (or `true`). The console then skips the copy on start and serves your files first for those addresses.                                                    |
+
+---
+
+## Giving the AI an Identity
+
+No automatic identity instruction exists. If you want the AI to introduce itself in a particular way, write that as a system instruction on the [Instructions](/admin-console/instructions) page, or in a persona prompt on the [Personas](/admin-console/personas) page.
+
+---
+
+## See Also
+
+- [Instructions](/admin-console/instructions) -- The system instructions every chat request carries
+- [Personas](/admin-console/personas) -- Per-agent prompts
+- [Settings](/admin-console/settings) -- The organisation name and other organisation-wide settings

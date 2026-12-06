@@ -1,0 +1,140 @@
+---
+title: "Keyboard Shortcuts"
+description: "Every keyboard shortcut in the Ellmgate Desktop App, which ones you can change, and the keys in the prompt box."
+---
+
+The tables show the default shortcuts on Windows and Linux. On macOS, **Ctrl** in the first column becomes **Cmd**, and **Alt** is **Option**. The prompt box keys and **Ctrl+M** use **Ctrl** on every platform.
+
+You can change the shortcuts in the first four tables in **Settings → Shortcuts**. See [Settings](/desktop/settings#shortcuts). The command palette always shows the current shortcut beside each command.
+
+---
+
+## General
+
+| Shortcut         | Command                                 |
+| ---------------- | --------------------------------------- |
+| **Ctrl+Shift+P** | Show the command palette                |
+| **Ctrl+P**       | Find a file and attach it to the prompt |
+| **Ctrl+B**       | Show or hide the sidebar                |
+| **Ctrl+O**       | Open a project                          |
+| **Ctrl+,**       | Go to settings                          |
+| **Ctrl+Shift+M** | Open memory                             |
+| **Ctrl+Shift+W** | Add a workspace                         |
+| **Ctrl+Shift+T** | Next theme                              |
+| **Ctrl+Shift+H** | Next colour scheme                      |
+
+---
+
+## Sessions
+
+| Shortcut                 | Command                                       |
+| ------------------------ | --------------------------------------------- |
+| **Ctrl+Shift+S**         | Start a new session                           |
+| **Alt+Up**               | Go to the previous session                    |
+| **Alt+Down**             | Go to the next session                        |
+| **Shift+Alt+Up**         | Go to the previous unread session             |
+| **Shift+Alt+Down**       | Go to the next unread session                 |
+| **Ctrl+Shift+Backspace** | Archive this session                          |
+| **Ctrl+Up**              | Previous prompt in the conversation           |
+| **Ctrl+Down**            | Next prompt in the conversation               |
+| **Ctrl+E**               | Show or hide the working of the current reply |
+
+---
+
+## Models and Agents
+
+| Shortcut         | Command                                                             |
+| ---------------- | ------------------------------------------------------------------- |
+| **Ctrl+'**       | Change model                                                        |
+| **Ctrl+.**       | Next agent                                                          |
+| **Ctrl+Shift+.** | Previous agent                                                      |
+| **Ctrl+Shift+D** | Change thinking effort                                              |
+| **Ctrl+;**       | Open the MCP server list ([MCP Servers](/desktop/mcp-servers)) |
+
+---
+
+## Commands Without a Shortcut
+
+Give any of these a shortcut in **Settings → Shortcuts**, or run them from the command palette or with their slash command.
+
+| Command                  | Slash command |
+| ------------------------ | ------------- |
+| Undo                     | `/undo`       |
+| Redo                     | `/redo`       |
+| Compact this session     | `/compact`    |
+| Branch from a message    | `/fork`       |
+| Sub-agent work           | `/tasks`      |
+| Stop running agents      | `/kill`       |
+| Open a session alongside |               |
+| Show or hide workspaces  | `/workspace`  |
+| Share this session       | `/share`      |
+| Shared sessions          | `/shared`     |
+| Next language            |               |
+
+---
+
+## Prompt Box
+
+These keys are fixed.
+
+| Key                                  | Action                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| **Enter**                            | Send the prompt                                                         |
+| **Shift+Enter**                      | New line                                                                |
+| **Esc**                              | Close the open list; otherwise stop the running reply                   |
+| **Ctrl+G**                           | The same as **Esc**                                                     |
+| **Up** / **Down**                    | Recall earlier prompts, with the cursor at the start or end of the text |
+| `@`                                  | Mention a sub-agent or a file                                           |
+| `/`                                  | List commands and skills                                                |
+| `!`                                  | At the start of an empty prompt: shell mode                             |
+| **Esc**, or **Backspace** when empty | Leave shell mode                                                        |
+| **Ctrl+M**                           | Start or stop dictation, where voice input is available                 |
+
+### In the `@` and `/` lists
+
+| Key                                           | Action                |
+| --------------------------------------------- | --------------------- |
+| **Up** / **Down**, or **Ctrl+P** / **Ctrl+N** | Move through the list |
+| **Enter**                                     | Choose                |
+| **Tab**                                       | Choose                |
+| **Esc**                                       | Close the list        |
+
+### Live voice chat
+
+With **Push to Talk** chosen in **Voice settings**, hold **Space** to speak.
+
+---
+
+## Window
+
+These keys are fixed.
+
+| Shortcut                | Action                                   |
+| ----------------------- | ---------------------------------------- |
+| **Ctrl+Shift+Space**    | Bring Ellmgate to the front from any app |
+| **Ctrl+=** / **Ctrl+-** | Zoom the window in / out                 |
+| **Ctrl+0**              | Reset the zoom                           |
+
+**Ctrl+Shift+Space** is registered with the operating system. If another app already uses it, Ellmgate cannot take it and the shortcut does nothing.
+
+---
+
+## macOS Menu Shortcuts
+
+| Shortcut        | Menu item                   |
+| --------------- | --------------------------- |
+| **Shift+Cmd+S** | File → Start a Session      |
+| **Cmd+O**       | File → Open a Project…      |
+| **Cmd+B**       | View → Show/Hide Sidebar    |
+| **Option+Up**   | View → Select Session Above |
+| **Option+Down** | View → Select Session Below |
+
+The Edit menu has the standard macOS shortcuts for undo, redo, cut, copy, paste and select all.
+
+---
+
+## See Also
+
+- [Settings](/desktop/settings#shortcuts): change a shortcut
+- [The Main Window](/desktop/features-overview): what each command does
+- [TUI Keyboard Shortcuts](/tui/keybindings): the terminal client's keys

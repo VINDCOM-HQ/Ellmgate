@@ -1,0 +1,22 @@
+---
+import { featureIconMarkup, type FeatureIconName } from "@/lib/feature-icons"
+
+interface Props {
+  icon: FeatureIconName
+  class?: string
+}
+
+const { icon, class: className = "" } = Astro.props
+---
+
+<svg
+  class:list={["h-5 w-5", className]}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.75"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  set:html={featureIconMarkup(icon)}
+/>

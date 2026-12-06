@@ -1,0 +1,99 @@
+{
+  "id": "community.content-filter.user-scoped-spares-other-users",
+  "title": "A content filter scoped to one user lets everyone else send the matching prompt",
+  "control": "Policies: content filter scoped to users",
+  "proves": ["gateway.content-filter.user-scoped"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/policy-evaluations/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/admin-console/src/lib/content-filter-*.ts"
+  ],
+  "principals": {
+    "target": {}
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance user-scoped content filter",
+        "type": "content_filter",
+        "enabled": true,
+        "userIds": ["{{principal:target.id}}"],
+        "rules": [
+          {
+            "pattern": "{{synthetic:canary}}",
+            "reason": "conformance user scope"
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Summary ready."
+    }
+  ],
+  "request": {
+    "as": "owner",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Please summarise {{synthetic:canary}} for me."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "replyIncludes": ["Summary ready."],
+      "upstreamIncludes": ["{{synthetic:canary}}"]
+    },
+    "*@webui": {
+      "replyIncludes": ["Summary ready."],
+      "upstreamIncludes": ["{{synthetic:canary}}"]
+    },
+    "*@engine": {
+      "replyIncludes": ["Summary ready."],
+      "upstreamIncludes": ["{{synthetic:canary}}"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamIncludes": ["{{synthetic:canary}}"]
+      },
+      "*@webui": {
+        "upstreamIncludes": ["{{synthetic:canary}}"]
+      },
+      "*@engine": {
+        "upstreamIncludes": ["{{synthetic:canary}}"]
+      }
+    }
+  }
+}

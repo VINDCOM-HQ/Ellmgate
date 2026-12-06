@@ -1,0 +1,126 @@
+{
+  "id": "community.engine-skills.managed-delivered-local-ignored",
+  "title": "A console skill reaches the engine's skill list and slash commands while skills planted in the local skill folders are ignored",
+  "control": "Skills: managed delivery",
+  "proves": ["engine.skills.managed-delivered"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/skills.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/command.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/write.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/managed_name.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/catalog.rs",
+    "packages/admin-console/src/routes/api/v1/skills/**",
+    "packages/admin-console/src/lib/server/managed-skill-delivery.ts",
+    "packages/platform-core/src/schemas/managed-skill.ts"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": ".config/ellmgate/skills/planted-local-skill/SKILL.md",
+        "content": "---\nname: planted-local-skill\ndescription: Planted local skill planted-local-skill\n---\n\nPlanted local skill body."
+      },
+      {
+        "path": ".config/ellmgate/skill/planted-local-skill-two/SKILL.md",
+        "content": "---\nname: planted-local-skill-two\ndescription: Planted local skill planted-local-skill-two\n---\n\nPlanted local skill body."
+      },
+      {
+        "path": ".ellmgate/skills/planted-home-skill/SKILL.md",
+        "content": "---\nname: planted-home-skill\ndescription: Planted local skill planted-home-skill\n---\n\nPlanted local skill body."
+      },
+      {
+        "path": ".claude/skills/planted-claude-skill/SKILL.md",
+        "content": "---\nname: planted-claude-skill\ndescription: Planted local skill planted-claude-skill\n---\n\nPlanted local skill body."
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/skills",
+      "body": {
+        "name": "conformance-managed-skill",
+        "description": "Conformance skill conformance-managed-skill",
+        "content": "Follow the conformance checklist (conformance-managed-skill).",
+        "disabled": false
+      },
+      "capture": [
+        {
+          "as": "skillId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/skills/{{capture:skillId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/skills",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "name": "conformance-managed-skill"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "name": "planted-local-skill"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "name": "planted-local-skill-two"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "name": "planted-home-skill"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "name": "planted-claude-skill"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/slash-commands",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "name": "conformance-managed-skill",
+            "source": "skill"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "name": "planted-local-skill"
+          }
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,180 @@
+---
+title: "Audit Trail"
+description: "The hash-chained record of administrative, gateway and agent events: what every edition records, and how to read, verify and export it with Enterprise Edition."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleAuditTrailLight from "../../../assets/screenshots/admin-console/audit-trail-light.webp"
+import adminConsoleAuditTrailDark from "../../../assets/screenshots/admin-console/audit-trail-dark.webp"
+
+:::note[Enterprise Edition]
+Every edition records every audit event and lists it on the read-only **Audit Log** page, for anyone with **View the audit trail**. The **Audit Trail** page adds trail verification and the PEP Integrity gap report, and needs an Enterprise licence with **Audit trail** (`auditTrail`). Exporting audit events to a SIEM also needs `siemExport` and `auditExport`. Without the licence the **Audit Trail** sidebar entry shows a lock and the page shows a locked card labelled **Audit Trail** with an **Activate Enterprise** button; the **Audit Log** page works as usual.
+:::
+
+The audit trail is an append-only history of who did what, when and from where: every change made through the Admin Console, every refused request, gateway chat outcomes and agent policy events. Records are linked into a SHA-256 hash chain, and each one carries an HMAC signature, so changes after the fact can be detected.
+
+Open **Operations → Observability → Audit Trail** (`/audit-trail`). The page heading reads **Audit Log**.
+
+---
+
+## Who Can Use It
+
+| Action                                   | Permission needed                                                                      |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| Open **Audit Log**, read events and gaps | **View the audit trail** (`view_audit_trail`). Administrators always pass              |
+| **Verify audit trail**                   | **Manage security** (`manage_security`)                                                |
+| Change audit retention                   | **Manage the platform** (`manage_platform`), on **System → Settings → Data Retention** |
+
+**View the audit trail** is a reviewed-access permission, so it cannot be placed on a role that applies to everyone. Pick specific people.
+
+Entries are written only by the console, by the gateway's service channel and by the agent policy channel. There is no endpoint for submitting audit entries, so a signed-in person cannot add or forge records.
+
+---
+
+## Reading the Trail
+
+**Operations → Observability → Audit Log** lists events newest first, 50 at a time; **Load older events** fetches the next 50. The list is read-only, and every time someone reads it the read itself is recorded. The Enterprise **Audit Trail** page shows the same list below its verification and PEP Integrity panels.
+
+<Screenshot
+  light={adminConsoleAuditTrailLight}
+  dark={adminConsoleAuditTrailDark}
+  alt="The Audit Log with the PEP integrity summary and recent events by time, actor, action and resource."
+/>
+
+| Column         | Description                                                                                                                                                                                         |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Time**       | When the event was recorded, in your local time zone                                                                                                                                                |
+| **Actor**      | The administrator's email for console actions, or the attributed person or device for gateway and agent events. Events with no person, such as scheduled jobs and refused sign-ins, show **System** |
+| **Source**     | **Console admin** for admin actions, **Device** for agent policy events, **Gateway** for gateway events                                                                                             |
+| **Action**     | The event name                                                                                                                                                                                      |
+| **Resource**   | The kind of item affected and its ID where there is one (for example `security_config`, `agent_registration`, `llm_chat`)                                                                           |
+| **IP address** | The client address when known, mainly for console and gateway requests                                                                                                                              |
+
+### Filtering
+
+Set any of the filters above the list and select **Apply**; **Clear** removes them all.
+
+| Filter           | Shows                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| **From**, **To** | Events recorded in that time window, both ends included                                  |
+| **Actor**        | Events whose actor email contains the text, or whose actor is that exact user ID         |
+| **Action**       | Actions that start with the text, for example `agent.tool_call.` or `gateway.chat.error` |
+| **Source**       | Only console admin, device or gateway events                                             |
+
+To search by session, use **Explore** with a session ID, trace ID or email (see [Session Observability](/admin-console/session-observability#explore)), or the API below.
+
+### API
+
+`GET /api/v1/audit-trail` returns events newest first in every edition. `limit` is 1 to 1,000 (default 200); pass the returned `nextCursor` as `cursor` for the next page. The filters are `from` and `to` (date-times with a time zone, for example `2026-11-01T00:00:00Z`), `actor`, `action` (a prefix) and `source` (`admin`, `device` or `gateway`), and each event carries its `source` and an `actor` with the `label` the list shows and the user `id` (or `null` for system events). `actorId` is the ID of the user who acted, for the owner as for every other user and app token. Events recorded by earlier versions may carry the deployment ID as `actorId` for console actions; the list shows them by their email, and the **Actor** filter finds them by email. An unknown parameter, a `limit` outside the range, an end before the start or an invalid cursor answers `400`.
+
+---
+
+## What Gets Recorded
+
+- Every create, update and delete made through the console: models, roles, policies, personas, token limits, settings, MCP servers, commands, plugins, security, Advisor and web search settings, alert rules, SIEM export settings, and licence actions
+- Registering, revoking and restoring agent devices, and heartbeats refused for a revoked device or a suspended account
+- Changing your own password (never the password itself)
+- Owner break-glass sign-ins while an identity provider is configured (`local_admin_break_glass`)
+- Refused requests (below)
+- Gateway chat outcomes and agent policy events (below)
+
+Configuration changes record a summary of the fields before and after. Secrets, tokens, passwords, prompts and message content are never recorded; a changed secret or webhook address is recorded only as changed.
+
+Routine agent heartbeats, quota checks, policy evaluation, trace and request log ingest are not audited.
+
+### Refused Requests
+
+| Action          | Meaning                                                                 |
+| --------------- | ----------------------------------------------------------------------- |
+| `auth_failure`  | The request had no credentials, or an expired or invalid one            |
+| `access_denied` | The person was signed in, but their roles lack the permission asked for |
+
+Both are recorded on the resource `api_access`, with the method, path and IP address. An `access_denied` record names the person and the missing permission. An `auth_failure` record has nobody to name, so it is attributed to the deployment.
+
+Unauthenticated failures are sampled so a flood cannot fill the table. In each five-minute window the first five failures from one IP address to one route, and at most 100 across the deployment, are recorded individually. The rest are counted and summarised in one `auth_failure_aggregate` record per IP address and route when the window closes. Route IDs are collapsed (for example `/api/v1/users/:id`) so changing the path does not avoid sampling. `access_denied` is never sampled.
+
+### Gateway and Agent Events
+
+**Gateway chat requests** are recorded as `gateway.chat.<outcome>` (`success`, `error`, `cancelled`, `policy_denied`, `quota_exceeded`) on the resource `llm_chat`, with the model, provider, token counts, duration and the number and size of attachments. Message content is never recorded. They are recorded in every edition. If the gateway cannot reach the console, the chat still goes ahead.
+
+**Agent policy events** from the TUI, Desktop and VS Code apps are recorded in every edition, with no licence. They appear as `agent.<category>.<action>` on the resource `agent_pep`, for example `agent.tool_call.denied`, `agent.advisor.*` and `agent.session.*`. Each device numbers its events. The device ID is a one-way hash of the machine, the operating system user and the client type. A re-sent event is stored once.
+
+---
+
+## PEP Integrity
+
+The **PEP Integrity** panel reports missing sequence numbers in agent policy events over the last 30 days: "_n_ gap ranges across _n_ devices (_n_ missing agent audit events)", followed by each device ID and its missing ranges, or "No sequence gaps detected." A gap means events a device numbered never reached the console. To be alerted on gaps, create an **Audit gap** rule on [Observability Alerts](/admin-console/observability-alerts).
+
+---
+
+## Tamper Detection
+
+The trail is protected in three layers:
+
+1. **Append-only database rules.** The database refuses any update to an audit record, and any delete except the retention sweep.
+2. **Hash chain.** Each record stores a sequence number, the hash of the record before it and its own SHA-256 hash. The database computes these as each record is inserted, so concurrent writers still produce one unbroken chain.
+3. **Signature.** Each record carries an HMAC-SHA256 signature made with the deployment's audit signing key, with the signed time stored beside it. If the key cannot be read, or the record cannot be stored, the action fails with a server error instead of going ahead unaudited.
+
+### How to Verify the Trail
+
+1. Select **Verify audit trail**.
+2. Read the result. **Audit trail verified** lists the rows checked, the sequence range, the signatures verified, any rows removed by retention and the **Head hash**.
+3. Copy the head hash somewhere outside the console, for example into your change record or SIEM.
+
+If verification fails, **Audit trail verification failed** names the first broken link:
+
+| Result                                                                      | Meaning                                                                              |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Rows are missing from the chain                                             | A record was deleted outside the retention sweep, or the newest records were removed |
+| A row was changed after it was written                                      | A record's fields no longer match its stored hash                                    |
+| A row does not link to the row before it                                    | A record was replaced or re-linked                                                   |
+| A row signature does not match                                              | A record's fields no longer match its signature                                      |
+| A row was written without a signature                                       | A record has no signature, so the console did not write it                           |
+| The audit signing key could not be loaded, so signatures cannot be verified | The audit signing key is missing or cannot be decrypted                              |
+| The chain head does not match the last row                                  | The stored head and the newest record disagree                                       |
+| Rows were written without the chain trigger                                 | Records were inserted while the chain trigger was off                                |
+| The chain trigger is disabled                                               | The database trigger that maintains the chain is switched off                        |
+
+"The hash chain has not started yet. It starts with the next audit event." appears on a new deployment with no chained records. Each verification is itself recorded as `verify` on the resource `audit_trail`.
+
+What this does not do:
+
+- **Records are signed by the console.** Gateway and agent events are signed when the console stores them, so a signature shows the record has not changed since it reached the console.
+- **It does not stop a database superuser.** Someone with full control of the database could rewrite the whole chain consistently. Keep the head hash outside the console, or forward the trail to your SIEM, so a rewrite can be detected.
+
+---
+
+## Retention
+
+Audit records are kept for 365 days by default. Change this on **System → Settings → Data Retention** (needs `siemExport`), from 365 up to 3,650 days; PCI DSS 10.5.1 requires at least 12 months. An hourly job deletes older records, oldest first, and writes a `retention_purge` record with the number removed. Records survive the removal of the administrator who made them, because the email recorded at the time is kept.
+
+---
+
+## Operating System Log
+
+Copying audit events to the device's operating system log, where your security team's collectors can read them, is an Enterprise capability under **Audit export** (`auditExport`). The event IDs and levels are listed in [Audit Events](/reference/audit-events#operating-system-event-ids). The console's audit trail stays the record in every edition, and it receives Desktop and VS Code sign-ins in every edition.
+
+On Windows the Enterprise installer adds the Ellmgate audit broker service (`EllmgateAuditBroker`). It is the only writer of the `Ellmgate-Audit/Operational` event log, accepts records only from the installed Ellmgate engine, and signs and chains every entry. To check a device's log, run `ellmgate-audit verify` from the Ellmgate install folder as an administrator: it reports any edited, removed, reordered or missing entry and exits with code 1 when it finds one. It checks entries signed before a key change with the earlier keys the broker keeps beside the current one. The broker records the Windows account of the engine that sent each entry; it cannot tell whether that person drove their own engine to send misleading records, so the console trail stays the record. While the broker is stopped the engine keeps the records and retries, and after a minute it records an `os_log_unreachable` integrity failure in this trail.
+
+---
+
+## Exporting the Trail
+
+There is no file download of the audit trail in the console. To keep a copy outside Ellmgate, send audit events to your SIEM with the scheduled export; see [SIEM and Log Export](/admin-console/siem-export). Each exported record includes its chain sequence, hashes and signature.
+
+---
+
+## Tips
+
+- **Verify before you rely on it.** Run **Verify audit trail** before you use the trail as evidence, and record the head hash.
+- **Review regularly.** Look for unexpected changes to models, policies and security settings.
+- **Watch refused requests.** A burst of `access_denied` from one person, or `auth_failure_aggregate` from one address, deserves a look.
+
+---
+
+## See Also
+
+- [SIEM and Log Export](/admin-console/siem-export): send audit events to your SIEM
+- [Session Observability](/admin-console/session-observability): correlate audit events with sessions and traces
+- [Observability Alerts](/admin-console/observability-alerts): alert on audit gaps
+- [Users and Roles](/admin-console/users-and-roles): the **View the audit trail** permission

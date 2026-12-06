@@ -1,0 +1,7 @@
+{
+  "kind": "shell",
+  "output": "ok",
+  "exitCode": null,
+  "description": "Run the tests",
+  "cwd": "/work/app"
+}

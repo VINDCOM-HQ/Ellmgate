@@ -1,0 +1,94 @@
+{
+  "id": "community.engine-effort.effort-within-cap-runs",
+  "title": "A role effort policy capped at medium lets a turn that asks for low effort run",
+  "control": "Roles: reasoning effort policy",
+  "proves": ["engine.agents.effort-max"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_controls.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/system.rs",
+    "packages/admin-console/src/routes/api/v1/roles/**",
+    "packages/admin-console/src/lib/server/role-write.ts",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/platform-core/src/schemas/effort-policy.ts"
+  ],
+  "principals": {
+    "capped": {
+      "roles": [
+        {
+          "name": "conformance-effort-within-cap-runs"
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{principal:capped.role0}}",
+      "body": {
+        "effortPolicy": {
+          "maxEffort": "medium",
+          "defaultEffort": "auto",
+          "allowAuto": true
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/settings/effective",
+      "expectBody": [
+        {
+          "path": "data.effortPolicy",
+          "equals": {
+            "maxEffort": "medium",
+            "defaultEffort": "auto",
+            "allowAuto": true
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-effort-ran"
+    }
+  ],
+  "request": {
+    "as": "capped",
+    "engineTurn": {
+      "variant": "low"
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["conformance-effort-ran"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "status": [202]
+      }
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "id": "community.console-rbac.view-fleet-for-agent-list",
+  "title": "The agent fleet list opens to view_fleet, view_all_usage or manage_devices and to nobody else",
+  "control": "Roles: the agent list needs a fleet permission",
+  "proves": ["console.rbac.view-fleet-for-agent-list"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/agents/**",
+    "packages/admin-console/src/lib/access-permissions.ts",
+    "packages/admin-console/src/lib/server/auth.ts"
+  ],
+  "principals": {
+    "reader": {
+      "roles": [
+        {
+          "name": "Conformance console reader",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    },
+    "fleet": {
+      "roles": [
+        {
+          "name": "Conformance fleet viewer",
+          "permissions": {
+            "console_access": true,
+            "view_fleet": true
+          }
+        }
+      ]
+    },
+    "usage": {
+      "roles": [
+        {
+          "name": "Conformance usage viewer",
+          "permissions": {
+            "console_access": true,
+            "view_all_usage": true
+          }
+        }
+      ]
+    },
+    "devices": {
+      "roles": [
+        {
+          "name": "Conformance device administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_devices": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/agents",
+      "expectStatus": [403]
+    },
+    {
+      "as": "fleet",
+      "method": "GET",
+      "path": "/api/v1/agents",
+      "expectStatus": [200]
+    },
+    {
+      "as": "usage",
+      "method": "GET",
+      "path": "/api/v1/agents",
+      "expectStatus": [200]
+    },
+    {
+      "as": "devices",
+      "method": "GET",
+      "path": "/api/v1/agents",
+      "expectStatus": [200]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

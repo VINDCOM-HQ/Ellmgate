@@ -1,0 +1,15 @@
+{
+  "area": "gateway-recording",
+  "controls": [
+    {
+      "id": "gateway.usage.recorded",
+      "title": "Every completed turn records token usage in the usage ledger (always on, Community)",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "none (always on); read back via GET /api/v1/usage and GET /api/v1/integration-access-keys/{id}/usage"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    }
+  ]
+}

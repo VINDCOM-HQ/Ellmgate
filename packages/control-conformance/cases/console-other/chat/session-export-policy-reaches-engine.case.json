@@ -1,0 +1,119 @@
+{
+  "id": "community.session-export.policy-change-reaches-engine",
+  "title": "A session export policy change saved by a manage_platform admin is audited and is the policy the engine applies",
+  "control": "Session exports: policy",
+  "proves": ["console.session-export.policy-write"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/session-export-policy/**",
+    "packages/admin-console/src/routes/api/v1/session-exports/**",
+    "packages/admin-console/src/routes/api/v1/session-export-audience/**",
+    "packages/admin-console/src/lib/server/session-export/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/platform-core/src/schemas/session-export.ts",
+    "packages/platform-core/src/schemas/session-export-api.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/session_export/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/**"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": true,
+        "maxBundleBytes": 1048576,
+        "defaultTtlDays": 14,
+        "maxTtlDays": 60,
+        "allowedPurposes": ["colleague"],
+        "audience": {
+          "users": true,
+          "roles": true,
+          "departments": true,
+          "includeSubDepartments": true
+        },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": false,
+        "adminContentAccess": "full"
+      },
+      "expectBody": [
+        {
+          "path": "data.policy.maxTtlDays",
+          "equals": 60
+        }
+      ],
+      "expectAudit": [
+        {
+          "action": "session_export.policy_update",
+          "actor": "owner"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/session-export-policy",
+      "expectBody": [
+        {
+          "path": "data.policy.enabled",
+          "equals": true
+        },
+        {
+          "path": "data.policy.defaultTtlDays",
+          "equals": 14
+        },
+        {
+          "path": "data.policy.maxTtlDays",
+          "equals": 60
+        },
+        {
+          "path": "data.policy.ownerCanDelete",
+          "equals": false
+        },
+        {
+          "path": "data.policy.maxBundleBytes",
+          "equals": 1048576
+        },
+        {
+          "path": "data.policy.allowedPurposes",
+          "equals": ["colleague"]
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": true,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": {
+          "users": true,
+          "roles": true,
+          "departments": true,
+          "includeSubDepartments": true
+        },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      }
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

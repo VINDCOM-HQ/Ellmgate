@@ -1,0 +1,14 @@
+{
+  "operationId": "cancelDeviceEnrollment",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    },
+    "pathParams": {
+      "flowId": "p1"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

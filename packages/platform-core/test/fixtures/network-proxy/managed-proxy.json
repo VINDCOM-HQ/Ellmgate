@@ -1,0 +1,509 @@
+{
+  "urls": [
+    {
+      "name": "http proxy with a port",
+      "input": "http://proxy.corp.example:8080",
+      "canonical": "http://proxy.corp.example:8080"
+    },
+    {
+      "name": "https proxy without a port",
+      "input": "https://proxy.corp.example",
+      "canonical": "https://proxy.corp.example"
+    },
+    {
+      "name": "trailing slash is dropped",
+      "input": "http://proxy.corp.example:3128/",
+      "canonical": "http://proxy.corp.example:3128"
+    },
+    {
+      "name": "scheme and host are lowercased",
+      "input": "HTTP://Proxy.CORP.example:8080",
+      "canonical": "http://proxy.corp.example:8080"
+    },
+    {
+      "name": "default http port is dropped",
+      "input": "http://proxy.corp.example:80",
+      "canonical": "http://proxy.corp.example"
+    },
+    {
+      "name": "default https port is dropped",
+      "input": "https://proxy.corp.example:443/",
+      "canonical": "https://proxy.corp.example"
+    },
+    {
+      "name": "surrounding whitespace is trimmed",
+      "input": "  http://proxy.corp.example:8080  ",
+      "canonical": "http://proxy.corp.example:8080"
+    },
+    {
+      "name": "ipv4 proxy",
+      "input": "http://10.20.30.40:8080",
+      "canonical": "http://10.20.30.40:8080"
+    },
+    {
+      "name": "ipv6 proxy",
+      "input": "http://[FD00::1]:8080",
+      "canonical": "http://[fd00::1]:8080"
+    },
+    {
+      "name": "local authentication helper on loopback",
+      "input": "http://127.0.0.1:3128",
+      "canonical": "http://127.0.0.1:3128"
+    },
+    {
+      "name": "socks is not supported",
+      "input": "socks5://proxy.corp.example:1080",
+      "error": "scheme"
+    },
+    {
+      "name": "missing scheme",
+      "input": "proxy.corp.example:8080",
+      "error": "scheme"
+    },
+    {
+      "name": "scheme without slashes",
+      "input": "http:proxy.corp.example",
+      "error": "scheme"
+    },
+    {
+      "name": "credentials belong in their own fields",
+      "input": {
+        "credentialUrl": {
+          "scheme": "http",
+          "user": "user",
+          "password": "secret",
+          "host": "proxy.corp.example",
+          "port": 8080
+        }
+      },
+      "error": "userinfo"
+    },
+    {
+      "name": "empty userinfo",
+      "input": "http://@proxy.corp.example",
+      "error": "userinfo"
+    },
+    {
+      "name": "a path is not a proxy",
+      "input": "http://proxy.corp.example:8080/pac",
+      "error": "path"
+    },
+    {
+      "name": "a query is not a proxy",
+      "input": "http://proxy.corp.example:8080?x=1",
+      "error": "query"
+    },
+    {
+      "name": "a fragment is not a proxy",
+      "input": "http://proxy.corp.example:8080#top",
+      "error": "fragment"
+    },
+    {
+      "name": "port zero",
+      "input": "http://proxy.corp.example:0",
+      "error": "port"
+    },
+    {
+      "name": "port out of range",
+      "input": "http://proxy.corp.example:70000",
+      "error": "invalid"
+    },
+    {
+      "name": "empty host",
+      "input": "http://:8080",
+      "error": "invalid"
+    },
+    {
+      "name": "inner whitespace",
+      "input": "http://proxy corp.example:8080",
+      "error": "invalid"
+    },
+    {
+      "name": "control character",
+      "input": "http://proxy.corp.example\u0000:8080",
+      "error": "invalid"
+    },
+    {
+      "name": "non-ascii host",
+      "input": "http://pröxy.example:8080",
+      "error": "invalid"
+    },
+    {
+      "name": "empty",
+      "input": "",
+      "error": "scheme"
+    },
+    {
+      "name": "too long",
+      "input": "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example:8080",
+      "error": "length"
+    }
+  ],
+  "bypass": [
+    {
+      "name": "domain",
+      "input": "corp.example",
+      "canonical": "corp.example"
+    },
+    {
+      "name": "domain is lowercased and trimmed",
+      "input": "  Corp.Example  ",
+      "canonical": "corp.example"
+    },
+    {
+      "name": "leading wildcard is the same domain rule",
+      "input": "*.corp.example",
+      "canonical": "corp.example"
+    },
+    {
+      "name": "leading dot is the same domain rule",
+      "input": ".corp.example",
+      "canonical": "corp.example"
+    },
+    {
+      "name": "trailing dot is dropped",
+      "input": "corp.example.",
+      "canonical": "corp.example"
+    },
+    {
+      "name": "single label host",
+      "input": "intranet",
+      "canonical": "intranet"
+    },
+    {
+      "name": "underscore label",
+      "input": "svc_internal.corp.example",
+      "canonical": "svc_internal.corp.example"
+    },
+    {
+      "name": "plain hosts without a dot",
+      "input": "<LOCAL>",
+      "canonical": "<local>"
+    },
+    {
+      "name": "ipv4 address",
+      "input": "10.1.2.3",
+      "canonical": "10.1.2.3"
+    },
+    {
+      "name": "ipv4 range",
+      "input": "10.0.0.0/8",
+      "canonical": "10.0.0.0/8"
+    },
+    {
+      "name": "ipv6 address",
+      "input": "FD00::1",
+      "canonical": "fd00::1"
+    },
+    {
+      "name": "bracketed ipv6 address",
+      "input": "[fd00::1]",
+      "canonical": "fd00::1"
+    },
+    {
+      "name": "ipv6 range",
+      "input": "fd00::/8",
+      "canonical": "fd00::/8"
+    },
+    {
+      "name": "empty",
+      "input": "   ",
+      "error": "empty"
+    },
+    {
+      "name": "everything defeats the proxy",
+      "input": "*",
+      "error": "wildcard_all"
+    },
+    {
+      "name": "ports are not supported",
+      "input": "corp.example:8443",
+      "error": "port"
+    },
+    {
+      "name": "inner wildcard",
+      "input": "foo.*.example",
+      "error": "invalid"
+    },
+    {
+      "name": "scheme",
+      "input": "https://corp.example",
+      "error": "invalid"
+    },
+    {
+      "name": "space inside",
+      "input": "corp example",
+      "error": "invalid"
+    },
+    {
+      "name": "label starting with a hyphen",
+      "input": "-corp.example",
+      "error": "invalid"
+    },
+    {
+      "name": "empty label",
+      "input": "corp..example",
+      "error": "invalid"
+    },
+    {
+      "name": "ipv4 prefix too long",
+      "input": "10.0.0.0/33",
+      "error": "invalid"
+    },
+    {
+      "name": "ipv6 prefix too long",
+      "input": "fd00::/129",
+      "error": "invalid"
+    },
+    {
+      "name": "range without an address",
+      "input": "/8",
+      "error": "invalid"
+    },
+    {
+      "name": "range with a leading-zero prefix",
+      "input": "10.0.0.0/08",
+      "error": "invalid"
+    },
+    {
+      "name": "octal-looking ipv4",
+      "input": "010.1.2.3/8",
+      "error": "invalid"
+    },
+    {
+      "name": "zone identifier",
+      "input": "fe80::1%eth0",
+      "error": "invalid"
+    },
+    {
+      "name": "non-ascii",
+      "input": "bücher.example",
+      "error": "invalid"
+    },
+    {
+      "name": "too long",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+      "error": "length"
+    }
+  ],
+  "documents": [
+    {
+      "name": "url only",
+      "input": {
+        "url": "http://proxy.corp.example:8080"
+      },
+      "canonical": {
+        "url": "http://proxy.corp.example:8080",
+        "bypass": []
+      }
+    },
+    {
+      "name": "bypass entries are normalised and deduplicated in order",
+      "input": {
+        "url": "HTTP://Proxy.Corp.Example:8080/",
+        "bypass": ["*.corp.example", "10.0.0.0/8", "corp.example", "<local>"]
+      },
+      "canonical": {
+        "url": "http://proxy.corp.example:8080",
+        "bypass": ["corp.example", "10.0.0.0/8", "<local>"]
+      }
+    },
+    {
+      "name": "basic credentials",
+      "input": {
+        "url": "http://proxy.corp.example:8080",
+        "bypass": [],
+        "credentials": {
+          "username": "svc-ellmgate",
+          "password": "p@ss:w0rd/with%chars"
+        }
+      },
+      "canonical": {
+        "url": "http://proxy.corp.example:8080",
+        "bypass": [],
+        "credentials": {
+          "username": "svc-ellmgate",
+          "password": "p@ss:w0rd/with%chars"
+        }
+      }
+    },
+    {
+      "name": "domain username",
+      "input": {
+        "url": "http://proxy.corp.example:8080",
+        "credentials": {
+          "username": "CORP\\svc-ellmgate",
+          "password": "secret"
+        }
+      },
+      "canonical": {
+        "url": "http://proxy.corp.example:8080",
+        "bypass": [],
+        "credentials": {
+          "username": "CORP\\svc-ellmgate",
+          "password": "secret"
+        }
+      }
+    },
+    {
+      "name": "credentials shared with agent tools",
+      "input": {
+        "url": "http://proxy.corp.example:8080",
+        "credentials": {
+          "username": "svc",
+          "password": "fake-proxy-password"
+        },
+        "shareCredentialsWithTools": true
+      },
+      "canonical": {
+        "url": "http://proxy.corp.example:8080",
+        "bypass": [],
+        "credentials": {
+          "username": "svc",
+          "password": "fake-proxy-password"
+        },
+        "shareCredentialsWithTools": true
+      }
+    },
+    {
+      "name": "credentials kept from agent tools",
+      "input": {
+        "url": "http://proxy.corp.example:8080",
+        "shareCredentialsWithTools": false
+      },
+      "canonical": {
+        "url": "http://proxy.corp.example:8080",
+        "bypass": [],
+        "shareCredentialsWithTools": false
+      }
+    },
+    {
+      "name": "the proxy may resolve names this device cannot",
+      "input": {
+        "url": "http://proxy.corp.example:8080",
+        "proxyResolvesNames": true
+      },
+      "canonical": {
+        "url": "http://proxy.corp.example:8080",
+        "bypass": [],
+        "proxyResolvesNames": true
+      }
+    },
+    {
+      "name": "the proxy is sent only names this device resolved",
+      "input": {
+        "url": "http://proxy.corp.example:8080",
+        "proxyResolvesNames": false
+      },
+      "canonical": {
+        "url": "http://proxy.corp.example:8080",
+        "bypass": [],
+        "proxyResolvesNames": false
+      }
+    },
+    {
+      "name": "missing url",
+      "input": {
+        "bypass": []
+      },
+      "error": true
+    },
+    {
+      "name": "invalid url",
+      "input": {
+        "url": "ftp://proxy.corp.example"
+      },
+      "error": true
+    },
+    {
+      "name": "invalid bypass entry",
+      "input": {
+        "url": "http://proxy.corp.example",
+        "bypass": ["*"]
+      },
+      "error": true
+    },
+    {
+      "name": "unknown key",
+      "input": {
+        "url": "http://proxy.corp.example",
+        "enabled": true
+      },
+      "error": true
+    },
+    {
+      "name": "username with a colon",
+      "input": {
+        "url": "http://proxy.corp.example",
+        "credentials": {
+          "username": "a:b",
+          "password": "secret"
+        }
+      },
+      "error": true
+    },
+    {
+      "name": "empty password",
+      "input": {
+        "url": "http://proxy.corp.example",
+        "credentials": {
+          "username": "svc",
+          "password": ""
+        }
+      },
+      "error": true
+    },
+    {
+      "name": "control character in password",
+      "input": {
+        "url": "http://proxy.corp.example",
+        "credentials": {
+          "username": "svc",
+          "password": "sec\nret"
+        }
+      },
+      "error": true
+    },
+    {
+      "name": "unknown credential key",
+      "input": {
+        "url": "http://proxy.corp.example",
+        "credentials": {
+          "username": "svc",
+          "password": "secret",
+          "domain": "CORP"
+        }
+      },
+      "error": true
+    },
+    {
+      "name": "bypass is not a list",
+      "input": {
+        "url": "http://proxy.corp.example",
+        "bypass": "corp.example"
+      },
+      "error": true
+    },
+    {
+      "name": "not an object",
+      "input": "http://proxy.corp.example",
+      "error": true
+    },
+    {
+      "name": "share flag is not a boolean",
+      "input": {
+        "url": "http://proxy.corp.example",
+        "shareCredentialsWithTools": "yes"
+      },
+      "error": true
+    },
+    {
+      "name": "resolve flag is not a boolean",
+      "input": {
+        "url": "http://proxy.corp.example",
+        "proxyResolvesNames": "yes"
+      },
+      "error": true
+    }
+  ]
+}

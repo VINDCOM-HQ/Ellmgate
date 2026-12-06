@@ -1,0 +1,66 @@
+---
+import type { MockCell } from "./pages"
+
+interface Props {
+  headers: readonly string[]
+  rows: readonly (readonly MockCell[])[]
+  minWidth?: string
+}
+
+const { headers, rows, minWidth = "560px" } = Astro.props as Props
+---
+
+<div class="cm-card overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="cm-table" style={`--cm-table-min: ${minWidth}`}>
+      <thead>
+        <tr>
+          {headers.map((header) => <th>{header}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {
+          rows.map((row) => (
+            <tr>
+              {row.map((cell, index) => {
+                const label = headers[index] ?? ""
+                if (typeof cell === "string") {
+                  return (
+                    <td class:list={[index === 0 && "cm-cell-strong"]} data-label={label}>
+                      {cell}
+                    </td>
+                  )
+                }
+                if ("badge" in cell) {
+                  return (
+                    <td class="whitespace-nowrap" data-label={label}>
+                      {cell.lead && <span class="mr-2 tabular-nums">{cell.lead}</span>}
+                      <span class:list={["cm-badge", `cm-badge-${cell.tone}`]}>{cell.badge}</span>
+                      {cell.after && <span class="ml-2">{cell.after}</span>}
+                    </td>
+                  )
+                }
+                if ("mono" in cell) {
+                  return (
+                    <td class="font-mono text-xs whitespace-nowrap" data-label={label}>
+                      {cell.mono}
+                    </td>
+                  )
+                }
+                return (
+                  <td class="cm-cell-actions text-right whitespace-nowrap" data-label={label}>
+                    {cell.actions.map((action) => (
+                      <span class:list={["cm-btn-sm", action.danger ? "cm-btn-danger" : "cm-btn-ghost"]}>
+                        {action.label}
+                      </span>
+                    ))}
+                  </td>
+                )
+              })}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

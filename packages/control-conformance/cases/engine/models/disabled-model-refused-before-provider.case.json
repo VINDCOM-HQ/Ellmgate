@@ -1,0 +1,84 @@
+{
+  "id": "community.engine-models.disabled-model-refused-before-provider",
+  "title": "A model switched off in the console is withdrawn from the engine, which refuses a turn on it before any provider request",
+  "control": "Models: approved models only",
+  "proves": ["engine.models.approved-only"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/providers.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/providers.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/provider.rs",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/provider-default-model.ts"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "enabled": false
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "enabled": true
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    }
+  ],
+  "script": [
+    {
+      "model": "advisor",
+      "repeat": true,
+      "text": "conformance-advisor-model-reply"
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-primary-model-reply"
+    }
+  ],
+  "request": {
+    "model": "advisor",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [409],
+      "errorCode": "model_not_available",
+      "upstreamRequests": 0,
+      "replyExcludes": ["conformance-advisor-model-reply"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "status": [409],
+        "errorCode": "model_not_available",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

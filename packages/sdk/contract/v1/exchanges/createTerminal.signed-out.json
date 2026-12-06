@@ -1,0 +1,20 @@
+{
+  "operationId": "createTerminal",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "body": {}
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": {
+        "code": "sign_in_required",
+        "message": "Sign in to open a terminal.",
+        "status": 401
+      }
+    }
+  }
+}

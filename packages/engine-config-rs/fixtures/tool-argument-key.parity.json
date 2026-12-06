@@ -1,0 +1,649 @@
+{
+  "keys": [
+    {
+      "description": "scalar fields are sorted and volatile fields are left out",
+      "tool": "list_files",
+      "arguments": {
+        "path": "/tmp",
+        "recursive": true,
+        "limit": 10,
+        "timeout": 30,
+        "cursor": "abc"
+      },
+      "key": "list_files(limit=10;path=/tmp;recursive=true)"
+    },
+    {
+      "description": "arrays and objects are summarised by presence and null fields are left out",
+      "tool": "search",
+      "arguments": {
+        "query": "x",
+        "filters": {
+          "a": 1
+        },
+        "tags": ["a"],
+        "missing": null
+      },
+      "key": "search(filters:object;query=x;tags:array)"
+    },
+    {
+      "description": "no arguments give an empty field list",
+      "tool": "lookup_find",
+      "arguments": {},
+      "key": "lookup_find()"
+    },
+    {
+      "description": "arguments that are not an object give an empty field list",
+      "tool": "lookup_find",
+      "arguments": "plain",
+      "key": "lookup_find()"
+    },
+    {
+      "description": "a value cannot forge a field delimiter, a field or a closing bracket",
+      "tool": "lookup_find",
+      "arguments": {
+        "path": "docs/a;mode=read)"
+      },
+      "key": "lookup_find(path=docs/a%3Bmode=read%29)"
+    },
+    {
+      "description": "glob symbols and the escape symbol in a value are escaped",
+      "tool": "search",
+      "arguments": {
+        "query": "a*b?c%d(e"
+      },
+      "key": "search(query=a%2Ab%3Fc%25d%28e)"
+    },
+    {
+      "description": "a field name cannot forge a value or another field",
+      "tool": "lookup_find",
+      "arguments": {
+        "q=public;x": "evil",
+        "q:array": 1
+      },
+      "key": "lookup_find(q%3Aarray=1;q%3Dpublic%3Bx=evil)"
+    },
+    {
+      "description": "colons and equals signs in a value stay readable",
+      "tool": "fetch",
+      "arguments": {
+        "url": "https://example.com/a=b"
+      },
+      "key": "fetch(url=https://example.com/a=b)"
+    }
+  ],
+  "matches": [
+    {
+      "description": "a bare star matches every key",
+      "key": "lookup_find(a=1;b=2)",
+      "pattern": "*",
+      "matches": true
+    },
+    {
+      "description": "an exact key matches itself",
+      "key": "lookup_find(q=public)",
+      "pattern": "lookup_find(q=public)",
+      "matches": true
+    },
+    {
+      "description": "a star in a value matches within that field",
+      "key": "lookup_find(q=public-notes)",
+      "pattern": "lookup_find(q=public*)",
+      "matches": true
+    },
+    {
+      "description": "a star does not cross into another field",
+      "key": "lookup_find(q=public;z=evil)",
+      "pattern": "lookup_find(q=public*)",
+      "matches": false
+    },
+    {
+      "description": "a forged delimiter in a value does not reach a more specific allow",
+      "key": "lookup_find(mode=read%3Bpath=x;path=/etc)",
+      "pattern": "lookup_find(mode=read;path=*)",
+      "matches": false
+    },
+    {
+      "description": "a question mark does not match a field delimiter",
+      "key": "lookup_find(a=1;b=2)",
+      "pattern": "lookup_find(a=1?b=2)",
+      "matches": false
+    },
+    {
+      "description": "a question mark matches one symbol within a field",
+      "key": "lookup_find(a=1;b=2)",
+      "pattern": "lookup_find(a=?;b=2)",
+      "matches": true
+    },
+    {
+      "description": "a double star crosses fields",
+      "key": "lookup_find(a=1;q=secret-plans;z=2)",
+      "pattern": "lookup_find(**q=secret**)",
+      "matches": true
+    },
+    {
+      "description": "stars cover every field when each field is named",
+      "key": "lookup_find(mode=write;path=docs/a)",
+      "pattern": "lookup_find(mode=*;path=docs/*)",
+      "matches": true
+    },
+    {
+      "description": "a star in the tool name stays inside the tool name",
+      "key": "lookup_find(q=x)",
+      "pattern": "lookup_*(q=x)",
+      "matches": true
+    },
+    {
+      "description": "a single field pattern does not match a call with more fields",
+      "key": "lookup_find(q=x;z=y)",
+      "pattern": "lookup_find(*)",
+      "matches": false
+    },
+    {
+      "description": "an escaped star in a value is literal text, not a wildcard",
+      "key": "search(query=a%2Ab)",
+      "pattern": "search(query=a%2Ab)",
+      "matches": true
+    },
+    {
+      "description": "a key used as an approval pattern matches only the same call",
+      "key": "search(query=a%2Ab-other)",
+      "pattern": "search(query=a%2Ab)",
+      "matches": false
+    }
+  ],
+  "pathValues": [
+    {
+      "description": "a plain folder path keeps its segments",
+      "value": "docs/a",
+      "resolved": "docs/a"
+    },
+    {
+      "description": "a parent segment climbs out of the folder",
+      "value": "docs/../x",
+      "resolved": "x"
+    },
+    {
+      "description": "current segments and repeated separators are dropped",
+      "value": "docs/./a//b",
+      "resolved": "docs/a/b"
+    },
+    {
+      "description": "backslashes are separators",
+      "value": "docs\\..\\secret\\key",
+      "resolved": "secret/key"
+    },
+    {
+      "description": "percent-encoded dots and separators are decoded",
+      "value": "docs/%2e%2e%2fsecret/key",
+      "resolved": "secret/key"
+    },
+    {
+      "description": "double percent-encoding is decoded too",
+      "value": "docs/%252e%252e/secret",
+      "resolved": "secret"
+    },
+    {
+      "description": "a relative path that climbs above its start keeps the parent segments",
+      "value": "docs/../../etc/passwd",
+      "resolved": "../etc/passwd"
+    },
+    {
+      "description": "an absolute path cannot climb above its root",
+      "value": "/srv/docs/../../../etc",
+      "resolved": "/etc"
+    },
+    {
+      "description": "a drive root is kept",
+      "value": "C:\\docs\\..\\secret",
+      "resolved": "C:/secret"
+    },
+    {
+      "description": "a URL keeps its scheme and host as the root",
+      "value": "https://docs.example.com/a/../../b",
+      "resolved": "https://docs.example.com/b"
+    },
+    {
+      "description": "a trailing separator is kept",
+      "value": "docs/sub/../a/",
+      "resolved": "docs/a/"
+    },
+    {
+      "description": "a path that resolves to nothing is the current folder",
+      "value": "docs/..",
+      "resolved": "."
+    },
+    {
+      "description": "a value with no separator is not a path",
+      "value": "public-notes",
+      "resolved": null
+    },
+    {
+      "description": "an encoded separator makes a value a path",
+      "value": "docs%2F..%2Fsecret",
+      "resolved": "secret"
+    }
+  ],
+  "ruleMatches": [
+    {
+      "description": "an allow for a folder still matches a path inside it",
+      "key": "lookup_find(path=docs/sub/../a)",
+      "pattern": "lookup_find(path=docs/*)",
+      "action": "allow",
+      "matches": true
+    },
+    {
+      "description": "an allow for a folder does not match a path that climbs out of it",
+      "key": "lookup_find(path=docs/../secret/key)",
+      "pattern": "lookup_find(path=docs/*)",
+      "action": "allow",
+      "matches": false
+    },
+    {
+      "description": "a deny for a folder still matches a path that climbs out of it as sent",
+      "key": "lookup_find(path=docs/../secret/key)",
+      "pattern": "lookup_find(path=docs/*)",
+      "action": "deny",
+      "matches": true
+    },
+    {
+      "description": "a deny for a folder matches a path that reaches it through a parent segment",
+      "key": "lookup_find(path=docs/../secret/key)",
+      "pattern": "lookup_find(path=secret/*)",
+      "action": "deny",
+      "matches": true
+    },
+    {
+      "description": "an ask for a folder matches a path that reaches it through a parent segment",
+      "key": "lookup_find(path=docs/../secret/key)",
+      "pattern": "lookup_find(path=secret/*)",
+      "action": "ask",
+      "matches": true
+    },
+    {
+      "description": "a deny for a folder matches a percent-encoded traversal into it",
+      "key": "lookup_find(path=docs/%252e%252e/secret/key)",
+      "pattern": "lookup_find(path=secret/*)",
+      "action": "deny",
+      "matches": true
+    },
+    {
+      "description": "an allow for a folder does not match a percent-encoded traversal out of it",
+      "key": "lookup_find(path=docs/%252e%252e/secret/key)",
+      "pattern": "lookup_find(path=docs/*)",
+      "action": "allow",
+      "matches": false
+    },
+    {
+      "description": "an allow for a folder does not match a backslash traversal out of it",
+      "key": "lookup_find(path=docs\\..\\secret)",
+      "pattern": "lookup_find(path=docs/*)",
+      "action": "allow",
+      "matches": false
+    },
+    {
+      "description": "an allow for a host does not match a URL whose path climbs, but stays on that host",
+      "key": "fetch(url=https://docs.example.com/public/../private)",
+      "pattern": "fetch(url=https://docs.example.com/public/*)",
+      "action": "allow",
+      "matches": false
+    },
+    {
+      "description": "an exact key allow, as an always approval stores it, still covers the same call",
+      "key": "lookup_find(path=docs/../secret/key)",
+      "pattern": "lookup_find(path=docs/../secret/key)",
+      "action": "allow",
+      "matches": true
+    },
+    {
+      "description": "a bare star allow still matches every call",
+      "key": "lookup_find(path=../../etc/passwd)",
+      "pattern": "*",
+      "action": "allow",
+      "matches": true
+    },
+    {
+      "description": "a value that is not a path matches as sent",
+      "key": "lookup_find(q=public-notes)",
+      "pattern": "lookup_find(q=public*)",
+      "action": "allow",
+      "matches": true
+    },
+    {
+      "description": "a resolved path cannot forge another field",
+      "key": "lookup_find(mode=x;path=a/..%3Bmode=read)",
+      "pattern": "lookup_find(mode=read;**)",
+      "action": "deny",
+      "matches": false
+    }
+  ],
+  "resolutions": [
+    {
+      "description": "an allow for one tool is more specific than the blanket deny, so it decides for that tool",
+      "permission": {
+        "*": "deny",
+        "lookup_find": "allow"
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "q": "x"
+      },
+      "verdict": "allow"
+    },
+    {
+      "description": "the blanket deny still denies every other tool",
+      "permission": {
+        "*": "deny",
+        "lookup_find": "allow"
+      },
+      "tool": "lookup_list",
+      "arguments": {},
+      "verdict": "deny"
+    },
+    {
+      "description": "an exact tool allow is more specific than a tool glob deny",
+      "permission": {
+        "lookup_*": "deny",
+        "lookup_find": "allow"
+      },
+      "tool": "lookup_find",
+      "arguments": {},
+      "verdict": "allow"
+    },
+    {
+      "description": "an allow pattern is more specific than the tool's blanket deny for the calls it matches",
+      "permission": {
+        "lookup_find": {
+          "*": "deny",
+          "lookup_find(q=public*)": "allow"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "q": "public-notes"
+      },
+      "verdict": "allow"
+    },
+    {
+      "description": "the allow pattern does not cover a call it does not match, so the blanket deny decides",
+      "permission": {
+        "lookup_find": {
+          "*": "deny",
+          "lookup_find(q=public*)": "allow"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "q": "public-notes",
+        "scope": "everything"
+      },
+      "verdict": "deny"
+    },
+    {
+      "description": "an ask for one tool is more specific than the blanket deny",
+      "permission": {
+        "*": "deny",
+        "lookup_find": "ask"
+      },
+      "tool": "lookup_find",
+      "arguments": {},
+      "verdict": "ask"
+    },
+    {
+      "description": "an allow pattern is more specific than the tool's blanket ask",
+      "permission": {
+        "lookup_find": {
+          "*": "ask",
+          "lookup_find(q=public*)": "allow"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "q": "public-notes"
+      },
+      "verdict": "allow"
+    },
+    {
+      "description": "a call the allow pattern does not cover falls back to the blanket ask",
+      "permission": {
+        "lookup_find": {
+          "*": "ask",
+          "lookup_find(q=public*)": "allow"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "q": "public-notes",
+        "scope": "everything"
+      },
+      "verdict": "ask"
+    },
+    {
+      "description": "an ask for one tool is more specific than the allow for every tool",
+      "permission": {
+        "*": "allow",
+        "lookup_find": "ask_allow_session"
+      },
+      "tool": "lookup_find",
+      "arguments": {},
+      "verdict": "ask_allow_session"
+    },
+    {
+      "description": "a deny for a URL wins over the blanket allow for webfetch",
+      "permission": {
+        "webfetch": {
+          "*": "allow",
+          "https://blocked.example.com/*": "deny"
+        }
+      },
+      "tool": "webfetch",
+      "arguments": {
+        "url": "https://blocked.example.com/a"
+      },
+      "verdict": "deny"
+    },
+    {
+      "description": "an allowlist persona allows the web tool it names",
+      "permission": {
+        "*": "deny",
+        "webfetch": "allow"
+      },
+      "tool": "webfetch",
+      "arguments": {
+        "url": "https://docs.example.com/a"
+      },
+      "verdict": "allow"
+    },
+    {
+      "description": "a deny for a folder wins over a path that reaches it through a parent segment",
+      "permission": {
+        "lookup_find": {
+          "lookup_find(path=secret/*)": "deny"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "path": "docs/..\\%73ecret/key"
+      },
+      "verdict": "deny"
+    },
+    {
+      "description": "an allow for a folder does not cover a path that climbs out of it, so the blanket ask decides",
+      "permission": {
+        "lookup_find": {
+          "*": "ask",
+          "lookup_find(path=docs/*)": "allow"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "path": "docs/../secret/key"
+      },
+      "verdict": "ask"
+    },
+    {
+      "description": "an allow for a folder covers a path that stays inside it",
+      "permission": {
+        "lookup_find": {
+          "*": "ask",
+          "lookup_find(path=docs/*)": "allow"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "path": "docs/sub/../readme"
+      },
+      "verdict": "allow"
+    },
+    {
+      "description": "no matching rule leaves the call to the other gates",
+      "permission": {
+        "lookup_list": "deny"
+      },
+      "tool": "lookup_find",
+      "arguments": {},
+      "verdict": null
+    },
+    {
+      "description": "the built-in plan allowlist denies a gateway tool it does not name",
+      "permission": {
+        "*": "deny",
+        "glob": "allow",
+        "webfetch": "allow",
+        "websearch": "allow"
+      },
+      "tool": "task",
+      "arguments": {
+        "subagent_type": "general"
+      },
+      "verdict": "deny"
+    },
+    {
+      "description": "a tool deny is more specific than the allow for every tool",
+      "permission": {
+        "*": "allow",
+        "lookup_find": "deny"
+      },
+      "tool": "lookup_find",
+      "arguments": {},
+      "verdict": "deny"
+    },
+    {
+      "description": "saved specific first: the exact tool allow still beats the blanket deny",
+      "permission": {
+        "lookup_find": "allow",
+        "*": "deny"
+      },
+      "tool": "lookup_find",
+      "arguments": {},
+      "verdict": "allow"
+    },
+    {
+      "description": "saved specific first: an exact pattern deny still beats the wider allow pattern",
+      "permission": {
+        "lookup_find": {
+          "lookup_find(q=public)": "deny",
+          "lookup_find(q=public*)": "allow"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "q": "public"
+      },
+      "verdict": "deny"
+    },
+    {
+      "description": "saved specific first: the wider allow pattern decides the calls the exact deny does not match",
+      "permission": {
+        "lookup_find": {
+          "lookup_find(q=public)": "deny",
+          "lookup_find(q=public*)": "allow"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "q": "public-notes"
+      },
+      "verdict": "allow"
+    },
+    {
+      "description": "saved general first: the exact pattern deny beats the wider allow pattern",
+      "permission": {
+        "lookup_find": {
+          "lookup_find(q=pub*)": "allow",
+          "lookup_find(q=public)": "deny"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "q": "public"
+      },
+      "verdict": "deny"
+    },
+    {
+      "description": "saved general first: the wider allow pattern decides the calls the exact deny does not match",
+      "permission": {
+        "lookup_find": {
+          "lookup_find(q=pub*)": "allow",
+          "lookup_find(q=public)": "deny"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "q": "public-notes"
+      },
+      "verdict": "allow"
+    },
+    {
+      "description": "a tool glob with more literal characters beats a shorter tool glob",
+      "permission": {
+        "lookup_*": "allow",
+        "*_find": "deny"
+      },
+      "tool": "lookup_find",
+      "arguments": {},
+      "verdict": "allow"
+    },
+    {
+      "description": "on an exact tie of specificity deny beats allow",
+      "permission": {
+        "lookup_find": {
+          "lookup_find(q=a*)": "allow",
+          "lookup_find(q=*a)": "deny"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "q": "aa"
+      },
+      "verdict": "deny"
+    },
+    {
+      "description": "on an exact tie of specificity ask beats allow",
+      "permission": {
+        "lookup_find": {
+          "lookup_find(q=a*)": "allow",
+          "lookup_find(q=*a)": "ask"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "q": "aa"
+      },
+      "verdict": "ask"
+    },
+    {
+      "description": "on an exact tie of specificity ask beats ask_allow_session",
+      "permission": {
+        "lookup_find": {
+          "lookup_find(q=a*)": "ask_allow_session",
+          "lookup_find(q=*a)": "ask"
+        }
+      },
+      "tool": "lookup_find",
+      "arguments": {
+        "q": "aa"
+      },
+      "verdict": "ask"
+    }
+  ]
+}

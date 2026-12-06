@@ -1,0 +1,97 @@
+{
+  "id": "community.engine-sign-in.timeout-change-reaches-running-engine",
+  "title": "A console change to the agent idle and absolute timeouts reaches a running engine at its next config refresh, without a new bootstrap",
+  "control": "Settings: agent session timeouts",
+  "proves": ["engine.session.idle-timeout", "engine.session.absolute-timeout"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/session_timeout.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/session_timeout/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision.rs",
+    "packages/engine-config-rs/src/runtime_sections.rs",
+    "packages/engine-config-rs/src/managed_config.rs",
+    "packages/platform-core/src/config/managed-config-v2.ts",
+    "packages/admin-console/src/lib/server/agent-config/managed-config-builder.ts",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/routes/api/v1/device/config/**",
+    "packages/admin-console/src/lib/session-timeout-policy.ts"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "agentIdleTimeoutMinutes": 60,
+        "agentAbsoluteTimeoutHours": 24
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "agentIdleTimeoutMinutes": 60,
+        "agentAbsoluteTimeoutHours": 24
+      }
+    },
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "steps": [
+    {
+      "engine": "GET",
+      "path": "/api/v1/sign-in",
+      "expectBody": [
+        {
+          "path": "data.signedIn",
+          "equals": true
+        },
+        {
+          "path": "data.idleTimeoutMinutes",
+          "equals": 60
+        },
+        {
+          "path": "data.absoluteTimeoutHours",
+          "equals": 24
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "agentIdleTimeoutMinutes": 45,
+        "agentAbsoluteTimeoutHours": 12
+      }
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/refreshes",
+      "expectStatus": [200]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sign-in",
+      "expectBody": [
+        {
+          "path": "data.signedIn",
+          "equals": true
+        },
+        {
+          "path": "data.idleTimeoutMinutes",
+          "equals": 45
+        },
+        {
+          "path": "data.absoluteTimeoutHours",
+          "equals": 12
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

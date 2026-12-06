@@ -1,0 +1,24 @@
+{
+  "role": "assistant",
+  "id": "mg_02",
+  "sessionId": "sn_01",
+  "order": 2,
+  "createdAt": "2024-11-14T02:06:40.000Z",
+  "parentId": "mg_01",
+  "providerId": "gateway",
+  "modelId": "m-1",
+  "mode": "build",
+  "agent": "build",
+  "workingDirectory": {
+    "cwd": "/w",
+    "root": "/w"
+  },
+  "cost": 0.5,
+  "usage": {
+    "inputTokens": 120,
+    "outputTokens": 40,
+    "reasoningTokens": 5,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 10
+  }
+}

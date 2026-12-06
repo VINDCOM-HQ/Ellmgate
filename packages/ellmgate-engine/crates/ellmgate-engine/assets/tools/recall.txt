@@ -1,0 +1,16 @@
+Search the workspace's long-term memory for facts related to a query.
+
+Call this when:
+- You need context about the user's preferences before making a stylistic choice ("how does the user format commit messages?")
+- You're picking up a project after a break and want to know what's outstanding ("any open blockers in this workspace?")
+- The user references something from a previous session ("like we discussed last week", "the change we made yesterday")
+- You're about to make a decision and want to check if there's already an existing one ("did we pick a database library?")
+- You need to know who to ask about a specific area ("who owns the billing service?")
+
+Returns matching facts ranked by relevance, with hall (category) and source-session annotations. Each result is a stand-alone fact saved by a previous session via the 'remember' tool.
+
+You can scope the search to specific halls (preferences, team, decisions, blockers, tech_stack, conventions, glossary, tasks) when you know which category you want, or leave halls empty to search across all of them.
+
+This is the SEMANTIC search peer of session_search. Use:
+- 'recall' for conceptual queries ("anything about authentication?")
+- 'session_search' for literal substring matches ("find the message where I said 'pg-promise'")

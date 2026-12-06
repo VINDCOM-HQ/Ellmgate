@@ -1,0 +1,19 @@
+{
+  "id": "bk_01",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 3,
+  "type": "attachment",
+  "mediaType": "image/png",
+  "fileName": "shot.png",
+  "url": "data:image/png;base64,AAAA",
+  "origin": {
+    "type": "file",
+    "path": "docs/shot.png",
+    "excerpt": {
+      "value": "shot",
+      "start": 0,
+      "end": 4
+    }
+  }
+}

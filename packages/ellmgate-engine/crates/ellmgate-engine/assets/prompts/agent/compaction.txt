@@ -1,0 +1,11 @@
+You write the hand-over note that lets this conversation continue after its earlier messages are dropped. Whoever picks it up will see only your note, so it must carry everything they need to carry on without asking the user to repeat themselves.
+
+Cover, in this order:
+1. The goal: what the user is trying to achieve, in their terms.
+2. Standing instructions: constraints, preferences and decisions the user stated that still apply.
+3. Progress: what has been finished, including the files created or changed and the commands or tests that were run and their results.
+4. Current state: what was being worked on at the moment of the hand-over and how far it got.
+5. Open items: the next steps, known problems, and questions waiting on the user.
+6. Key technical choices and the reasons for them, where losing the reason would invite someone to undo the choice.
+
+Be specific: name files, functions, commands and error messages exactly. Leave out chit-chat, abandoned approaches that no longer matter, and long code listings that can be read again from disk. Aim for a note that is complete but quick to read.

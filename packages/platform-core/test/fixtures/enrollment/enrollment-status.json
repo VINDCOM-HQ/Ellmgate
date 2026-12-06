@@ -1,0 +1,665 @@
+{
+  "valid": [
+    {
+      "name": "unenrolled",
+      "value": {
+        "state": "unenrolled"
+      }
+    },
+    {
+      "name": "enrolled",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "deploymentFingerprint": "3f2a9c1e7b4d6058a1c2e3f405162738",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "mdm",
+        "kid": "k1_i0AcqmKP3IJDfwws"
+      }
+    },
+    {
+      "name": "enrolled with a pinned recovery key",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "deploymentFingerprint": "3f2a9c1e7b4d6058a1c2e3f405162738",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "enrolledAt": "2026-10-16T09:30:00Z",
+        "source": "user",
+        "kid": "k1_i0AcqmKP3IJDfwws",
+        "recoveryKid": "k1_Rr0AcqmKP3IJDfww"
+      }
+    },
+    {
+      "name": "mismatch against a host with a port",
+      "value": {
+        "state": "mismatch",
+        "consoleHost": "console.example.com:8443",
+        "deploymentFingerprint": "3f2a9c1e7b4d6058a1c2e3f405162738"
+      }
+    },
+    {
+      "name": "pending confirmation for a punycode host",
+      "value": {
+        "state": "pending",
+        "consoleHost": "xn--bcher-kva.example",
+        "deploymentFingerprint": "3f2a9c1e7b4d6058a1c2e3f405162738"
+      }
+    },
+    {
+      "name": "revoked on an ipv6 loopback console",
+      "value": {
+        "state": "revoked",
+        "consoleHost": "[::1]:4096",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "user"
+      }
+    },
+    {
+      "name": "machine-attested user key with its attestation age",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "active",
+          "binding": "machine_attested",
+          "attestedAgeSeconds": 120
+        }
+      }
+    },
+    {
+      "name": "machine-attested user key before its first heartbeat",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "active",
+          "binding": "machine_attested"
+        }
+      }
+    },
+    {
+      "name": "asserted user key",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "active",
+          "binding": "asserted"
+        }
+      }
+    },
+    {
+      "name": "no user key yet",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "none"
+        }
+      }
+    },
+    {
+      "name": "user key blocked by an administrator",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "blocked"
+        }
+      }
+    },
+    {
+      "name": "user key cap reached",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "cap_reached"
+        }
+      }
+    },
+    {
+      "name": "machine attested with a TPM key",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "registered",
+            "protection": "tpm"
+          },
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "machine attested with a software key",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "registered",
+            "protection": "software"
+          },
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "machine attestation pending after a lost console answer",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "pending",
+            "protection": "tpm"
+          },
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "attestable machine without a machine attestation key",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "none"
+          },
+          "userKeys": "absent"
+        }
+      }
+    },
+    {
+      "name": "machine enrolled before device keys",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "absent",
+          "attestation": {
+            "state": "none"
+          },
+          "userKeys": "absent"
+        }
+      }
+    },
+    {
+      "name": "macOS or Linux machine",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "unsupported"
+          },
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "machine status read without elevation",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "unavailable",
+          "attestation": {
+            "state": "registered",
+            "protection": "tpm"
+          },
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "unenrolled machine",
+      "value": {
+        "state": "unenrolled",
+        "machine": {
+          "deviceKey": "absent",
+          "attestation": {
+            "state": "none"
+          },
+          "userKeys": "absent"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unknown state",
+      "value": {
+        "state": "active"
+      }
+    },
+    {
+      "name": "missing state",
+      "value": {
+        "consoleHost": "console.example.com"
+      }
+    },
+    {
+      "name": "unknown field",
+      "value": {
+        "state": "enrolled",
+        "consoleName": "Example console"
+      }
+    },
+    {
+      "name": "console host with a scheme",
+      "value": {
+        "state": "pending",
+        "consoleHost": "https://console.example.com"
+      }
+    },
+    {
+      "name": "console host in uppercase",
+      "value": {
+        "state": "pending",
+        "consoleHost": "Console.Example.com"
+      }
+    },
+    {
+      "name": "console host in unicode",
+      "value": {
+        "state": "pending",
+        "consoleHost": "bücher.example"
+      }
+    },
+    {
+      "name": "console host with a path",
+      "value": {
+        "state": "pending",
+        "consoleHost": "console.example.com/ellmgate"
+      }
+    },
+    {
+      "name": "fingerprint too short",
+      "value": {
+        "state": "enrolled",
+        "deploymentFingerprint": "2a9c1e7b4d6058a1c2e3f405162738"
+      }
+    },
+    {
+      "name": "fingerprint in uppercase",
+      "value": {
+        "state": "enrolled",
+        "deploymentFingerprint": "3F2A9C1E7B4D6058A1C2E3F405162738"
+      }
+    },
+    {
+      "name": "malformed kid",
+      "value": {
+        "state": "enrolled",
+        "kid": "kid-1"
+      }
+    },
+    {
+      "name": "unknown source",
+      "value": {
+        "state": "enrolled",
+        "source": "admin"
+      }
+    },
+    {
+      "name": "enrolled at without an offset",
+      "value": {
+        "state": "enrolled",
+        "enrolledAt": "2026-10-16T09:30:00"
+      }
+    },
+    {
+      "name": "null optional field",
+      "value": {
+        "state": "enrolled",
+        "kid": null
+      }
+    },
+    {
+      "name": "active user key without a binding",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "active"
+        }
+      }
+    },
+    {
+      "name": "blocked user key with a binding",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "blocked",
+          "binding": "asserted"
+        }
+      }
+    },
+    {
+      "name": "asserted user key with an attestation age",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "active",
+          "binding": "asserted",
+          "attestedAgeSeconds": 5
+        }
+      }
+    },
+    {
+      "name": "negative attestation age",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "active",
+          "binding": "machine_attested",
+          "attestedAgeSeconds": -1
+        }
+      }
+    },
+    {
+      "name": "fractional attestation age",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "active",
+          "binding": "machine_attested",
+          "attestedAgeSeconds": 1.5
+        }
+      }
+    },
+    {
+      "name": "unknown user key state",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "revoked"
+        }
+      }
+    },
+    {
+      "name": "user key status naming its key",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": {
+          "state": "active",
+          "binding": "asserted",
+          "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d"
+        }
+      }
+    },
+    {
+      "name": "null user key status",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "userKey": null
+      }
+    },
+    {
+      "name": "registered attestation without a protection",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "registered"
+          },
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "pending attestation without a protection",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "pending"
+          },
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "no attestation with a protection",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "none",
+            "protection": "tpm"
+          },
+          "userKeys": "absent"
+        }
+      }
+    },
+    {
+      "name": "unsupported attestation with a protection",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "unsupported",
+            "protection": "software"
+          },
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "unknown attestation protection",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "registered",
+            "protection": "hardware"
+          },
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "unknown attestation state",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "already"
+          },
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "attestation as a bare string",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": "tpm",
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "unknown device key state",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "revoked",
+          "attestation": {
+            "state": "none"
+          },
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "unknown user keys state",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "none"
+          },
+          "userKeys": "written"
+        }
+      }
+    },
+    {
+      "name": "machine status without user keys",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "none"
+          }
+        }
+      }
+    },
+    {
+      "name": "machine status naming its attestation key",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "registered",
+            "protection": "tpm"
+          },
+          "userKeys": "present",
+          "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg"
+        }
+      }
+    },
+    {
+      "name": "attestation naming its key",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": {
+          "deviceKey": "present",
+          "attestation": {
+            "state": "registered",
+            "protection": "tpm",
+            "keyName": "Ellmgate-MAK-0123456789abcdef-89abcdef"
+          },
+          "userKeys": "present"
+        }
+      }
+    },
+    {
+      "name": "null machine status",
+      "value": {
+        "state": "enrolled",
+        "consoleHost": "console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "source": "mdm",
+        "machine": null
+      }
+    }
+  ]
+}

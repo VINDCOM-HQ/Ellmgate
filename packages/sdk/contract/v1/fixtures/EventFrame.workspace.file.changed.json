@@ -1,0 +1,8 @@
+{
+  "event": "workspace.file.changed",
+  "workspace": "/home/dev/projects/atlas",
+  "data": {
+    "path": "src/auth.ts",
+    "change": "changed"
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "id": "community.audit.auth-failure-sampling",
+  "title": "Unauthenticated failures from one address on one path stop writing audit rows after the sample limit, while a signed-in caller's refusal on the same path is always recorded",
+  "control": "Audit: unauthenticated failure sampling",
+  "proves": ["console.signin.auth-failure-sampling"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/lib/server/audit-auth-failure-sampling.ts",
+    "packages/admin-console/src/lib/server/audit.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/server/client-address.ts",
+    "packages/admin-console/src/routes/api/v1/memory/**"
+  ],
+  "principals": {
+    "member": {
+      "roles": [{ "name": "Conformance sampling member", "permissions": { "console_access": true } }]
+    }
+  },
+  "steps": [
+    { "as": "anonymous", "method": "GET", "path": "/api/v1/memory", "expectStatus": [401] },
+    { "as": "anonymous", "method": "GET", "path": "/api/v1/memory", "expectStatus": [401] },
+    { "as": "anonymous", "method": "GET", "path": "/api/v1/memory", "expectStatus": [401] },
+    { "as": "anonymous", "method": "GET", "path": "/api/v1/memory", "expectStatus": [401] },
+    { "as": "anonymous", "method": "GET", "path": "/api/v1/memory", "expectStatus": [401] },
+    { "as": "anonymous", "method": "GET", "path": "/api/v1/memory", "expectStatus": [401] },
+    {
+      "as": "anonymous",
+      "method": "GET",
+      "path": "/api/v1/memory",
+      "expectStatus": [401],
+      "expectAudit": [
+        {
+          "action": "auth_failure",
+          "resource": "api_access",
+          "detailsInclude": { "path": "/api/v1/memory", "status": 401 },
+          "absent": true
+        }
+      ]
+    },
+    {
+      "as": "anonymous",
+      "method": "GET",
+      "path": "/api/v1/memory",
+      "expectStatus": [401],
+      "expectAudit": [
+        {
+          "action": "auth_failure",
+          "resource": "api_access",
+          "detailsInclude": { "path": "/api/v1/memory" },
+          "absent": true
+        }
+      ]
+    },
+    {
+      "as": "member",
+      "method": "GET",
+      "path": "/api/v1/memory",
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "action": "access_denied",
+          "resource": "api_access",
+          "actor": "member",
+          "detailsInclude": { "path": "/api/v1/memory", "status": 403 }
+        }
+      ]
+    },
+    {
+      "as": "member",
+      "method": "GET",
+      "path": "/api/v1/memory",
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "action": "access_denied",
+          "resource": "api_access",
+          "actor": "member",
+          "detailsInclude": { "path": "/api/v1/memory", "status": 403 }
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

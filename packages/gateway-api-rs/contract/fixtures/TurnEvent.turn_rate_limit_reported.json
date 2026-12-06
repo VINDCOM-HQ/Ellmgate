@@ -1,0 +1,8 @@
+{
+  "event": "turn.rate_limit.reported",
+  "data": {
+    "remainingTokens": 9000,
+    "limitTokens": 30000,
+    "resetTokensMs": null
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true,
+    "declaration": false,
+    "strict": true,
+    "types": ["bun", "node"]
+  },
+  "include": ["contract-v1.test.ts", "json-schema-v1.ts"],
+  "exclude": []
+}

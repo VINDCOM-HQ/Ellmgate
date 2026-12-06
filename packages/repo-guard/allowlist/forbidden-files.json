@@ -1,0 +1,11 @@
+{
+  "rule": "forbidden-files",
+  "entries": [
+    {
+      "path": "packages/webui/.env.community",
+      "reason": "Committed Vite mode file for the Community WebUI build; it holds only the two public service URLs and no credentials",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-13"
+    }
+  ]
+}

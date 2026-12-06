@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+@ELLMGATE_STOP_ENGINES@
+
+case "${1:-}" in
+  install | upgrade) stop_ellmgate_engines ;;
+  abort-upgrade) ;;
+  *)
+    printf 'preinst called with unknown argument: %s\n' "${1:-}" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

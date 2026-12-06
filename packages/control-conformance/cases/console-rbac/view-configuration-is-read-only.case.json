@@ -1,0 +1,180 @@
+{
+  "id": "community.console-rbac.view-configuration-is-read-only",
+  "title": "A Global Reader (view_configuration) reads every configuration area but every write is refused",
+  "control": "Roles: view_configuration is read-only",
+  "proves": ["console.rbac.view-configuration-is-read-only"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/**",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/access-permissions.ts"
+  ],
+  "principals": {
+    "reader": {
+      "roles": [
+        {
+          "name": "Conformance console reader",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/tenant",
+      "expectStatus": [200]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/models",
+      "expectStatus": [200]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/personas",
+      "expectStatus": [200]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/policies",
+      "expectStatus": [200]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/roles",
+      "expectStatus": [200]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expectStatus": [200]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/enrollments",
+      "expectStatus": [200]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/integration-access-keys",
+      "expectStatus": [200]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/mcp-servers",
+      "expectStatus": [200]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/user-key-settings",
+      "expectStatus": [200]
+    },
+    {
+      "as": "reader",
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "name": "Conformance reader rename"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/models",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/roles",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/users",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/enrollments",
+      "body": {
+        "tokenClass": "link",
+        "label": "Conformance reader link"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/gateway-budget-policies",
+      "body": {},
+      "expectStatus": [403]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,65 @@
+---
+title: "Scaling and High Availability"
+description: "Which Ellmgate services can run more than one replica, what they share, and what still runs as a single instance."
+---
+
+A single host running the Compose stack suits most organisations. When you need more capacity or resilience, scale the gateway first, then the console. Ellmgate stays single-tenant whatever its size: more replicas serve the same one organisation.
+
+---
+
+## What Can Be Scaled
+
+| Service               | Replicas              | What they share                                                                                           | Notes                                                                                                           |
+| --------------------- | --------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Gateway               | Several               | PostgreSQL (usage outbox, provisional usage, sessions) and Redis (rate limits, replay protection, caches) | Quotas, budgets and rate limits are enforced across all replicas. Only the stream limit is per replica.         |
+| Admin Console         | Several               | PostgreSQL and Redis (sessions are in Redis, so no session affinity is needed)                            | Migrations take a database lock, so replicas can start together.                                                |
+| SearXNG               | One per gateway stack | Nothing; it is stateless                                                                                  | Add egress proxies rather than replicas if engines throttle you.                                                |
+| PostgreSQL            | One primary           | None                                                                                                      | Use your platform's replication and failover. The console can send reads to a replica with `DATABASE_READ_URL`. |
+| Redis                 | One                   | None                                                                                                      | Redis high availability has not been tested with Ellmgate.                                                      |
+| Bot host (Enterprise) | One per bot host      | None                                                                                                      | Each host keeps a local single-writer store. Adapters are active-passive.                                       |
+
+The bundled Compose file runs one of each. To run more, use your orchestrator or several hosts behind a load balancer, with the same environment on every replica.
+
+---
+
+## Gateway Replicas
+
+- Each replica polls the console for token trust and the revocation feed on its own, every `GATEWAY_TRUST_SYNC_INTERVAL_SECS` (30 seconds by default).
+- `GATEWAY_MAX_STREAMS_PER_POD` (250 by default) caps concurrent streams on each replica. Over the cap the replica answers `503 service_unavailable` with `Retry-After: 5`. Add replicas to raise total capacity.
+- Any replica can settle usage left behind by a replica that crashed, so a lost replica never leaves a budget reservation held.
+- Rate limits are per user, per deployment and per byte volume over a minute, stored in Redis. If Redis fails the gateway refuses gated requests with `429` unless `GATEWAY_RATE_LIMIT_FAIL_OPEN=true`.
+- Load-balance on `/ready`, not `/health`. During shutdown `/ready` answers `503` with `dependency: draining`.
+
+### Graceful Shutdown
+
+On `SIGTERM` the gateway drains for up to 8 seconds, with at most 5 seconds for in-flight HTTP, which fits Docker's default 10-second stop timeout. Streams still open when the drain starts are closed, and each one records its usage first. Clients can retry on another replica.
+
+| Setting                             | Default | Range                      |
+| ----------------------------------- | ------- | -------------------------- |
+| `GATEWAY_SHUTDOWN_DRAIN_SECS`       | 8       | 2 to 3600                  |
+| `GATEWAY_SHUTDOWN_HTTP_DRAIN_SECS`  | 5       | 1 to 3600, below the drain |
+| `GATEWAY_SHUTDOWN_READY_DELAY_SECS` | 0       | 0 to 300                   |
+
+Set the platform's stop timeout to at least the ready delay plus the drain plus 2 seconds. On Kubernetes, a ready delay of about 5 seconds lets the load balancer stop sending traffic first.
+
+---
+
+## Console Replicas
+
+- Run one console until first-run setup is done. Each replica prints its own setup code; or set `ADMIN_SETUP_TOKEN` so every replica accepts the same code.
+- Every replica must have the same `ENCRYPTION_KEY` (or key provider settings), `ADMIN_CONSOLE_URL` and service tokens.
+- The console's own health check covers only the database. A replica with no Redis starts and serves, but sign-in sessions need Redis.
+
+---
+
+## Upgrading Several Replicas
+
+Upgrade every console replica first, then every gateway replica. See [Upgrades](/deploy/upgrades).
+
+---
+
+## See Also
+
+- [Requirements](/deploy/requirements) -- Sizing a single host
+- [Monitoring](/deploy/monitoring) -- Probes and metrics for load balancers and alerts
+- [Backup and Restore](/deploy/backup-and-restore) -- Protecting the database

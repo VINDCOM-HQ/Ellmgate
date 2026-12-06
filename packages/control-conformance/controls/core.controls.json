@@ -1,0 +1,152 @@
+{
+  "area": "core",
+  "controls": [
+    {
+      "id": "gateway.pipeline.baseline",
+      "title": "A clean prompt reaches the provider unchanged (negative control for every blocking case)",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["none: the default pipeline"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.content-filter.blocks-prompt",
+      "title": "A content filter policy blocks a matching prompt before the provider",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/policies", "/policies"],
+      "surfaces": ["integration", "webui", "engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-tui/src/ui_policy_tests.rs",
+          "name": "a_content_policy_block_shows_the_engine_message_in_a_toast"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/webview/control-outcome.test.ts",
+          "name": "turn failure ends the turn and shows the engine's message as an alert"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/pages/chat/policy-outcomes.test.tsx",
+          "name": "message in the failure card"
+        }
+      ]
+    },
+    {
+      "id": "gateway.guardrail-essentials.blocks-secret",
+      "title": "Community guardrail essentials block a secret-like prompt on non-streamed chat",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["GATEWAY_CE_GUARDRAIL_ESSENTIALS_ENABLED (deployment)"],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.integration-key.model-allowlist",
+      "title": "An integration key refuses a model outside its allowed models",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/integration-access-keys (allowedModelIds)", "/integration-access-keys"],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.integration-key.revocation",
+      "title": "A revoked integration key is refused before any provider call",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["DELETE /api/v1/integration-access-keys/{id}", "/integration-access-keys"],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.integration-key.tool-allowlist-narrows",
+      "title": "Only gateway tools on the key's tool allowlist are offered; a key with none gets plain chat",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/gateway-mcp-tool-allowlists", "/integration-access-keys"],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.integration-key.tool-allowlist-refuses-client-tools",
+      "title": "A client-declared tool the key does not allow is refused with tool_not_allowed",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/integration-access-keys (allowClientDeclaredTools)",
+        "POST /api/v1/gateway-mcp-tool-allowlists"
+      ],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "engine.tool-policy.allow",
+      "title": "A console tool policy that allows a command lets the engine run it without asking",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/policies", "/policies"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.tool-policy.ask",
+      "title": "A console tool policy that asks makes the engine request approval, and a denied approval stops the tool",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/policies", "/policies"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-tui/src/ui_policy_tests.rs",
+          "name": "an_approval_request_for_bash_opens_the_permission_modal_naming_the_action"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/webview/control-outcome.test.ts",
+          "name": "an approval request puts the panel in its awaiting-permission state until it is resolved"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/pages/chat/policy-outcomes.test.tsx",
+          "name": "offers the engine's decisions and reports the one the user picks"
+        }
+      ]
+    },
+    {
+      "id": "engine.tool-policy.deny",
+      "title": "A console tool policy that denies a tool stops the engine running it, and every client shows why",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/policies", "/policies"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-tui/src/ui_policy_tests.rs",
+          "name": "a_tool_call_denied_by_policy_is_captioned_blocked_in_the_transcript"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/webview/control-outcome.test.ts",
+          "name": "a tool call refused by policy is shown as blocked by policy, with the engine's reason"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/pages/chat/policy-outcomes.test.tsx",
+          "name": "renders as blocked by policy in the turn's steps, with the engine's reason"
+        }
+      ]
+    },
+    {
+      "id": "engine.agents.persona-routed-model",
+      "title": "Model strategy routed picks each turn's model from the persona's routing rules (message length, file count, keyword, mode, complexity), never a model the user is not allowed",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/personas",
+        "PATCH /api/v1/personas/[id]",
+        "page /personas",
+        "persona modelStrategy=routed, routingRules"
+      ],
+      "surfaces": ["engine"]
+    }
+  ]
+}

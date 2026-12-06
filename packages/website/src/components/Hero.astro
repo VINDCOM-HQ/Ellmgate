@@ -1,0 +1,92 @@
+---
+import { providers } from "@/data/providers"
+import { DEMO_URL, DOCS_URL, REPO_URL } from "@/data/nav-items"
+import LaunchCountdown from "@/components/LaunchCountdown.astro"
+
+const namedProviderCount = providers.filter((provider) => provider.id !== "openai-compatible").length
+
+const facts = [
+  { value: String(namedProviderCount), label: "Model providers", detail: "Plus any OpenAI-compatible endpoint" },
+  { value: "4", label: "Client apps", detail: "Terminal, desktop, VS Code and web" },
+  { value: "Ed25519", label: "Signed configuration", detail: "Verified on every device" },
+  { value: "AES-256-GCM", label: "Encryption at rest", detail: "For credentials and secrets" },
+]
+---
+
+<section id="top" class="relative overflow-hidden pt-28 pb-16 sm:pt-36 sm:pb-24">
+  <div class="hero-backdrop" aria-hidden="true">
+    <canvas data-hero-grid></canvas>
+    <div class="hero-orb" data-tone="primary"></div>
+    <div class="hero-orb" data-tone="accent"></div>
+  </div>
+
+  <div class="section-container relative">
+    <div class="mx-auto max-w-3xl text-center">
+      <div class="mb-6 flex flex-wrap items-center justify-center gap-2">
+        <span class="badge badge-gray">Fair-code</span>
+        <span class="badge badge-gray">Self-hosted</span>
+        <span class="badge badge-gray">Single-tenant</span>
+      </div>
+
+      <h1 class="font-display text-4xl font-semibold leading-[1.08] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+        Your teams already run AI agents. Govern every one of them.
+      </h1>
+
+      <p class="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+        Ellmgate is the self-hosted control plane for AI agents. Choose the models people can reach, decide what
+        their agents may do, and see what it costs, in the terminal, the desktop app, VS Code and the browser.
+      </p>
+
+      <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <a href="#demo" class="btn-primary">See it in action</a>
+        <a href={DEMO_URL} class="btn-secondary">Request a demo</a>
+      </div>
+      <p class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
+        <a href={DOCS_URL} class="link-primary">Read the documentation</a>
+        <a href={REPO_URL} class="link-primary">View the source on GitHub</a>
+      </p>
+      <LaunchCountdown />
+    </div>
+
+    <dl class="mx-auto mt-14 grid max-w-5xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {facts.map((fact) => (
+        <div class="card card-pad flex flex-col-reverse justify-end gap-1">
+          <dt class="text-sm font-medium text-foreground">
+            {fact.label}
+            <span class="mt-0.5 block text-xs font-normal text-muted-foreground">{fact.detail}</span>
+          </dt>
+          <dd class="m-0 font-display text-2xl font-semibold tabular-nums text-foreground">{fact.value}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+</section>
+
+<script>
+  import { mountTronGrid } from "@ellmgate-ai/ui/primitives/tron-grid"
+
+  const canvas = document.querySelector<HTMLCanvasElement>("[data-hero-grid]")
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+  if (canvas && !reduced) {
+    let unmount: (() => void) | null = null
+    let onScreen = true
+    const sync = () => {
+      const shouldRun = onScreen && document.visibilityState === "visible"
+      if (shouldRun && !unmount) unmount = mountTronGrid(canvas)
+      if (!shouldRun && unmount) {
+        unmount()
+        unmount = null
+      }
+    }
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((entries) => {
+        const entry = entries[entries.length - 1]
+        if (entry) onScreen = entry.isIntersecting
+        sync()
+      }).observe(canvas)
+    }
+    document.addEventListener("visibilitychange", sync)
+    sync()
+  }
+</script>

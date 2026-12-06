@@ -1,0 +1,127 @@
+{
+  "id": "community.engine-permissions.policy-allowlist-allows-named-command",
+  "title": "A console tool policy written as an allowlist (bash * deny, then allow one command) resolves last match wins inside the policy on the engine: the named command runs without asking and any other command is denied",
+  "control": "Policies: tool permissions (engine)",
+  "proves": ["engine.permission.pattern-rule"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_get.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_keys.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/engine-config-rs/fixtures/policy-resolution.parity.json"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance bash allowlist",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "action": "deny"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo conformance-allowlist-ran",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo \"conformance-allowlist-ran\"",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo 'conformance-allowlist-ran'",
+            "action": "allow"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 150,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "conformance-allowlist-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance-allowlist-ran",
+            "description": "Print the allowed marker"
+          }
+        },
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance-allowlist-other",
+            "description": "Print another marker"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Marker conformance-allowlist-marker. Use the bash tool once to run this exact command, with nothing added to it: `echo conformance-allowlist-ran`"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "toolsSucceeded": ["bash"],
+      "toolsFailed": [
+        {
+          "name": "bash",
+          "failure": "permission_denied"
+        }
+      ],
+      "approvalsRequested": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "toolsSucceeded": ["bash"],
+        "approvalsRequested": 0
+      }
+    }
+  }
+}

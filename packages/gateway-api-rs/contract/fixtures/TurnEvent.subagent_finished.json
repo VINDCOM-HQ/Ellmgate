@@ -1,0 +1,7 @@
+{
+  "event": "subagent.finished",
+  "data": {
+    "id": "call_3",
+    "status": "done"
+  }
+}

@@ -1,0 +1,1232 @@
+name: desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Create a draft GitHub Release with the OS packages"
+        required: false
+        type: boolean
+        default: false
+      version:
+        description: "Build every OS package stamped with this version, without drafting a release"
+        required: false
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      version:
+        description: "Product version from release/version.json; the packages must carry exactly this version"
+        required: true
+        type: string
+      release:
+        description: "Also draft the desktop-v release; callers that publish their own release pass false"
+        required: false
+        type: boolean
+        default: false
+      source-artifact:
+        description: "Artifact of this run holding an exported Community tree (community.tar.gz) to build from instead of the checkout"
+        required: false
+        type: string
+        default: ""
+    outputs:
+      bundle:
+        description: "Artifact holding every OS package, the CycloneDX SBOMs and SHA256SUMS"
+        value: ${{ jobs.supply-chain.outputs.bundle }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}-${{ inputs.version || github.event_name }}-${{ inputs.source-artifact || 'checkout' }}
+  cancel-in-progress: ${{ inputs.version == '' && !inputs.release && !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  CARGO_CYCLONEDX_VERSION: "0.5.7"
+  SIDECAR_DIR: packages/desktop/src-tauri/sidecars
+
+jobs:
+  verify:
+    name: Desktop check (linux)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Prepare toolchain
+        uses: ./.github/actions/prepare-toolchain
+        with:
+          bun-cache: ${{ inputs.version == '' && !inputs.release && 'true' || 'false' }}
+          rust: "1.93"
+          rust-components: clippy
+          cargo-cache: |
+            packages/desktop/src-tauri
+            packages/ellmgate-engine
+      - name: Tauri Linux build libraries
+        uses: ./.github/actions/tauri-linux-deps
+      - name: Frontend types
+        run: bun --cwd packages/desktop typecheck
+      - name: Empty sidecars so the Tauri bundle config resolves
+        run: |
+          mkdir -p "$SIDECAR_DIR"
+          for helper in ellmgate-engine ellmgate-netproxy ellmgate-tui; do
+            touch "$SIDECAR_DIR/$helper-x86_64-unknown-linux-gnu"
+          done
+      - name: Shell crate compiles
+        working-directory: packages/desktop/src-tauri
+        run: cargo check --locked
+      - name: Shell crate lints clean
+        working-directory: packages/desktop/src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+  installers:
+    name: Build ${{ matrix.label }}
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
+    runs-on: ${{ matrix.platform }}
+    environment: release
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows MSI (x64)
+            platform: windows-2022
+            rust_target: x86_64-pc-windows-msvc
+            arch: x64
+    env:
+      RUST_TARGET: ${{ matrix.rust_target }}
+      PACKAGE_ARCH: ${{ matrix.arch }}
+      ELLMGATE_RELEASE: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Prepare toolchain for ${{ matrix.rust_target }}
+        uses: ./.github/actions/prepare-toolchain
+        with:
+          bun-cache: ${{ inputs.version == '' && !inputs.release && 'true' || 'false' }}
+          rust: "1.93"
+          rust-targets: ${{ matrix.rust_target }}
+      - name: Release version
+        id: version
+        uses: ./.github/actions/desktop-release-version
+      - name: Stamp every binary with the release version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: echo "ELLMGATE_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Build engine sidecar
+        id: engine
+        working-directory: packages/ellmgate-engine
+        run: |
+          export CARGO_TARGET_DIR="$PWD/target"
+          sh scripts/engine-edition.sh build --release --locked --target "$RUST_TARGET"
+          echo "binary=packages/ellmgate-engine/target/$RUST_TARGET/release/$(sh scripts/engine-edition.sh binary)" >> "$GITHUB_OUTPUT"
+      - name: Stage the engine sidecar
+        uses: ./.github/actions/stage-sidecar
+        with:
+          binary: ${{ steps.engine.outputs.binary }}
+          sidecar: ellmgate-engine-${{ matrix.rust_target }}
+
+      - name: Check the engine sidecar edition
+        env:
+          ELLMGATE_RELEASE_EDITION: ${{ vars.ELLMGATE_RELEASE_EDITION }}
+        run: |
+          EXPECTED="${ELLMGATE_RELEASE_EDITION:-$(sh packages/ellmgate-engine/scripts/engine-edition.sh edition)}"
+          if [[ "$EXPECTED" != "community" && "$EXPECTED" != "enterprise" ]]; then
+            echo "::error::ELLMGATE_RELEASE_EDITION must be community or enterprise, not '$EXPECTED'"
+            exit 1
+          fi
+          SIDECAR="$SIDECAR_DIR/ellmgate-engine-$RUST_TARGET"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            SIDECAR="$SIDECAR.exe"
+          fi
+          REPORTED="$("$SIDECAR" edition)"
+          if [[ "$REPORTED" != "$EXPECTED" ]]; then
+            echo "::error::the engine sidecar reports edition '$REPORTED', expected '$EXPECTED'"
+            exit 1
+          fi
+          echo "engine sidecar edition: $REPORTED"
+
+      - name: Build sandbox sidecar (Windows)
+        if: runner.os == 'Windows'
+        working-directory: packages/sandbox-win
+        run: cargo build --locked --release --target "$RUST_TARGET" -p ellmgate-sandbox-win
+      - name: Stage the sandbox sidecar (Windows)
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/stage-sidecar
+        with:
+          binary: packages/sandbox-win/target/${{ matrix.rust_target }}/release/ellmgate-sandbox
+          sidecar: ellmgate-sandbox-${{ matrix.rust_target }}
+
+      - name: Build netproxy sidecar
+        working-directory: packages/sandbox-netproxy
+        run: cargo build --locked --release --target "$RUST_TARGET" -p ellmgate-netproxy
+      - name: Stage the netproxy sidecar
+        uses: ./.github/actions/stage-sidecar
+        with:
+          binary: packages/sandbox-netproxy/target/${{ matrix.rust_target }}/release/ellmgate-netproxy
+          sidecar: ellmgate-netproxy-${{ matrix.rust_target }}
+
+      - name: Build terminal client sidecar
+        id: tui
+        working-directory: packages/ellmgate-tui
+        run: |
+          export CARGO_TARGET_DIR="$PWD/target"
+          sh scripts/tui-edition.sh build --release --locked --target "$RUST_TARGET"
+          echo "binary=packages/ellmgate-tui/target/$RUST_TARGET/release/$(sh scripts/tui-edition.sh binary)" >> "$GITHUB_OUTPUT"
+      - name: Stage the terminal client sidecar
+        uses: ./.github/actions/stage-sidecar
+        with:
+          binary: ${{ steps.tui.outputs.binary }}
+          sidecar: ellmgate-tui-${{ matrix.rust_target }}
+
+      - name: Build the Windows MSI
+        if: runner.os == 'Windows'
+        run: bun packaging/tools/build-msi.ts --arch "$PACKAGE_ARCH" --out "$RUNNER_TEMP/packages"
+
+      - name: Keep the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ellmgate-packages-${{ runner.os }}-${{ matrix.arch }}-${{ github.sha }}
+          path: ${{ runner.temp }}/packages/*
+          if-no-files-found: error
+          retention-days: 7
+
+  macos-build:
+    name: Build macOS binaries and app (universal)
+    if: (startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != '') && github.repository != 'VINDCOM-HQ/ellmgate'
+    runs-on: macos-26
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      payload_sha256: ${{ steps.pack.outputs.payload_sha256 }}
+      engine_sha256: ${{ steps.pack.outputs.engine_sha256 }}
+      tui_sha256: ${{ steps.pack.outputs.tui_sha256 }}
+      netproxy_sha256: ${{ steps.pack.outputs.netproxy_sha256 }}
+      keychain_helper_sha256: ${{ steps.pack.outputs.keychain_helper_sha256 }}
+      logdir_sha256: ${{ steps.pack.outputs.logdir_sha256 }}
+    env:
+      ELLMGATE_RELEASE: "1"
+      MACOS_TARGETS: aarch64-apple-darwin x86_64-apple-darwin
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Prepare toolchain for both macOS targets
+        uses: ./.github/actions/prepare-toolchain
+        with:
+          bun-cache: ${{ inputs.version == '' && !inputs.release && 'true' || 'false' }}
+          rust: "1.93"
+          rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Release version
+        id: version
+        uses: ./.github/actions/desktop-release-version
+      - name: Stamp every binary with the release version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: echo "ELLMGATE_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Build engine, TUI and netproxy for both architectures and merge them
+        run: |
+          set -euo pipefail
+          universal="$RUNNER_TEMP/universal"
+          mkdir -p "$universal"
+          engine_bin="$(sh packages/ellmgate-engine/scripts/engine-edition.sh binary)"
+          tui_bin="$(sh packages/ellmgate-tui/scripts/tui-edition.sh binary)"
+          read -r -a targets <<< "$MACOS_TARGETS"
+          for target in "${targets[@]}"; do
+            (cd packages/ellmgate-engine && CARGO_TARGET_DIR="$PWD/target" sh scripts/engine-edition.sh build --release --locked --target "$target")
+            (cd packages/ellmgate-tui && CARGO_TARGET_DIR="$PWD/target" sh scripts/tui-edition.sh build --release --locked --target "$target")
+            (cd packages/sandbox-netproxy && cargo build --locked --release --target "$target" -p ellmgate-netproxy)
+            (cd packages/logdir-rs && cargo build --locked --release --target "$target" -p ellmgate-logdir)
+          done
+          lipo -create -output "$universal/ellmgate-engine" \
+            "packages/ellmgate-engine/target/aarch64-apple-darwin/release/$engine_bin" \
+            "packages/ellmgate-engine/target/x86_64-apple-darwin/release/$engine_bin"
+          lipo -create -output "$universal/ellmgate-tui" \
+            "packages/ellmgate-tui/target/aarch64-apple-darwin/release/$tui_bin" \
+            "packages/ellmgate-tui/target/x86_64-apple-darwin/release/$tui_bin"
+          lipo -create -output "$universal/ellmgate-netproxy" \
+            packages/sandbox-netproxy/target/aarch64-apple-darwin/release/ellmgate-netproxy \
+            packages/sandbox-netproxy/target/x86_64-apple-darwin/release/ellmgate-netproxy
+          lipo -create -output "$universal/ellmgate-logdir" \
+            packages/logdir-rs/target/aarch64-apple-darwin/release/ellmgate-logdir \
+            packages/logdir-rs/target/x86_64-apple-darwin/release/ellmgate-logdir
+
+      - name: Build the keychain helper for both architectures and merge it
+        run: |
+          set -euo pipefail
+          helpers="$RUNNER_TEMP/helper"
+          for arch in arm64 x86_64; do
+            ELLMGATE_HELPER_ARCH="$arch" bash packages/keychain-helper/build.sh "$helpers/$arch/ellmgate-keychain-helper"
+          done
+          lipo -create -output "$RUNNER_TEMP/universal/ellmgate-keychain-helper" \
+            "$helpers/arm64/ellmgate-keychain-helper" "$helpers/x86_64/ellmgate-keychain-helper"
+
+      - name: Build the universal app bundle
+        working-directory: packages/desktop
+        run: bun run tauri build --ci --config src-tauri/tauri.prod.conf.json --bundles app --target universal-apple-darwin
+
+      - name: Pack the unsigned app and binaries
+        id: pack
+        run: |
+          set -euo pipefail
+          payload="$RUNNER_TEMP/payload"
+          mkdir -p "$payload/bin" "$RUNNER_TEMP/payload-archive"
+          ditto packages/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/Ellmgate.app "$payload/Ellmgate.app"
+          for name in ellmgate-engine ellmgate-tui ellmgate-netproxy ellmgate-keychain-helper ellmgate-logdir; do
+            install -m 0755 "$RUNNER_TEMP/universal/$name" "$payload/bin/$name"
+          done
+          ditto -c -k --norsrc --noextattr "$payload" "$RUNNER_TEMP/payload-archive/macos-payload.zip"
+          {
+            echo "payload_sha256=$(shasum -a 256 "$RUNNER_TEMP/payload-archive/macos-payload.zip" | cut -d' ' -f1)"
+            echo "engine_sha256=$(shasum -a 256 "$payload/bin/ellmgate-engine" | cut -d' ' -f1)"
+            echo "tui_sha256=$(shasum -a 256 "$payload/bin/ellmgate-tui" | cut -d' ' -f1)"
+            echo "netproxy_sha256=$(shasum -a 256 "$payload/bin/ellmgate-netproxy" | cut -d' ' -f1)"
+            echo "keychain_helper_sha256=$(shasum -a 256 "$payload/bin/ellmgate-keychain-helper" | cut -d' ' -f1)"
+            echo "logdir_sha256=$(shasum -a 256 "$payload/bin/ellmgate-logdir" | cut -d' ' -f1)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Keep the unsigned app and binaries for packaging
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-payload-universal-${{ github.sha }}
+          path: ${{ runner.temp }}/payload-archive/macos-payload.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  macos-pkg:
+    name: Sign and package macOS pkg (universal)
+    needs: macos-build
+    if: >-
+      needs.macos-build.result == 'success' && github.repository != 'VINDCOM-HQ/ellmgate' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/desktop-v'))
+    runs-on: macos-26
+    environment: macos-signing
+    permissions:
+      contents: read
+    env:
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Collect the unsigned app and binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-payload-universal-${{ github.sha }}
+          path: ${{ runner.temp }}/payload-archive
+      - name: Check the payload is the one macos-build packed, then unpack it
+        env:
+          PAYLOAD_SHA256: ${{ needs.macos-build.outputs.payload_sha256 }}
+          ENGINE_SHA256: ${{ needs.macos-build.outputs.engine_sha256 }}
+          TUI_SHA256: ${{ needs.macos-build.outputs.tui_sha256 }}
+          NETPROXY_SHA256: ${{ needs.macos-build.outputs.netproxy_sha256 }}
+          KEYCHAIN_HELPER_SHA256: ${{ needs.macos-build.outputs.keychain_helper_sha256 }}
+          LOGDIR_SHA256: ${{ needs.macos-build.outputs.logdir_sha256 }}
+        run: |
+          set -euo pipefail
+          check() {
+            local actual
+            actual="$(shasum -a 256 "$1" | cut -d' ' -f1)"
+            if [[ ! "$2" =~ ^[0-9a-f]{64}$ || "$actual" != "$2" ]]; then
+              echo "::error::$1 has SHA-256 $actual, macos-build recorded '$2'"
+              exit 1
+            fi
+          }
+          archive="$RUNNER_TEMP/payload-archive/macos-payload.zip"
+          check "$archive" "$PAYLOAD_SHA256"
+          ditto -x -k "$archive" "$RUNNER_TEMP/payload"
+          check "$RUNNER_TEMP/payload/bin/ellmgate-engine" "$ENGINE_SHA256"
+          check "$RUNNER_TEMP/payload/bin/ellmgate-tui" "$TUI_SHA256"
+          check "$RUNNER_TEMP/payload/bin/ellmgate-netproxy" "$NETPROXY_SHA256"
+          check "$RUNNER_TEMP/payload/bin/ellmgate-keychain-helper" "$KEYCHAIN_HELPER_SHA256"
+          check "$RUNNER_TEMP/payload/bin/ellmgate-logdir" "$LOGDIR_SHA256"
+
+      - name: Check for the release signing identity
+        id: signing
+        env:
+          HAS_MACOS_APP_CERT_P12: ${{ secrets.MACOS_APP_CERT_P12 != '' }}
+          HAS_MACOS_APP_CERT_PASSWORD: ${{ secrets.MACOS_APP_CERT_PASSWORD != '' }}
+          HAS_MACOS_INSTALLER_CERT_P12: ${{ secrets.MACOS_INSTALLER_CERT_P12 != '' }}
+          HAS_MACOS_INSTALLER_CERT_PASSWORD: ${{ secrets.MACOS_INSTALLER_CERT_PASSWORD != '' }}
+          HAS_APPLE_NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 != '' }}
+          HAS_APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID != '' }}
+          HAS_APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID != '' }}
+          HAS_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID != '' }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in MACOS_APP_CERT_P12 MACOS_APP_CERT_PASSWORD MACOS_INSTALLER_CERT_P12 MACOS_INSTALLER_CERT_PASSWORD \
+            APPLE_NOTARY_KEY_P8 APPLE_NOTARY_KEY_ID APPLE_NOTARY_ISSUER_ID APPLE_TEAM_ID; do
+            present="HAS_$name"
+            [[ "${!present}" == "true" ]] || missing+=("$name")
+          done
+          if [[ ${#missing[@]} -eq 0 ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "macOS signing identity configured; the app, binaries and pkg are signed and notarised"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=macOS signing::macOS signing identity not configured; package is unsigned"
+            if [[ ${#missing[@]} -lt 8 ]]; then
+              echo "::warning title=macOS signing::the macos-signing environment is missing ${missing[*]}"
+            fi
+          fi
+
+      - name: Import the signing certificates into a temporary keychain
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          MACOS_APP_CERT_P12: ${{ secrets.MACOS_APP_CERT_P12 }}
+          MACOS_APP_CERT_PASSWORD: ${{ secrets.MACOS_APP_CERT_PASSWORD }}
+          MACOS_INSTALLER_CERT_P12: ${{ secrets.MACOS_INSTALLER_CERT_P12 }}
+          MACOS_INSTALLER_CERT_PASSWORD: ${{ secrets.MACOS_INSTALLER_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          compiled="$(sed -n 's/^pub const RELEASE_TEAM_ID: &str = "\([A-Z0-9]*\)";$/\1/p' packages/keychain-helper/rust/src/trust.rs)"
+          helper="$(sed -n 's/^let EXPECTED_CALLER_TEAM = "\([A-Z0-9]*\)"$/\1/p' packages/keychain-helper/main.swift)"
+          if [[ ! "$APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ || "$APPLE_TEAM_ID" != "$compiled" || "$APPLE_TEAM_ID" != "$helper" ]]; then
+            echo "::error::APPLE_TEAM_ID '$APPLE_TEAM_ID' does not match the release team compiled into the engine ('$compiled') and the keychain helper ('$helper')"
+            exit 1
+          fi
+          signing="$RUNNER_TEMP/signing"
+          keychain="$RUNNER_TEMP/ellmgate-signing.keychain-db"
+          mkdir -p "$signing"
+          password="$(openssl rand -hex 32)"
+          printf '::%s::%s\n' add-mask "$password"
+          printf '%s' "$MACOS_APP_CERT_P12" | base64 --decode > "$signing/application.p12"
+          printf '%s' "$MACOS_INSTALLER_CERT_P12" | base64 --decode > "$signing/installer.p12"
+          chmod 0600 "$signing/application.p12" "$signing/installer.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$signing/application.p12" -k "$keychain" -f pkcs12 -P "$MACOS_APP_CERT_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/productsign
+          security import "$signing/installer.p12" -k "$keychain" -f pkcs12 -P "$MACOS_INSTALLER_CERT_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/productsign
+          rm -f "$signing/application.p12" "$signing/installer.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          searched=("$keychain")
+          while IFS= read -r line; do
+            line="${line#"${line%%[![:space:]]*}"}"
+            line="${line#\"}"
+            searched+=("${line%\"}")
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "${searched[@]}"
+          security default-keychain -d user -s "$keychain"
+          application="$(security find-identity -v -p codesigning "$keychain" | grep -F '"Developer ID Application: ' || true)"
+          installer="$(security find-identity -v "$keychain" | grep -F '"Developer ID Installer: ' || true)"
+          if [[ -z "$application" || -z "$installer" ]]; then
+            echo "::error::the certificates must hold a valid Developer ID Application and Developer ID Installer identity, each exported with its private key and the Developer ID G2 intermediate"
+            exit 1
+          fi
+          for identities in "$application" "$installer"; do
+            while IFS= read -r line; do
+              team="$(sed -n 's/.*(\([A-Z0-9]*\))"$/\1/p' <<< "$line")"
+              if [[ "$team" != "$APPLE_TEAM_ID" ]]; then
+                echo "::error::an imported Developer ID identity belongs to team '$team', expected APPLE_TEAM_ID $APPLE_TEAM_ID"
+                exit 1
+              fi
+            done <<< "$identities"
+          done
+          {
+            echo "MACOS_SIGNING_KEYCHAIN=$keychain"
+            echo "MACOS_APPLICATION_IDENTITY=$(head -n 1 <<< "$application" | awk '{print $2}')"
+            echo "MACOS_INSTALLER_IDENTITY=$(head -n 1 <<< "$installer" | sed -n 's/.*"\(Developer ID Installer: .*\)"$/\1/p')"
+          } >> "$GITHUB_ENV"
+
+      - name: Sign every binary and the app inside out with the hardened runtime
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          sh packaging/macos/release-signing.sh sign-payload \
+            --keychain "$MACOS_SIGNING_KEYCHAIN" \
+            --identity "$MACOS_APPLICATION_IDENTITY" \
+            --team "$APPLE_TEAM_ID" \
+            --entitlements packages/desktop/src-tauri/macos/hardened-runtime.plist \
+            "$RUNNER_TEMP/payload/Ellmgate.app" "$RUNNER_TEMP/payload/bin"
+
+      - name: Build the pkg
+        env:
+          VERSION: ${{ needs.macos-build.outputs.version }}
+        run: |
+          set -euo pipefail
+          payload="$RUNNER_TEMP/payload"
+          mkdir -p "$RUNNER_TEMP/unsigned" "$RUNNER_TEMP/packages"
+          sh packaging/macos/build-pkg.sh \
+            --app "$payload/Ellmgate.app" \
+            --engine "$payload/bin/ellmgate-engine" \
+            --tui "$payload/bin/ellmgate-tui" \
+            --netproxy "$payload/bin/ellmgate-netproxy" \
+            --keychain-helper "$payload/bin/ellmgate-keychain-helper" \
+            --logdir-helper "$payload/bin/ellmgate-logdir" \
+            "$VERSION" "$RUNNER_TEMP/unsigned/Ellmgate-$VERSION-macos.pkg"
+          echo "MACOS_PKG=$RUNNER_TEMP/packages/Ellmgate-$VERSION-macos.pkg" >> "$GITHUB_ENV"
+
+      - name: Keep the unsigned pkg
+        if: steps.signing.outputs.enabled != 'true'
+        run: |
+          set -euo pipefail
+          mv "$RUNNER_TEMP/unsigned/$(basename "$MACOS_PKG")" "$MACOS_PKG"
+
+      - name: Sign the pkg with the Developer ID Installer identity
+        if: steps.signing.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          productsign --sign "$MACOS_INSTALLER_IDENTITY" --keychain "$MACOS_SIGNING_KEYCHAIN" --timestamp \
+            "$RUNNER_TEMP/unsigned/$(basename "$MACOS_PKG")" "$MACOS_PKG"
+
+      - name: Notarise the pkg
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          APPLE_NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          signing="$RUNNER_TEMP/signing"
+          key="$signing/notary-key.p8"
+          mkdir -p "$signing"
+          printf '%s' "$APPLE_NOTARY_KEY_P8" | base64 --decode > "$key"
+          chmod 0600 "$key"
+          credentials=(--key "$key" --key-id "$APPLE_NOTARY_KEY_ID" --issuer "$APPLE_NOTARY_ISSUER_ID")
+          xcrun notarytool submit "$MACOS_PKG" "${credentials[@]}" --output-format json > "$signing/notary-submit.json"
+          submission="$(plutil -extract id raw -o - "$signing/notary-submit.json")"
+          echo "Notary submission $submission"
+          echo "Apple notary submission for $(basename "$MACOS_PKG"): $submission" >> "$GITHUB_STEP_SUMMARY"
+          xcrun notarytool wait "$submission" "${credentials[@]}" --timeout 2h || true
+          xcrun notarytool info "$submission" "${credentials[@]}" --output-format json > "$signing/notary-info.json" || true
+          status="$(plutil -extract status raw -o - "$signing/notary-info.json" 2> /dev/null || true)"
+          echo "Notary submission $submission: ${status:-unknown}"
+          if xcrun notarytool log "$submission" "${credentials[@]}" "$signing/notary-log.json"; then
+            cat "$signing/notary-log.json"
+          fi
+          if [[ "$status" != "Accepted" ]]; then
+            xcrun notarytool history "${credentials[@]}" || true
+          fi
+          rm -f "$key"
+          if [[ "$status" != "Accepted" ]]; then
+            echo "::error::Apple notarisation did not accept the macOS pkg (status '${status:-unknown}'); see the notary log above"
+            exit 1
+          fi
+
+      - name: Staple the notarisation ticket to the pkg
+        if: steps.signing.outputs.enabled == 'true'
+        run: xcrun stapler staple "$MACOS_PKG"
+
+      - name: Verify the signed pkg, the app and every binary in it
+        if: steps.signing.outputs.enabled == 'true'
+        run: sh packaging/macos/release-signing.sh verify-pkg --team "$APPLE_TEAM_ID" "$MACOS_PKG"
+
+      - name: Delete the temporary keychain and key files
+        if: always()
+        run: |
+          set -uo pipefail
+          keychain="$RUNNER_TEMP/ellmgate-signing.keychain-db"
+          if [[ -f "$keychain" ]]; then
+            security default-keychain -d user -s "$HOME/Library/Keychains/login.keychain-db" || true
+            security delete-keychain "$keychain" || true
+          fi
+          rm -rf "$RUNNER_TEMP/signing"
+
+      - name: Keep the pkg
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ellmgate-packages-macOS-universal-${{ github.sha }}
+          path: ${{ runner.temp }}/packages/*
+          if-no-files-found: error
+          retention-days: 7
+
+  linux-cli:
+    name: Build Linux engine, TUI and netproxy (x64, glibc 2.28)
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+    env:
+      RUST_TARGET: x86_64-unknown-linux-gnu
+      ELLMGATE_RELEASE: "1"
+      LINUX_CLI_BUILD_IMAGE: almalinux:8.10-20261114@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Prepare toolchain for ${{ env.RUST_TARGET }}
+        uses: ./.github/actions/prepare-toolchain
+        with:
+          bun-cache: ${{ inputs.version == '' && !inputs.release && 'true' || 'false' }}
+          dependencies: "false"
+          rust: "1.93"
+          rust-targets: x86_64-unknown-linux-gnu,x86_64-unknown-linux-musl
+      - name: Release version
+        id: version
+        uses: ./.github/actions/desktop-release-version
+      - name: Stamp every binary with the release version
+        env:
+          VERSION: ${{ inputs.version || steps.version.outputs.version }}
+        run: echo "ELLMGATE_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Build the engine, TUI and netproxy against glibc 2.28 in AlmaLinux 8
+        run: |
+          set -euo pipefail
+          cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+          rustup_home="${RUSTUP_HOME:-$HOME/.rustup}"
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            --volume "$RUNNER_TEMP:$RUNNER_TEMP" \
+            --volume "$cargo_home:$cargo_home" \
+            --volume "$rustup_home:$rustup_home" \
+            --workdir "$GITHUB_WORKSPACE" \
+            --env "CARGO_HOME=$cargo_home" \
+            --env "RUSTUP_HOME=$rustup_home" \
+            --env ELLMGATE_VERSION \
+            --env ELLMGATE_RELEASE \
+            "$LINUX_CLI_BUILD_IMAGE" \
+            sh packaging/linux/build-cli.sh "$RUST_TARGET" "$RUNNER_TEMP/linux-cli"
+
+      - name: Check the Linux engine edition
+        env:
+          ELLMGATE_RELEASE_EDITION: ${{ vars.ELLMGATE_RELEASE_EDITION }}
+        run: |
+          EXPECTED="${ELLMGATE_RELEASE_EDITION:-$(sh packages/ellmgate-engine/scripts/engine-edition.sh edition)}"
+          if [[ "$EXPECTED" != "community" && "$EXPECTED" != "enterprise" ]]; then
+            echo "::error::ELLMGATE_RELEASE_EDITION must be community or enterprise, not '$EXPECTED'"
+            exit 1
+          fi
+          REPORTED="$("$RUNNER_TEMP/linux-cli/ellmgate-engine" edition)"
+          if [[ "$REPORTED" != "$EXPECTED" ]]; then
+            echo "::error::the Linux engine reports edition '$REPORTED', expected '$EXPECTED'"
+            exit 1
+          fi
+          echo "Linux engine edition: $REPORTED"
+
+      - name: Keep the Linux CLI binaries for packaging
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-cli-binaries-x64
+          path: ${{ runner.temp }}/linux-cli/*
+          if-no-files-found: error
+          retention-days: 1
+
+  linux-desktop-ui:
+    name: Build the Desktop web UI once for every Linux Desktop build
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      ui_sha256: ${{ steps.digest.outputs.ui_sha256 }}
+    env:
+      ELLMGATE_RELEASE: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Prepare toolchain for the Desktop web UI
+        uses: ./.github/actions/prepare-toolchain
+        with:
+          bun-cache: ${{ inputs.version == '' && !inputs.release && 'true' || 'false' }}
+      - name: Release version
+        id: version
+        uses: ./.github/actions/desktop-release-version
+      - name: Stamp the web UI with the release version
+        env:
+          VERSION: ${{ inputs.version || steps.version.outputs.version }}
+        run: echo "ELLMGATE_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Build the Desktop web UI with the Tauri beforeBuildCommand
+        working-directory: packages/desktop
+        run: bun run build
+      - name: Record the Desktop web UI digest
+        id: digest
+        run: |
+          set -euo pipefail
+          digest="$(sh packaging/linux/desktop-ui-digest.sh packages/desktop/dist)"
+          echo "ui_sha256=$digest" >> "$GITHUB_OUTPUT"
+      - name: Keep the Desktop web UI for the Linux Desktop builds
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-desktop-ui-${{ github.sha }}
+          path: packages/desktop/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  linux-desktop:
+    name: Build Linux Desktop binary for Debian and Ubuntu (x64, glibc 2.35)
+    needs: linux-desktop-ui
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
+    runs-on: ubuntu-22.04
+    environment: release
+    permissions:
+      contents: read
+    env:
+      RUST_TARGET: x86_64-unknown-linux-gnu
+      ELLMGATE_RELEASE: "1"
+      DESKTOP_GLIBC_FLOOR: "2.35"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Prepare toolchain for ${{ env.RUST_TARGET }}
+        uses: ./.github/actions/prepare-toolchain
+        with:
+          bun-cache: ${{ inputs.version == '' && !inputs.release && 'true' || 'false' }}
+          rust: "1.93"
+          rust-targets: x86_64-unknown-linux-gnu
+      - name: Tauri Linux build libraries
+        uses: ./.github/actions/tauri-linux-deps
+      - name: Release version
+        id: version
+        uses: ./.github/actions/desktop-release-version
+      - name: Stamp every binary with the release version
+        env:
+          VERSION: ${{ inputs.version || steps.version.outputs.version }}
+        run: echo "ELLMGATE_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Empty sidecars so the Tauri bundle config resolves
+        run: |
+          mkdir -p "$SIDECAR_DIR"
+          for helper in ellmgate-engine ellmgate-netproxy ellmgate-tui; do
+            touch "$SIDECAR_DIR/$helper-$RUST_TARGET"
+          done
+      - name: Collect the Desktop web UI that linux-desktop-ui built
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-desktop-ui-${{ github.sha }}
+          path: packages/desktop/dist
+      - name: Check the Desktop web UI is the one linux-desktop-ui built
+        env:
+          DESKTOP_UI_SHA256: ${{ needs.linux-desktop-ui.outputs.ui_sha256 }}
+        run: sh packaging/linux/desktop-ui-digest.sh packages/desktop/dist "$DESKTOP_UI_SHA256"
+      - name: Build the Desktop binary from the checked web UI
+        working-directory: packages/desktop
+        run: >-
+          bun run tauri build --ci --no-bundle --target "$RUST_TARGET"
+          --config src-tauri/tauri.prod.conf.json --config '{"build":{"beforeBuildCommand":null}}'
+      - name: Check the Desktop glibc floor
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/linux-desktop"
+          cp "packages/desktop/src-tauri/target/$RUST_TARGET/release/Ellmgate" "$RUNNER_TEMP/linux-desktop/ellmgate"
+          sh packaging/linux/check-glibc.sh "$DESKTOP_GLIBC_FLOOR" "$RUNNER_TEMP/linux-desktop/ellmgate"
+      - name: Keep the Linux Desktop binary for packaging
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-desktop-binary-x64
+          path: ${{ runner.temp }}/linux-desktop/ellmgate
+          if-no-files-found: error
+          retention-days: 1
+
+  linux-packages:
+    name: Build Linux deb and rpm packages (x64)
+    needs: [linux-cli, linux-desktop]
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      PACKAGE_ARCH: x64
+      ELLMGATE_RELEASE: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Prepare toolchain
+        uses: ./.github/actions/prepare-toolchain
+        with:
+          bun-cache: ${{ inputs.version == '' && !inputs.release && 'true' || 'false' }}
+      - name: rpm build tools
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - name: Release version
+        id: version
+        uses: ./.github/actions/desktop-release-version
+      - name: Stamp the packages with the release version
+        env:
+          VERSION: ${{ inputs.version || steps.version.outputs.version }}
+        run: echo "ELLMGATE_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Collect the Linux CLI binaries
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-cli-binaries-x64
+          path: ${{ runner.temp }}/linux-cli
+      - name: Collect the Linux Desktop binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-desktop-binary-x64
+          path: ${{ runner.temp }}/linux-desktop
+      - name: Build ellmgate as deb and rpm and ellmgate-desktop as a deb
+        run: |
+          set -euo pipefail
+          chmod 0755 "$RUNNER_TEMP"/linux-cli/* "$RUNNER_TEMP"/linux-desktop/ellmgate
+          bun packaging/tools/build-linux.ts \
+            --engine "$RUNNER_TEMP/linux-cli/ellmgate-engine" \
+            --tui "$RUNNER_TEMP/linux-cli/ellmgate-tui" \
+            --netproxy "$RUNNER_TEMP/linux-cli/ellmgate-netproxy" \
+            --logdir "$RUNNER_TEMP/linux-cli/ellmgate-logdir" \
+            --selinux-module "$RUNNER_TEMP/linux-cli/ellmgate_logdir.pp" \
+            --arch "$PACKAGE_ARCH" --formats deb,rpm --packages base --out "$RUNNER_TEMP/packages"
+          bun packaging/tools/build-linux.ts \
+            --desktop "$RUNNER_TEMP/linux-desktop/ellmgate" \
+            --arch "$PACKAGE_ARCH" --formats deb --packages desktop --out "$RUNNER_TEMP/packages"
+      - name: Build the earlier single-package layout for the upgrade test
+        run: |
+          bun packaging/tools/legacy-linux-package.ts \
+            --engine "$RUNNER_TEMP/linux-cli/ellmgate-engine" \
+            --tui "$RUNNER_TEMP/linux-cli/ellmgate-tui" \
+            --netproxy "$RUNNER_TEMP/linux-cli/ellmgate-netproxy" \
+            --logdir "$RUNNER_TEMP/linux-cli/ellmgate-logdir" \
+            --selinux-module "$RUNNER_TEMP/linux-cli/ellmgate_logdir.pp" \
+            --desktop "$RUNNER_TEMP/linux-desktop/ellmgate" \
+            --arch "$PACKAGE_ARCH" --formats deb,rpm --out "$RUNNER_TEMP/legacy"
+      - name: Keep the single-package layout for the upgrade test only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-legacy-layout-x64
+          path: ${{ runner.temp }}/legacy/*
+          if-no-files-found: error
+          retention-days: 1
+      - name: Build the split debs one version back for the upgrade test
+        run: |
+          bun packaging/tools/previous-linux-packages.ts \
+            --engine "$RUNNER_TEMP/linux-cli/ellmgate-engine" \
+            --tui "$RUNNER_TEMP/linux-cli/ellmgate-tui" \
+            --netproxy "$RUNNER_TEMP/linux-cli/ellmgate-netproxy" \
+            --logdir "$RUNNER_TEMP/linux-cli/ellmgate-logdir" \
+            --selinux-module "$RUNNER_TEMP/linux-cli/ellmgate_logdir.pp" \
+            --desktop "$RUNNER_TEMP/linux-desktop/ellmgate" \
+            --arch "$PACKAGE_ARCH" --out "$RUNNER_TEMP/previous"
+      - name: Keep the previous split debs for the upgrade test only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-previous-split-x64
+          path: ${{ runner.temp }}/previous/*.deb
+          if-no-files-found: error
+          retention-days: 1
+      - name: Keep ellmgate deb
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ellmgate-packages-linux-x64-base-deb-${{ github.sha }}
+          path: ${{ runner.temp }}/packages/ellmgate_*_amd64.deb*
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep ellmgate rpm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ellmgate-packages-linux-x64-base-rpm-${{ github.sha }}
+          path: ${{ runner.temp }}/packages/ellmgate-[0-9]*.x86_64.rpm*
+          if-no-files-found: error
+          retention-days: 7
+      - name: Keep ellmgate-desktop deb
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ellmgate-packages-linux-x64-desktop-deb-${{ github.sha }}
+          path: ${{ runner.temp }}/packages/ellmgate-desktop_*_amd64.deb*
+          if-no-files-found: error
+          retention-days: 7
+
+  linux-install-test:
+    name: Install test on ${{ matrix.distro }}
+    needs: linux-packages
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: debian-12
+            image: debian:bookworm-20261104@sha256:268fb24c39bca92d326dd83ea3abebe4a3f7751c804ffef23bb6d857dd343ff8
+            format: deb
+            desktop: true
+            legacy: true
+          - distro: ubuntu-22.04
+            image: ubuntu:jammy-20261110@sha256:9abcaffc92a5279fff3a6a41635c0800ea33e528425fb389658806476e7defde
+            format: deb
+            desktop: true
+            legacy: false
+          - distro: ubuntu-24.04
+            image: ubuntu:noble-20261110@sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8
+            format: deb
+            desktop: true
+            legacy: false
+          - distro: almalinux-8
+            image: almalinux:8.10-20261114@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
+            format: rpm
+            desktop: false
+            legacy: false
+          - distro: almalinux-9
+            image: almalinux:9.9-20261116@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047
+            format: rpm
+            desktop: false
+            legacy: false
+          - distro: almalinux-10
+            image: almalinux:10.3-20261116@sha256:ccf217024b3d5e268cc208d1edb384a1edee6359370cf6ea1ecbc42254e57375
+            format: rpm
+            desktop: false
+            legacy: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Release version
+        id: version
+        uses: ./.github/actions/desktop-release-version
+      - name: Collect ellmgate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ellmgate-packages-linux-x64-base-${{ matrix.format }}-${{ github.sha }}
+          path: ${{ runner.temp }}/packages
+      - name: Collect ellmgate-desktop
+        if: matrix.desktop
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ellmgate-packages-linux-x64-desktop-deb-${{ github.sha }}
+          path: ${{ runner.temp }}/packages
+      - name: Install, upgrade and remove in a clean container
+        env:
+          IMAGE: ${{ matrix.image }}
+          DESKTOP: ${{ matrix.desktop }}
+          VERSION: ${{ inputs.version || steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --cap-add IPC_LOCK \
+            --volume "$GITHUB_WORKSPACE/packaging/linux:/smoke:ro" \
+            --volume "$RUNNER_TEMP/packages:/packages:ro" \
+            --env DESKTOP --env VERSION \
+            "$IMAGE" \
+            sh -c 'set -eu
+              set --
+              if [ "$DESKTOP" = true ]; then set -- --desktop; fi
+              exec sh /smoke/smoke-test.sh "$@" /packages "$VERSION" /packages "$VERSION"'
+      - name: Collect the single-package layout
+        if: matrix.legacy
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-legacy-layout-x64
+          path: ${{ runner.temp }}/legacy
+      - name: Upgrade the earlier single ellmgate package in a clean container
+        if: matrix.legacy
+        env:
+          IMAGE: ${{ matrix.image }}
+          FORMAT: ${{ matrix.format }}
+          VERSION: ${{ inputs.version || steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          case "$FORMAT" in
+            deb) legacy=ellmgate_0.0.1_amd64.deb ;;
+            rpm) legacy=ellmgate-0.0.1.x86_64.rpm ;;
+          esac
+          docker run --rm \
+            --cap-add IPC_LOCK \
+            --volume "$GITHUB_WORKSPACE/packaging/linux:/smoke:ro" \
+            --volume "$RUNNER_TEMP/packages:/packages:ro" \
+            --volume "$RUNNER_TEMP/legacy:/legacy:ro" \
+            --env VERSION --env LEGACY="/legacy/$legacy" \
+            "$IMAGE" \
+            sh -c 'exec sh /smoke/smoke-test.sh --from-legacy "$LEGACY" /packages "$VERSION"'
+      - name: Collect the previous split debs
+        if: matrix.format == 'deb'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-previous-split-x64
+          path: ${{ runner.temp }}/previous
+      - name: Upgrade the split debs by one version and keep the machine enrolled
+        if: matrix.format == 'deb'
+        env:
+          IMAGE: ${{ matrix.image }}
+          VERSION: ${{ inputs.version || steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --cap-add IPC_LOCK \
+            --volume "$GITHUB_WORKSPACE/packaging/linux:/smoke:ro" \
+            --volume "$RUNNER_TEMP/packages:/packages:ro" \
+            --volume "$RUNNER_TEMP/previous:/previous:ro" \
+            --env VERSION \
+            "$IMAGE" \
+            sh /smoke/smoke-test.sh --from-previous /previous /packages "$VERSION"
+
+  linux-apparmor-test:
+    name: AppArmor userns restriction test on the Ubuntu 24.04 runner
+    needs: linux-packages
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Release version
+        id: version
+        uses: ./.github/actions/desktop-release-version
+      - name: Collect ellmgate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ellmgate-packages-linux-x64-base-deb-${{ github.sha }}
+          path: ${{ runner.temp }}/packages
+      - name: Collect ellmgate-desktop
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ellmgate-packages-linux-x64-desktop-deb-${{ github.sha }}
+          path: ${{ runner.temp }}/packages
+      - name: Keep AppArmor restricting unprivileged user namespaces on the runner
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+      - name: Install on the runner and prove the profile admits only the engine and Desktop sandboxes
+        env:
+          VERSION: ${{ inputs.version || steps.version.outputs.version }}
+        run: sudo sh packaging/linux/smoke-test.sh --apparmor-host "$RUNNER_TEMP/packages" "$VERSION"
+
+  supply-chain:
+    name: Release packages, SBOMs and checksums
+    needs: [installers, macos-pkg, linux-packages, linux-install-test, linux-apparmor-test]
+    if: >-
+      !cancelled() && (startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != '') &&
+      needs.installers.result == 'success' &&
+      (needs.macos-pkg.result == 'success' || (needs.macos-pkg.result == 'skipped' && github.repository == 'VINDCOM-HQ/ellmgate')) &&
+      needs.linux-packages.result == 'success' &&
+      needs.linux-install-test.result == 'success' && needs.linux-apparmor-test.result == 'success'
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      bundle: ${{ steps.bundle.outputs.name }}
+    env:
+      CARGO_WORKSPACES: packages/desktop/src-tauri packages/ellmgate-engine packages/ellmgate-tui packages/sandbox-netproxy packages/sandbox-win packages/logdir-rs
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Release version
+        id: version
+        uses: ./.github/actions/desktop-release-version
+      - name: The packages carry the caller's product version
+        if: inputs.version != ''
+        env:
+          EXPECTED: ${{ inputs.version }}
+          RESOLVED: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$RESOLVED" != "$EXPECTED" ]; then
+            echo "::error::the desktop packages are version '$RESOLVED', expected '$EXPECTED'"
+            exit 1
+          fi
+      - name: Rust for cargo-cyclonedx
+        uses: ./.github/actions/prepare-toolchain
+        with:
+          bun-cache: ${{ inputs.version == '' && !inputs.release && 'true' || 'false' }}
+          dependencies: "false"
+          rust: "1.93"
+      - name: Pinned syft
+        uses: ./.github/actions/install-pinned-tool
+        with:
+          tool: syft
+      - name: Pinned cargo-cyclonedx
+        run: cargo install --locked cargo-cyclonedx --version "$CARGO_CYCLONEDX_VERSION"
+
+      - name: Collect the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ellmgate-packages-*-${{ github.sha }}
+          path: ${{ runner.temp }}/assets
+          merge-multiple: true
+
+      - name: Require exactly the Linux packages that ship and no Desktop rpm
+        run: sh packaging/linux/check-release-assets.sh "$RUNNER_TEMP/assets"
+
+      - name: CycloneDX SBOM per built package and per bundled Cargo workspace
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/assets"
+          work="$RUNNER_TEMP/sbom-payload"
+          for package in "$bundle"/*.msi "$bundle"/*.pkg "$bundle"/*.deb "$bundle"/*.rpm; do
+            [ -f "$package" ] || continue
+            name=$(basename "$package")
+            if [[ "$name" == *.deb ]]; then
+              rm -rf "$work"
+              mkdir -p "$work"
+              dpkg-deb -x "$package" "$work"
+              source="dir:$work"
+            else
+              source="file:$package"
+            fi
+            syft scan "$source" --source-name "$name" --source-version "$VERSION" --output "cyclonedx-json=$bundle/$name.cdx.json"
+          done
+          rm -rf "$work"
+          read -r -a crates <<< "$CARGO_WORKSPACES"
+          for crate in "${crates[@]}"; do
+            cargo cyclonedx --manifest-path "$crate/Cargo.toml" --format json --spec-version 1.5
+          done
+          find "${crates[@]}" -name '*.cdx.json' -not -path '*/target/*' -exec cp {} "$bundle/" \;
+
+      - name: SHA256SUMS over the packages and SBOMs
+        id: bundle
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/assets"
+          rm -f "$bundle"/*.sha256
+          (cd "$bundle" && sha256sum -- * > SHA256SUMS)
+          echo "name=ellmgate-desktop-release-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the release bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.bundle.outputs.name }}
+          path: ${{ runner.temp }}/assets/*
+          if-no-files-found: error
+          retention-days: 7
+
+  draft-release:
+    name: Draft the desktop release
+    needs: supply-chain
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Collect the release bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.supply-chain.outputs.bundle }}
+          path: ${{ runner.temp }}/assets
+
+      - name: Draft the release with the packages, SBOMs and SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: desktop-v${{ needs.supply-chain.outputs.version }}
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/assets"
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Ellmgate packages ${TAG#desktop-v}" \
+            --notes "Ellmgate OS packages (Windows MSI, macOS pkg, ellmgate deb and rpm, ellmgate-desktop deb for Debian and Ubuntu), CycloneDX SBOMs and SHA256SUMS. The Windows and Linux packages are unsigned; the macOS pkg is signed and notarised only when the release signing identity is configured." \
+            "$bundle"/*

@@ -1,0 +1,165 @@
+---
+title: CLI
+description: Command-line options for ellmgate-tui, the terminal client, and ellmgate-engine, the agent engine that the TUI, Desktop and VS Code start for you.
+---
+
+Ellmgate installs two command-line programs:
+
+- **`ellmgate-tui`**, the terminal client. With no arguments it opens the [TUI](/tui) in the current folder.
+- **`ellmgate-engine`**, the agent engine. The TUI, Desktop and the VS Code extension start it for you. Run it yourself only for a headless engine that another client attaches to.
+
+Both come with your organisation's Ellmgate package; see [TUI installation](/tui/installation) for the folders.
+
+---
+
+## ellmgate-tui
+
+```bash
+ellmgate-tui [folder] [options]
+```
+
+| Option                               | Short      | Effect                                                             |
+| ------------------------------------ | ---------- | ------------------------------------------------------------------ |
+| `--continue`                         | `-c`       | Reopen the last session                                            |
+| `--session <id>`                     | `-s`       | Open a given session                                               |
+| `--fork`                             |            | Open a copy of the session chosen with `--continue` or `--session` |
+| `--prompt <text>`                    |            | Send this prompt once the session is open                          |
+| `--model <provider/model>`           | `-m`       | Use this model; both parts are required                            |
+| `--agent <name>`                     |            | Use this agent                                                     |
+| `--directory <path>`, `--dir <path>` |            | Working folder (the same as the `folder` argument)                 |
+| `--version`                          | `-v`, `-V` | Print the version                                                  |
+| `--help`                             | `-h`       | Print help                                                         |
+
+Text piped to `ellmgate-tui` is read as the first prompt:
+
+```bash
+git diff --staged | ellmgate-tui --prompt "Review this change before I commit it"
+```
+
+### attach
+
+Connect the TUI to an engine that is already running instead of starting its own.
+
+```bash
+ellmgate-tui attach <http(s)://host:port | unix:/absolute/socket/path> [options]
+```
+
+`attach` accepts `--dir`, `--session` and one of:
+
+| Option                        | Effect                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------ |
+| `--password <password>`, `-p` | The engine's server password                                                               |
+| `--password-file <path>`      | Read the password from a file only you can read; the TUI deletes the file after reading it |
+
+The VS Code extension uses `attach` to open the TUI against its own engine. Development builds also read the password from `ELLMGATE_SERVER_PASSWORD`.
+
+### Enrolment
+
+```bash
+ellmgate-tui enroll <console-url> --token-file <path> [--fingerprint <hex>] [--json]
+ellmgate-tui enroll <console-url> --token-stdin [--fingerprint <hex>] [--json]
+ellmgate-tui enroll --link-file <path> [--fingerprint <hex>] [--json]
+ellmgate-tui enroll --link-stdin [--fingerprint <hex>] [--json]
+ellmgate-tui enrollment status [--json]
+ellmgate-tui unenroll [--yes]
+```
+
+IT and installers use the device-wide forms, run as SYSTEM or root:
+
+```bash
+ellmgate-tui enroll --machine --token-file <path> [--json]
+ellmgate-tui unenroll --machine [--yes]
+ellmgate-tui enrollment status --machine [--json]
+```
+
+Installed builds never take a token or an enrolment link as a plain argument. At a terminal, `--token-stdin` and `--link-stdin` ask you to paste the token or link without showing it, then ask you to confirm the deployment fingerprint. When standard input is piped, `--fingerprint` (the 32-character deployment fingerprint from your administrator) is required. `--json` prints the result as JSON. [Managed Deployment](/tui/enterprise-mode#enrolling-this-device) covers the checks and exit codes.
+
+### sign-in
+
+Sign in to a Community Edition deployment from a shell.
+
+```bash
+ellmgate-tui sign-in
+```
+
+It asks for your email address, then for your password without showing it, and for a new password (twice) when your administrator gave you a temporary one. On success it prints `Signed in as <email>.` It needs a terminal: a password is never read from an argument, a file or piped input. The sign-in is saved in the operating system's credential store and the next `ellmgate-tui` start uses it. With enterprise single sign-on it exits with "Start ellmgate-tui to sign in with your organisation's identity provider." See [Signing In and Out](/tui/sign-in).
+
+### keychain
+
+List the Ellmgate items in the operating system's credential store, or remove an encryption key that no longer protects anything.
+
+```bash
+ellmgate-tui keychain list
+ellmgate-tui keychain forget <account> --yes
+```
+
+`ellmgate-tui keychain` on its own also lists them. The list shows each encryption key with what it protects: `protects` (a folder and how many records), `orphaned` (nothing on this machine) or `unmatched` (cannot tell yet). Items that belong to other Ellmgate components are listed but not managed here.
+
+`forget` removes only encryption keys, named by their 64-character account. Without `--yes` it prints what the key protects and removes nothing.
+
+:::caution
+Every encryption key is random and cannot be regenerated. Removing a key that still protects data makes that data, such as saved sessions, permanently unreadable. To sign out, use `/logout` in the TUI instead.
+:::
+
+---
+
+## ellmgate-engine
+
+```bash
+ellmgate-engine serve [--hostname <host>] [--port <port>] [--socket <path>]
+```
+
+| Option              | Effect                                        |
+| ------------------- | --------------------------------------------- |
+| `--hostname <host>` | Address to listen on. Default `127.0.0.1`     |
+| `--port <port>`     | Port to listen on. Default `4096`             |
+| `--socket <path>`   | Listen on a Unix socket instead of a TCP port |
+| `--version`         | Print the version                             |
+
+| Command                        | Effect                                                                       |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| `ellmgate-engine edition`      | Print `community` or `enterprise`                                            |
+| `ellmgate-engine debug config` | Print the merged configuration for the current folder, with secrets redacted |
+
+### Credentials and network exposure
+
+Every TCP connection to the engine needs a password. Clients that start the engine pass one of their own. When you start it yourself without `ELLMGATE_SERVER_PASSWORD`, the engine creates a random password and writes the URL, user name and password to `serve-credential.json` in the `state` folder of your Ellmgate folder (`%LOCALAPPDATA%\Ellmgate\state`, `~/Library/Application Support/ellmgate/state` or `~/.local/share/ellmgate/state`), readable only by you, and removes the file when it stops. It logs the file's path, never the password.
+
+The engine listens on loopback only. A non-loopback `--hostname` is refused unless `ELLMGATE_SERVER_PASSWORD` is set and `ELLMGATE_ALLOW_NONLOOPBACK=1`. Requests from a browser origin are refused unless the origin is the engine's own address, a Desktop window, or listed exactly in `ELLMGATE_ALLOWED_ORIGINS` (comma separated). Request bodies must be JSON.
+
+### Running a headless engine for development
+
+From the repository root:
+
+```bash
+bun run serve:agent
+```
+
+This runs `ellmgate-engine serve` on `http://127.0.0.1:4096`. The WebUI and the SDK development setup read `serve-credential.json` to connect. A development build of the VS Code extension can attach to it with the `ellmgate.devServerUrl` setting.
+
+---
+
+## Inside the TUI
+
+Model and agent choice, MCP servers, export and sign-out are slash commands, not separate programs: `/model`, `/agents`, `/mcp`, `/export`, `/logout`. See [Slash Commands and Skills](/tui/slash-commands-and-skills).
+
+---
+
+## Errors from the Command Line
+
+| Message                                      | Cause                                                         |
+| -------------------------------------------- | ------------------------------------------------------------- |
+| `--model must use the provider/model format` | Give both parts, for example `-m anthropic/claude-sonnet-4-5` |
+| `--fork requires --continue or --session`    | Say which session to copy                                     |
+| `unknown option '<flag>'`                    | The option does not exist, or does not apply to `attach`      |
+| `directory was specified more than once`     | Give the folder as an argument or with `--dir`, not both      |
+| `project path is not a directory`            | The folder you named is a file                                |
+| `missing URL for 'attach'`                   | Give the engine's address after `attach`                      |
+
+---
+
+## See Also
+
+- [TUI](/tui)
+- [Installation](/tui/installation)
+- [Managed Deployment](/tui/enterprise-mode)

@@ -1,0 +1,37 @@
+{
+  "operationId": "completeDeviceEnrollment",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    },
+    "pathParams": {
+      "flowId": "p1"
+    },
+    "body": {
+      "deploymentFingerprint": "0123456789abcdef0123456789abcdef"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "enrollment": {
+          "state": "enrolled",
+          "consoleHost": "console.example.internal",
+          "consoleUrl": "https://console.example.internal",
+          "deploymentFingerprint": "0123456789abcdef0123456789abcdef",
+          "enrollmentId": "2f6a4b1e-8c3d-4e5f-9a7b-1c2d3e4f5a6b",
+          "enrolledAt": "2026-11-01T09:30:00.000Z",
+          "source": "user",
+          "kid": "k-2026-11",
+          "userKey": {
+            "state": "active",
+            "binding": "machine_attested",
+            "attestedAgeSeconds": 120
+          }
+        },
+        "restartRequired": false
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "event": "terminal.created",
+  "workspace": "/home/dev/projects/atlas",
+  "data": {
+    "terminal": {
+      "id": "tm_01jcz8k3m5n6p7q8r9s0t00001",
+      "title": "bash",
+      "command": "/bin/bash",
+      "args": [
+        "-l"
+      ],
+      "workingDirectory": "/home/dev/projects/atlas",
+      "status": "running",
+      "pid": 4242
+    }
+  }
+}

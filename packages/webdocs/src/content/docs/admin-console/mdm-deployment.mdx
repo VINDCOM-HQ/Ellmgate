@@ -1,0 +1,477 @@
+---
+title: "MDM Deployment"
+description: "Push Ellmgate machine enrolment policy to managed Windows, macOS and Linux devices with Intune, Group Policy, Jamf or Linux configuration management, and decommission devices cleanly."
+---
+
+Machine policy binds a managed device to your Ellmgate deployment. One Ellmgate deployment is one configured enterprise tenant: the policy tells the engine which admin console to trust and which signing keys to expect, and an optional one-time token enrols the whole machine.
+
+This page covers the policy values, the Windows, macOS and Linux templates and installers, the attestation scripts for Windows fleets, the decommission runbook and the command-line contract the installers rely on. For the console side see [Device Enrolment](/admin-console/device-enrollment); to turn on **Require enrolled device** see the [Enrolled Device Adoption Runbook](/admin-console/enrolled-device-adoption).
+
+---
+
+## What Is Included
+
+The MDM templates, scripts and installers live in `packaging/mdm/` in the Ellmgate repository and are attached to each MDM release (see [Build, Release and SBOM](#build-release-and-sbom)).
+
+| Part                              | What it does                                                                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Machine policy read by the engine | Registry (Windows), managed preferences (macOS) or `enrollment.json` (Linux and macOS)                                                                  |
+| Policy templates                  | ADMX/ADML, a `.mobileconfig` profile, Jamf and Linux templates                                                                                          |
+| Installers                        | A file-less enrolment policy MSI (Windows) and the Ellmgate macOS package, which create the protected machine directory and can redeem a one-time token |
+| Linux package scripts             | deb and rpm scripts and a shared helper that write the policy and run machine enrolment and unenrolment                                                 |
+| Attestation scripts               | Intune Remediation and Configuration Manager scripts for `enrollment attest --machine`                                                                  |
+| Salt states and Jamf scripts      | Example Salt state tree; Jamf extension attribute, user-keys and decommission scripts                                                                   |
+| Console values                    | Deployment ID, fingerprint and signing key on the **Device enrolment** page, **This deployment** card                                                   |
+| Require enrolled device           | Enforced at the console and the gateway from **Settings → Enrolled Devices**                                                                            |
+
+:::caution
+**Unsigned installers.**
+The policy MSI, the Ellmgate macOS package and the attestation scripts are not code-signed. Distribute them through your MDM or software deployment tool and check each file against `SHA256SUMS` before you upload it.
+:::
+
+### Finding the engine
+
+The command-line tool is the engine binary, `ellmgate-engine` (`ellmgate-engine.exe` on Windows), which ships next to the Desktop app and the TUI on Windows and Linux and, on macOS, is installed by the Ellmgate macOS package into `/Library/Application Support/ellmgate/bin`; `ellmgate-tui` accepts the same machine commands and passes them to it unchanged. The installers find it there, or take `ELLMGATE_CLI`:
+
+| Platform | Default `ELLMGATE_CLI`                                             |
+| -------- | ------------------------------------------------------------------ |
+| Windows  | `C:\Program Files\Ellmgate\ellmgate-engine.exe` (found by the MSI) |
+| macOS    | `/Library/Application Support/ellmgate/bin/ellmgate-engine`        |
+| Linux    | `/usr/bin/ellmgate-engine`                                         |
+
+They call the engine only when it is present (or, on Windows, given or found), and a failed unenrolment never blocks an uninstall. The Desktop installer puts `ellmgate-tui` beside the engine (with `ellmgate-netproxy`, and `ellmgate-sandbox` on Windows) in `C:\Program Files\Ellmgate` and `/usr/bin`, the folders the VS Code extension and the TUI verify; the Windows installer sets the folder to administrators-only (owner Administrators; SYSTEM and Administrators full control; Users read and run) and stops if it cannot. On macOS the Ellmgate macOS package installs them (see [Engine on managed Macs](#engine-on-managed-macs)). Without the engine, deploy policy only (console URL, expected deployment ID and pinned keys).
+
+---
+
+## Machine Policy Values
+
+Every platform carries the same eight values:
+
+| Value                   | Windows (`HKLM\SOFTWARE\Policies\Ellmgate`, 64-bit view) | macOS profile | `enrollment.json` field         | Required | Meaning                                                                                    |
+| ----------------------- | -------------------------------------------------------- | ------------- | ------------------------------- | -------- | ------------------------------------------------------------------------------------------ |
+| `ConsoleUrl`            | `REG_SZ`                                                 | string        | `consoleUrl` (string)           | Yes      | HTTPS URL of your admin console                                                            |
+| `ExpectedDeploymentId`  | `REG_SZ`                                                 | string        | `expectedDeploymentId`          | No       | Lowercase UUID of the deployment the device must be bound to                               |
+| `PinnedKeys`            | `REG_SZ` holding JSON text                               | string (JSON) | `pinnedKeys` (array)            | No       | One to four configuration-signing keys `[{"kid":"k1_…","publicKey":"…"}]`                  |
+| `AllowUserEnrollment`   | `REG_DWORD` 0 or 1                                       | boolean       | `allowUserEnrollment`           | No       | `0`/false: only the machine enrolment record is trusted. Default true                      |
+| `AllowUserUnenroll`     | `REG_DWORD` 0 or 1                                       | boolean       | `allowUserUnenroll`             | No       | `0`/false: users cannot unenrol; an administrator must. Default true                       |
+| `ProxyUrl`              | `REG_SZ`                                                 | string        | `proxyUrl` (string)             | No       | First-contact proxy, `http://` or `https://` with a host and optional port, no credentials |
+| `ProxyBypass`           | `REG_SZ` holding JSON text                               | string (JSON) | `proxyBypass` (array)           | No       | Hosts reached without the proxy, for example `["corp.example.com","10.0.0.0/8","<local>"]` |
+| `TrustedCaCertificates` | `REG_SZ` holding JSON text                               | string (JSON) | `trustedCaCertificates` (array) | No       | One to ten PEM certificate authorities, line breaks written as `\n`                        |
+
+### Where to copy the values
+
+Sign in to the admin console as an administrator and open **Device enrolment**. The **This deployment** card shows, each with a **Copy** button:
+
+- **Deployment fingerprint**: 32 hexadecimal characters, shown in groups of four as the clients show them (Copy copies them without spaces), the first 16 bytes of SHA-256 over the deployment ID, key id and public key. A device shows it before it saves an interactive enrolment, and `ellmgate-tui enrollment status` (or `ellmgate-engine enrollment status --machine` for the machine enrolment) reports it; compare it with this value. It changes when the signing key rotates.
+- **Deployment ID**: the lowercase UUID for `ExpectedDeploymentId` (MSI property `ELLMGATE_DEPLOYMENT_ID`). Set it on every managed device: it is what stops a device being bound to any other console, and `ellmgate-engine enroll --machine` refuses to run without it.
+- **Configuration-signing key**: the active key as `kid:publicKey`. Machine enrolment (`enroll --machine`) requires it. Put it in `PinnedKeys` as `[{"kid":"<kid>","publicKey":"<publicKey>"}]`. After you rotate the signing key (Settings), the card shows the new key; add it to `PinnedKeys` (up to four) before you retire the old one.
+
+The values are public and safe to put in policy. The card is shown to anyone who can open **Device enrolment** (**Manage devices** or **View configuration**).
+
+Rules the engine enforces:
+
+- **Public values only.** A policy containing a token, or any value the engine does not know, is rejected as a whole. Never put an enrolment token in a policy, profile or `enrollment.json`.
+- **Exact types.** On Windows, text must be `REG_SZ` (`REG_EXPAND_SZ` is refused) and flags `REG_DWORD`. On macOS, the value must be forced by a configuration profile; a value set with `defaults write` is ignored.
+- **Present but unusable is restrictive.** A malformed policy, a policy for a different console, or a policy file or key with unsafe ownership makes the engine ignore user enrolment records and refuse trust on first use. It never falls back to "unmanaged".
+- **Pinned keys** come from the admin console under **Settings → Config Signing**, which lists each key and copies it as `kid:publicKey`. Pin the active key and, during a rotation, the prepared next key. With pinned keys set, the engine never trusts a console key on first use.
+
+---
+
+## Windows
+
+### Group Policy (ADMX/ADML)
+
+1. Copy `packaging/mdm/windows/admx/Ellmgate.admx` to `\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions\` and `en-US/Ellmgate.adml` to the `en-US` folder beneath it (or to `%WINDIR%\PolicyDefinitions` for local policy).
+2. In the Group Policy Management Editor open **Computer Configuration → Administrative Templates → Ellmgate → Device enrolment**.
+3. Enable **Admin console URL** and enter the URL. Optionally enable **Pinned configuration-signing keys** (JSON text, single line), **Expected deployment ID**, **Allow user enrolment** and **Allow user unenrolment** (Disabled writes `0`).
+
+Each text value is its own policy with a required text box, so an unconfigured value is absent rather than an empty string (which the engine would reject).
+
+### Intune (ADMX ingestion)
+
+1. **Devices → Configuration → Import ADMX**: upload `Ellmgate.admx` with `en-US/Ellmgate.adml`. The template is self-contained and needs no other ADMX.
+2. Create a profile from **Templates → Imported Administrative templates**, configure the same settings and assign it to a device group.
+
+Intune Settings Catalog custom OMA-URI policies are not needed; the ingested template writes the same `REG_SZ` and `REG_DWORD` values.
+
+### Enrolment policy MSI
+
+`packaging/mdm/windows/wix/EllmgateEnrollmentPolicy.wxs` (built with WiX 5.0.2) is a per-machine, 64-bit, file-less MSI for Intune line-of-business apps, Configuration Manager or a software deployment GPO. It:
+
+- writes the policy values above to `HKLM\SOFTWARE\Policies\Ellmgate` in the 64-bit view, with a protected key DACL (SYSTEM and Administrators full control, Users read);
+- creates `%ProgramData%\Ellmgate` and `%ProgramData%\Ellmgate\Machine` owned by Administrators with a protected DACL (SYSTEM and Administrators full control, Users read and execute, no inheritance from `ProgramData`), then removes any inherited entries with `icacls /inheritance:r`. The default `ProgramData` ACL lets users add files to subfolders and is refused by the engine. Before that, a deferred action running as SYSTEM fails the install if `%ProgramData%\Ellmgate` already exists and it, or anything inside it, is a reparse point or is owned by anyone other than Administrators, SYSTEM or TrustedInstaller (a folder a user pre-created or planted files in). The machine log folder `%ProgramData%\Ellmgate\logs` is checked itself, but not what is inside it: each user's log folder there is owned by that user by design. The installer does not take ownership of such a folder, because that would make planted files look administrator-owned; delete the folder and install again. Only when that scan passes does the same action delete `tokens.json` and `community-tokens.json`, the plaintext sign-in files earlier versions of the terminal client wrote to `%ProgramData%\ellmgate` (each refused if it is a reparse point); current clients keep sign-in state per user and nothing reads those files any more. Files an earlier terminal client wrote there are owned by the user who ran it, so on such a machine the scan fails and the install stops until the folder is deleted. After the directory ACLs are applied a second SYSTEM action scans the folder again and fails the install if anything planted during the install window is owned by anyone else or is a reparse point. Where the MSI is not used, an administrator removes them with `Remove-Item "$env:ProgramData\ellmgate\tokens.json", "$env:ProgramData\ellmgate\community-tokens.json" -Force` from an elevated PowerShell;
+- optionally redeems an activation token once (below);
+- on uninstall runs `"<ELLMGATE_CLI>" unenroll --machine --yes` (when `ELLMGATE_CLI` was given and the product is not being upgraded; a failure never blocks the uninstall), deletes `enrollment-record.json` and removes the whole policy key.
+
+| Property                           | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ELLMGATE_CONSOLE_URL`             | Required on first install; must start with `https://`                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `ELLMGATE_DEPLOYMENT_ID`           | Lowercase UUID from the console's **This deployment** card (recommended; required for machine token redemption)                                                                                                                                                                                                                                                                                                                                                  |
+| `ELLMGATE_PINNED_KEYS`             | Optional JSON text, written verbatim as `REG_SZ`                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `ELLMGATE_ALLOW_USER_ENROLLMENT`   | Optional `0` or `1`                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `ELLMGATE_ALLOW_USER_UNENROLL`     | Optional `0` or `1`                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `ELLMGATE_PROXY_URL`               | Optional first-contact proxy written as `ProxyUrl`. Must start with `http://` or `https://` and must not contain credentials (no `@`)                                                                                                                                                                                                                                                                                                                            |
+| `ELLMGATE_PROXY_BYPASS`            | Optional JSON text written as `ProxyBypass`, for example `["corp.example.com","<local>"]`                                                                                                                                                                                                                                                                                                                                                                        |
+| `ELLMGATE_TRUSTED_CA_CERTIFICATES` | Optional JSON text written as `TrustedCaCertificates` (one to ten PEM certificates, line breaks as `\n`)                                                                                                                                                                                                                                                                                                                                                         |
+| `ELLMGATE_ATTEST`                  | Optional `0` or `1`. `1` runs `enrollment attest --machine` as SYSTEM after the policy is written (needs `ELLMGATE_CLI`); its failure never fails the install                                                                                                                                                                                                                                                                                                    |
+| `ELLMGATE_REQUIRE_TPM`             | Optional `0` or `1`. `1` passes `--require-tpm` to the token redemption and the attest step, so a machine without a usable TPM gets no software key: the redemption exits `11` and rolls the install back (the rollback action deletes the token file), and the attest step logs `11` without failing the install. Needs `ELLMGATE_TOKEN_FILE` or `ELLMGATE_ATTEST=1`                                                                                            |
+| `ELLMGATE_REQUIRE_MAK`             | Optional `0` or `1`. `1` passes `--require-mak` to the token redemption, so a redemption that cannot register a machine attestation key fails the install instead of enrolling without one. Needs `ELLMGATE_TOKEN_FILE`                                                                                                                                                                                                                                          |
+| `ELLMGATE_TOKEN_FILE`              | Optional path to a SYSTEM-only token file; must not contain `"`, `&`, `\|` or `%`, and needs `ELLMGATE_DEPLOYMENT_ID` and `ELLMGATE_PINNED_KEYS`                                                                                                                                                                                                                                                                                                                 |
+| `ELLMGATE_CLI`                     | Full path to the Ellmgate engine binary. When not given (and none was remembered), the MSI uses `[ProgramFiles64Folder]Ellmgate\ellmgate-engine.exe` if it exists. Must end in `\ellmgate-engine.exe`, be inside the 64-bit Program Files folder and contain no `..`. Remembered in `HKLM\SOFTWARE\Ellmgate\EnrollmentPolicy\CliPath` so uninstall can run it. Not auto-detected, because the Desktop app's `Ellmgate.exe` would match a case-insensitive search |
+
+Upgrades and repairs reuse the values already in the policy key when a property is not passed. Any value containing `egt_` is refused before anything is written.
+
+```powershell
+msiexec /i EllmgateEnrollmentPolicy-1.2.3-x64.msi /qn `
+  ELLMGATE_CONSOLE_URL=https://ellmgate.example.com `
+  ELLMGATE_PINNED_KEYS="[{""kid"":""k1_i0AcqmKP3IJDfwws"",""publicKey"":""7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU""}]" `
+  ELLMGATE_ALLOW_USER_ENROLLMENT=0
+```
+
+If you also use the ADMX template, configure one or the other for a given device: both write the same key, and uninstalling the MSI removes the key.
+
+### One-time activation token
+
+Use a token only where you need the device counted as an activation. The token never appears on a command line, in a policy or in the MSI log:
+
+1. As SYSTEM (for example an Intune Win32 app or a Configuration Manager script running as SYSTEM), write the token to a file on a local fixed volume that only SYSTEM can read:
+
+   ```powershell
+   $path = "$env:ProgramData\Ellmgate-token.txt"
+   $acl = New-Object System.Security.AccessControl.FileSecurity
+   $acl.SetOwner([System.Security.Principal.SecurityIdentifier]'S-1-5-18')
+   $acl.SetAccessRuleProtection($true, $false)
+   $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule([System.Security.Principal.SecurityIdentifier]'S-1-5-18', 'FullControl', 'Allow')))
+   $stream = [System.IO.File]::Open($path, 'CreateNew', 'Write', 'None')
+   $stream.Close()
+   Set-Acl -Path $path -AclObject $acl
+   ```
+
+   then write the token into it from your secret store.
+
+2. Install the MSI with `ELLMGATE_TOKEN_FILE=C:\ProgramData\Ellmgate-token.txt` (and `ELLMGATE_CLI=<full path to ellmgate-engine.exe>` unless the Desktop app is installed in the default folder). A deferred custom action running as SYSTEM runs `"<ELLMGATE_CLI>" enroll --machine --token-file "<path>"` after the policy is written, adding `--require-tpm` and `--require-mak` when `ELLMGATE_REQUIRE_TPM=1` and `ELLMGATE_REQUIRE_MAK=1`; a failure rolls the install back. A second action deletes the file whether redemption succeeded or not, and a rollback action deletes it if the install fails.
+
+### Sandbox accounts
+
+The Desktop MSI installs the sandbox's firewall component and then the two hidden local accounts (`EllmgateSbxOffline` and `EllmgateSbxOnline`) that Workspace-mode commands run as, and removes both on uninstall. A step that fails does not stop the install; it is written to the installer log (install with `/l*v <log file>` to keep it), and Workspace-mode commands then run in an AppContainer, with reads confined to the project and `cmd.exe` only, until the accounts exist. Commands never run unsandboxed because of it. A Group Policy that stops local accounts being created or signing in locally makes the account step fail.
+
+Where the Ellmgate binaries are deployed without the Desktop MSI, or to repair a failed step, run this as SYSTEM in 64-bit PowerShell: as an Intune platform script, remediation or Win32 app install command, a Configuration Manager script, or a Group Policy computer startup script (**Computer Configuration → Policies → Windows Settings → Scripts → Startup**):
+
+```powershell
+$helper = Join-Path $env:ProgramFiles 'Ellmgate\ellmgate-sandbox.exe'
+if (-not (Test-Path -LiteralPath $helper)) { exit 0 }
+& $helper account-status | Out-Null
+if ($LASTEXITCODE -eq 0) { exit 0 }
+& $helper install-account
+exit $LASTEXITCODE
+```
+
+It does nothing once the accounts exist, so it can run at every start-up. `install-account` also installs the firewall component. Exit code `5` means the script was not elevated; nothing was changed. For an Intune detection rule, use `ellmgate-sandbox.exe account-status` exit code `0`, or the registry value `HKEY_LOCAL_MACHINE\SOFTWARE\Ellmgate\Sandbox\Accounts\Installed` equal to `1` (64-bit view). To remove them, run `uninstall-account` and then `uninstall-firewall` the same way before removing the helper. Restart Ellmgate after adding or removing the accounts.
+
+### Intune Remediations (attest existing machines)
+
+`packaging/mdm/windows/intune/` holds a script package for machines that were enrolled before machine attestation keys, or whose key registration was interrupted:
+
+- `Detect-EllmgateAttestation.ps1` runs `ellmgate-engine enrollment status --machine --json` and exits `0` (no issue) exactly when `machine.attestation.state` is `registered` and `machine.deviceKey` is `present`. Anything else, including an engine that is missing or too old to report the [machine status](#machine-status), exits `1` with one line such as `Ellmgate attestation: not compliant (state=enrolled deviceKey=present attestation=none)`.
+- `Remediate-EllmgateAttestation.ps1` runs `ellmgate-engine enrollment attest --machine --json` (with `--require-tpm` when you set `$RequireTpm = $true` in its `param` block before uploading) and exits with the engine's exit code, printing the meaning from the [exit code table](#exit-codes). Exit `13` is retried once at once with `--replace`, because the key the console accepted was deleted on the machine. Exit `14` (the console's answer was lost) and `6` (console unreachable) need nothing: the next detection run finds the machine not yet compliant and the remediation finishes the registration. Exit `5` is never retried with `--replace` automatically: check the device on **Device enrolment** first (a clone or a restored image also answers `5`). Exit `12` means the machine must be [enrolled again](#re-enrolling-a-machine-that-lost-its-device-key).
+
+Both scripts find the engine at `%ProgramFiles%\Ellmgate\ellmgate-engine.exe` (the 64-bit Program Files folder, also from 32-bit PowerShell), never handle a token, and print one line well under Intune's 2,048-character output limit.
+
+1. **Devices → Scripts and remediations → Remediations → Create**: upload both scripts.
+2. Settings: **Run this script using the logged-on credentials: No** (they run as SYSTEM, which holds the machine device key), **Enforce script signature check: No**, **Run script in 64-bit PowerShell: Yes**.
+3. Assign to a device group and pick a schedule (daily is enough; hourly finishes interrupted registrations sooner).
+
+**The scripts are unsigned**, like the installers. Microsoft runs scripts without the signature check with the `Bypass` execution policy; with the check on they would run under the device's execution policy (`Restricted` by default on Windows clients) and fail. Keep the files UTF-8 without a byte order mark, as shipped.
+
+**Licensing.** Microsoft documents (checked 2026-10-22, [Use Remediations](https://learn.microsoft.com/en-us/intune/device-management/tools/deploy-remediations)) that Remediations require users of the devices to hold Windows Enterprise E3 or E5 (included in Microsoft 365 F3, E3 or E5), Windows Education A3 or A5 (included in Microsoft 365 A3 or A5) or Windows Virtual Desktop Access (VDA) per user, and devices that are Microsoft Entra joined or hybrid joined and either Intune-enrolled on Windows Enterprise, Professional or Education, or co-managed. An Intune Service Administrator confirms the licensing once before first use.
+
+### Configuration Manager configuration item
+
+Use the same two scripts in a configuration item with a **Script** setting (data type **String**), the discovery script set to `Detect-EllmgateAttestation.ps1` and the remediation script to `Remediate-EllmgateAttestation.ps1`, and in both change `[string]$Platform = 'Intune'` to `'ConfigMgr'` before pasting or importing. In that mode the detection script always exits `0` and returns `Compliant` or `NonCompliant: <reason>`, so the compliance rule is **Equals** `Compliant` with **Run the specified remediation script when this setting is noncompliant**; the remediation script throws on failure, because Configuration Manager reports a remediation failure only from an exception, not from a non-zero exit code ([custom configuration items](https://learn.microsoft.com/en-us/intune/configmgr/compliance/deploy-use/create-custom-configuration-items-for-windows-desktop-and-server-computers-managed-with-the-client)). Leave **Run scripts by using the 32-bit scripting host on 64-bit devices** off. Deploy the configuration item in a baseline to a device collection; it runs as Local System.
+
+The scripts are unsigned, and the client setting **Computer Agent → PowerShell execution policy** defaults to **All Signed**, which refuses them ([client settings](https://learn.microsoft.com/en-us/intune/configmgr/core/clients/deploy/about-client-settings#powershell-execution-policy)). Set it to **Bypass** in a custom client device setting deployed to the collection that receives the baseline, rather than in the default client settings.
+
+### Without an Intune Remediations licence
+
+- **Intune Win32 app.** Package `Remediate-EllmgateAttestation.ps1` with the Win32 Content Prep Tool. Install command: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File Remediate-EllmgateAttestation.ps1` (either PowerShell bitness works: the scripts find the 64-bit Program Files folder themselves); install behaviour **System**; uninstall command `cmd.exe /c exit 0`. Detection rule: **Use a custom detection script** with `Detect-EllmgateAttestation.ps1`, **Run script as 32-bit process on 64-bit clients: No**, **Enforce script signature check: No**. Intune treats the app as installed only when the detection script exits `0` and writes to standard output ([Win32 app detection](https://learn.microsoft.com/en-us/intune/intune-service/apps/apps-win32-add)), which is exactly the compliant case. Add return codes `6` and `14` as **Retry** and leave the others as **Failed**. Assign it as required to a device group.
+- **Group Policy startup script.** Copy `Remediate-EllmgateAttestation.ps1` to the domain's `NETLOGON` share and add it under **Computer Configuration → Policies → Windows Settings → Scripts (Startup/Shutdown) → Startup** as script `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` with parameters `-NoProfile -ExecutionPolicy Bypass -File \\<domain>\NETLOGON\Remediate-EllmgateAttestation.ps1`. Startup scripts run as Local System at every boot; the command is idempotent (`"attestation":"already"` once registered), and an answer lost to a network that was not ready yet (`6` or `14`) is finished at the next boot. There is no compliance report: use the console's **Fleet adoption** panel.
+
+---
+
+## macOS
+
+### Configuration profile (recommended)
+
+`packaging/mdm/macos/com.ellmgate.enrollment.mobileconfig` is a system-scoped profile whose payload type is the managed preference domain `com.ellmgate.enrollment`, so the engine sees its values as forced. Replace the example values and the two `PayloadUUID`s, then check it:
+
+```sh
+sh packaging/mdm/macos/lint-mobileconfig.sh com.ellmgate.enrollment.mobileconfig
+```
+
+The script lints the profile with `plutil` and refuses one that contains a token marker. Upload it to your MDM; Jamf signs profiles on delivery. If you distribute it another way, sign it with your own tooling first.
+
+### Ellmgate macOS package
+
+The Desktop release ships one product archive, `Ellmgate-<version>-macos.pkg`, built by `packaging/macos/build-pkg.sh --app APP --engine ENGINE --tui TUI --netproxy NETPROXY --keychain-helper HELPER --logdir-helper LOGDIR [--seed FILE] VERSION OUTPUT.pkg`. It installs `Ellmgate.app` into `/Applications` and `ellmgate-engine`, `ellmgate-tui`, `ellmgate-netproxy`, `ellmgate-keychain-helper`, the log folder helper `ellmgate-logdir` (made set-user-ID root by the `postinstall` script) and `THIRD_PARTY_NOTICES.txt` into `/Library/Application Support/ellmgate/bin`. Its `preinstall` stops every running engine from that folder. Its `postinstall` first creates the machine log folder `/Library/Logs/Ellmgate` as `root:wheel` mode `0755`, where each user's apps keep logs in a private subfolder named after the user's uid that the set-user-ID helper `ellmgate-logdir` creates for that user alone ([Troubleshooting](/admin-console/troubleshooting)), and then runs the shared helper `ellmgate-enrollment-policy.sh`, which:
+
+- creates `/Library/Application Support/ellmgate` as `root:wheel 0755`, refusing a symbolic link, a directory not owned by root or one writable by group or others;
+- writes `enrollment.json` as `root:wheel 0644` only when values are supplied, through a `mktemp` file in the same directory and an atomic rename, with `umask 077` and no symbolic link followed;
+- otherwise leaves policy to the configuration profile (the profile always wins over the file);
+- redeems `ELLMGATE_TOKEN_FILE` once when set and deletes it.
+
+Values come from a seed file built into the pkg with `--seed` (`enrollment-policy.conf`, same format as `packaging/mdm/macos/enrollment-policy.conf.example`, `KEY=value` lines only, never sourced as shell) or from the installer environment. Pinned keys use the console's `kid:publicKey` form, comma separated. The release pipeline builds the pkg without a seed. Neither it nor a pkg you rebuild with a seed is signed, so deploy it through your MDM (Jamf installs unsigned pkgs from a policy).
+
+### Keychain helper on managed Macs
+
+Ellmgate keeps its device key in the macOS keychain through `ellmgate-keychain-helper`. Every Mac that installs a release build of Ellmgate is treated as managed: the helper must be owned by root and signed with the Ellmgate release Developer ID, and the `ELLMGATE_KEYCHAIN_HELPER` path override is ignored. No marker file, environment variable or user setting switches these checks on or off, so you do not need to deploy anything to enable them.
+
+A release build uses one helper only: `/Library/Application Support/ellmgate/bin/ellmgate-keychain-helper`, a folder chain only root can write. It is never taken from the app bundle, because a stock `/Applications` is `root:admin 0775`, which is writable by the admin group, and the helper's folder check refuses any folder that group or other users can write. The Ellmgate macOS package installs it there as `root:wheel 0755`, in a folder chain owned by root and not writable by group or others. The helper and every folder above it must be owned by root, not writable by group or other users and carry no writable access control entries, and a symbolic link is refused; otherwise discovery fails with `reason=keychain_helper_foreign_owner` or `keychain_helper_writable`. When no acceptable helper exists the message is "Install the Ellmgate package from your administrator".
+
+Until release signing is set up, a macOS release build carries an unsigned helper and refuses it (`reason=keychain_helper_signature_rejected`), so the device key is unavailable and the managed configuration is not applied. Release builds will be signed once release signing is configured; no signed release is available yet. Debug builds accept an unsigned helper for development.
+
+### Engine on managed Macs
+
+Release builds of the TUI and the Desktop app on macOS run only the package copy of the engine, `/Library/Application Support/ellmgate/bin/ellmgate-engine`, never one inside the app bundle (a stock `/Applications` is `root:admin 0775`, which the folder check refuses). Before starting it they check that the binary and every folder above it are owned by root and not writable by group or other users, and that it is signed by the Ellmgate release team. The engine looks for `ellmgate-netproxy` beside itself; the Ellmgate macOS package installs the engine, the terminal client, the proxy and the keychain helper together. Until release signing is set up a macOS release build refuses its unsigned engine.
+
+### Jamf Pro
+
+- **Policy:** upload `packaging/mdm/macos/jamf/com.ellmgate.enrollment.plist` under **Configuration Profiles → Application & Custom Settings → Upload**, preference domain `com.ellmgate.enrollment`, scoped to computers. Jamf signs the resulting profile.
+- **Directory and token:** deploy the Ellmgate macOS package in a policy.
+- **Inventory:** add `jamf/extension-attribute-enrollment-state.sh` as a script extension attribute. It reports the state (`enrolled`, `unenrolled`, `mismatch`, `revoked` or `pending`) followed by the machine device key and the user-keys document from the [machine status](#machine-status), for example `enrolled device-key=present user-keys=absent` (`unknown` for a field an older engine does not report), or just `unknown` or `not-installed-or-untrusted`. The value is no longer the bare state: change smart groups that test **is** `enrolled` to **like** `enrolled ` (with the space), and use **like** `user-keys=absent` to find Macs that still need the user-keys step. Run it as root (Jamf does) so the device key is reported; it is never reported as `present` otherwise.
+- **User keys:** run `jamf/user-keys.sh` from a policy (once per computer, or recurring check-in: it is idempotent) on Macs enrolled before per-user keys, scoped with the smart group above. It runs `ellmgate-engine enrollment user-keys --machine` as root with the same engine ownership checks as the other scripts and exits with the engine's code (`12`: the Mac is not enrolled; `77`: not run as root).
+- **Decommission:** run `jamf/decommission.sh` from a policy, then remove the profile scope.
+
+The Jamf scripts and the pkg run the engine as root only when the binary and its directory are owned by root and not writable by others (a Homebrew-owned `/usr/local` is refused). The default is `/Library/Application Support/ellmgate/bin/ellmgate-engine`; set `ELLMGATE_CLI` when the engine lives elsewhere.
+
+---
+
+## Linux
+
+Policy is the root-owned `/etc/ellmgate/enrollment.json` (template: `packaging/mdm/linux/enrollment.json`). The engine refuses it unless `/etc`, `/etc/ellmgate` and the file are owned by root and not writable by group or others, and refuses machine documents inside a user namespace.
+
+- **Configuration management** (Ansible, Puppet, Chef, Salt): manage `/etc/ellmgate` as `root:root 0755` and `enrollment.json` as `root:root 0644`, written atomically (Ansible `copy`/`template` do this).
+- **Package scripts:** the `ellmgate` deb and rpm, which every Linux install has (servers and RHEL hosts install it alone; the `ellmgate-desktop` deb, for Debian and Ubuntu only, depends on it and carries no scripts), run `packaging/linux/deb/{preinst,postinst,prerm,postrm}` and `packaging/linux/rpm/{pre,post,preun}.sh`. They call the shared helper `packaging/mdm/common/ellmgate-enrollment-policy.sh`, shipped in the package as `/usr/lib/ellmgate/ellmgate-enrollment-policy`.
+
+```sh
+sudo env ELLMGATE_CONSOLE_URL=https://ellmgate.example.com \
+  ELLMGATE_PINNED_KEYS=k1_i0AcqmKP3IJDfwws:7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU \
+  apt-get install ./ellmgate_<version>_amd64.deb
+```
+
+`postinst configure` and rpm `%post` first create the machine log folder `/var/log/ellmgate` as `root:root` mode `0755` (only root can create entries; each user's apps log to a private subfolder named after the user's uid, which the set-user-ID helper `/usr/libexec/ellmgate/ellmgate-logdir` creates for that user alone; remove and purge leave it; every install refuses a folder that is not a root-owned directory and removes subfolders held under someone else's uid and any other entry an account created; the rpm also loads the SELinux module `ellmgate_logdir` so confined users can log there), then write the policy when `ELLMGATE_CONSOLE_URL` is set and otherwise only prepare `/etc/ellmgate` (and fix an existing `enrollment-record.json` to `root:root 0644`). Values are checked against strict patterns before any JSON is produced: an `https://` URL with an ASCII host (use punycode for IDN), no credentials, query or fragment, nothing resembling a token; a lowercase UUID; one to four unique `kid:publicKey` pairs; flags `true`/`false`. On removal, deb `prerm remove` and rpm `%preun` (final erase) run `/usr/bin/ellmgate-engine unenroll --machine --yes` (failures only warn); an upgrade, and a deb `deconfigure` during one, only stops the engines. Only deb `purge` deletes `enrollment.json` and `enrollment-record.json`; `apt-get remove` and every rpm erase keep `/etc/ellmgate`, as uninstalling does on Windows and macOS. Remove it through configuration management when the device leaves service.
+
+### Salt
+
+`packaging/mdm/linux/salt/ellmgate/` is an example state tree (`salt '*' state.apply ellmgate`, or each part on its own):
+
+| State           | What it does                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `policy.sls`    | Installs the helper as `/usr/lib/ellmgate/ellmgate-enrollment-policy` (`root:root 0755`, from `salt://ellmgate/files/ellmgate-enrollment-policy`: copy `packaging/mdm/common/ellmgate-enrollment-policy.sh` there; the release bundle already does), then runs its `install /etc/ellmgate root` with the policy values from pillar, unless `render` already matches the installed `enrollment.json` |
+| `enrol.sls`     | Runs the helper's `redeem` with the engine and the token file named in pillar, unless the helper's `check … enrolled` finds a machine enrolment                                                                                                                                                                                                                                                     |
+| `user-keys.sls` | Runs the helper's `user-keys`, only on an enrolled machine and unless `check … user-keys` finds the user-keys document                                                                                                                                                                                                                                                                              |
+| `init.sls`      | Includes the three                                                                                                                                                                                                                                                                                                                                                                                  |
+
+Every command goes through the helper, so it gets the same validation and root-ownership checks as the package scripts. `check CLI enrolled|user-keys` runs `ellmgate-engine enrollment status --machine --json` and exits `0` when the machine record is enrolled (and, for `user-keys`, when the [machine status](#machine-status) reports `"userKeys":"present"`). Pillar values reach the commands as environment variables (Salt also passes a state's `env` to its `unless` and `onlyif` commands), never as command text:
+
+```yaml
+ellmgate:
+  cli: /usr/bin/ellmgate-engine
+  token_file: /root/ellmgate-enrollment-token
+  policy:
+    console_url: https://ellmgate.example.com
+    deployment_id: 11111111-1111-4111-8111-111111111111
+    pinned_keys: k1_i0AcqmKP3IJDfwws:7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU
+    allow_user_enrollment: "false"
+    allow_user_unenroll: "false"
+```
+
+The states hold no token: pillar names only the path of a token file that your secret tooling places as `root:root 0600` before the run (for example a `file.managed` from an encrypted pillar, in your own state). The helper refuses any other ownership or mode and deletes the file after redemption, whatever the outcome. Without a token file on a machine that is not enrolled, `enrol.sls` fails visibly rather than skipping.
+
+---
+
+## Corporate Proxy
+
+Release apps start their engine without the user's environment, so `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` and `NO_PROXY` set by a login script, a GPO environment policy or a shell profile have no effect on managed devices. The proxy and any extra certificate authorities come from two admin-owned places:
+
+- **Machine policy, for first contact.** `ProxyUrl`, `ProxyBypass` and `TrustedCaCertificates` (table above) reach the engine through the same protected machine path as the rest of the policy: the `HKLM` policy key (Group Policy, Intune, or the enrolment MSI properties `ELLMGATE_PROXY_URL`, `ELLMGATE_PROXY_BYPASS` and `ELLMGATE_TRUSTED_CA_CERTIFICATES`), the macOS configuration profile or Jamf plist, and the root-owned `enrollment.json` on Linux (the policy helper and Salt take `ELLMGATE_PROXY_URL`, a comma-separated `ELLMGATE_PROXY_BYPASS` and `ELLMGATE_TRUSTED_CA_CERTIFICATES` as single-line JSON). The engine uses them for enrolment and the first configuration download.
+- **The admin console, from then on.** **Settings → Network Proxy** ([Settings](/admin-console/settings#network-proxy)) is delivered in the signed configuration. Once a device has it, the console's proxy wins over the machine policy proxy. Certificate authorities from both places are trusted together.
+
+Notes:
+
+- **Credentials are never taken from machine policy.** The policy carries public values only and has no secret handling. For an authenticating proxy at first contact, either allow the console address without authentication, or run a local authenticating helper on the device (it listens on loopback, for example `http://127.0.0.1:3128`) and set that as `ProxyUrl`. Helpers are also the way to use NTLM or Kerberos proxies, which the engine does not support; it sends HTTP Basic credentials only when the console provides them.
+- **TLS inspection.** Put the inspecting proxy's certificate authority in `TrustedCaCertificates` for first contact and in **Settings → Network Proxy → Trusted Certificate Authorities** for the rest. The engine adds them to its built-in public roots and never turns verification off. Certificates that are not a current authority (CA:true, inside their validity period) are ignored. A JSON list of PEM certificates is long; deliver it through the enrolment MSI, an Intune registry setting or the configuration profile rather than the Group Policy text box.
+- **Converting a PEM file to the JSON value**: `awk 'BEGIN{ORS="\\n"}1' ca.pem` prints the certificate with `\n` line breaks; wrap it as `["…"]`.
+- **Servers are separate.** The gateway, the admin console and bot hosts are servers configured by their operator. These settings do not apply to them.
+
+## Decommission Runbook
+
+Use this when a device leaves service, is reassigned, or must move to a different deployment.
+
+1. **Revoke first.** On the admin console **Device enrolment** page, revoke the device (or use **Revoke selected** for a batch). This also revokes every per-user key registered on it. To remove only one person from a shared device, open the **Users** column and use **Revoke for this user** instead. The console then refuses the device at bootstrap, configuration fetch and heartbeat, with a signed notice for engines that send device proofs, and revokes its agent registration. The gateway reads the console's revocation feed every 30 seconds and refuses requests that carry this device's certificate (`403 device_revoked`), within 60 seconds while the gateway can reach the console. See [Revocation propagation bound](/admin-console/enrolled-device-adoption). Requests without a device certificate are not refused by the revocation itself, only by **Require enrolled device** when it is on, so also disable the user in your IdP if the device must lose gateway access immediately.
+2. **Unenrol the machine**: run as SYSTEM or root `ellmgate-engine unenroll --machine --yes` (the engine paths are under [CLI Contract](#cli-contract)), or uninstall the policy package, which runs it for you:
+   - Windows: `msiexec /x EllmgateEnrollmentPolicy-<version>-x64.msi /qn`, or remove the Intune assignment with uninstall intent. If the engine is not installed, the MSI still deletes the machine record.
+   - macOS: Jamf `decommission.sh`, then unscope the profile.
+   - Linux: `apt-get purge ellmgate` or `dnf remove ellmgate` (both run the unenrolment); after `dnf remove`, also remove `/etc/ellmgate/enrollment.json` and `enrollment-record.json` through configuration management, because rpm has no purge.
+3. **Remove policy.** Unassign the GPO, Intune profile or configuration profile. The MSI removes `HKLM\SOFTWARE\Policies\Ellmgate` itself.
+4. **Users' local data.** Per-user anchors, device credentials and cached configuration are removed by user-scope unenrolment, or when the user profile is deleted.
+5. **Verify.** `ellmgate-engine enrollment status --machine --json` reports `unenrolled`; the device no longer appears as active in the console.
+
+To move a fleet to a rebuilt console without the recovery key, publish the new `ConsoleUrl`, `ExpectedDeploymentId` and `PinnedKeys`, then re-enrol with fresh machine records; a stored anchor for the old deployment is replaced only by a newer enrolment record, never by policy alone.
+
+---
+
+## CLI Contract
+
+The installers above depend on this contract, which is built into the engine binary `ellmgate-engine`: `/usr/bin/ellmgate-engine` on Linux, `C:\Program Files\Ellmgate\ellmgate-engine.exe` on Windows and `/Library/Application Support/ellmgate/bin/ellmgate-engine` on macOS. It is on the PATH only on Linux, so on Windows and macOS run it by its full, quoted path. The installers and scripts run whichever engine binary `ELLMGATE_CLI` names, and these default paths otherwise. There is no `ellmgate` command-line tool: on Linux `/usr/bin/ellmgate` is the Desktop app. `ellmgate-tui` forwards the machine commands to the engine binary unchanged and returns its exit code. User enrolment is not part of this contract, because a person must confirm the deployment fingerprint: use `ellmgate-tui enroll`, the Desktop app or the VS Code extension.
+
+### enroll --machine
+
+```sh
+ellmgate-engine enroll --machine --token-file <path>
+```
+
+- Requires elevation (Windows: SYSTEM or an elevated administrator; Unix: uid 0). Never prompts.
+- Takes the console from machine policy `ConsoleUrl`; refuses when there is no usable machine policy. Requires `ExpectedDeploymentId` and `PinnedKeys` in policy, because there is no person to confirm the deployment fingerprint (exit `3` when either is missing); the enrolment response must verify against the pinned keys, directly or through the console's endorsed key chain.
+- The token file must be a regular file (no symbolic link or reparse point) on a local fixed volume, at most 4 KiB, holding one line `egt_<tokenId>.<secret>`. Windows: owned by SYSTEM or Administrators with a protected DACL whose only allow entries are SYSTEM and Administrators. Unix: owned by root, mode `0400` or `0600`, in a directory writable by neither group nor others.
+- Deletes the token file through the handle it opened once the file has passed every check above (type, owner, permissions, a single name, size), whether the redemption then succeeds or not. A file that fails a check is never read or deleted and the command exits `4`: this protects a FIFO, a device or a system file named by mistake, and the installer deletes the token file itself (the MSI always does). A DACL granting SYSTEM only (as in the example above) can be opened only by SYSTEM, so an elevated administrator gets exit `4` without the file being touched; add Administrators to the DACL if an administrator runs the command. The MSI runs it as SYSTEM.
+- Writes `enrollment-record.json` (`source: "mdm"`) atomically into the machine directory, which must pass the machine-trust checks. If a valid machine record for the policy's deployment already exists, it does not contact the console, deletes the token file and exits `0`.
+- The response is verified in full (signature against the console key, `PinnedKeys` through the key chain when set, nonce, audience, 300-second lifetime, deployment, console URL and server proof) before anything is written; a record or machine directory that fails the machine-trust checks is exit `8`. The machine device key is kept in the protected storage of the account that ran the command (SYSTEM or root); if that storage is unavailable the enrolment still succeeds and a later `unenroll --machine` cannot notify the console.
+- Never prints or logs the token, secret, proofs or nonces. With `--json`, stdout is one `EnrollmentStatus` document.
+- **Machine attestation (Windows).** Before the token file is read, the command creates a non-exportable machine attestation key (MAK) in the TPM-backed Platform Crypto Provider, or in the software key storage provider when no TPM is usable. `--require-tpm` refuses the software fallback (exit `11`, the token file is left in place). The enrolment then offers the key to the console and writes `machine-attestation.json` and `machine-user-keys.json` beside the record. If the console refuses the key, the enrolment fails (exit `5`, nothing written) and the key is deleted; if the console accepted the key but `machine-attestation.json` could not be written, the key is deleted, the enrolment is kept and the command exits `13` (run `enrollment attest --machine --replace`). With `--json` the status gains `"attestation"`: `tpm`, `software`, or `none` (macOS, Linux, or no key could be created). On macOS and Linux the command still writes `machine-user-keys.json`; `--require-tpm` there exits `11` and `--require-mak` exits `10`. Bulk tokens created with **Require a machine attestation key** are refused by the console without a key, whatever the client does.
+
+### enrollment attest --machine
+
+```sh
+ellmgate-engine enrollment attest --machine [--replace] [--require-tpm] [--json]
+```
+
+- Windows only (exit `10` on macOS and Linux); requires elevation.
+- Adds a machine attestation key to an enrolled machine that has none, without enrolling again. Needs the machine record and the machine device key; a machine without them exits `12` (enrol again).
+- Exits `0` with `"attestation":"already"` when the key named in `machine-attestation.json` still opens; `--replace` registers a new key and deletes the old one only after the console accepted the new one. If the console already holds another key for this enrolment (for example after `machine-attestation.json` was lost), it exits `5`: run again with `--replace`. If the console accepted the new key but `machine-attestation.json` could not be written, the key is deleted and the command exits `13`: run again with `--replace`. If the console's answer is lost (a server error, a network failure or a response that does not verify), the key is kept and the command exits `14`; rerunning the same command (for example the next Intune remediation run) finishes the registration without `--replace`.
+- Also writes `machine-user-keys.json` when it is missing.
+- The MSI runs it as SYSTEM after installing policy when `ELLMGATE_ATTEST=1` (with `ELLMGATE_CLI`, and `--require-tpm` when `ELLMGATE_REQUIRE_TPM=1`); the step never fails the install, so check the MSI log for its exit code. For machines already in service use the [Intune Remediations](#intune-remediations-attest-existing-machines) script package or the [Configuration Manager configuration item](#configuration-manager-configuration-item).
+
+### enrollment user-keys --machine
+
+```sh
+ellmgate-engine enrollment user-keys --machine [--json]
+```
+
+- Every platform; requires elevation. Writes `machine-user-keys.json` (a random per-machine salt that keeps OS account identifiers unlinkable; it never leaves the machine) for an enrolled machine that does not have it yet. Without it, users' engines on that machine do not register per-user keys. Exits `0` with `"userKeys":"written"` or `"already"`, `12` when the machine is not enrolled.
+- Linux and macOS packaging: `ellmgate-enrollment-policy.sh user-keys <ellmgate-engine path>` runs it with the same ownership checks as `redeem`; run it once on existing fleets from your configuration management ([Salt](#salt) `user-keys.sls`, the [Jamf](#jamf-pro) `user-keys.sh` policy).
+
+### Golden images, VDI and remote sessions
+
+- Never enrol inside an image that is later cloned: every clone would share the machine device key and the machine attestation key. Enrol at first boot (Intune or SCCM task after sysprep specialize, a Salt first-run state). The console marks an enrolment whose agents report two or more hostnames within 24 hours with a **Possible clone** badge on **Device enrolment** and audits `enrollment_mak_duplicate_suspected` once a day per enrolment. It only flags, never revokes: check whether the machine was imaged after enrolment, then revoke the enrolment and enrol each clone at first boot.
+- Non-persistent VDI: pooled desktops that are re-imaged lose the machine record and key unless enrolment runs at each provisioning; prefer persistent machine enrolment of the pool hosts. On a persistent host a user's new profile registers a new key that supersedes the old one for the same account, so the per-machine cap is consumed only by distinct users; keys unused for the dormancy period expire.
+- The machine attestation key can be used by members of INTERACTIVE (console and RDP sign-ins). Engines started over SSH (a network logon), as services or as scheduled tasks under other accounts cannot co-sign; they register asserted keys, which never satisfy Require enrolled device. On multi-session hosts (Azure Virtual Desktop multi-session) every signed-in user can ask the key to co-sign, which widens the residual risk.
+- macOS and Linux register asserted keys only (no hardware attestation yet); under Require enrolled device those users need a user enrolment.
+
+### Re-enrolling a machine that lost its device key
+
+A machine whose machine device key is missing (for example after its keystore was wiped) cannot prove itself. `enrollment attest --machine` exits `12` on it, its users cannot register per-user keys, and it can never satisfy Require enrolled device. It cannot be upgraded in place; enrol it again:
+
+1. **Revoke it in the console** (**Device enrolment**, the device's **Revoke**, or **Revoke selected** for a batch). Do this first: without its device key the unenrolment in the next step cannot notify the console, and the old enrolment would otherwise stay active.
+2. **Remove the local record**: as SYSTEM or root run `ellmgate-engine unenroll --machine --yes`. It exits `0` with a warning on stderr that the console was not notified; that is expected here. `enroll --machine` skips the console while a valid machine record for the deployment exists, so this step is required.
+3. **Enrol again**: as SYSTEM or root run `ellmgate-engine enroll --machine --token-file <path>` with a new bulk token. On Windows create the token with **Require a machine attestation key** so the new enrolment carries a machine attestation key (a machine that cannot create one is refused instead of being enrolled without it); on macOS and Linux use a bulk token without that requirement, because they cannot create one.
+
+The new enrolment appears as a new device on the **Device enrolment** page; users' engines register new per-user keys at their next sign-in.
+
+To turn on Require enrolled device (**Settings → Enrolled Devices**), follow the [Enrolled Device Adoption Runbook](/admin-console/enrolled-device-adoption) end to end. In short: first run `enrollment attest --machine` across Windows fleets, re-enrol machines that lost their device key, and check the readiness preview, which counts a recently active user as refused when any one of their devices would be refused. The **Fleet adoption** panel on **Device enrolment** lists every active device by state and the users who would be refused. The console refuses to turn it on until an upgraded gateway has polled the revocation feed in the last five minutes, and it then applies at the console and the gateway. The WebUI with Community sign-in and the console's own chat stay admitted; integration keys are unaffected; a WebUI that signs in through enterprise SSO stays admitted only with its own **WebUI client ID** on the Identity Provider page.
+
+### unenroll --machine
+
+```sh
+ellmgate-engine unenroll --machine --yes
+```
+
+- Requires elevation. `--yes` is mandatory when not attached to a terminal.
+- Removes the machine record and sends a signed unenrolment to the console best effort, then deletes the machine attestation key and removes `machine-attestation.json` and `machine-user-keys.json` (exit `9` if that fails). Leaves machine policy alone (it belongs to the MDM or installer).
+- On a terminal without `--yes` it asks for `yes`; any other answer exits `2` and changes nothing.
+- Exits `0` when there was nothing to remove, and `0` with a warning on stderr when only the console notification failed.
+
+### enrollment status
+
+```sh
+ellmgate-engine enrollment status [--machine] [--json]
+```
+
+- Prints the `EnrollmentStatus` (`state`, optional `consoleHost`, `deploymentFingerprint`, `enrollmentId`, `enrolledAt`, `source`, `kid`). Exit `0` whatever the state.
+- With `--machine` the console comes from machine policy (or from the record when there is no policy) and only the machine record counts. Without it, the status is that of the account running the command (its enrolment record, trust anchor and any verified revocation).
+
+#### Machine status
+
+With `--machine` (and only then) the status also carries `machine`, which detection and inventory scripts read:
+
+```json
+{
+  "state": "enrolled",
+  "source": "mdm",
+  "machine": {
+    "deviceKey": "present",
+    "attestation": { "state": "registered", "protection": "tpm" },
+    "userKeys": "present"
+  }
+}
+```
+
+| Field                    | Values                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deviceKey`              | `present`: the machine device key of this enrolment is in the protected storage of the account running the command. `absent`: it is not (or the machine is not enrolled). `unavailable`: the command is not elevated, or that storage cannot be read. Run it as the account that enrolled the machine (SYSTEM for the MSI, Intune and Configuration Manager; root on macOS and Linux) |
+| `attestation.state`      | `registered`: `machine-attestation.json` names a key that opens with the recorded thumbprint. `pending`: a lost console answer is still to be finished (exit `14` earlier). `none`: no usable key. `unsupported`: macOS and Linux                                                                                                                                                     |
+| `attestation.protection` | `tpm` or `software`, exactly for `registered` and `pending`                                                                                                                                                                                                                                                                                                                           |
+| `userKeys`               | `present` or `absent`: `machine-user-keys.json` for this enrolment                                                                                                                                                                                                                                                                                                                    |
+
+The command never signs anything: it opens the machine attestation key only to read its public key and compare the thumbprint. It reports what the machine holds; the console stays the authority on what it registered. Read together with `state` and `source` (`enrolled`, `mdm`), the block gives the device-side view of the console's [Fleet adoption](/admin-console/device-enrollment#fleet-adoption) state:
+
+| Console adoption state  | Machine status                                                                                                  |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Attested, TPM           | `attestation` `registered` with `tpm`                                                                           |
+| Attested, software key  | `attestation` `registered` with `software`                                                                      |
+| None: enrol again       | otherwise `deviceKey` `absent`                                                                                  |
+| macOS and Linux         | otherwise `attestation` `unsupported`                                                                           |
+| Windows, not attested   | otherwise `deviceKey` `present` and `attestation` `none` or `pending` (a run of `attest --machine` finishes it) |
+| Single-device enrolment | not a machine enrolment: `--machine` reports no enrolment for it                                                |
+
+`deviceKey` `unavailable` with no registered key has no device-side answer; run the command elevated.
+
+### Exit codes
+
+| Code | Meaning                                                                                                                                                                                                                                                                        |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0    | Success (or already in the requested state)                                                                                                                                                                                                                                    |
+| 2    | Usage error (also an interactive unenrolment that was not confirmed)                                                                                                                                                                                                           |
+| 3    | No usable machine policy, or policy lacks `ExpectedDeploymentId` or `PinnedKeys` (also a policy `ConsoleUrl` that is not HTTPS)                                                                                                                                                |
+| 4    | Token file rejected (type, ownership, ACL, size or format)                                                                                                                                                                                                                     |
+| 5    | Enrolment refused by the console (`401 enrollment_failed`); also a console response that fails verification, `--require-mak` against a console that does not accept a machine attestation key, and `attest` against a console that already holds another key (use `--replace`) |
+| 6    | Console unreachable or temporarily failing; safe to retry with a new token file                                                                                                                                                                                                |
+| 7    | Deployment or pinned-key mismatch with machine policy                                                                                                                                                                                                                          |
+| 8    | Machine directory or record failed the machine-trust checks                                                                                                                                                                                                                    |
+| 9    | Local machine record, attestation key or machine documents could not be removed                                                                                                                                                                                                |
+| 10   | Machine attestation is not supported on this platform (`enrollment attest --machine` on macOS or Linux; `enroll --machine --require-mak` there)                                                                                                                                |
+| 11   | A TPM was required (`--require-tpm`) but is not usable                                                                                                                                                                                                                         |
+| 12   | No machine enrolment with a device key (the enrolment predates device keys, or the machine is not enrolled); enrol again                                                                                                                                                       |
+| 13   | The console accepted the machine attestation key but it could not be recorded on the machine, so it was deleted; run `enrollment attest --machine --replace`                                                                                                                   |
+| 14   | The console's answer to `enrollment attest --machine` was lost (server error, network failure or an unverifiable response); the key is kept and the next run finishes the registration automatically                                                                           |
+| 77   | Not elevated                                                                                                                                                                                                                                                                   |
+
+---
+
+## Build, Release and SBOM
+
+**The installers are currently unsigned.** Neither the policy MSI nor the Ellmgate macOS package carries an Authenticode signature or Apple notarisation. Distribute them through your MDM or software deployment tool, which installs them without SmartScreen or Gatekeeper prompts, and check each file against `SHA256SUMS` before you upload it.
+
+The MDM packaging workflow validates every change (XML well-formedness, `shellcheck`, the template tests), builds the MSI with WiX 5.0.2 and the payload-free pkg, and stages the ADMX/ADML, profile and Linux templates. A draft release runs on a `mdm-v<version>` tag and attaches:
+
+- the MSI, the pkg and zip bundles of the ADMX/ADML, macOS templates and Linux examples;
+- CycloneDX 1.5 SBOMs for the engine and TUI workspaces, plus one listing the WiX extension embedded in the MSI;
+- `SHA256SUMS` over every attached file.
+
+---
+
+## See Also
+
+- [Device Enrolment](/admin-console/device-enrollment)
+- [Enrolled Device Adoption Runbook](/admin-console/enrolled-device-adoption)
+- [Agents Monitoring](/admin-console/agents-monitoring)
+- [Settings](/admin-console/settings)

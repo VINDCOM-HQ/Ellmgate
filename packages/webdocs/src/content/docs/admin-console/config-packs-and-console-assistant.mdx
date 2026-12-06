@@ -1,0 +1,175 @@
+---
+title: "Config Packs and Console Assistant"
+description: "Export configuration to a YAML pack and import it into another console, and choose the persona that powers the AI assistant in the Admin Console top bar."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleConfigPacksLight from "../../../assets/screenshots/admin-console/config-packs-light.webp"
+import adminConsoleConfigPacksDark from "../../../assets/screenshots/admin-console/config-packs-dark.webp"
+
+Two pages in the **System** section help you move configuration between consoles and get AI help while you work in the console:
+
+| Page                  | Menu                           | Path                 | Purpose                                                            |
+| --------------------- | ------------------------------ | -------------------- | ------------------------------------------------------------------ |
+| **Config Packs**      | **System → Config Packs**      | `/config-packs`      | Export chosen configuration to a YAML pack, and import a pack.     |
+| **Console Assistant** | **System → Console Assistant** | `/console-assistant` | Choose the persona that powers the assistant panel in the top bar. |
+
+<Screenshot
+  light={adminConsoleConfigPacksLight}
+  dark={adminConsoleConfigPacksDark}
+  alt="The config pack export with a picker for the sections to include."
+/>
+
+---
+
+## Config Packs
+
+A config pack is a YAML file holding chosen parts of your configuration. Use packs to copy a tested set-up from a staging console to production, to keep a copy of your configuration before a large change, or to share a baseline between deployments. The page heading reads **Configuration Packs** and has two tabs, **Export** and **Import**.
+
+### Who can use it
+
+| Action                    | Permission needed                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------------------- |
+| Open the page and export  | **Manage the platform** (`manage_platform`) or **View configuration** (`view_configuration`) |
+| Preview and import a pack | **Manage the platform** (`manage_platform`)                                                  |
+
+Administrators always pass. Every export and every import is recorded in the [audit trail](/admin-console/audit-trail). An import records the sections and the conflict strategy, and for the Context and sessions section the settings before and after.
+
+### What a pack can hold
+
+| Section                  | Group               | Contents                                                                                              |
+| ------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Personas**             | Agent Configuration | Personas and their model routing                                                                      |
+| **Policies**             | Agent Configuration | Tool and model access policies. The roles and users a policy is assigned to are not exported.         |
+| **Skills**               | Agent Configuration | Managed skills                                                                                        |
+| **Commands**             | Agent Configuration | Slash command templates                                                                               |
+| **AGENTS.md templates**  | Agent Configuration | Template name, description, content and the default flag. User and role assignments are not exported. |
+| **Security**             | Platform Settings   | The Security page settings (Enterprise)                                                               |
+| **Web Search**           | Platform Settings   | Web search and site access policy                                                                     |
+| **Context and sessions** | Platform Settings   | Compaction, context window and session retention                                                      |
+| **Workspace memory**     | Platform Settings   | Agent workspace memory on or off, retention, limits and blocked categories                            |
+| **Instructions**         | Platform Settings   | Organisation-wide [instructions](/admin-console/instructions)                                    |
+| **Language & Style**     | Platform Settings   | The [language and style](/admin-console/language-and-style) policy                               |
+
+A pack can also carry an **Advisor** section (Enterprise) when it was produced by another tool or an older console; the page does not offer it for export.
+
+Packs never contain models or provider keys, MCP servers, integration keys, plugins, users, roles, departments, the identity provider, the licence, branding or the settings on the [Settings](/admin-console/settings) page. There is no section for them.
+
+:::note[No Plugins section]
+Plugins carry secrets, so packs never hold them. To move a plugin to another console, recreate it on that console's [Plugins](/admin-console/plugins) page.
+:::
+
+### Export a pack
+
+1. Open **System → Config Packs** and stay on the **Export** tab.
+2. Under **Pack Metadata**, enter a **Name** (default `Config Pack`) and, if you like, a **Description**. Both are written into the pack.
+3. Under **Select Sections**, click each section you want, or click **Select All**. **Clear** removes every selection.
+4. Click **Export YAML**.
+
+The file downloads as `config-pack-YYYY-MM-DD.yaml`. It starts with a comment line, then `version: 1`, the name, description, export time and the email of the person who exported it, then one entry per section.
+
+### Import a pack
+
+1. Open the **Import** tab.
+2. Click **Choose File** and pick a `.yaml` or `.yml` file of up to 5 MB. The console reads it and shows a preview.
+3. Check the preview. It shows the pack's name, description and who exported it when, and for each section the number of items, whether it is valid and any errors. Sections the console does not recognise are listed as unrecognised and are not imported. Warnings appear in an amber box.
+4. Under **Sections to import**, tick the sections to apply. Valid sections are ticked for you.
+5. Choose the **Conflict strategy (for collections)**:
+   - **Skip existing**: only add items whose name does not exist yet, and keep any settings section this console already has. Existing items and settings are left alone.
+   - **Replace all**: delete every existing item in that section, then add the items from the pack, and replace existing settings. Items the pack does not contain are removed.
+6. Click **Apply Configuration**.
+7. Read the **Import Results**: for each section, how many items were created, updated or skipped, with any errors and notes.
+
+Agents and the gateway pick up imported configuration through the usual change notification, the same as a change made by hand.
+
+### How each section is applied
+
+| Section                                                           | How it is applied                                                                                                                                                                                                                           |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Personas, Policies, Skills, Commands, Instructions                | Follow the conflict strategy, matched by name. A collection is saved in one transaction, so if saving fails nothing in that section changes.                                                                                                |
+| AGENTS.md templates                                               | Follow the conflict strategy, matched by name. A template marked as the default becomes the default only when this console has no default yet; otherwise a note says so and the existing default stays.                                     |
+| Context and sessions                                              | Follows the conflict strategy: **Skip existing** keeps this console's settings and reports the section as skipped, **Replace all** replaces them. A compaction model that is not enabled here is dropped, with a note.                      |
+| Security, Web Search, Workspace memory, Language & Style, Advisor | Follow the conflict strategy too: **Skip existing** keeps settings this console already has and reports the section as skipped, with a note; **Replace all** replaces them. Settings this console does not have yet are written either way. |
+
+The Security and Advisor sections need the matching Enterprise licence features. Without them, the section is skipped with a note and nothing in it is imported.
+
+The preview warns you when a pack would turn on or shorten deletion of web app conversations, and when an older pack would reset newer context settings (compaction threshold, compaction model and the two retention periods) to blank.
+
+### Errors
+
+| Message                                    | Cause and fix                                                                                |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| **Select at least one section to export.** | Choose a section before clicking **Export YAML**.                                            |
+| **No valid sections specified**            | The export or import named no section the console knows. Choose a listed section.            |
+| **The config pack is not valid YAML**      | The file is damaged or is not YAML. Export it again from the source console.                 |
+| Version or format error on preview         | The pack is not version 1 or is not shaped like a pack. Re-export it from a current console. |
+| **Section not found in pack**              | A ticked section is not in the file. Untick it.                                              |
+| Section skipped with an Enterprise note    | Security or Advisor needs an Enterprise licence on this console.                             |
+
+---
+
+## Console Assistant
+
+The console assistant is an AI chat panel in the top bar of every Admin Console page. It answers questions about the console and your deployment. It can look things up for you, such as page help, usage, agents, users, models, personas, policies, departments, integration keys, session activity, roles and recent audit events, within the caller's own permissions. It reads; it does not change configuration.
+
+The assistant runs on one persona that you choose. That persona sets its prompt and model. Edit the prompt, model and access on the [Personas](/admin-console/personas) page; this page only chooses which persona to use.
+
+### Licence
+
+The assistant needs an activated licence: a free Community activation or an Enterprise licence. Without one, the status badge reads **Activation required** (or **License unavailable**) and the page links to the **License** page. See [Licensing and Activation](/platform/licensing-and-activation).
+
+### Who can use it
+
+| Action                                             | Who                                                                                   |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Open the Console Assistant page and see the status | **Manage the platform** or **View configuration**                                     |
+| Choose or clear the assistant persona              | **Manage the platform**. Others see the status and a hint only.                       |
+| Chat with the assistant in the top bar             | Anyone signed in to the console whose role may use the assigned persona and its model |
+
+Every tool call the assistant makes is recorded in the audit trail as `assistant.tool_call.<tool>`, or `assistant.tool_call.<tool>.denied` when the caller was not allowed. Assistant conversations appear as **Console Assistant** sessions in [Session Observability](/admin-console/session-observability) (Enterprise).
+
+### Status
+
+| Badge                   | Meaning and fix                                                                                                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Ready**               | Working. The card names the persona and the provider and model it uses.                                                         |
+| **Not configured**      | No persona is assigned. Choose one below.                                                                                       |
+| **Misconfigured**       | The assigned persona is missing, disabled or invalid. Choose another, or fix it on the Personas page.                           |
+| **No access**           | Your role may not use the assigned persona. Change the persona's access on the Personas page.                                   |
+| **No model**            | The persona's model is not available to your role. Check [Models](/admin-console/models) and the persona's model strategy. |
+| **Activation required** | No activated licence, or the licence check is out of date. Activate or renew on the License page.                               |
+
+### How it reaches the gateway
+
+The assistant's model runs through the gateway as the admin who is chatting, with that admin's permissions, personas and usage limits. The console never forwards the admin's own sign-in. Instead it signs a short statement for each model request: who the admin is, which gateway request it is for, and a time limit of seconds. The gateway accepts that statement only on its chat route, only once, and only together with the console's own service credential, `CONSOLE_TO_GATEWAY_TOKEN`. That variable must be set on both the console and the gateway (the Compose file requires it); without it every assistant reply fails.
+
+### Choose the assistant persona
+
+1. If you do not have a suitable persona, create one on the [Personas](/admin-console/personas) page. It must be enabled, must not be a sub-agent, and must use a **Fixed** or **Routed** model strategy.
+2. Open **System → Console Assistant**.
+3. Under **Persona assignment**, pick a persona from **Assigned persona**. The list groups personas as **Eligible** and **Ineligible**; ineligible ones show why, for example **Sub-agent (not assignable)**, **Disabled**, **Inherit model (use Fixed or Routed)** or **User choice (use Fixed or Routed)**.
+4. Click **Save assignment**. The status card updates.
+5. Open the assistant from the bot icon in the top bar.
+
+Saving also marks that persona as hidden, so Ellmgate apps do not use it as an agent persona.
+
+To turn the assistant off, choose **None (disabled)** and save, or click **Clear assignment**.
+
+---
+
+## Tips
+
+- **Export before large changes.** Keep a pack as a snapshot before a bulk import or a reorganisation.
+- **Import into staging first** and read the preview and results before importing into production.
+- **Use Skip existing unless you mean to replace.** **Replace all** removes items the pack does not contain.
+- **Give the assistant a focused persona** with a console-oriented prompt rather than a coding persona.
+
+---
+
+## See Also
+
+- [Personas](/admin-console/personas) -- Persona prompts, models and access
+- [Settings](/admin-console/settings) -- Settings that packs do not carry
+- [Disaster Recovery](/admin-console/disaster-recovery) -- Full backups, which packs do not replace
+- [Licensing and Activation](/platform/licensing-and-activation) -- Community activation and Enterprise licences
+- [Audit Trail](/admin-console/audit-trail) -- Export, import and assistant tool records

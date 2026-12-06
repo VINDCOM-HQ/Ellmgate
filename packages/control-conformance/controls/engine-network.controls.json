@@ -1,0 +1,46 @@
+{
+  "area": "engine-network",
+  "controls": [
+    {
+      "id": "engine.network.proxy",
+      "title": "The managed network proxy carries engine traffic, with a bypass list",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "PATCH /api/v1/settings/network-proxy (url, bypass)",
+        "page /settings (NetworkProxyPanel.svelte)"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.network.proxy-credentials-to-tools",
+      "title": "Proxy credentials are shared with tool processes only when allowed",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/settings/network-proxy (credentials, shareCredentialsWithTools)"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.network.proxy-resolves-names",
+      "title": "proxyResolvesNames makes the engine leave DNS to the proxy",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/settings/network-proxy (proxyResolvesNames)"],
+      "surfaces": ["engine"],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "proxyResolvesNames changes only engine traffic to a host the device cannot resolve that the engine sends itself (declarative plugin egress the engine carries and the sandbox netproxy upstream); in the conformance stack every engine connection is to loopback services, which always bypass the managed proxy, and declarative plugin calls are carried by the gateway. Proved by the engine's src/declarative/transport_tests.rs an_unresolvable_proxied_call_is_refused_unless_the_proxy_may_resolve_names and an_unresolvable_proxied_call_lets_the_snapshot_proxy_resolve_the_name, and src/sandbox/netproxy_tests.rs the_netproxy_lets_the_upstream_resolve_names_only_when_the_managed_proxy_allows_it."
+        }
+      ]
+    },
+    {
+      "id": "engine.network.trusted-ca",
+      "title": "Trusted CA certificates from the console are trusted by the engine and handed to tools",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PUT /api/v1/settings/trusted-certificates", "page /settings (TrustedCertificatesPanel.svelte)"],
+      "surfaces": ["engine"]
+    }
+  ]
+}

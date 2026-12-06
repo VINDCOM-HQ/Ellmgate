@@ -1,0 +1,144 @@
+---
+title: "Gateway Ops"
+description: "The gateway request log and its Gateway Ops summary: request counts, outcomes, error classes, tokens and latency across every gateway surface, without bodies."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleGatewayOpsLight from "../../../assets/screenshots/admin-console/gateway-ops-light.webp"
+import adminConsoleGatewayOpsDark from "../../../assets/screenshots/admin-console/gateway-ops-dark.webp"
+
+:::note[Enterprise Edition]
+Gateway Ops needs an Enterprise licence with **Gateway request log** (`gatewayRequestLog`). Recording and viewing are both Enterprise: without the feature the gateway's request log batches are refused with the licence `403` and nothing is recorded. In Community Edition the **Gateway Ops** sidebar entry shows a lock and the page shows a locked card labelled **Gateway Ops** with no counts. Usage accounting, quotas and budgets never depend on the request log and stay Community features on **Usage & Limits**.
+:::
+
+The gateway request log is one metadata row per request the gateway handles. **Gateway Ops** summarises those rows for a time window: how many requests there were, how they ended, which providers and models served them, how many tokens they used and how long they took. It never shows or stores request or response bodies.
+
+Open **Operations → Usage & fleet → Gateway Ops** (`/gateway-ops`). The page is read-only.
+
+---
+
+## Who Can Open It
+
+| Permission                                                                             | Result                       |
+| -------------------------------------------------------------------------------------- | ---------------------------- |
+| **View all usage** (`view_all_usage`) or **Manage departments** (`manage_departments`) | Full page                    |
+| Anything else, including **View department usage** alone                               | **Access denied**, no counts |
+
+Gateway Ops always shows the whole deployment, so a department-scoped usage viewer cannot open it.
+
+---
+
+## What Each Row Records
+
+| Field                          | Meaning                                                                                 |
+| ------------------------------ | --------------------------------------------------------------------------------------- |
+| Request ID and trace ID        | For correlation with [Session Observability](/admin-console/session-observability) |
+| Provider and model             | Where the request went                                                                  |
+| Source                         | The gateway surface (below)                                                             |
+| Requester and integration key  | Safe references only, never the key itself                                              |
+| Outcome and error class        | How the request ended (below), with a short error code where there is one               |
+| Latency                        | Milliseconds from start to finish                                                       |
+| Input, output and total tokens | As the provider reported them; missing values stay unknown                              |
+| Failover used                  | Whether the request moved to a fallback model                                           |
+
+**Sources** (gateway surfaces):
+
+| Source                      | Gateway route                                    |
+| --------------------------- | ------------------------------------------------ |
+| `gateway_chat`              | OpenAI-compatible chat completions, not streamed |
+| `gateway_chat_stream`       | OpenAI-compatible chat completions, streamed     |
+| `gateway_responses`         | Responses API, not streamed                      |
+| `gateway_responses_stream`  | Responses API, streamed                          |
+| `gateway_embeddings`        | Embeddings                                       |
+| `gateway_native_chat`       | Ellmgate app turns                               |
+| `gateway_native_retry`      | Ellmgate app retries                             |
+| `gateway_native_edit`       | Ellmgate app edits                               |
+| `gateway_session_summarize` | Session summaries                                |
+
+**Outcomes:** `ok`, `client_error`, `provider_error`, `gateway_error`, `cancelled`, `timeout`, `rate_limited`, `auth_denied`, `policy_denied`, `unknown`.
+
+**Error classes:** `none`, `validation`, `auth`, `rate_limit`, `provider`, `timeout`, `internal`, `cancelled`, `entitlement`, `capability`, `content_policy`, `unknown`.
+
+The gateway sends rows to the console in batches over its service connection. If the console is unreachable, requests still go ahead.
+
+---
+
+## Retention
+
+Each row expires 30 days after it was recorded. A console job deletes expired rows every hour. The retention period is fixed and is not part of **Data Retention** on the Settings page.
+
+---
+
+## Filters
+
+Filters live in a form at the top of the page. Select **Apply filters** to load the result; **Clear filters** resets them. Each applied filter shows as a chip under **Applied:**; select its **×** to remove it.
+
+| Filter                          | Values                                                      | Default             |
+| ------------------------------- | ----------------------------------------------------------- | ------------------- |
+| **From**, **To**                | Dates                                                       | The last seven days |
+| **Source**                      | A source from the list above, or **All**                    | All                 |
+| **Provider**                    | Providers seen in the window, or **All**                    | All                 |
+| **Model**                       | Models seen in the window, or **All**                       | All                 |
+| **Outcome**                     | An outcome, or **All**                                      | All                 |
+| **Error class**                 | An error class, or **All**                                  | All                 |
+| **Integration-key fingerprint** | Under **Advanced filters**. A safe fingerprint, never a key | All                 |
+| **Include redacted counts**     | Under **Advanced filters**                                  | Off                 |
+
+A window can reach back at most 30 days, the retention period. A longer range is cut to 30 days and marked **CE retention clamped**. Failover and cache status cannot be filtered yet.
+
+---
+
+## What the Page Shows
+
+| Section                   | Contents                                                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Headline figures          | **Total requests**, **Successful**, **Failed**, **Denied**, **Unknown outcomes**, **Total tokens**, **Estimated cost** |
+| Latency                   | **Latency avg**, **Latency p50**, **Latency p95**                                                                      |
+| Aggregate flags           | **Cache hits (aggregate)** and **Failover used (aggregate)**                                                           |
+| **Primary breakdowns**    | **Outcome breakdown**, **Provider breakdown**, **Model breakdown**, **Error class breakdown**                          |
+| **Additional breakdowns** | Requests by **Integration-key fingerprint**                                                                            |
+
+<Screenshot
+  light={adminConsoleGatewayOpsLight}
+  dark={adminConsoleGatewayOpsDark}
+  alt="The Gateway Ops page listing each gateway capability with its live or partial status."
+/>
+
+Estimated cost is not written to request log rows, so it may show as **Omitted** or **Unknown**. Use **Usage & Limits** for cost.
+
+### Status Badges
+
+| Badge               | Meaning                                                                    |
+| ------------------- | -------------------------------------------------------------------------- |
+| **Access denied**   | Your roles lack the permissions above                                      |
+| **Invalid filters** | A filter value or date range could not be read                             |
+| **Unavailable**     | The request log could not be read                                          |
+| **Query failed**    | The summary query failed. The page shows this instead of empty results     |
+| **Partial series**  | Some figures in the window are incomplete; treat missing values as unknown |
+| **No matches**      | No rows match the filters in this window                                   |
+
+---
+
+## How to Read Gateway Ops After an Incident
+
+1. Open **Operations → Usage & fleet → Gateway Ops**.
+2. Set **From** and **To** around the incident and select **Apply filters**.
+3. Compare **Failed** and **Denied** with **Total requests**, then read the **Outcome breakdown** and **Error class breakdown**. Many `provider_error` rows point at the provider; `rate_limited` at limits; `policy_denied` at your own policies.
+4. Use **Provider breakdown** and **Model breakdown** to see whether one provider or model is responsible, then filter on it.
+5. Check **Latency p95** for slow periods.
+6. For one request in detail, take its trace ID to **Explore** in [Session Observability](/admin-console/session-observability).
+
+---
+
+## API
+
+`GET /api/v1/gateway-ops/request-log-summary` returns the same summary, with the same permissions and filters as query parameters (`from`, `to`, `sourceSurface`, `provider`, `model`, `outcome`, `errorClass`, `integrationKeyFingerprint`, `includeRedactedCounts`). Without the licence it answers `403` with the code `license_required`.
+
+---
+
+## See Also
+
+- [Usage and Limits](/admin-console/usage-and-limits): Community usage accounting, quotas, budgets and cost
+- [Session Observability](/admin-console/session-observability): investigate one session or trace
+- [Observability Alerts](/admin-console/observability-alerts): alert on the gateway error rate
+- [Integration Access Keys](/admin-console/integration-access-keys): the keys behind the fingerprint breakdown

@@ -1,0 +1,6 @@
+{
+  "event": "turn.reasoning.appended",
+  "data": {
+    "thinking": "Considering the question"
+  }
+}

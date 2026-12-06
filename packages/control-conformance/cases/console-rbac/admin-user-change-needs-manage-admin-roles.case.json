@@ -1,0 +1,123 @@
+{
+  "id": "community.console-rbac.admin-user-change-needs-manage-admin-roles",
+  "title": "A user administrator without manage_admin_roles cannot suspend, disable, reset or delete someone who can sign in to the console, but can act on a member, and the owner can act on the administrator",
+  "control": "Users: changes to console users need manage_admin_roles",
+  "proves": ["console.rbac.admin-user-change-needs-manage-admin-roles"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/users/**",
+    "packages/admin-console/src/lib/server/admin-target-authority.ts",
+    "packages/admin-console/src/lib/server/user-*.ts",
+    "packages/admin-console/src/lib/server/console-access-holders.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "useradmin": {
+      "roles": [
+        {
+          "name": "Conformance user administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_users": true
+          }
+        }
+      ]
+    },
+    "consoleuser": {
+      "roles": [
+        {
+          "name": "Conformance console reader",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    },
+    "member": {}
+  },
+  "steps": [
+    {
+      "as": "useradmin",
+      "method": "POST",
+      "path": "/api/v1/users/{{principal:consoleuser.id}}/suspension",
+      "body": {},
+      "expectStatus": [403],
+      "expectErrorCode": "admin_user_change_forbidden",
+      "expectAudit": [
+        {
+          "actor": "useradmin",
+          "detailsInclude": {
+            "reason": "admin_user_change_forbidden"
+          }
+        }
+      ]
+    },
+    {
+      "as": "useradmin",
+      "method": "PATCH",
+      "path": "/api/v1/users/{{principal:consoleuser.id}}",
+      "body": {
+        "enabled": false
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "admin_user_change_forbidden"
+    },
+    {
+      "as": "useradmin",
+      "method": "POST",
+      "path": "/api/v1/users/{{principal:consoleuser.id}}/password-reset",
+      "body": {
+        "adminPassword": "{{principal:useradmin.password}}"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "useradmin",
+      "method": "DELETE",
+      "path": "/api/v1/users/{{principal:consoleuser.id}}",
+      "expectStatus": [403],
+      "expectErrorCode": "admin_user_change_forbidden"
+    },
+    {
+      "as": "consoleuser",
+      "method": "GET",
+      "path": "/api/v1/users/{{principal:consoleuser.id}}",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.enabled",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "as": "useradmin",
+      "method": "POST",
+      "path": "/api/v1/users/{{principal:member.id}}/suspension",
+      "body": {},
+      "expectStatus": [200, 201, 204]
+    },
+    {
+      "as": "useradmin",
+      "method": "DELETE",
+      "path": "/api/v1/users/{{principal:member.id}}/suspension",
+      "expectStatus": [200, 204]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/{{principal:consoleuser.id}}/suspension",
+      "body": {},
+      "expectStatus": [200, 201, 204]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/users/{{principal:consoleuser.id}}/suspension",
+      "expectStatus": [200, 204]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

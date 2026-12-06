@@ -1,0 +1,91 @@
+---
+title: Sandbox
+description: How the engine isolates the shell commands the agent runs on your machine, what each sandbox mode allows, and what you see when the sandbox refuses a command.
+---
+
+The sandbox limits what a shell command can touch once it runs: which folders it can write to and read, which network hosts it can reach, and whether it can raise its privileges. It applies in Desktop, the TUI and VS Code, to the commands the agent runs with its `bash` tool and to the commands you run yourself with `!` at the start of a prompt.
+
+The sandbox comes after the [permission rules](/configure/permissions). Permissions decide whether a command may run at all, and may ask you first. The sandbox decides what that command can reach once it does. Approving a command never takes it out of the sandbox.
+
+The WebUI runs nothing on your machine, so the sandbox does not apply to it.
+
+---
+
+## Who Sets It
+
+Your administrator sets the sandbox on the admin console's [Sandbox Policies](/admin-console/sandbox-policies) page, for you, for a role you hold or for your machine. The policy reaches the engine in its signed configuration, and the engine reads it again before every command, so changes apply without a restart. When several policies match you, the strictest result wins.
+
+None of the clients has a setting to loosen the sandbox, and nothing on your device overrides the policy. When no policy matches you, commands run without a sandbox.
+
+---
+
+## Modes
+
+| Mode          | Writes                                                                                                    | Reads                                                                                                                                           | Network                                                                                                                                 |
+| ------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **Off**       | Anywhere you can write                                                                                    | Anywhere you can read                                                                                                                           | Open                                                                                                                                    |
+| **Workspace** | The project folder, Ellmgate's own folders, the temporary folder and any paths your administrator allowed | Anywhere you can read (on Windows, see below when the network is off or confined)                                                               | Open when your administrator allows network access; blocked when they switch it off; only the listed hosts when they list allowed hosts |
+| **Strict**    | The project folder, Ellmgate's own folders and any allowed paths                                          | Only the project, the allowed paths, Ellmgate's sandbox folder and the system folders a shell needs; your home and temporary folders are hidden | As Workspace, except that open network access reaches only the internet: not your machine or the local network (see below)              |
+
+"Allow network access" works the same way in both modes: switched off, a shell command cannot open a network connection, including to services on your own machine.
+
+In Workspace and Strict mode, commands can never raise their privileges: `sudo`, `su` and `doas` on macOS and Linux, and an administrator token on Windows, are blocked. Your organisation's application control (AppLocker, Windows Defender Application Control or Software Restriction Policies on Windows) applies to sandboxed commands like any other program.
+
+In Strict mode, open network access means the internet only. A command cannot reach services on your own machine, such as a local database or development server, or anything on the local network, unless your administrator turns on **Allow AI shell commands to reach local services** in the web access policy. On macOS and Linux the command's traffic goes through the engine's network proxy, which refuses those addresses, so a program that ignores the standard proxy variables has no network at all.
+
+When your administrator lists allowed hosts, the command has no direct network access. Its traffic goes through the engine's own network proxy, which lets through only those hosts. Tools that read the standard proxy variables, such as `curl`, `git`, `npm` and `pip`, use it without any setup.
+
+---
+
+## On Each Operating System
+
+| Platform | How commands are isolated                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Windows  | The `ellmgate-sandbox.exe` helper installed with Ellmgate runs each command with a write-restricted token that can write only to the project, Ellmgate's sandbox folder (also the command's temporary folder) and the allowed paths, by adding access entries for the sandbox to those folders. Every Strict command, and a Workspace command whose network is off or limited to allowed hosts or the web access policy, also runs in an AppContainer; so does every Workspace command when the sandbox accounts the installer sets up are missing. Otherwise a Workspace command runs as one of those hidden sandbox accounts, never as you. The AppContainer can read only system folders and the granted folders, and reaches the network only when it is allowed: directly when network access is on, through the engine's proxy for allowed hosts and the web access policy, and not at all when network access is off. The command's folder must be inside the project or an allowed path. |
+| macOS    | Apple's built-in sandbox (`sandbox-exec`). Strict mode hides `/Users`, your home folder and the temporary folders from reads apart from the project and the allowed paths, and with network access on lets the command connect only to the engine's network proxy. Network access off denies every connection.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Linux    | bubblewrap, installed with the Ellmgate package. firejail is used if bubblewrap is not there. Strict mode replaces your home folder and the temporary folder with empty private ones, and with network access on gives the command its own network namespace whose only way out is the engine's network proxy. Network access off gives the command its own network namespace with no connection out. bubblewrap needs the host to allow user namespaces; where they are switched off, commands run in a Landlock and seccomp sandbox if the kernel has Landlock (workspace and scratch folder writable, home folder hidden, no network under an egress policy), and are refused otherwise; see [the Linux requirements](/desktop/installation#system-requirements). No sandbox can read Ellmgate's own folder beyond its scratch space.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+
+On Windows, when a sandbox applies, the agent's shell tool runs commands with Windows PowerShell only in Workspace mode with the network left open. Every other sandboxed command runs with `cmd.exe`, because PowerShell cannot run inside an AppContainer. The agent is told which shell it has, so it writes commands for it.
+
+On Windows a command can only be kept off the network by running it in an AppContainer, which also confines its reads. A Workspace command with network access off therefore cannot read your home folder either, the same as in Strict mode. On macOS and Linux, Workspace mode keeps reads open whatever the network setting.
+
+---
+
+## What the Sandbox Does Not Cover
+
+| What                                                            | What governs it instead                                                                                      |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| The agent's file tools (`read`, `edit`, `write` and the others) | The [permission rules](/configure/permissions), including `external_directory` for paths outside the project |
+| Web fetch and web search                                        | Your organisation's web access policy, applied by the gateway                                                |
+| MCP tools                                                       | They run on remote servers through the gateway. See [MCP servers](/configure/mcp-servers)                    |
+
+---
+
+## When a Command Is Refused
+
+The engine refuses to run a command rather than run it without the sandbox your organisation set. The agent sees the reason as the command's output, and so do you, in the transcript.
+
+| Message                                                                                   | Cause and fix                                                                                                                                 |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sandbox policy is missing or failed integrity verification; refusing to run the command` | The policy file on the device is missing or was changed. Sign in again, or restart the client so it fetches its configuration again.          |
+| `the Windows sandbox helper (ellmgate-sandbox.exe) was not found`                         | The installation is incomplete. Ask IT to repair the Ellmgate package.                                                                        |
+| `no Linux sandbox backend (bwrap or firejail) is installed`                               | Install `bubblewrap` with your package manager, or ask IT. The Ellmgate deb and rpm packages normally install it.                             |
+| `the Windows sandbox can only run commands through cmd.exe or PowerShell, not …`          | The command asked for another shell. Ask the agent to use PowerShell or `cmd.exe`.                                                            |
+| `PowerShell cannot run inside the AppContainer that confines this command; …`             | A PowerShell command met a Strict policy, or a policy that switches off or confines the network. Ask the agent to use `cmd.exe`.              |
+| `failed to grant the sandbox write access to a writable folder …`                         | On Windows, the project or an allowed folder belongs to another account and you may not change its permissions. Ask IT to make you its owner. |
+| `could not start the network egress proxy for the allow-host policy: …`                   | The engine's network proxy helper could not start. Restart the client; if it keeps happening, ask IT to repair the installation.              |
+| `could not start the network egress proxy that keeps a strict sandbox to the internet: …` | The same, for a Strict command with network access on, on macOS or Linux.                                                                     |
+| `could not enforce sandbox policy: …`                                                     | The sandbox could not be set up for this command. The rest of the message says why.                                                           |
+
+A command you run yourself with `!` shows the same reasons after `Command blocked by sandbox policy:`.
+
+A command that runs but fails because the sandbox stopped it usually reports a plain operating-system error, such as "Permission denied", "Read-only file system" or a failed connection. If a command you need is blocked this way, ask your administrator to add the path or host to your sandbox policy.
+
+---
+
+## See Also
+
+- [Permissions](/configure/permissions)
+- [Tools](/configure/tools)
+- [Sandbox Policies](/admin-console/sandbox-policies), for administrators
+- [Network](/getting-started/network)

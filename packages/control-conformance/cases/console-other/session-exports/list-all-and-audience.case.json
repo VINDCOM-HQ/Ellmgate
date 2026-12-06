@@ -1,0 +1,141 @@
+{
+  "id": "community.session-exports.list-all-and-audience",
+  "title": "Only a manage_platform administrator lists every session export, and the share audience search offers only the audience kinds the policy enables",
+  "control": "Session exports: list all and share audience",
+  "proves": ["console.session-export.list-all-needs-admin", "console.session-export.audience"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/session-exports/+server.ts",
+    "packages/admin-console/src/routes/api/v1/session-export-audience/**",
+    "packages/admin-console/src/routes/api/v1/session-export-policy/**",
+    "packages/admin-console/src/lib/server/session-export/service.ts",
+    "packages/admin-console/src/lib/server/session-export/access.ts",
+    "packages/admin-console/src/lib/server/session-export/grants.ts",
+    "packages/admin-console/src/lib/server/session-export/http.ts",
+    "packages/admin-console/src/lib/server/session-export/audit.ts"
+  ],
+  "principals": {
+    "member": {
+      "roles": [{ "name": "Conformance export member", "permissions": { "console_access": true } }]
+    },
+    "platform": {
+      "roles": [
+        { "name": "Conformance export auditor", "permissions": { "console_access": true, "manage_platform": true } }
+      ],
+      "department": { "name": "Conformance export department" }
+    }
+  },
+  "steps": [
+    {
+      "as": "member",
+      "method": "GET",
+      "path": "/api/v1/session-exports?scope=all",
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "action": "session_export.denied",
+          "resource": "session_export",
+          "actor": "member",
+          "detailsInclude": { "attempted": "list_all" }
+        }
+      ]
+    },
+    {
+      "as": "member",
+      "method": "GET",
+      "path": "/api/v1/session-exports",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data", "exists": true }]
+    },
+    {
+      "as": "platform",
+      "method": "GET",
+      "path": "/api/v1/session-exports?scope=all",
+      "expectStatus": [200],
+      "expectAudit": [
+        {
+          "action": "session_export.list",
+          "actor": "platform",
+          "detailsInclude": { "scope": "all" }
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/session-exports?scope=everyone",
+      "expectStatus": [400]
+    },
+    {
+      "as": "member",
+      "method": "GET",
+      "path": "/api/v1/session-export-audience?query=Conformance%20export",
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.audience.roles", "equals": true },
+        { "path": "data.roles", "contains": { "id": "{{principal:platform.role0}}" } },
+        { "path": "data.departments", "contains": { "id": "{{principal:platform.departmentId}}" } }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": true,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": { "users": true, "roles": false, "departments": false, "includeSubDepartments": false },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      },
+      "expectBody": [{ "path": "data.policy.audience.roles", "equals": false }]
+    },
+    {
+      "as": "member",
+      "method": "GET",
+      "path": "/api/v1/session-export-audience?query=Conformance%20export",
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.audience.roles", "equals": false },
+        { "path": "data.audience.departments", "equals": false },
+        { "path": "data.roles", "length": 0 },
+        { "path": "data.departments", "length": 0 }
+      ]
+    },
+    {
+      "as": "anonymous",
+      "method": "GET",
+      "path": "/api/v1/session-exports?scope=all",
+      "expectStatus": [401]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": true,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": { "users": true, "roles": true, "departments": true, "includeSubDepartments": true },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      }
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

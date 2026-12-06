@@ -1,0 +1,21 @@
+---
+import PageHeader from "./PageHeader.astro"
+import MockTable from "./MockTable.astro"
+import type { MockCell } from "./pages"
+
+const active: MockCell = { badge: "Active", tone: "green" }
+const rows: (readonly MockCell[])[] = [
+  ["Alex Admin · admin@example.com", active, "Platform", "Global Administrator", "1 key", "12s ago", { actions: [{ label: "Edit" }] }],
+  ["Sam Engineer · sam@example.com", active, "Engineering", "Developer", "2 keys", "6m ago", { actions: [{ label: "Edit" }] }],
+  ["Jo Analyst · jo@example.com", active, "Finance", "User", "1 key", "1h ago", { actions: [{ label: "Edit" }] }],
+  ["Pat Contractor · pat@example.com", { badge: "Disabled", tone: "red" }, "—", "User", "—", "2d ago", { actions: [{ label: "Edit" }] }],
+]
+---
+
+<PageHeader
+  title="User Management"
+  desc="Manage SSO synced users. Users are auto-provisioned on first login."
+  action="Add user"
+  actionIcon="user-plus"
+/>
+<MockTable headers={["User", "Status", "Department", "Roles", "Keys", "Last Login", "Actions"]} rows={rows} minWidth="760px" />

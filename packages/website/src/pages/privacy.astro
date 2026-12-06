@@ -1,0 +1,486 @@
+---
+import LegalPage from "@/components/LegalPage.astro"
+import {
+  CLOUDFLARE_PRIVACY_URL,
+  COMPANY_PRIVACY_URL,
+  GITHUB_PRIVACY_URL,
+  ICO,
+  LEGAL_ENTITY,
+  OAIC,
+  PRIVACY_EMAIL,
+  PRIVACY_LAST_UPDATED,
+  PRIVACY_VERSION,
+  SECURITY_DISCLOSURE_POLICY_URL,
+  type LegalSection,
+} from "@/data/legal"
+
+const sections: readonly LegalSection[] = [
+  { id: "about", title: "About this policy" },
+  { id: "self-hosted", title: "Your self-hosted deployment" },
+  { id: "collect", title: "What we collect" },
+  { id: "how", title: "How we collect it" },
+  { id: "why", title: "Why we use it" },
+  { id: "anonymity", title: "Dealing with us anonymously" },
+  { id: "cookies", title: "Cookies and local storage" },
+  { id: "disclose", title: "Who we share it with" },
+  { id: "overseas", title: "Overseas disclosure" },
+  { id: "outside-australia", title: "If you are outside Australia" },
+  { id: "us-residents", title: "Your rights in the United States" },
+  { id: "security", title: "How we protect it" },
+  { id: "retention", title: "How long we keep it" },
+  { id: "automated", title: "Automated decisions" },
+  { id: "access", title: "Access and correction" },
+  { id: "breaches", title: "Data breaches" },
+  { id: "complaints", title: "Complaints" },
+  { id: "children", title: "Children" },
+  { id: "changes", title: "Changes to this policy" },
+  { id: "contact", title: "Contact us" },
+]
+
+const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
+---
+
+<LegalPage
+  title="Privacy policy - Ellmgate"
+  heading="Privacy policy"
+  description="How VINDCOM collects, uses, shares and protects personal information for the Ellmgate website, documentation and licence activation service, under the Privacy Act 1988 (Cth)."
+  version={PRIVACY_VERSION}
+  lastUpdated={PRIVACY_LAST_UPDATED}
+  sections={sections}
+>
+  <div class="legal-summary">
+    <p class="m-0"><strong>In short</strong></p>
+    <ul>
+      <li>Ellmgate is self-hosted. Your prompts, code, files, model responses and user accounts stay in your deployment, and we never receive them.</li>
+      <li>We keep no record of your visit to this website or the documentation: no request logs, no cookies, and no analytics, advertising or tracking scripts. Cloudflare, which hosts both, handles your IP address to deliver the pages.</li>
+      <li>When you activate a licence, we receive a contact email, your organisation or deployment name, the console's web address and version, and the IP addresses of the administrator and the console.</li>
+      <li>The Contact and Request a demo links open the contact form on vindcom.com, which the VINDCOM privacy policy covers.</li>
+      <li>We do not sell personal information and we do not send marketing emails unless you ask us to.</li>
+    </ul>
+  </div>
+
+  <section id="about">
+    <h2>About this policy</h2>
+    <p>
+      This policy explains how {LEGAL_ENTITY.name} ("we", "us" or
+      "our"), handles personal information. We are bound by the <em>Privacy Act 1988</em> (Cth) and the Australian
+      Privacy Principles (APPs), and this policy is our APP privacy policy.
+    </p>
+    <p>It covers personal information we handle through:</p>
+    <ul>
+      <li>this website, ellmgate.ai, and the documentation at docs.ellmgate.ai;</li>
+      <li>the Ellmgate licence activation service that your Admin Console contacts to activate and check a licence;</li>
+      <li>Enterprise licence requests, quotes, billing and support; and</li>
+      <li>emails, security reports and other messages you send us.</li>
+    </ul>
+    <p>
+      {LEGAL_ENTITY.name} is an Australian business and the operator of Ellmgate, ellmgate.ai and docs.ellmgate.ai. Where
+      the EU or UK General Data Protection Regulation applies, we are the controller of the information this policy
+      describes.
+    </p>
+    <p>
+      Our company website, vindcom.com, and its contact form are covered by the{" "}
+      <a href={COMPANY_PRIVACY_URL}>VINDCOM privacy policy</a>. The two policies are written to match.
+    </p>
+    <p>
+      "Personal information" has the meaning in the Privacy Act: information or an opinion about an identified
+      individual, or an individual who is reasonably identifiable.
+    </p>
+  </section>
+
+  <section id="self-hosted">
+    <h2>Your self-hosted deployment</h2>
+    <p>
+      Ellmgate runs on infrastructure you control. Everything your deployment stores, including people's accounts,
+      prompts, code, files, model responses, usage records, audit logs and wiki content, stays in your deployment. We
+      do not host it, we cannot see it and we never receive it.
+    </p>
+    <p>
+      Your organisation decides what its deployment collects and is responsible for that information under the
+      privacy laws that apply to it. If you are an employee or user of an organisation that runs Ellmgate, please ask
+      that organisation how it handles your information.
+    </p>
+    <p>
+      The only information a deployment sends us is the licence information described below. Model calls go from
+      your deployment to the model providers you configure, under your own agreements with them, and never through
+      us.
+    </p>
+  </section>
+
+  <section id="collect">
+    <h2>What we collect</h2>
+
+    <h3>When you visit the website or documentation</h3>
+    <p>
+      We collect nothing. The website and documentation are hosted on Cloudflare, which handles your IP address to
+      deliver the pages and protect the sites from attacks, and keeps security records about that traffic under its own
+      <a href={CLOUDFLARE_PRIVACY_URL}>privacy policy</a>. We have not turned on request logging or analytics for either
+      site, so we do not receive your IP address, browser or the pages you read.
+    </p>
+    <p>
+      Neither site has a form. The Contact and Request a demo links take you to the contact form on vindcom.com. What
+      that form collects, and how Cloudflare Turnstile protects it, is set out in the{" "}
+      <a href={COMPANY_PRIVACY_URL}>VINDCOM privacy policy</a>. You can also email us.
+    </p>
+
+    <h3>When you activate or use a licence</h3>
+    <p>When an administrator activates Ellmgate, their Admin Console sends us:</p>
+    <ul>
+      <li>the administrator's email address, taken from their console sign-in;</li>
+      <li>the organisation name set in the console;</li>
+      <li>the web address the administrator used to open the console, and the console's software version;</li>
+      <li>the IP address the administrator was connecting to the console from; and</li>
+      <li>the licence key and a random identifier for the deployment.</li>
+    </ul>
+    <p>
+      We also record the public IP address the request comes from, and derive an approximate country or region from
+      it using a geolocation database held on our own server. No third party is involved in that lookup.
+    </p>
+    <p>
+      While a licence is active the console checks in with us from time to time. Each check-in contains the licence
+      key, the deployment identifier, the number of seats in use, the console version and the time it was sent, and
+      we record the IP address it comes from. Check-ins do not contain the names, email addresses or other details of
+      the people who use your deployment.
+    </p>
+
+    <h3>When you request an Enterprise licence</h3>
+    <p>
+      An Enterprise licence request contains the registrant's email address, the organisation name, the console
+      details listed above and any notes the administrator writes. The console encrypts the request before sending
+      it, so only our licensing service can read it.
+    </p>
+
+    <h3>When you buy an Enterprise licence</h3>
+    <p>
+      We invoice your organisation. We keep the billing contact's name and email address, the details on each invoice
+      and a record of each payment. We do not take card payments online and never receive card numbers.
+    </p>
+
+    <h3>When you contact us</h3>
+    <p>
+      If you email us, we receive your name, email address, any signature details and whatever you choose to include
+      in the message. If you report an issue on GitHub, GitHub handles that information under its own{" "}
+      <a href={GITHUB_PRIVACY_URL}>privacy statement</a>.
+    </p>
+
+    <h3>When you report a security issue</h3>
+    <p>
+      Security reports follow our <a href={SECURITY_DISCLOSURE_POLICY_URL}>security disclosure policy</a>. We receive
+      whatever you choose to send, usually your email address and the technical details of the issue. We use it only to
+      understand and fix the issue, keep you updated and, with your permission, credit you. You can report anonymously.
+    </p>
+
+    <h3>What we do not collect</h3>
+    <p>
+      We do not ask for, and do not want, sensitive information such as health, racial or ethnic origin, political or
+      religious beliefs, or biometric information. Please do not include it in messages or licence notes.
+    </p>
+  </section>
+
+  <section id="how">
+    <h2>How we collect it</h2>
+    <p>We collect personal information:</p>
+    <ul>
+      <li>directly from you, when you email us, request a licence or buy one; and</li>
+      <li>from your Admin Console, automatically, when an administrator activates a licence and when the console checks in.</li>
+    </ul>
+    <p>
+      The email address comes from the console sign-in of the administrator who activates the licence, so that
+      administrator becomes the licence's registrant. If someone else should be our contact, email us and we will
+      update it.
+    </p>
+  </section>
+
+  <section id="why">
+    <h2>Why we use it</h2>
+    <p>We use personal information to:</p>
+    <ul>
+      <li>issue, activate, verify, renew, suspend and revoke licences;</li>
+      <li>detect and prevent licence misuse, fraud and abuse, for example a licence key copied to another deployment;</li>
+      <li>respond to requests, provide support and tell you about your licence, such as an upcoming expiry;</li>
+      <li>quote, invoice, take payment and keep the financial records the law requires;</li>
+      <li>keep our website, documentation and activation service secure, available and working properly; and</li>
+      <li>meet our legal obligations and establish, exercise or defend legal claims.</li>
+    </ul>
+    <p>
+      We use personal information only for the purpose we collected it for, a related purpose you would reasonably
+      expect, or another purpose the Privacy Act allows, such as where you agree or the law requires it.
+    </p>
+    <p>
+      We do not sell or rent personal information. We do not send marketing emails unless you have asked to receive
+      them, and every marketing email we send will identify us and include a working way to unsubscribe, as the{" "}
+      <em>Spam Act 2003</em> (Cth) requires. Messages about your licence, account or a security issue are not marketing
+      and we may send them whether or not you have opted in.
+    </p>
+    <p>
+      If you have opted in to marketing, you can opt out at any time, free of charge, using the unsubscribe link or by
+      emailing us. We act on an opt-out within 5 business days, and on request we will tell you where we got your
+      details.
+    </p>
+  </section>
+
+  <section id="anonymity">
+    <h2>Dealing with us anonymously</h2>
+    <p>
+      You can read the website and documentation, and download and run Ellmgate's source code, without telling us who
+      you are. You can also ask us a general question under a pseudonym. To issue a licence, take payment or help with
+      a specific deployment, we need a working email address, so we cannot do those things anonymously.
+    </p>
+  </section>
+
+  <section id="cookies">
+    <h2>Cookies and local storage</h2>
+    <p>
+      This website does not set cookies and does not use analytics, advertising, session-recording or social media
+      tracking. Our fonts and scripts are served with the pages, so visiting a page does not send your details to
+      font or script providers.
+    </p>
+    <p>
+      The documentation saves your light or dark theme choice in your browser's local storage so it is remembered next
+      time, and remembers which navigation groups you opened in session storage, which your browser clears when you
+      close the tab. These settings stay on your device and are never sent to us. Documentation search runs entirely in
+      your browser.
+    </p>
+  </section>
+
+  <section id="disclose">
+    <h2>Who we share it with</h2>
+    <p>We share personal information only with:</p>
+    <ul>
+      <li><strong>Our hosting provider</strong>, which runs the server for the activation service in Australia;</li>
+      <li><strong>Cloudflare</strong>, which hosts this website and the documentation and handles the IP address of each visit to deliver the pages;</li>
+      <li><strong>Microsoft</strong>, which provides our email and staff sign-in services;</li>
+      <li><strong>Our professional advisers</strong>, such as accountants, auditors and lawyers, where they need it to advise us;</li>
+      <li><strong>Government agencies, regulators, courts and law enforcement</strong>, where the law requires or authorises it; and</li>
+      <li><strong>A buyer or successor</strong> of our business or the Ellmgate product, who would have to handle it under this policy.</li>
+    </ul>
+    <p>
+      Our service providers may use the information only to provide their services to us, and must protect it.
+    </p>
+  </section>
+
+  <section id="overseas">
+    <h2>Overseas disclosure</h2>
+    <p>
+      We host the activation service in Australia, and our email and staff sign-in data is held in Australia. We do not
+      send personal information overseas ourselves. Cloudflare serves this website and the documentation from its
+      global network, so your visit may be handled in a data centre outside your country. Microsoft, which provides our email and staff sign-in, may access
+      data held in Australia from other countries to support and secure its services, under its contractual
+      commitments to us.
+    </p>
+    <p>
+      Before we disclose personal information overseas, we take reasonable steps to make sure the recipient handles it
+      consistently with the Australian Privacy Principles. For information from the European Economic Area or the
+      United Kingdom, Cloudflare and Microsoft protect transfers under their data processing terms, which include the
+      European Commission's standard contractual clauses and the UK addendum, and under the EU-US Data Privacy
+      Framework and its UK extension where they are certified. Email <a href={privacyMailto}>{PRIVACY_EMAIL}</a> for a
+      copy of the safeguards.
+    </p>
+  </section>
+
+  <section id="outside-australia">
+    <h2>If you are outside Australia</h2>
+    <p>
+      Our customers can be anywhere, but we are an Australian business and we hold the information described in this
+      policy in Australia. If you activate a licence or contact us from another country, your information comes to
+      Australia and we handle it under Australian law and this policy.
+    </p>
+    <p>
+      If the privacy law where you are, such as the EU or UK General Data Protection Regulation, gives you rights over
+      your information, we will honour them. Under those laws:
+    </p>
+    <ul>
+      <li>
+        we rely on the need to perform our contract with you or your organisation to issue and check licences; on our
+        legitimate interests to keep our services secure and prevent licence misuse; on our legal obligations to keep
+        financial records; and on your consent for any marketing;
+      </li>
+      <li>
+        you can ask us to give you a copy of your information, correct it, delete it, restrict or object to how we use
+        it, or send it to you in a portable format, and you can withdraw consent at any time; and
+      </li>
+      <li>
+        you can complain to us, and to the supervisory authority where you live. In the United Kingdom that is the{" "}
+        {ICO.name} at <a href={ICO.complaintsUrl}>ico.org.uk</a>.
+      </li>
+    </ul>
+    <p>
+      To use any of these rights, email <a href={privacyMailto}>{PRIVACY_EMAIL}</a>. We will answer within 30 days, or
+      sooner if your local law requires it.
+    </p>
+  </section>
+
+  <section id="us-residents">
+    <h2>Your rights in the United States</h2>
+    <p>
+      We do not sell or share personal information, as US state privacy laws such as the California Consumer Privacy
+      Act define those terms. We do not use it for targeted advertising or profiling, and we do not collect sensitive
+      personal information. You can ask what we hold about you, and ask us to correct or delete it, as set out in{" "}
+      <a href="#access">Access and correction</a>. We will not treat you differently for asking.
+    </p>
+    <p>
+      Do Not Track and Global Privacy Control: the website and documentation do not track you across sites or over
+      time, so they treat every visit the same way whether or not your browser sends either signal.
+    </p>
+  </section>
+
+  <section id="security">
+    <h2>How we protect it</h2>
+    <p>We take reasonable steps to protect personal information from misuse, interference, loss and unauthorised access, change or disclosure. They include:</p>
+    <ul>
+      <li>encrypting information in transit, and encrypting Enterprise licence requests before they leave your console;</li>
+      <li>limiting access to the activation service to authorised staff who sign in with single sign-on and multi-factor authentication;</li>
+      <li>keeping a tamper-evident audit record of administrative actions in the activation service;</li>
+      <li>looking up approximate location on our own server rather than sending IP addresses to a third party; and</li>
+      <li>deleting licence records automatically once the retention period below ends.</li>
+    </ul>
+    <p>
+      No system is perfectly secure. If you think information you gave us has been put at risk, please{" "}
+      <a href={privacyMailto}>contact us</a> straight away.
+    </p>
+  </section>
+
+  <section id="retention">
+    <h2>How long we keep it</h2>
+    <p>
+      We keep personal information only for as long as we need it for the purposes in this policy or as the law
+      requires. When we no longer need it, we delete it or de-identify it.
+    </p>
+    <div class="legal-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Information</th>
+            <th scope="col">How long we keep it</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Licence and activation records, including the registrant's email and console details</td>
+            <td>While the licence is active, then 7 years</td>
+          </tr>
+          <tr>
+            <td>Invoices and payment records</td>
+            <td>7 years after the transaction, as Australian tax and corporations law requires</td>
+          </tr>
+          <tr>
+            <td>Support and other emails</td>
+            <td>Until the matter is resolved, then up to 7 years where they form part of our business records</td>
+          </tr>
+          <tr>
+            <td>Security audit records of the activation service</td>
+            <td>At least 90 days, and longer only while needed to investigate a security incident or meet a legal obligation</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="automated">
+    <h2>Automated decisions</h2>
+    <p>
+      The activation service uses a computer program to make some decisions about licences. We explain them here so
+      you know what the program decides and what a person decides.
+    </p>
+    <ul>
+      <li>
+        <strong>Decisions the program makes on its own:</strong> whether a licence key is genuine, current and not
+        revoked, and so whether a deployment's licensed features are switched on.
+      </li>
+      <li>
+        <strong>Decisions the program helps a person make:</strong> it flags a check-in that comes from a different
+        country or region than the activation did, and a person on our team reviews the flag before any action is
+        taken. The flag never switches off a licence by itself.
+      </li>
+      <li>
+        <strong>Information the program uses:</strong> the licence key, the deployment identifier, the check-in
+        history, and the IP address and approximate region of the activation and each check-in.
+      </li>
+    </ul>
+    <p>
+      If you think an automated licence decision is wrong, <a href={privacyMailto}>contact us</a> and a person on our
+      team will review it.
+    </p>
+  </section>
+
+  <section id="access">
+    <h2>Access and correction</h2>
+    <p>
+      You can ask for access to the personal information we hold about you, and ask us to correct it if it is
+      inaccurate, out of date, incomplete, irrelevant or misleading. Email us at{" "}
+      <a href={privacyMailto}>{PRIVACY_EMAIL}</a>.
+    </p>
+    <p>
+      We will need to confirm your identity before we act on a request. We will respond within 30 days. We do not
+      charge for making a request or for correcting information. If we refuse a request, we will tell you why in
+      writing and how to complain. If we refuse to correct information, you can ask us to attach a statement to it
+      saying that you believe it is wrong.
+    </p>
+    <p>
+      You can also ask us to delete your personal information. We will do so unless we need to keep it to provide
+      your licence, to meet a legal obligation or to deal with a legal claim, and we will tell you if that is the case.
+    </p>
+  </section>
+
+  <section id="breaches">
+    <h2>Data breaches</h2>
+    <p>
+      If we have a data breach that is likely to result in serious harm to anyone whose information is involved, we
+      will notify the people affected and the {OAIC.name}, as the Notifiable Data Breaches scheme in the Privacy Act
+      requires. Where we can, we will also tell you what we are doing about it and what you can do to protect
+      yourself.
+    </p>
+  </section>
+
+  <section id="complaints">
+    <h2>Complaints</h2>
+    <p>
+      If you have a concern about how we have handled your personal information, please email{" "}
+      <a href={privacyMailto}>{PRIVACY_EMAIL}</a> with the details. We will acknowledge your complaint promptly,
+      investigate it and give you a written response within 30 days.
+    </p>
+    <p>
+      The Commissioner normally expects you to raise the complaint with us first and give us a chance to respond.
+      If you are in the European Economic Area or the United Kingdom, see{" "}
+      <a href="#outside-australia">If you are outside Australia</a> for your local regulator.
+    </p>
+    <p>
+      If you are not satisfied with our response, or we have not responded within 30 days, you can complain to the{" "}
+      {OAIC.name}:
+    </p>
+    <ul>
+      <li>online at <a href={OAIC.complaintsUrl}>{OAIC.complaintsUrl.replace("https://", "")}</a>; or</li>
+      <li>by phone on {OAIC.phone}.</li>
+    </ul>
+  </section>
+
+  <section id="children">
+    <h2>Children</h2>
+    <p>
+      Ellmgate is a product for organisations. Our website, documentation and activation service are not directed at
+      children, and we do not knowingly collect personal information from anyone under 18. If you think a child has
+      given us personal information, please contact us and we will delete it.
+    </p>
+  </section>
+
+  <section id="changes">
+    <h2>Changes to this policy</h2>
+    <p>
+      We may update this policy when our practices or the law change. We will publish the updated policy on this page
+      with a new "last updated" date. If a change materially affects how we handle information we already hold, we will
+      tell the registrant of each affected licence by email before it takes effect.
+    </p>
+  </section>
+
+  <section id="contact">
+    <h2>Contact us</h2>
+    <p>For privacy questions, requests and complaints, contact our privacy officer:</p>
+    <address>
+      Privacy Officer<br />
+      {LEGAL_ENTITY.name}<br />
+      {LEGAL_ENTITY.governingState}, {LEGAL_ENTITY.country}<br />
+      Email: <a href={privacyMailto}>{PRIVACY_EMAIL}</a>
+    </address>
+    <p>This policy is free. You can save or print this page, or ask us for a copy in another form and we will take reasonable steps to provide it.</p>
+  </section>
+</LegalPage>

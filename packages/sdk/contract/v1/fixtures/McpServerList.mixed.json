@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "serverName": "docs",
+      "status": "connected",
+      "toolCount": 4,
+      "gateRequirement": "none"
+    },
+    {
+      "serverName": "jira",
+      "status": "needs_authorization",
+      "toolCount": 0
+    }
+  ]
+}

@@ -1,0 +1,210 @@
+---
+title: "Departments"
+description: "Build the department tree, assign people to a primary department by hand, by CSV or by identity provider group, and use departments for usage reporting, chargeback and limits."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleDepartmentsLight from "../../../assets/screenshots/admin-console/departments-light.webp"
+import adminConsoleDepartmentsDark from "../../../assets/screenshots/admin-console/departments-dark.webp"
+
+Departments group people for usage reporting and control. Each person has at most one **primary department** at a time, and departments can be nested under a parent. Departments are part of Community Edition and are used for:
+
+- Usage reporting and chargeback exports on [Usage & Limits](/admin-console/usage-and-limits)
+- Department token limits on Usage & Limits. A limit on a parent department also applies to people in its child departments.
+- The **Department usage scope** on a role, which confines **View department usage** and **Export chargeback reports** to a department and the departments below it. It is set on the Roles page; see [Department Usage Scope](/admin-console/users-and-roles#department-usage-scope).
+- Department access scopes in the HiveMind Wiki (Enterprise, coming soon)
+
+:::note[View department usage]
+**View department usage** needs a department usage scope on the role. Without one, a person whose only usage permission is **View department usage** sees only their own account on the Users page, and usage views answer "No department scope is configured for this account". Give the role a scope, or grant **View all usage** to people who need to see usage across the organisation.
+:::
+
+Open **Identity & Access → Departments** in the Admin Console (`/departments`).
+
+<Screenshot
+  light={adminConsoleDepartmentsLight}
+  dark={adminConsoleDepartmentsDark}
+  alt="The Departments page with department names, codes and cost centres."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action                                                      | Permission needed                                                                              |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Open the Departments page                                   | **Manage departments** (`manage_departments`), **View all usage** or **View department usage** |
+| Add, edit and archive departments; import CSV               | **Manage departments**                                                                         |
+| Assign a person's primary department on Users               | **Manage departments**                                                                         |
+| See identity provider rules                                 | **Manage departments** or **View configuration**                                               |
+| Add, switch off, reorder and delete identity provider rules | **Manage departments**                                                                         |
+
+The built-in **User Administrator** and **Usage & Billing Administrator** roles both hold **Manage departments**. Every create, update, archive and import, and every identity provider rule that is added, changed or deleted, is written to the audit trail.
+
+---
+
+## The Department List
+
+Above the table: a search box (name, department code, cost centre or GL account), **All statuses** (Active, Archived), **All parents** (Root departments, or one parent), **All GL accounts** (Has GL account, No GL account), and a sort (Name, Department Code, Cost centre, Status). **Clear filters** resets them. The list includes archived departments.
+
+| Column              | Description                                               |
+| ------------------- | --------------------------------------------------------- |
+| **Name**            | The display name.                                         |
+| **Department Code** | The unique short code used in CSV imports and reports.    |
+| **Cost Centre**     | The finance cost centre.                                  |
+| **GL Account**      | The general ledger account, or a dash when there is none. |
+| **Status**          | `active` or `archived`.                                   |
+| **Actions**         | **Archive** on active departments.                        |
+
+Click a row to edit the department.
+
+---
+
+## Department Fields
+
+| Field                 | Required | Rules                                                                                                                                                                                          |
+| --------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**              | Yes      | 1 to 255 characters, for example `Engineering`.                                                                                                                                                |
+| **Department Code**   | Yes      | 1 to 64 characters: letters, digits, `-` and `_`, starting with a letter or digit, for example `ENG` or `platform-sec`. Unique. Cannot be changed on the page after the department is created. |
+| **Cost Centre**       | Yes      | 1 to 64 characters: letters, digits, `.`, `-` and `_`, starting with a letter or digit, for example `CC-1001`.                                                                                 |
+| **GL Account**        | No       | Up to 64 characters.                                                                                                                                                                           |
+| **Parent Department** | No       | **None (root)** or any other active department. A department cannot be its own parent or move under one of its own children.                                                                   |
+
+### How to Add a Department
+
+1. Click **Add Department**.
+2. Enter the **Name**, **Department Code** and **Cost Centre**, and optionally a **GL Account** and **Parent Department**.
+3. Click **Save**.
+
+Add parents before their children, because only existing active departments can be chosen as a parent.
+
+### How to Edit a Department
+
+1. Click the department's row.
+2. Change the name, cost centre, GL account or parent.
+3. Click **Save**.
+
+Moving a department under a new parent moves its whole subtree with it.
+
+To remove a GL account, empty **GL Account** and save. To make a department a root department, choose **None (root)** for **Parent Department** and save. The form sends `null` for an emptied field, so the old value is cleared. The edit form does not send the department code, because the code cannot be changed on the page.
+
+### How to Archive a Department
+
+1. Click **Archive** on the department's row.
+2. Confirm.
+
+An archived department stays in the list (filter by status) and keeps its history for reports. It cannot be chosen as a parent or as anyone's new primary department. People already in it stay there until you move them. The page has no button to restore an archived department; use `PATCH /api/v1/departments/{id}` with `"status": "active"`.
+
+---
+
+## Assigning People
+
+A person's primary department is set in one of three ways. Each new assignment ends the previous one, so the history is kept.
+
+| Method                      | How                                                                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **One person**              | On **Users**, open the person's detail panel, pick a department under **Primary Department** and click **Assign Primary Department**. |
+| **Many people**             | **Import CSV** on this page.                                                                                                          |
+| **Identity provider rules** | Enterprise identity provider only, set up on the **IdP group rules** card. See [Identity Provider Rules](#identity-provider-rules).   |
+
+### Assigning Users in Bulk
+
+The import assigns existing people to existing departments. It does not create departments or accounts.
+
+1. Click **Import CSV**.
+2. Paste the CSV text into the box. You can include a header row.
+3. Click **Import**.
+
+The console shows "Import complete: N assigned, M skipped."
+
+```text
+email,department_code,effective_from
+jane@example.com,ENG,2026-01-01
+john@example.com,PLATFORM
+```
+
+| Column            | Rule                                                                                          |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| `email`           | The person's email address, in any letter case. Any account on the Users page can be matched. |
+| `department_code` | A department code, matched exactly, including letter case.                                    |
+| `effective_from`  | Optional date in `YYYY-MM-DD` form. Defaults to now.                                          |
+
+- Values are split on commas; quoted values are not supported.
+- A row whose email or department code is not found is skipped and counted.
+- The pasted text can be up to 500,000 characters.
+- A row that names an archived department, or has a date that is not valid, stops the import with "Import failed." Rows above it have already been applied. Fix the row and import the remaining rows again.
+
+---
+
+## Identity Provider Rules
+
+With an Enterprise identity provider, rules can set a person's primary department from their identity provider groups. The **IdP group rules** card below the department table lists every rule, lowest priority first. With **Manage departments** you can:
+
+- **Add a rule**: pick a department, enter the identity provider group ID and a priority, then click **Add rule**.
+- **Switch a rule off or on** with its **Enabled** switch. A rule that is off is kept but not used.
+- **Reorder rules** by typing a new **Priority** (a whole number from 0 to 1,000,000) and leaving the field.
+- **Delete a rule** with **Delete**, after confirming. People already assigned keep their department.
+
+With **View configuration** only, the card is read-only.
+
+Adding, changing and deleting rules needs the Enterprise identity provider licence. Without it the card shows a locked notice with an **Activate Enterprise** button, and any rules already saved stay visible, read only. The API answers a change without the licence with `403 license_required`; reading the rules works in every edition.
+
+The same rules are available through the API:
+
+| Method and path                            | Permission                                                          | Body / response                                                                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/v1/department-idp-rules`         | **Manage departments** or **View configuration**                    | All rules, lowest `priority` first                                                                                             |
+| `POST /api/v1/department-idp-rules`        | **Manage departments** and the Enterprise identity provider licence | `{ departmentId, idpGroupId (1 to 255 characters), priority? (0 to 1,000,000, default 0), enabled? (default true) }`           |
+| `GET /api/v1/department-idp-rules/{id}`    | **Manage departments** or **View configuration**                    | One rule                                                                                                                       |
+| `PATCH /api/v1/department-idp-rules/{id}`  | **Manage departments** and the Enterprise identity provider licence | `{ enabled?, priority? }`, at least one. The group and the department of a rule cannot be changed: delete it and add a new one |
+| `DELETE /api/v1/department-idp-rules/{id}` | **Manage departments** and the Enterprise identity provider licence | `204` with no body                                                                                                             |
+
+Every body is checked strictly: an unknown field, a malformed ID or a value out of range is refused with `400`. A rule that does not exist in this deployment answers `404`. A role without console access, such as an app token, is refused with `403`.
+
+Each group ID can be used in only one rule. Each time a person signs in through the identity provider, the console takes the enabled rules that match their groups and assigns the department of the one with the lowest `priority` number. This replaces an assignment made by hand or by import.
+
+For permissions, models and policies, use roles mapped to groups on the [Roles](/admin-console/users-and-roles#roles) page.
+
+---
+
+## Department API
+
+| Method and path                          | Permission                                                                                                                         | Notes                                                                                                                  |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/departments`                | **Manage departments**, **View all usage**, **View department usage**, **Manage administrator roles** or **Assign end-user roles** | Active departments; add `?includeArchived=true` for all. The role editor uses it for the department usage scope picker |
+| `POST /api/v1/departments`               | **Manage departments**                                                                                                             | `{ name, code, costCentre, glAccount?, parentDepartmentId? }`                                                          |
+| `GET /api/v1/departments/{id}`           | **Manage departments**, **View all usage** or **View department usage**                                                            |                                                                                                                        |
+| `PATCH /api/v1/departments/{id}`         | **Manage departments**                                                                                                             | Any field above, plus `status`. `null` clears an optional field.                                                       |
+| `POST /api/v1/departments/{id}/archival` | **Manage departments**                                                                                                             | Archives the department                                                                                                |
+| `POST /api/v1/department-imports`        | **Manage departments**                                                                                                             | `{ csv }`; returns `{ assigned, skipped }`                                                                             |
+| `GET /api/v1/users/{id}/departments`     | **Manage departments**, **View all usage** or **View department usage**                                                            | A person's department history                                                                                          |
+| `PATCH /api/v1/users/{id}/departments`   | **Manage departments**                                                                                                             | `{ departmentId }` sets the primary department from now                                                                |
+
+---
+
+## Tips
+
+- **Choose codes early.** Codes appear in imports and reports. Align them with your finance system.
+- **Keep the tree shallow.** Parent links affect limits and reporting; a shallow tree is easier to reason about.
+- **Archive, do not delete.** Archived departments keep historical usage attribution. Departments cannot be deleted.
+- **Import after accounts exist.** Rows for people without an account are skipped.
+
+---
+
+## Troubleshooting
+
+| Symptom                                            | Cause and fix                                                                                             |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| "Invalid department code" or "Invalid cost centre" | The value has characters that are not allowed, or starts with a symbol. Use letters, digits, `-` and `_`. |
+| "Parent department is archived"                    | Choose an active parent, or restore the parent through the API first.                                     |
+| "Cannot move department under its own subtree"     | Pick a parent outside this department's branch.                                                           |
+| Import reports rows as skipped                     | The email has no account, or the code does not match exactly. Check letter case in the code.              |
+| "Import failed."                                   | A row names an archived department or has an invalid date. Fix it and import the remaining rows.          |
+| A department is missing from the user panel        | It is archived. Only active departments can be assigned.                                                  |
+
+---
+
+## See Also
+
+- [Users and Roles](/admin-console/users-and-roles) -- Assigning one person's primary department
+- [Usage and Limits](/admin-console/usage-and-limits) -- Department limits, budgets and chargeback
+- [Session Observability](/admin-console/session-observability) -- Department-scoped session views (Enterprise)

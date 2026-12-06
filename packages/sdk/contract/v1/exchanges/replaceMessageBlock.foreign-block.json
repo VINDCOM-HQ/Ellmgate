@@ -1,0 +1,37 @@
+{
+  "operationId": "replaceMessageBlock",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+      "blockId": "bk_01jcz8k3m5n6p7q8r9s0t00001"
+    },
+    "body": {
+      "id": "bk_01jcz8k3m5n6p7q8r9s0t00001",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00002",
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+      "order": 1,
+      "type": "text",
+      "text": "Fix the login redirect",
+      "startedAt": "2024-11-14T02:06:40.000Z",
+      "endedAt": "2024-11-14T02:06:40.010Z"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "not_found",
+        "message": "Block not found",
+        "status": 404,
+        "details": {
+          "resource": "block"
+        }
+      }
+    }
+  }
+}

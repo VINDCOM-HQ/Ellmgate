@@ -1,0 +1,32 @@
+---
+import LucideIcon from "./LucideIcon.astro"
+
+interface Props {
+  title: string
+  desc: string
+  action?: string
+  actionIcon?: string
+}
+
+const { title, desc, action, actionIcon = "plus" } = Astro.props as Props
+---
+
+<div class="flex flex-col items-start gap-3 mb-6 sm:flex-row sm:justify-between sm:gap-4">
+  <div class="min-w-0">
+    <h3 class="cm-h1">{title}</h3>
+    <p class="cm-desc max-w-3xl">{desc}</p>
+  </div>
+  <div class="flex items-center gap-2 shrink-0">
+    {
+      action && (
+        <span class="cm-btn-primary">
+          <LucideIcon name={actionIcon} class="h-4 w-4" />
+          {action}
+        </span>
+      )
+    }
+    <span class="cm-icon-btn" aria-hidden="true">
+      <LucideIcon name="circle-help" class="h-4 w-4" />
+    </span>
+  </div>
+</div>

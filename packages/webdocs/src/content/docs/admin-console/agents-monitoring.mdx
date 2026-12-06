@@ -1,0 +1,181 @@
+---
+title: "Agents Monitoring"
+description: "Audit the clients registered to your deployment, see who is online, and revoke a lost or compromised device."
+---
+
+The **Agents** page gives you a live view of every agent registration in your organisation. You can see which devices are online, who is using them, how much that user has consumed this month, and when each device last checked in. The page refreshes automatically every 30 seconds, so you can leave it open as a live dashboard.
+
+Use this page to verify rollout success, identify inactive devices, troubleshoot connectivity, clean up stale records and revoke a lost or compromised device.
+
+---
+
+## Who Can See It
+
+The Agents page and its read API (`GET /api/v1/agents`, `GET /api/v1/agents/{id}`) are open to administrators and to members whose role carries **View the agent fleet** (`view_fleet`), **View all usage** (`view_all_usage`) or **Manage devices** (`manage_devices`). The sidebar entry and the console assistant's `list_agents` tool follow the same rule. Everyone else gets 403. An agent id that is not a valid id returns 400.
+
+Clean up, revoke and restore need **Manage devices** (`manage_devices`).
+
+---
+
+## One Registration per Machine and User
+
+Every client (TUI, Desktop and VS Code) runs the same agent engine, and the engine is the only part that sends heartbeats. Desktop and VS Code tell the engine which client they are when they hand it the user's token, so the registration shows the right type and version. The older client-side heartbeats in Desktop and VS Code have been removed, so a machine no longer appears twice or flips between types.
+
+A registration is keyed by its device credential (see [Device Credentials](#device-credentials)). A hostname change only updates the hostname on the existing row. When an app enrols without a credential, the console reuses that user's row for the same hostname and client type, so one user running TUI and Desktop on one machine can appear as two rows, one per client.
+
+### Device Credentials
+
+The first heartbeat from an app that has no device credential creates (or adopts) the registration and returns a one-time credential in the response: `device: { id, secret }`. The id is a UUID and the secret is 256 bits from a cryptographically secure random generator. The console stores only a SHA-256 hash of the secret (`agent_registration.device_id`, `device_secret_hash`, migration `0202`) and marks the response `Cache-Control: no-store`.
+
+The engine keeps the credential in the operating system's secure storage and sends it in the body of every heartbeat.
+
+| Situation                                          | Result                                                                                                                                  |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Valid credential                                   | The registration with that device id is refreshed. A new hostname only updates the field.                                               |
+| Known device id with the wrong secret              | 403 with code `device_credential_invalid`. The app should delete its stored credential and send a heartbeat without one to enrol again. |
+| Unknown device id (for example after **Clean up**) | Treated as a new enrolment; a new credential is returned.                                                                               |
+| Only one of the two headers, or a malformed value  | 400.                                                                                                                                    |
+| Registration from before device credentials        | Adopted on the next heartbeat: the existing hostname row receives a credential. Integrations are never adopted.                         |
+
+A device credential belongs to one user. Another user's token presented with it never reaches that registration; the caller is enrolled separately.
+
+---
+
+## Summary Cards
+
+| Card             | Description                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| **Total**        | Every registration on record                                                             |
+| **Online**       | Registrations that checked in within the last 2 minutes                                  |
+| **Stale**        | Registrations that last checked in between 2 and 10 minutes ago                          |
+| **Offline**      | Registrations that have not checked in for 10 minutes or more, excluding revoked devices |
+| **Fleet Tokens** | Input plus output tokens used by all users in the current UTC calendar month             |
+| **Fleet Cost**   | Estimated cost in USD for all users in the current UTC calendar month                    |
+
+The same 2 and 10 minute thresholds are used by the page, `GET /api/v1/agents` (`status` and `isOnline` fields) and the console assistant.
+
+---
+
+## Agent Table
+
+| Column        | Description                                                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Status**    | Online, stale or offline. A red **Revoked** badge appears above the status when the device is revoked.                                             |
+| **User**      | The user's display name and email address                                                                                                          |
+| **Hostname**  | The machine name, plus the machine UPN where reported. A **UPN Mismatch** badge appears if the machine identity does not match the signed-in user. |
+| **Type**      | **Desktop**, **TUI**, **VS Code**, **WebUI**, **CLI**, or the label of an Integration Access Key                                                   |
+| **Version**   | The client version reported by the engine's host                                                                                                   |
+| **Sessions**  | Session count reported by the client                                                                                                               |
+| **Uptime**    | How long the engine has been running                                                                                                               |
+| **Tokens**    | This month's input plus output tokens for the signed-in user, across all of that user's devices                                                    |
+| **Cost**      | This month's estimated cost for the signed-in user, across all of that user's devices                                                              |
+| **Last Seen** | How long ago the device last checked in. Hover for the exact time.                                                                                 |
+| **Actions**   | **Revoke** or **Restore**, and **Clean up** for offline devices. Integrations show a **Keys** link instead.                                        |
+
+Usage is shown per user because gateway usage is recorded against the user, not the device. The page reads `GET /api/v1/usage?groupBy=user` and attributes each user's total to every registration of that user. The token total follows the shared rule: input already includes cache reads and output already includes reasoning, so the figure is input plus output.
+
+### Filters
+
+Search matches user, email, hostname, machine UPN or integration label. You can filter by status, type (including **VS Code**), usage and UPN mismatch, and sort by status, last seen, hostname, user, tokens, cost, uptime or sessions.
+
+---
+
+## How the Type Is Determined
+
+The console resolves the agent type on its own side when the heartbeat arrives, rather than trusting the client:
+
+- **Community sign-in (console-issued token):** the type comes from the token's client id (`ellmgate-webui`, `ellmgate-tui`, `ellmgate-desktop`, `ellmgate-vscode`).
+- **Enterprise IdP token:** every client shares the configured agent client id, so the type the client claims is accepted only if it is one of `cli`, `tui`, `desktop`, `vscode`, `webui`, or `web`. Anything else returns 400.
+- **Integration:** a heartbeat claiming `integration` is always rejected with 400. Integration entries come only from Integration Access Keys.
+
+---
+
+## Revoking a Device
+
+**Revoke** blocks a device. Use it for a lost laptop, a departing contractor's machine, or anything you do not want using the agent.
+
+1. Find the device in the table and click **Revoke**.
+2. Confirm. The registration is stamped with `revoked_at` and the administrator who revoked it (`agent_registration.revoked_at`, `revoked_by`, migration `0201_agent_registration_revoked_at`).
+3. At its next heartbeat (within a minute) the engine receives `blocked: true` with the reason "This device has been revoked by an administrator". The engine refuses new turns, and the TUI footer, Desktop overlay and VS Code notice show the block.
+
+Revoke blocks the managed app on that device. The block holds when the device reports a new hostname (the registration is keyed by device id), and when the app drops its credential and enrols again on the same hostname, because enrolment finds the revoked row for that user and hostname and stays blocked. A revoked registration cannot be cleaned up, is skipped by **Clean up offline** and by the hourly 48 hour stale clean-up, and does not count as a licence seat.
+
+To lift the block, click **Restore**. The device can use the agent again from its next heartbeat.
+
+The API is `POST /api/v1/agents/{id}/revocation` to revoke and `DELETE /api/v1/agents/{id}/revocation` to restore. Both need **Manage devices** and a CSRF token, return 404 for another tenant's registration and 403 for integrations, and are idempotent. Every revoke and restore is written to the audit trail (`action` `revoke` or `restore`, resource `agent_registration`, with before and after state), and each heartbeat refused because of a revocation is audited as `heartbeat_refused`.
+
+> **Note:** The gateway refuses requests carrying a revoked device certificate within about 60 seconds. Requests without a device certificate are refused only when **Require enrolled device** is on, so also disable the user or revoke their sessions if direct API access must stop immediately.
+
+---
+
+## Cleaning Up Records
+
+**Clean up** removes the record of an offline device. It is housekeeping, not a block: if that device runs again, it re-registers on its next heartbeat. Use **Revoke** to block a device.
+
+- **Clean up** on a row removes that one offline registration (`DELETE /api/v1/agents/{id}`). It returns 409 for a revoked registration; restore it first.
+- **Clean up offline** in the header removes every offline registration in one go (`POST /api/v1/agent-offline-cleanups`), including devices that never sent a heartbeat. Integrations and revoked devices are kept.
+
+Both need **Manage devices** and are audited as `cleanup` on resource `agent_registration`. The console also deletes registrations that have been offline for 48 hours, once an hour, skipping integrations and revoked devices.
+
+---
+
+## Hostname Mismatch Warning
+
+A **UPN Mismatch** badge means the machine identity reported by the client does not match the signed-in user. This can happen when:
+
+- A client was copied from one machine to another without re-enrolling
+- The machine was renamed after enrolment
+- A shared or virtual machine is used by several people
+
+This is an informational signal. Investigate if it appears unexpectedly.
+
+The check runs for every engine heartbeat. A heartbeat cannot skip it by claiming to be a browser client: only the trusted WebUI client id (`ellmgate-webui`) skips the check, because a browser has no machine identity to compare.
+
+---
+
+## Seat Counting
+
+Active seats are the number of distinct users with at least one registration that checked in within the last 48 hours, excluding integrations and revoked devices. One person on a laptop and a desktop is one seat. The same count is used for licence enforcement and for the licence heartbeat sent to the activation server.
+
+You can see your current seat usage against your licence limit on the [Licensing and Activation](/platform/licensing-and-activation) page.
+
+---
+
+## Usage Limits on Devices
+
+When a user reaches a usage limit, the engine shows it straight away:
+
+- The gateway refuses the turn with `quota_exceeded`, and the client shows a message naming the limit, whether it is a token or cost limit, and when it resets.
+- The engine's heartbeat publishes the block state (`usage.status.changed` on the engine event stream). The TUI shows a toast and a **LIMIT REACHED** footer item with the reset time, Desktop shows the block overlay with the limit and reset time, and VS Code shows a warning notice.
+
+See [Usage and Limits](/admin-console/usage-and-limits) for how limits are evaluated.
+
+---
+
+## Common Scenarios
+
+### After a New Rollout
+
+Open the Agents page and watch for new entries. Each user should appear within a minute of signing in. If an expected device does not appear, check that the machine can reach the Admin Console over HTTPS.
+
+### Investigating High Usage
+
+Sort by **Tokens** or **Cost** to find the heaviest users, then open the Usage page for a breakdown by model and date.
+
+### A Lost or Compromised Laptop
+
+Click **Revoke** on that device. It stays blocked even if someone signs in on it again. If the account itself may be compromised, also **Suspend** the user in Users and Roles, which refuses their model requests at the gateway.
+
+### Offboarding
+
+Disable the user in Users and Roles. Their devices go offline and are cleaned up automatically after 48 hours, or you can use **Clean up** straight away.
+
+---
+
+## See Also
+
+- [Device Enrolment](/admin-console/device-enrollment): how devices are enrolled and revoked
+- [Usage and Limits](/admin-console/usage-and-limits): usage analytics and limits
+- [Users and Roles](/admin-console/users-and-roles): each registration is linked to a user account
+- [Audit Trail](/admin-console/audit-trail): revoke, restore and clean-up events
+- [Licensing and Activation](/platform/licensing-and-activation): seat limits and licence management

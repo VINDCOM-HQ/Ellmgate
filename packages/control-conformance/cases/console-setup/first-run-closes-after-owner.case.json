@@ -1,0 +1,65 @@
+{
+  "id": "community.console-setup.first-run-closes-after-owner",
+  "title": "Once the owner exists, first-run setup reports itself closed and refuses a new owner",
+  "control": "Setup: first-run setup closes after the owner is created",
+  "proves": ["console.setup.first-run-closes-after-owner"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/setup/**",
+    "packages/admin-console/src/lib/server/first-run-setup*.ts",
+    "packages/admin-console/src/lib/server/local-admin.ts"
+  ],
+  "steps": [
+    {
+      "as": "anonymous",
+      "method": "GET",
+      "path": "/api/v1/setup",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.available",
+          "equals": false
+        },
+        {
+          "path": "data.completed",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "as": "anonymous",
+      "method": "POST",
+      "path": "/api/v1/setup",
+      "body": {
+        "email": "cc-second-owner-{{synthetic:canary#mail}}@conformance.example.com",
+        "password": "{{synthetic:canary#pw}}A1",
+        "setupCode": "{{synthetic:canary#code}}"
+      },
+      "expectStatus": [403],
+      "expectHeaders": [
+        {
+          "name": "set-cookie",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "email": "conformance.owner@example.com",
+            "isOwner": true
+          }
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "id": "community.skills.disabled-skill-not-injected",
+  "title": "A disabled managed skill named on a WebUI turn never reaches the provider",
+  "control": "Skills: managed skills",
+  "proves": ["gateway.skills.injected"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/resolve_names.rs",
+    "packages/admin-console/src/routes/api/v1/skills/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/skills/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/skills",
+      "body": {
+        "name": "conformance-disabled-skill",
+        "description": "Conformance skill",
+        "content": "conformance-disabled-skill-marker: answer in one word.",
+        "disabled": true
+      },
+      "capture": [
+        {
+          "as": "skillId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/skills/{{capture:skillId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "skillNames": ["conformance-disabled-skill"],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "upstreamExcludes": ["conformance-disabled-skill-marker"],
+      "replyIncludes": ["Conformance reply ready."]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "upstreamExcludes": ["conformance-disabled-skill-marker"]
+      }
+    }
+  }
+}

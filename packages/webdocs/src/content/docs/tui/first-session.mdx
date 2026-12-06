@@ -1,0 +1,102 @@
+---
+title: "Your First Session"
+description: "Sign in, pick a model, send a prompt, answer a permission request and undo a change in ellmgate-tui, step by step."
+---
+
+This page follows one session from start to finish. It assumes Ellmgate is installed and the device is enrolled; if not, start with [Installation](/tui/installation).
+
+---
+
+## 1. Start in Your Project
+
+```bash
+cd ~/src/billing-api
+ellmgate-tui
+```
+
+The folder you start in is the session's working folder. File tools, shell commands and `@` mentions work relative to it.
+
+---
+
+## 2. Sign In
+
+- **Community Edition:** type your email address and password into the TUI's sign-in form and press **Enter**. If you were given a temporary password, choose your own when asked.
+- **Enterprise single sign-on:** your browser opens at your organisation's sign-in page. Sign in and return to the terminal. Over SSH, or without a browser, the TUI shows an address and a one-time code to enter on another device.
+
+[Signing In and Out](/tui/sign-in) shows every screen. Once you are signed in, the TUI shows **Applying your organisation's configuration...** while the engine fetches your models, agents, MCP servers and policy.
+
+---
+
+## 3. Look Around
+
+The TUI shows the session list, an empty transcript with a tip, and the prompt box at the bottom. The status line at the very bottom shows a hint for the keys that apply right now.
+
+- Type `/` to see the commands, or press **Ctrl+P** for the command palette.
+- Press **?** outside the prompt box, or type `/help`, for an in-app summary. `/keys` lists every key.
+
+---
+
+## 4. Pick a Model
+
+The TUI starts with the first model in your deployment's list. To choose another, type `/model`. The list holds only the models your administrator enabled for your role. Type to filter, then press **Enter**. **Ctrl+F** on a model marks it as a favourite, so it appears at the top next time.
+
+---
+
+## 5. Send a Prompt
+
+Type in the prompt box and press **Enter**:
+
+```text
+Summarise how @src/server.rs handles authentication.
+```
+
+The `@` opens a list of files; pick one with **Enter**. The reply streams into the transcript, with reasoning, tool calls and file diffs shown as they happen.
+
+- To stop a reply, press **Esc**.
+- To send another prompt while a reply runs, type it and press **Enter**. It waits in a queue and goes out when the current turn finishes.
+
+[Writing Prompts](/tui/writing-prompts) covers images, shell commands and drafts.
+
+---
+
+## 6. Answer a Permission Request
+
+Ask for a change:
+
+```text
+Add a doc comment to the authenticate function.
+```
+
+When the agent wants to do something your organisation's policy marks for approval, such as editing a file or running a command, a **permission required** box appears above the prompt with the action and what it applies to.
+
+| Key              | Effect                                                 |
+| ---------------- | ------------------------------------------------------ |
+| **y**            | Allow once                                             |
+| **a**            | Allow for this session (you confirm the pattern first) |
+| **d**            | Reject and type a reason for the agent                 |
+| **n** or **Esc** | Reject                                                 |
+
+Press **y**. The edit is made and its diff appears in the transcript. [Tools and Permissions](/tui/tools-and-permissions) explains the options.
+
+---
+
+## 7. Check and Undo
+
+- `/undo` takes back the last turn and the file changes it made. `/redo` puts it back.
+- `/export` saves the transcript as a Markdown file.
+- `/new` starts a fresh session; the old one stays in the session list.
+- `/resume` switches between sessions, and `/rename` renames the current one.
+
+---
+
+## 8. Finish
+
+Press **Ctrl+C** twice on an empty prompt, or type `/exit`. Your session is saved, and `ellmgate-tui --continue` reopens it next time.
+
+---
+
+## See Also
+
+- [Chat Interface](/tui/chat-interface)
+- [Keyboard Shortcuts](/tui/keybindings)
+- [Sessions](/tui/sessions-management)

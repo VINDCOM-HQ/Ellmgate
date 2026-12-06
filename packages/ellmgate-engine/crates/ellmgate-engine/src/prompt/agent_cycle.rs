@@ -1,0 +1,824 @@
+use super::gate_step::{CompactionContext, GateStep, apply_gate};
+use super::*;
+
+pub(crate) async fn drive_session(
+    state: &AppState,
+    directory: &str,
+    session_id: &str,
+    worktree: &str,
+    cwd: &str,
+) -> anyhow::Result<Value> {
+    let mut clock = crate::turn_timing::PhaseClock::start("turn", session_id);
+    let history = session::assemble_messages(state, directory, session_id);
+    clock.mark("history");
+    let last_user = last_user_message(&history)?;
+    let last_info = last_user.get("info").cloned().unwrap_or(Value::Null);
+    let agent = crate::agent_controls::requested_or_default(
+        directory,
+        last_info.get("agent").and_then(Value::as_str),
+        None,
+    );
+    let resolved_agent = Some(crate::turn_gate::gate_agent_available(
+        directory, session_id, &agent,
+    )?);
+    let routing = turn_routing(state, directory, session_id, &last_user);
+    let agent_settings = crate::agent_request::gated_settings(
+        directory,
+        session_id,
+        resolved_agent.as_ref(),
+        &last_info,
+        &routing,
+    )
+    .await?;
+    clock.mark("agent_settings");
+    let config = gateway_config()?;
+    clock.mark("gateway_config");
+    let model =
+        agent_settings.effective_model(last_info.get("model").cloned().unwrap_or(Value::Null));
+    let parent_id = last_info
+        .get("id")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+
+    let _lease = crate::store::turn_lease::begin(
+        &state.storage,
+        &crate::store::workspace_of(directory),
+        session_id,
+    )?;
+
+    if is_compaction_request(&last_user) {
+        return crate::compaction::run_compaction(
+            state, directory, session_id, worktree, cwd, &parent_id, true,
+        )
+        .await;
+    }
+
+    session::ensure_fallback_title(state, directory, session_id, &history);
+    clock.mark("fallback_title");
+
+    let (provider_id, model_id) = resolve_model_ids(&model);
+    let agent_settings = agent_settings.for_model(directory, &provider_id, &model_id);
+    let turn_effort =
+        crate::agent_controls::turn_effort_for(directory, &provider_id, &model_id, &last_info);
+    clock.mark("model_settings");
+
+    let mut assistant = create_assistant_message(
+        state,
+        directory,
+        &AssistantSeed {
+            session_id,
+            worktree,
+            cwd,
+            parent_id: &parent_id,
+            agent: &agent,
+            model: &model,
+        },
+    );
+    let assistant_id = assistant
+        .get("id")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+
+    let gateway_session_id = id_mint::gateway_session_id(
+        &crate::runtime_auth::gateway_principal(&state.storage)
+            .map_err(crate::turn_gate::TurnRefused)?,
+        session_id,
+    );
+    clock.mark("assistant_message");
+    let mcp_inventory =
+        crate::mcp_client::inventory_for(&state.client, crate::gateway_persona::for_agent(&agent))
+            .await;
+    clock.mark("mcp_inventory");
+    let mcp_endpoint = crate::gateway::endpoint();
+    let TurnTools {
+        tool_defs,
+        declarative_keys,
+        mcp_keys,
+    } = turn_tools(directory, &mcp_inventory);
+    let (ruleset, agent_only_ruleset) = session_rulesets(directory, &agent);
+    clock.mark("tools_and_rules");
+    crate::agents_md::sync_before_turn(directory).await;
+    clock.mark("agents_md");
+    let system = turn_system_prompt(
+        state,
+        TurnPromptScope {
+            session_id,
+            model_id: &model_id,
+            provider_id: &provider_id,
+            directory,
+            cwd,
+            agent_prompt: resolved_agent
+                .as_ref()
+                .and_then(|value| value.get("prompt"))
+                .and_then(Value::as_str),
+        },
+        &mut clock,
+    );
+    let mut abort_token = crate::abort::register(session_id);
+    let cost_table = crate::providers::model_cost(directory, &provider_id, &model_id);
+    let model_limit = crate::providers::model_limit(directory, &provider_id, &model_id);
+    clock.mark("model_catalog");
+    let mut total_cost = 0.0f64;
+    let mut total_tokens = zero_tokens();
+
+    let mut step: i64 = 0;
+    let mut last_compaction_step: i64 = -10;
+    let mut last_rate_limit: Option<ellmgate_gateway_api::turn_events::RateLimitSnapshot> = None;
+    let mut repeat_tracker = crate::repeat_guard::RepeatTracker::default();
+    let repeat_gate = crate::repeat_guard::RepeatGate {
+        directory,
+        session_id,
+        ruleset: &ruleset,
+        agent_ruleset: &agent_only_ruleset,
+    };
+
+    session::set_status(directory, session_id, "busy");
+
+    loop {
+        step += 1;
+        if step > 1 {
+            clock = crate::turn_timing::PhaseClock::start("step", session_id);
+        }
+
+        if let Some(reason) = crate::heartbeat::block_reason() {
+            let payload = crate::api_v1::turn_error::license_blocked(reason);
+            crate::event_hub::publish(
+                directory,
+                crate::event_kind::EventKind::TurnFailed,
+                json!({ "sessionId": session_id, "error": payload }),
+            );
+            break;
+        }
+
+        let history = crate::compaction::since_last_summary(session::assemble_messages(
+            state, directory, session_id,
+        ));
+        clock.mark("step_history");
+        let last_finished = last_finished_assistant(&history, &assistant_id);
+        let last_finished_tokens =
+            last_finished.and_then(|message| message.get("info")?.get("tokens"));
+        let last_finished_is_summary = is_summary_message(last_finished);
+
+        if let Some(error) = auto_off_overflow_error(
+            &history,
+            &assistant_id,
+            crate::compaction::compaction_auto_enabled(directory),
+            crate::config_get::compaction_auto_disabled_by_organisation(),
+            &model_limit,
+        ) {
+            tracing::info!(
+                session_id,
+                step,
+                model = %model_id,
+                provider = %provider_id,
+                limit = %model_limit,
+                "context overflow with automatic compaction turned off"
+            );
+            if let Value::Object(map) = &mut assistant {
+                map.insert(String::from("error"), error.clone());
+            }
+            crate::event_hub::publish(
+                directory,
+                crate::event_kind::EventKind::TurnFailed,
+                json!({ "sessionId": session_id, "messageId": assistant_id, "error": error }),
+            );
+            break;
+        }
+
+        let threshold = crate::compaction::compaction_threshold(directory);
+        if !last_finished_is_summary
+            && step - last_compaction_step > 2
+            && last_finished_tokens.is_some_and(|tokens| {
+                crate::compaction::context_exhausted(directory, tokens, &model_limit)
+            })
+        {
+            let gate = crate::compaction::session_auto_compaction_gate(
+                session_id,
+                last_finished_tokens,
+                &model_limit,
+                crate::compaction::ContextCheck::Real,
+                threshold,
+            );
+            let real_tokens = last_finished_tokens.cloned().unwrap_or(Value::Null);
+            tracing::info!(
+                session_id,
+                step,
+                model = %model_id,
+                provider = %provider_id,
+                tokens = %real_tokens,
+                limit = %model_limit,
+                gate = ?gate,
+                "auto-compaction: check 1 (real usage overflow) fired"
+            );
+            match apply_gate(
+                gate,
+                CompactionContext {
+                    state,
+                    target: AutoCompactionTarget {
+                        directory,
+                        session_id,
+                        worktree,
+                        cwd,
+                        agent: &agent,
+                        provider_id: &provider_id,
+                        model_id: &model_id,
+                    },
+                    assistant_id: &assistant_id,
+                    step,
+                },
+                &mut assistant,
+            )
+            .await?
+            {
+                GateStep::Stop => break,
+                GateStep::Proceed => {}
+                GateStep::Compacted => {
+                    last_compaction_step = step;
+                    continue;
+                }
+            }
+        }
+
+        clock.mark("step_checks");
+        let step_snapshot = track_snapshot(state, worktree, directory).await;
+        clock.mark("snapshot");
+        let mut step_start = json!({
+            "id": id_mint::mint_string(crate::id_mint::EidKind::Block),
+            "messageId": assistant_id,
+            "sessionId": session_id,
+            "type": "step-start",
+        });
+        if let Some(snapshot) = &step_snapshot
+            && let Value::Object(map) = &mut step_start
+        {
+            map.insert(String::from("snapshot"), json!(snapshot));
+        }
+        session::update_part(state, directory, &step_start, None);
+
+        let mut gateway_messages: Vec<Value> = system
+            .iter()
+            .map(|content| json!({ "role": "system", "content": content }))
+            .collect();
+        gateway_messages.extend(messages::to_gateway_messages(&history));
+
+        let has_headroom = last_finished_tokens
+            .map(|tokens| crate::compaction::has_headroom(tokens, &model_limit, threshold))
+            .unwrap_or(false);
+        if !last_finished_is_summary && !has_headroom && step - last_compaction_step > 2 {
+            let estimated = crate::compaction::estimate_messages_tokens(&gateway_messages);
+            if crate::compaction::estimate_exceeds_limit(directory, estimated, &model_limit) {
+                let gate = crate::compaction::session_auto_compaction_gate(
+                    session_id,
+                    last_finished_tokens,
+                    &model_limit,
+                    crate::compaction::ContextCheck::Estimate,
+                    threshold,
+                );
+                tracing::info!(
+                    session_id,
+                    step,
+                    model = %model_id,
+                    provider = %provider_id,
+                    message_count = gateway_messages.len(),
+                    estimated_tokens = estimated,
+                    limit = %model_limit,
+                    gate = ?gate,
+                    "auto-compaction: check 2 (pre-flight estimate) fired"
+                );
+                match apply_gate(
+                    gate,
+                    CompactionContext {
+                        state,
+                        target: AutoCompactionTarget {
+                            directory,
+                            session_id,
+                            worktree,
+                            cwd,
+                            agent: &agent,
+                            provider_id: &provider_id,
+                            model_id: &model_id,
+                        },
+                        assistant_id: &assistant_id,
+                        step,
+                    },
+                    &mut assistant,
+                )
+                .await?
+                {
+                    GateStep::Stop => break,
+                    GateStep::Proceed => {}
+                    GateStep::Compacted => {
+                        last_compaction_step = step;
+                        continue;
+                    }
+                }
+            }
+        }
+
+        let estimated_tokens = crate::compaction::estimate_messages_tokens(&gateway_messages);
+        pace_for_rate_limit(
+            directory,
+            session_id,
+            step,
+            &last_rate_limit,
+            estimated_tokens,
+        )
+        .await;
+        clock.mark("request_ready");
+
+        tracing::info!(
+            session_id,
+            step,
+            model = %model_id,
+            provider = %provider_id,
+            message_count = gateway_messages.len(),
+            estimated_tokens,
+            "engine: sending turn to gateway"
+        );
+
+        let files = match crate::turn_attachments::turn_files(&history) {
+            Ok(files) => files,
+            Err(refusal) => {
+                let error = crate::api_v1::turn_error::stream_failure(
+                    Some(ellmgate_engine_api::turn_error::TurnErrorCode::AttachmentRefused),
+                    refusal.message(),
+                    directory,
+                );
+                if let Value::Object(map) = &mut assistant {
+                    map.insert(String::from("error"), error.clone());
+                }
+                crate::event_hub::publish(
+                    directory,
+                    crate::event_kind::EventKind::TurnFailed,
+                    json!({ "sessionId": session_id, "messageId": assistant_id, "error": error }),
+                );
+                break;
+            }
+        };
+
+        let mut request = Map::new();
+        request.insert(
+            String::from(crate::gateway::TURN_SESSION_FIELD),
+            json!(gateway_session_id),
+        );
+        request.insert(String::from("model"), json!(model_id));
+        if !provider_id.is_empty() {
+            request.insert(String::from("providerId"), json!(provider_id));
+        }
+        if let Some(persona) = crate::gateway_persona::for_agent(&agent) {
+            request.insert(
+                String::from(crate::gateway_persona::PERSONA_NAME_FIELD),
+                json!(persona),
+            );
+        }
+        let request_messages: Vec<Value> = system
+            .iter()
+            .map(|content| json!({ "role": "system", "content": content }))
+            .chain(messages::to_gateway_messages_with_files(
+                &history,
+                &files.by_message,
+            ))
+            .collect();
+        request.insert(String::from("messages"), Value::Array(request_messages));
+        if files.omitted > 0 {
+            request.insert(String::from("omittedAttachments"), json!(files.omitted));
+        }
+        if !tool_defs.is_empty() {
+            request.insert(String::from("tools"), Value::Array(tool_defs.clone()));
+            request.insert(String::from("toolChoice"), json!("auto"));
+        }
+        if let Some(effort) = turn_effort.as_deref() {
+            request.insert(String::from("reasoningEffort"), json!(effort));
+        }
+        let request = Value::Object(agent_settings.with_sampling(request));
+
+        let mut outcome = run_gateway_step(
+            state,
+            directory,
+            session_id,
+            &assistant_id,
+            &config,
+            &request,
+            abort_token.clone(),
+        )
+        .await;
+
+        if outcome.unauthorized.is_some() {
+            match gateway_config() {
+                Ok(fresh_config) if fresh_config.token != config.token => {
+                    tracing::warn!(
+                        session_id,
+                        step,
+                        "gateway rejected the request as unauthorized -- retrying once with a freshly read session token"
+                    );
+                    outcome = run_gateway_step(
+                        state,
+                        directory,
+                        session_id,
+                        &assistant_id,
+                        &fresh_config,
+                        &request,
+                        abort_token.clone(),
+                    )
+                    .await;
+                }
+                _ => {}
+            }
+        }
+        last_rate_limit = outcome.rate_limit;
+
+        if outcome.aborted {
+            if let Some(fresh) = crate::abort::take_steer(session_id) {
+                abort_token = fresh;
+                continue;
+            }
+            let error = json!({ "name": crate::turn_gate::TURN_CANCELLED_ERROR_NAME, "data": { "message": "aborted" } });
+            if let Value::Object(map) = &mut assistant {
+                map.insert(String::from("error"), error.clone());
+            }
+            crate::event_hub::publish(
+                directory,
+                crate::event_kind::EventKind::TurnFailed,
+                json!({ "sessionId": session_id, "messageId": assistant_id, "error": error }),
+            );
+            break;
+        }
+
+        if let Some(rejection) = outcome.unauthorized {
+            let error = crate::gateway_failure::auth_error(rejection);
+            if let Value::Object(map) = &mut assistant {
+                map.insert(String::from("error"), error.clone());
+            }
+            crate::event_hub::publish(
+                directory,
+                crate::event_kind::EventKind::TurnFailed,
+                json!({ "sessionId": session_id, "messageId": assistant_id, "error": error }),
+            );
+            break;
+        }
+
+        if let Some(message) = &outcome.error {
+            let error = if let Some(structured) = &outcome.session_error {
+                structured.clone()
+            } else {
+                crate::api_v1::turn_error::stream_failure(outcome.error_code, message, directory)
+            };
+            if let Value::Object(map) = &mut assistant {
+                map.insert(String::from("error"), error.clone());
+            }
+            crate::event_hub::publish(
+                directory,
+                crate::event_kind::EventKind::TurnFailed,
+                json!({ "sessionId": session_id, "messageId": assistant_id, "error": error }),
+            );
+            break;
+        }
+
+        let tokens = outcome.usage.as_ref().map(usage_tokens);
+        if let Some(step_tokens) = &tokens {
+            crate::compaction::record_step_usage(session_id, step_tokens, &model_limit, threshold);
+        }
+        if let Some(step) = &tokens {
+            total_tokens = step.clone();
+            total_cost += compute_cost(&cost_table, step);
+        }
+        if let Value::Object(map) = &mut assistant {
+            map.insert(String::from("finish"), json!(outcome.finish_reason));
+            map.insert(String::from("tokens"), total_tokens.clone());
+            map.insert(String::from("cost"), json!(total_cost));
+        }
+        session::update_message(state, directory, &assistant);
+
+        let mut halt_after_reject = false;
+
+        for invocation in &outcome.tool_calls {
+            let ctx = ToolContext {
+                session_id: session_id.to_string(),
+                message_id: assistant_id.clone(),
+                worktree: worktree.to_string(),
+                cwd: crate::session_cwd::get(session_id, cwd),
+                directory: directory.to_string(),
+            };
+            let (tracker, screened) = crate::repeat_guard::screen(
+                &repeat_gate,
+                repeat_tracker,
+                &invocation.name,
+                &invocation.input,
+            )
+            .await;
+            repeat_tracker = tracker;
+            if let Err((error, halt)) = screened {
+                halt_after_reject |= halt;
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    Err(error),
+                );
+                continue;
+            }
+            if let Some(refusal) = invocation.rejection.or_else(|| {
+                crate::bot_seam::hooks().refuse_tool(
+                    &invocation.name,
+                    &invocation.input,
+                    mcp_inventory
+                        .tool(&invocation.name)
+                        .map(|tool| tool.server_name.as_str()),
+                    directory,
+                )
+            }) {
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    Err(anyhow::anyhow!(refusal)),
+                );
+                continue;
+            }
+            if is_interaction_tool(&invocation.name)
+                && let Some(denied) = interaction_denied(&invocation.name, &ruleset)
+            {
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    Err(denied),
+                );
+                continue;
+            }
+            if tools::question_tool::is_question(&invocation.name) {
+                let result = tools::question_tool::execute(
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    &invocation.call_id,
+                    &invocation.input,
+                )
+                .await;
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    result,
+                );
+                continue;
+            }
+            if crate::mode_switch::is_mode_switch(&invocation.name) {
+                let result = crate::mode_switch::execute(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    &invocation.call_id,
+                    &invocation.name,
+                )
+                .await;
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    result,
+                );
+                continue;
+            }
+            if crate::tools::task_teammate::is_task_or_teammate(&invocation.name) {
+                type ToolFuture<'a> = std::pin::Pin<
+                    Box<
+                        dyn std::future::Future<Output = anyhow::Result<tools::ToolResult>>
+                            + Send
+                            + 'a,
+                    >,
+                >;
+                let future: ToolFuture<'_> = if invocation.name == "teammate" {
+                    Box::pin(crate::tools::task_teammate::execute_teammate(
+                        state,
+                        directory,
+                        session_id,
+                        worktree,
+                        cwd,
+                        &assistant_id,
+                        &invocation.input,
+                    ))
+                } else {
+                    Box::pin(crate::tools::task_teammate::execute_task(
+                        state,
+                        directory,
+                        session_id,
+                        worktree,
+                        cwd,
+                        &assistant_id,
+                        &invocation.input,
+                    ))
+                };
+                let result = future.await;
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    result,
+                );
+                continue;
+            }
+            if declarative_keys.contains(&invocation.name) {
+                let (result, halt) = dispatch_declarative_tool(
+                    directory,
+                    session_id,
+                    &invocation.name,
+                    &invocation.input,
+                    &ruleset,
+                    &agent_only_ruleset,
+                )
+                .await;
+                halt_after_reject |= halt;
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    result,
+                );
+                continue;
+            }
+            if mcp_keys.contains(&invocation.name) {
+                let (result, halt) = dispatch_mcp_tool(
+                    McpCall {
+                        client: &state.client,
+                        endpoint: mcp_endpoint.as_ref(),
+                        inventory: &mcp_inventory,
+                        directory,
+                        session_id,
+                        ruleset: &ruleset,
+                        agent_ruleset: &agent_only_ruleset,
+                    },
+                    &invocation.name,
+                    &invocation.input,
+                )
+                .await;
+                halt_after_reject |= halt;
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    result,
+                );
+                continue;
+            }
+            if invocation.name == "bash" {
+                let (result, halt) = dispatch_bash_tool(
+                    directory,
+                    session_id,
+                    &invocation.input,
+                    &ruleset,
+                    &agent_only_ruleset,
+                    ctx,
+                )
+                .await;
+                halt_after_reject |= halt;
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    result,
+                );
+                continue;
+            }
+            let external_gate = GateContext {
+                directory,
+                session_id,
+                ruleset: &ruleset,
+                agent_ruleset: &agent_only_ruleset,
+            };
+            let canonical_input = match authorise_external_directory(
+                &external_gate,
+                &invocation.name,
+                &invocation.input,
+                &ctx,
+            )
+            .await
+            {
+                Ok(canonical) => canonical,
+                Err((error, halt)) => {
+                    halt_after_reject |= halt;
+                    finish_tool_part(
+                        state,
+                        directory,
+                        session_id,
+                        &assistant_id,
+                        invocation,
+                        Err(error),
+                    );
+                    continue;
+                }
+            };
+            let result = match tools::permission_request(&invocation.name, &canonical_input, &ctx) {
+                Some((permission, patterns, always)) => {
+                    let normalised =
+                        normalised_shell_command_for(&permission, &canonical_input, directory);
+                    match crate::permission::ask_with_agent_ruleset(crate::permission::AskRequest {
+                        directory,
+                        session_id,
+                        permission: &permission,
+                        patterns: &patterns,
+                        always: &always,
+                        ruleset: &ruleset,
+                        is_mcp: false,
+                        agent_ruleset: Some(&agent_only_ruleset),
+                        normalised: normalised.as_ref(),
+                        severity: crate::permission::AskSeverity::default(),
+                    })
+                    .await
+                    {
+                        crate::permission::Decision::Allowed => {
+                            run_tool(&invocation.name, &canonical_input, ctx).await
+                        }
+                        crate::permission::Decision::Denied(denial) => {
+                            Err(crate::tool_refusal::permission_denied_by(&denial))
+                        }
+                        crate::permission::Decision::Rejected(message) => {
+                            halt_after_reject |= message.is_none();
+                            Err(crate::tool_refusal::permission_rejected(message.as_deref()))
+                        }
+                    }
+                }
+                None => run_tool(&invocation.name, &canonical_input, ctx).await,
+            };
+            finish_tool_part(
+                state,
+                directory,
+                session_id,
+                &assistant_id,
+                invocation,
+                result,
+            );
+        }
+
+        let finish_snapshot = track_snapshot(state, worktree, directory).await;
+        let mut step_finish = json!({
+            "id": id_mint::mint_string(crate::id_mint::EidKind::Block),
+            "messageId": assistant_id,
+            "sessionId": session_id,
+            "type": "step-finish",
+            "reason": outcome.finish_reason,
+            "tokens": tokens.unwrap_or_else(|| json!({ "input": 0, "output": 0, "reasoning": 0, "cache": { "read": 0, "write": 0 } })),
+            "cost": 0,
+        });
+        if let Some(snapshot) = &finish_snapshot
+            && let Value::Object(map) = &mut step_finish
+        {
+            map.insert(String::from("snapshot"), json!(snapshot));
+        }
+        session::update_part(state, directory, &step_finish, None);
+
+        if let Some(start) = &step_snapshot {
+            let patch = patch_snapshot(state, worktree, directory, start).await;
+            if !patch.files.is_empty() {
+                let patch_part = json!({
+                    "id": id_mint::mint_string(crate::id_mint::EidKind::Block),
+                    "messageId": assistant_id,
+                    "sessionId": session_id,
+                    "type": "patch",
+                    "hash": patch.hash,
+                    "files": patch.files,
+                });
+                session::update_part(state, directory, &patch_part, None);
+            }
+        }
+
+        if halt_after_reject || outcome.finish_reason != "tool_calls" {
+            break;
+        }
+    }
+
+    crate::abort::clear(session_id);
+    Ok(finish_turn(
+        state,
+        directory,
+        session_id,
+        assistant,
+        &assistant_id,
+        TurnTotals {
+            steps: step,
+            cost: total_cost,
+            tokens: &total_tokens,
+        },
+    ))
+}

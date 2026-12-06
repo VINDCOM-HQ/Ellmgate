@@ -1,0 +1,118 @@
+{
+  "id": "community.usage.adjustments-need-manage-departments",
+  "title": "Only manage_departments creates, lists and reads usage adjustments, and each creation is audited",
+  "control": "Usage: adjustments",
+  "proves": ["console.usage.adjustments"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/usage/adjustments/**",
+    "packages/admin-console/src/lib/server/department-auth.ts",
+    "packages/admin-console/src/lib/server/department-utils.ts",
+    "packages/platform-core/src/schemas/department.ts"
+  ],
+  "principals": {
+    "departments": {
+      "roles": [
+        {
+          "name": "Conformance adjustments manager",
+          "permissions": { "console_access": true, "manage_departments": true }
+        }
+      ]
+    },
+    "finance": {
+      "roles": [
+        {
+          "name": "Conformance adjustments finance",
+          "permissions": { "console_access": true, "export_chargeback": true, "view_all_usage": true }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "departments",
+      "method": "POST",
+      "path": "/api/v1/usage/adjustments",
+      "body": {
+        "periodStart": "2020-03-01",
+        "periodEnd": "2020-03-31",
+        "costMicroCentsDelta": 0,
+        "tokenDelta": 0,
+        "reason": "conformance adjustment"
+      },
+      "expectStatus": [201],
+      "capture": [{ "as": "adjustmentId", "from": "data.id" }],
+      "expectAudit": [
+        {
+          "actor": "departments",
+          "detailsInclude": {
+            "resource": "usage_adjustment",
+            "action": "create",
+            "adjustmentId": "{{capture:adjustmentId}}"
+          }
+        }
+      ]
+    },
+    {
+      "as": "departments",
+      "method": "GET",
+      "path": "/api/v1/usage/adjustments?from=2020-03-01&to=2020-03-31",
+      "expectBody": [
+        { "path": "data", "contains": { "id": "{{capture:adjustmentId}}", "reason": "conformance adjustment" } }
+      ]
+    },
+    {
+      "as": "departments",
+      "method": "GET",
+      "path": "/api/v1/usage/adjustments/{{capture:adjustmentId}}",
+      "expectBody": [{ "path": "data.id", "equals": "{{capture:adjustmentId}}" }]
+    },
+    {
+      "as": "finance",
+      "method": "GET",
+      "path": "/api/v1/usage/adjustments?from=2020-03-01&to=2020-03-31",
+      "expectStatus": [403]
+    },
+    {
+      "as": "finance",
+      "method": "GET",
+      "path": "/api/v1/usage/adjustments/{{capture:adjustmentId}}",
+      "expectStatus": [403]
+    },
+    {
+      "as": "finance",
+      "method": "POST",
+      "path": "/api/v1/usage/adjustments",
+      "body": {
+        "periodStart": "2020-03-01",
+        "periodEnd": "2020-03-31",
+        "costMicroCentsDelta": 0,
+        "reason": "conformance refused adjustment"
+      },
+      "expectStatus": [403],
+      "expectAudit": [{ "detailsInclude": { "resource": "usage_adjustment" }, "absent": true }]
+    },
+    {
+      "as": "departments",
+      "method": "POST",
+      "path": "/api/v1/usage/adjustments",
+      "body": {
+        "periodStart": "2020-03-01",
+        "periodEnd": "2020-03-31",
+        "costMicroCentsDelta": 0.5,
+        "reason": "conformance invalid adjustment"
+      },
+      "expectStatus": [400]
+    },
+    {
+      "as": "anonymous",
+      "method": "GET",
+      "path": "/api/v1/usage/adjustments?from=2020-03-01&to=2020-03-31",
+      "expectStatus": [401]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

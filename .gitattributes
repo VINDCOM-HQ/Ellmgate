@@ -1,0 +1,25 @@
+# Auto detect text files and normalize to LF
+* text=auto eol=lf
+
+# Explicitly mark binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.bmp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.pdf binary
+*.zip binary
+*.tar.gz binary
+*.vsix binary
+*.bin binary
+
+bun.lock linguist-generated=true
+**/bun.lock linguist-generated=true
+**/Cargo.lock linguist-generated=true
+packages/sdk/js/src/v2/gen/** linguist-generated=true
+packages/desktop/src/bindings.ts linguist-generated=true

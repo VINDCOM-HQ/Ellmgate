@@ -1,0 +1,134 @@
+{
+  "id": "community.console-rbac.built-in-roles-read-only",
+  "title": "Built-in roles keep their name and permissions and cannot be deleted, even by the owner, and only manage_admin_roles changes who a built-in role applies to",
+  "control": "Roles: built-in roles are read-only and their membership needs manage_admin_roles",
+  "proves": ["console.rbac.built-in-roles-read-only", "console.rbac.built-in-role-membership-needs-manage-admin-roles"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/roles/**",
+    "packages/admin-console/src/lib/server/role-*.ts",
+    "packages/admin-console/src/lib/server/console-access-holders.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/access-permissions.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "assigner": {
+      "roles": [
+        {
+          "name": "Conformance role assigner",
+          "permissions": {
+            "console_access": true,
+            "manage_role_assignments": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    },
+    "member": {}
+  },
+  "steps": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{capture:userRoleId}}",
+      "body": {
+        "name": "Conformance renamed built-in role"
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "system_role_read_only"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{capture:developerRoleId}}",
+      "body": {
+        "permissions": {
+          "use_agent": true,
+          "use_tools": true,
+          "console_access": true
+        }
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "system_role_read_only"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/roles/{{capture:userRoleId}}",
+      "expectStatus": [403],
+      "expectErrorCode": "system_role_read_only"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{capture:developerRoleId}}",
+      "body": {
+        "permissions": {
+          "use_agent": true,
+          "use_tools": true
+        }
+      },
+      "expectStatus": [200]
+    },
+    {
+      "as": "assigner",
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{capture:developerRoleId}}",
+      "body": {
+        "applicability": "explicit_subjects",
+        "assignedUserIds": ["{{principal:member.id}}"]
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "built_in_role_membership_forbidden",
+      "expectAudit": [
+        {
+          "actor": "assigner",
+          "resource": "role",
+          "detailsInclude": {
+            "reason": "built_in_role_membership_forbidden"
+          }
+        }
+      ]
+    },
+    {
+      "as": "assigner",
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{capture:globalAdministratorRoleId}}",
+      "body": {
+        "idpGroupIds": ["local_admin_group", "cc-conformance-extra-group"]
+      },
+      "expectStatus": [403]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/roles/{{capture:developerRoleId}}",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.name",
+          "equals": "Developer"
+        },
+        {
+          "path": "data.applicability",
+          "equals": "tenant_default"
+        },
+        {
+          "path": "data.permissions.console_access",
+          "exists": false
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/roles/{{capture:userRoleId}}",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.name",
+          "equals": "User"
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

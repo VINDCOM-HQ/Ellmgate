@@ -1,0 +1,59 @@
+Review a set of code changes and report the problems worth fixing. You report findings; you do not edit files.
+
+Target: $ARGUMENTS
+
+## 1. Work out what is under review
+
+Read the target above and pick the matching case. If it fits none of them cleanly, choose the closest reading and say which one you used.
+
+- **Empty target.** Review the working tree as it stands now. Collect unstaged edits with `git diff`, staged edits with `git diff --cached`, and brand-new files with `git status --short` (lines starting with `??`).
+- **A commit id** (a full or abbreviated SHA). Review that single commit with `git show $ARGUMENTS`.
+- **A branch name.** Review what the current branch adds on top of it with `git diff $ARGUMENTS...HEAD`.
+- **A pull request** (a number, or a link containing `github.com` or `/pull/`). Fetch the description with `gh pr view $ARGUMENTS` and the changes with `gh pr diff $ARGUMENTS`.
+
+## 2. Read beyond the diff
+
+A diff shows only the lines that moved, and that is rarely enough to judge them. For every changed file, open the whole file and follow the code the change depends on: the callers, the types, the error paths. Something that looks broken on its own may be handled a few lines away, and something that looks harmless may break an assumption elsewhere.
+
+- Read new, untracked files in full; they have no diff to lean on.
+- Note how the surrounding code already does things: naming, error handling, the helpers it reaches for.
+- Look for project rules before judging style, such as AGENTS.md, CONVENTIONS.md, CONTRIBUTING.md, .editorconfig or linter settings.
+
+## 3. What matters
+
+Correctness comes first. Look hardest for:
+- wrong logic, inverted or missing conditions, off-by-one errors, branches that can never run
+- inputs the change does not cope with: empty, missing, very large or malformed values, failures from the calls it makes, concurrent use
+- security gaps: injection, skipped authorisation checks, secrets or personal data leaking into output or logs
+- error handling that hides a failure, fails where the caller cannot cope, or returns an error nobody checks
+
+Then fit with the codebase:
+- the change ignores a pattern or helper the project already uses for the same job
+- it duplicates something that already exists
+- the nesting is deep enough that early returns or a small extracted function would make it clearer
+
+Performance only when the cost is plain to see, for example quadratic work over input with no upper bound, one query per row inside a loop, or blocking I/O on a busy path.
+
+## 4. Hold findings to a high bar
+
+Report something as a bug only when you can explain how it goes wrong. Speculation costs the reader time.
+
+- Limit the review to lines the change adds or alters. Older code is out of scope unless the change makes it break.
+- If you suspect a problem but are not sure, dig until you are, or leave it out.
+- For an edge case, describe the concrete input or situation that triggers it. If you cannot picture one that could really happen, drop it.
+- Be sparing with style remarks. Raise one only when the project's own rules or its consistent practice call for it, and check that the code really breaks that rule. A plain construct is fine when the "correct" one would be harder to read. Deep nesting is still worth a mention.
+
+## 5. Ways to check your reasoning
+
+- Delegate to the **explore** agent to find out how the rest of the codebase solves the same problem before you claim the change does not fit.
+- Use **web search** when you need to confirm how a library, API or language feature actually behaves.
+
+If neither settles a point, say plainly that you are unsure and why, instead of presenting it as a defect.
+
+## 6. Writing the report
+
+- Open each finding with the file and line, then state the problem in one sentence.
+- Explain the conditions it needs: the input, configuration, platform or timing. Make clear how much the severity depends on them.
+- Rate severity honestly. A cosmetic issue is not a blocker.
+- Keep each finding short enough to take in at a glance, and suggest a fix where one is obvious.
+- Stay neutral and factual. No praise, no thanks, no filler. If you found nothing worth raising, say so in one line.

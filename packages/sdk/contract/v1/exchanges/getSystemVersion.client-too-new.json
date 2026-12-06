@@ -1,0 +1,18 @@
+{
+  "operationId": "getSystemVersion",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "vscode/0.2.0; api=1; rev=7"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "engine_update_required",
+        "message": "Update Ellmgate on this device",
+        "status": 409
+      }
+    }
+  }
+}

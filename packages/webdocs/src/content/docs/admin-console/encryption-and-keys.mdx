@@ -1,0 +1,127 @@
+---
+title: "Encryption & Keys"
+description: "See which key provider protects stored secrets, rotate the data key, and generate or rotate the deployment recovery key."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleEncryptionLight from "../../../assets/screenshots/admin-console/encryption-light.webp"
+import adminConsoleEncryptionDark from "../../../assets/screenshots/admin-console/encryption-dark.webp"
+
+The **Encryption & Keys** page shows how the console protects the secrets it stores, lets you rotate the key that encrypts them, and manages the deployment recovery key. It is part of Community Edition.
+
+Open **Operations → Risk & compliance → Encryption & Keys** in the Admin Console (`/encryption`).
+
+<Screenshot
+  light={adminConsoleEncryptionLight}
+  dark={adminConsoleEncryptionDark}
+  alt="The Encryption and Keys page showing the key provider, the tenant data key and the rotate option."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action                                         | Permission needed                                                                            |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Open the page and see the key status           | **Manage the platform** (`manage_platform`) or **View configuration** (`view_configuration`) |
+| Rotate the data key                            | **Manage the platform** (`manage_platform`)                                                  |
+| Generate or rotate the deployment recovery key | The deployment **owner** only, after confirming who they are (see below)                     |
+
+Administrators always pass the permission checks. Anyone without either permission sees **Administrator access required**.
+
+---
+
+## How Stored Secrets Are Protected
+
+Provider API keys, MCP credentials and the other secrets the console stores are encrypted at rest (AES-256-GCM) with a **data key** (DEK). The data key is never stored as it is: it is kept wrapped by a **key-encryption key** (KEK) held by the configured key provider. Session exports are sealed with the same data key. Each rotation adds a new version of the data key, and the card shows the **active key version**.
+
+---
+
+## Key Provider
+
+The **Key provider** card shows where the key-encryption key is held. It is set with the `KEY_PROVIDER` environment variable on the admin console and cannot be changed from the page.
+
+| `KEY_PROVIDER`      | Shown as                          | Also needs                                                                               |
+| ------------------- | --------------------------------- | ---------------------------------------------------------------------------------------- |
+| `builtin` (default) | Built-in (local `ENCRYPTION_KEY`) | `ENCRYPTION_KEY`                                                                         |
+| `aws-kms`           | AWS KMS                           | `AWS_KMS_KEY_ID`, `AWS_KMS_REGION`, `AWS_KMS_ACCESS_KEY_ID`, `AWS_KMS_SECRET_ACCESS_KEY` |
+| `azure-kv`          | Azure Key Vault                   | `AZURE_KEYVAULT_KEY_URL`, `AZURE_KEYVAULT_TOKEN`                                         |
+| `vault`             | HashiCorp Vault                   | `VAULT_ADDR`, `VAULT_TOKEN`, `VAULT_TRANSIT_KEY`                                         |
+| `onepassword`       | 1Password                         | `OP_CONNECT_URL`, `OP_CONNECT_TOKEN`, `OP_VAULT_ID`                                      |
+| `bitwarden`         | Bitwarden Secrets Manager         | `BWS_API_URL`, `BWS_ACCESS_TOKEN`, `BWS_PROJECT_ID`                                      |
+
+If a setting is missing, the console reports which one, for example `KEY_PROVIDER=vault requires VAULT_ADDR`.
+
+:::caution
+Back up the key-encryption key (or keep access to the external provider) together with your database backups. Without it, a restored database cannot decrypt any stored secret. See [Disaster Recovery](/admin-console/disaster-recovery).
+:::
+
+---
+
+## Data Key
+
+The **Tenant data key** card shows when the data key was created and last rotated, and how old it is.
+
+- If no secret has been stored yet, there is no data key. One is created the first time a secret is saved, and the rotate button shows **No data key to rotate yet.**
+- The key has a **crypto period** of 365 days, unless the `DEK_CRYPTO_PERIOD_DAYS` environment variable sets another positive number. The card counts down to the next rotation. A key past its crypto period is marked **Overdue for rotation**, and overdue keys are recorded in the audit trail.
+
+### Rotate the data key
+
+1. Open **Operations → Risk & compliance → Encryption & Keys**.
+2. Under **Rotate data key**, click **Rotate data key**.
+3. Click **Confirm rotation**, or **Cancel** to stop.
+
+Rotation runs in the background, and every stored secret stays readable the whole time:
+
+- The console creates a new **key version** and uses it for every secret saved from that moment on.
+- A background job then moves each stored secret to the new version in small batches. It covers every kind of stored secret: model provider settings, MCP server secrets, headers and shared credentials, plugin secrets, the email server password, network proxy credentials, integration key rotation receipts, MCP OAuth client secrets, captured MCP tool calls, the config signing key, the tenant API key, licence key and activation registration token, enrolment tokens, session export titles and content and, in Enterprise Edition, canary tokens and the canary webhook secret.
+- Each secret records the key version that sealed it, so the console always opens it with the right key, even halfway through.
+- The old key is retired only after every stored secret has moved and a short safety wait has passed. If the console restarts, or several console instances run, the job carries on where it stopped.
+
+While a rotation runs, the card shows its progress for each kind of secret, and **Rotate data key** is unavailable until it finishes. If a stored value cannot be opened with any key, the rotation keeps the old key and tells you which kind of secret to re-enter; it finishes on its own once you save that secret again. No client needs changing.
+
+The start, the progress and the completion are recorded in the [audit trail](/admin-console/audit-trail) as `data_key_rotation_started`, `data_key_rotation_progress` and `data_key_rotation_completed`, and a rotation that has to wait as `data_key_rotation_blocked`.
+
+Rotate within the crypto period, and at once if you suspect the key has been exposed.
+
+---
+
+## Deployment Recovery Key
+
+The recovery key is an offline key that lets a rebuilt console prove it is still your deployment, so enrolled devices keep working after the database is lost. Without one, rebuilding the console means enrolling every device again. It is shown once at first-run setup.
+
+Only the deployment **owner** can manage it. A local owner confirms with their password. An owner who signs in through single sign-on must have signed in within the last five minutes; if not, the console asks them to sign out, sign in again and retry within five minutes.
+
+### Generate a recovery key
+
+Use this when the card says **No recovery key is configured for this deployment.**
+
+1. Enter your password if you sign in locally.
+2. Click **Generate recovery key**.
+3. Store the key offline straight away, as described in [Disaster Recovery](/admin-console/disaster-recovery). It is not shown again.
+
+If a key already exists, generating is refused: replacing a key needs a rotation proof.
+
+### Rotate the recovery key
+
+When a key is configured, the card shows its **Key ID**, **Origin** and **Last changed** time.
+
+1. On a trusted machine, sign a rotation proof with the current key:
+   `recovery-key-tool rotate --sheet <recovery-key.json> --out-sheet <new-recovery-key.json> --out-proof <rotation-proof.json>`
+2. Store the new recovery key sheet offline.
+3. On the card, choose the proof file, enter your password if you sign in locally, and click **Apply rotation proof**.
+
+Devices pick up the new key at their next configuration refresh. Generating, rotating and every refused attempt are recorded in the audit trail under `deployment_recovery_key`.
+
+:::danger
+If the current recovery key is lost it cannot be replaced, and a later rebuild will need every device to be enrolled again.
+:::
+
+---
+
+## See Also
+
+- [Disaster Recovery](/admin-console/disaster-recovery) -- Backing up and rebuilding a console with the recovery key
+- [Session Exports](/admin-console/shared-sessions) -- Exports sealed with the data key
+- [Security Overview](/platform/security-overview) -- The platform's protections as a whole
+- [Audit Trail](/admin-console/audit-trail) -- Where rotations and overdue keys are recorded

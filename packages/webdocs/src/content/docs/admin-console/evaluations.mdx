@@ -1,0 +1,203 @@
+---
+title: "Evaluations"
+description: "Benchmark model quality with repeatable test suites, scheduled runs, trends and baseline comparison, executed by the gateway."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleEvaluationsLight from "../../../assets/screenshots/admin-console/evaluations-light.webp"
+import adminConsoleEvaluationsDark from "../../../assets/screenshots/admin-console/evaluations-dark.webp"
+
+:::note[Enterprise Edition]
+Evaluations need an Enterprise licence with **Evaluations** (`evaluations`) and the Enterprise gateway, which runs the evaluation worker. In Community Edition the **Evaluations** sidebar entry shows a lock, the page shows a locked card labelled **Evaluations** with an **Activate Enterprise** button, the evaluation APIs answer `403` with the code `license_required`, and the gateway runs no evaluations.
+:::
+
+Evaluations let you define test suites, add cases, run them against specific models and personas, schedule them, follow their scores over time and compare a run with a baseline. Use them to regression test prompts, personas and model upgrades. The Enterprise gateway runs the evaluations; the Ellmgate apps play no part.
+
+Open **Operations → Quality → Evaluations** (`/evals`).
+
+<Screenshot
+  light={adminConsoleEvaluationsLight}
+  dark={adminConsoleEvaluationsDark}
+  alt="The Evaluations page with the execution settings and the built-in suites."
+/>
+
+---
+
+## Who Can Use It
+
+| Action                                                                                        | Permission needed                                                                          |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the page, read suites, runs, schedules and results                                       | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Change settings, suites, cases and schedules; trigger, cancel and export runs; set a baseline | **Manage AI configuration** (`manage_ai`)                                                  |
+
+Suite, case, run and schedule IDs must be UUIDs; anything else answers `400`. An ID that does not belong to this deployment answers `404`.
+
+---
+
+## The Gateway Worker
+
+The Enterprise gateway claims queued runs and executes them. There is no online sampling of live traffic.
+
+| Gateway setting                    | Meaning                                                   | Default |
+| ---------------------------------- | --------------------------------------------------------- | ------- |
+| `GATEWAY_EVAL_WORKER_ENABLED`      | Set to `false` to stop this gateway replica claiming runs | `true`  |
+| `GATEWAY_EVAL_POLL_SECS`           | Seconds between checks for queued runs (1 to 3,600)       | 15      |
+| `GATEWAY_EVAL_MAX_CONCURRENT_RUNS` | Runs this replica executes at once (1 to 16)              | 1       |
+
+---
+
+## Execution
+
+The **Execution** card at the top of the page holds the evaluation settings. Click **Save settings** to apply them; each save is audited as `eval.config.updated`.
+
+| Setting                            | Range                | Description                                                                                  |
+| ---------------------------------- | -------------------- | -------------------------------------------------------------------------------------------- |
+| **Enable evaluation execution**    |                      | Master switch. Runs cannot be queued and the gateway claims nothing while it is off.         |
+| **Max concurrent cases**           | 1 to 10              | Cases the gateway runs in parallel within one run.                                           |
+| **Max concurrent runs**            | 1 to 10              | Runs the gateway may hold at once.                                                           |
+| **Case timeout (seconds)**         | 10 to 600            | How long one case may take before it counts as an error.                                     |
+| **Judge model**                    | Enabled models       | Model that scores LLM judge cases. Runs with LLM judge cases fail to start without one.      |
+| **Result retention (days)**        | 7 to 3650, 180       | Finished runs older than this are deleted with their results. Baseline runs are always kept. |
+| **Monthly budget (USD, optional)** | Blank means no limit | Evaluation model calls are refused once this UTC month's evaluation spend reaches it.        |
+
+Evaluation usage is recorded against a hidden Evaluations service account with the usage source `evaluation`, so it appears separately in usage reports. Only organisation wide limits apply to it.
+
+---
+
+## Suites and Cases
+
+The **Suites** tab holds your test definitions.
+
+### Suite Fields
+
+| Field                  | Description                                                            |
+| ---------------------- | ---------------------------------------------------------------------- |
+| **Name**               | Identifier shown in run history and charts.                            |
+| **Description**        | Optional operator notes.                                               |
+| **Tags**               | Comma separated labels for filtering.                                  |
+| **Enabled**            | Disabled suites are hidden from the trigger form.                      |
+| **Pass threshold (%)** | Aggregate score (0 to 100, default 80) a run needs for a pass verdict. |
+
+### Case Fields
+
+Expand a suite to manage its cases:
+
+| Field               | Description                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Prompt**          | User message sent to the model during the run.                                                        |
+| **System context**  | Optional system prompt for the case.                                                                  |
+| **Expected output** | Reference answer for scoring.                                                                         |
+| **Scoring**         | How results are judged: **Exact Match**, **Contains**, **Regex**, **Custom Metric** or **LLM Judge**. |
+| **Weight / order**  | Relative importance and execution sequence.                                                           |
+| **Enabled**         | Skip individual cases without deleting them.                                                          |
+
+Regex patterns are checked when you save an enabled case: at most 512 characters, with no lookahead, lookbehind or backreferences. Diff scoring is retired; existing diff cases were disabled and cannot be re-enabled.
+
+---
+
+## Runs
+
+The **Runs** tab shows the suite trend and the run history.
+
+### Triggering a Run
+
+1. Open the **Runs** tab and click **Trigger Run** (available while execution is enabled).
+2. Select a **suite**, an enabled **model** and an optional **persona**.
+3. Optionally set temperature (default 0) and thinking budget.
+4. Submit. The run stays `pending` until the gateway claims it. The console refuses the run when execution is disabled, the model is not enabled, the persona does not exist or the suite has no enabled cases.
+
+### Suite Trend
+
+The chart plots the aggregate score of each completed run of the selected suite (the latest 50), with one series per model and the suite pass threshold as a dashed line. Each model has its own colour and marker shape; a fourth model and beyond are grouped as **Other models**. Hover over or focus a point for its model, score, verdict and time, or click it to open the run.
+
+### Runs List
+
+| Column       | Meaning                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- |
+| **Status**   | `pending`, `running` (with cases done), `completed`, `failed` (with its error code) or `cancelled`.                 |
+| **Trigger**  | Manual or Schedule.                                                                                                 |
+| **Model**    | The model under test.                                                                                               |
+| **Persona**  | The persona used, or Default.                                                                                       |
+| **Score**    | Aggregate score: the weighted mean of case scores, errors and blocked cases count as 0, skipped cases are left out. |
+| **Verdict**  | Pass when the score is at least the suite pass threshold, otherwise Fail.                                           |
+| **Cost**     | Model and judge spend for the run.                                                                                  |
+| **Duration** | Time from the gateway starting the run to finishing it.                                                             |
+
+The list refreshes every five seconds while any run is pending or running. **Set baseline** marks a completed run as the suite baseline (audited as `eval.baseline.set`), **Cancel** stops a pending or running run, and **Details** opens the run.
+
+---
+
+## Run Detail
+
+`/evals/runs/[id]` shows one run: status, score against the pass threshold, verdict, progress, cost (with the judge's share), duration, model, persona and trigger. It refreshes every five seconds while the run is active.
+
+### Per Case Results
+
+Each case shows its status, score, change against the baseline, attempts, finish reason, cost and latency.
+
+| Status      | Meaning                                                             |
+| ----------- | ------------------------------------------------------------------- |
+| **passed**  | The output met the scoring rule.                                    |
+| **failed**  | The output did not meet the scoring rule, or exceeded a cost limit. |
+| **error**   | The model call failed or timed out after retries.                   |
+| **blocked** | Policy or data loss prevention refused the case.                    |
+| **skipped** | The case was not run. Skipped cases do not count towards the score. |
+
+Expand a case to see the error, the judge's reason for LLM judge cases, the output (marked **Truncated at 64 KiB** when it was cut), how many values were redacted, the expected output, the scoring details and the token counts.
+
+### Baseline Comparison
+
+The comparison panel compares the run with the suite baseline, or with any other completed run of the suite that you pick. It lists regressions (cases that passed in the baseline and do not pass now), fixes, unchanged cases, and the score, pass rate, cost and latency changes. When the model, persona or judge model differ between the two runs, a warning explains that the runs are not like for like.
+
+### Export
+
+**CSV** and **JSON** download the run's results. CSV has one row per case. Cells that a spreadsheet could treat as a formula (starting with `=`, `+`, `-`, `@`, a tab or a carriage return) are prefixed with an apostrophe. Each export is audited as `eval.export`.
+
+---
+
+## Schedules
+
+The **Schedules** tab queues runs automatically.
+
+1. Click **Add schedule**.
+2. Choose a suite, enter a five field cron in UTC (or pick a preset such as **Weekdays 06:00 UTC**), and choose a model and optional persona.
+3. Leave **Enabled** ticked and click **Create**.
+
+Edit a schedule to change its cron, model, persona or enabled flag; the suite cannot change. A schedule never queues a second run while its previous run is still pending or running, and replicas never fire the same slot twice. Schedule changes are audited as `eval.schedule.created`, `eval.schedule.updated` and `eval.schedule.deleted`.
+
+---
+
+## Retention
+
+Every six hours the console deletes finished runs, and their results, that are older than **Result retention**. Runs that are pending or running and any run set as a suite baseline are kept. Each sweep that deletes runs writes one `eval.retention.swept` audit entry with the number of runs removed.
+
+---
+
+## How to Run an Evaluation
+
+1. On the **Execution** card, tick **Enable evaluation execution**, choose a **Judge model** if you will use LLM judge cases, and select **Save settings**.
+2. On **Suites**, select **Add Suite**. Enter a **Name**, a **Description** and a **Pass threshold (%)**, and save.
+3. Expand the suite and select **+ Add Case**. Enter the prompt, the **Expected Output** and a **Scoring** method (**Exact Match**, **Contains**, **Regex**, **Custom Metric** or **LLM Judge**). Add a few cases.
+4. On **Runs**, select **Trigger Run**. Choose the suite, a model and optionally a persona, then submit.
+5. Wait for the status to move from `pending` to `completed`. The list refreshes every five seconds.
+6. Select **Details**. Read the score and verdict, expand failing cases, and select **Set baseline** on a run you are happy with.
+7. After a model or prompt change, trigger the same suite again and use the comparison panel to see regressions against the baseline.
+
+---
+
+## Tips
+
+- **Enable execution first.** Runs cannot be queued until evaluation execution is on.
+- **Start small.** One suite with a handful of cases validates your setup before scaling.
+- **Match production personas.** Run with the persona developers use for realistic results.
+- **Keep a baseline.** Set a baseline after a known good run; it is never removed by retention.
+- **Compare like for like.** Heed the comparison warning when the model, persona or judge changed.
+
+---
+
+## See Also
+
+- [Personas](/admin-console/personas): persona prompts used in runs
+- [Models](/admin-console/models): model access for eval execution
+- [Usage and Limits](/admin-console/usage-and-limits): evaluation spend appears under the `evaluation` usage source
+- [Audit Trail](/admin-console/audit-trail): `eval.*` events

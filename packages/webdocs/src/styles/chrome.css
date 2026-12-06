@@ -1,0 +1,119 @@
+body {
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--primary) 30%, transparent);
+  color: var(--foreground);
+}
+
+:where(a[href], button, summary, [role="tab"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+header.header {
+  background-color: var(--background);
+  border-bottom: 1px solid var(--border);
+}
+
+.site-title {
+  font-family: var(--type-display);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--foreground);
+}
+
+.site-title img {
+  border-radius: var(--radius-sm);
+}
+
+#starlight__sidebar {
+  border-inline-end: 1px solid var(--border);
+}
+
+.sidebar-content a {
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+}
+
+.sidebar-content a:hover {
+  background-color: var(--hover);
+  color: var(--foreground);
+}
+
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover,
+.sidebar-content a[aria-current="page"]:focus {
+  background-color: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--selected-border);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.sidebar-content summary .group-label .large {
+  font-family: var(--type-display);
+  font-size: var(--type-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+site-search button[data-open-modal] {
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+site-search button[data-open-modal]:hover {
+  border-color: var(--border-strong);
+}
+
+.ellmgate-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  justify-content: space-between;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--sl-text-xs);
+  color: var(--muted-foreground);
+}
+
+.ellmgate-legal ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ellmgate-legal li {
+  margin: 0;
+}
+
+.ellmgate-legal a {
+  color: inherit;
+}
+
+.ellmgate-legal a:hover {
+  color: var(--link);
+}
+
+.ellmgate-site-link {
+  margin-inline-end: 0.5rem;
+  font-size: var(--sl-text-sm);
+  font-weight: 500;
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+
+.ellmgate-site-link:hover {
+  color: var(--foreground);
+}

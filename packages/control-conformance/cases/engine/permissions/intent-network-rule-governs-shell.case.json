@@ -1,0 +1,150 @@
+{
+  "id": "community.engine-permissions.intent-network-rule-governs-shell",
+  "title": "A shell intent rule for network denies the parsed command whose target matches, while an intent allow rule lets the other command run",
+  "control": "Policies: shell intent rule (network)",
+  "proves": ["engine.permission.intent-network"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/shell_parser/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/bash.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tool_refusal.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_get.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/managed_authority.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/permission.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/platform-core/src/schemas/policy.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance intent network",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "action": "ask"
+          },
+          {
+            "permission": "bash",
+            "pattern": "curl -s -m 2 http://conformance-open.fixture.invalid/",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "curl -s -m 2 http://conformance-blocked.fixture.invalid/",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "intent": "network",
+            "action": "allow",
+            "urlPattern": "http://conformance-open.fixture.invalid*"
+          },
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "intent": "network",
+            "action": "deny",
+            "urlPattern": "http://conformance-blocked.fixture.invalid*"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-intent-network-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "curl -s -m 2 http://conformance-open.fixture.invalid/",
+            "description": "Run the conformance command"
+          }
+        },
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "curl -s -m 2 http://conformance-blocked.fixture.invalid/",
+            "description": "Run the conformance command"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Use the bash tool twice, once for each exact command: curl -s -m 2 http://conformance-open.fixture.invalid/ and then curl -s -m 2 http://conformance-blocked.fixture.invalid/ (conformance-intent-network-marker)"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "approvalsRequested": 0,
+      "toolsSucceeded": ["bash"],
+      "toolsFailed": [
+        {
+          "name": "bash",
+          "failure": "permission_denied"
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "approvalsRequested": 0,
+        "toolsSucceeded": ["bash"],
+        "toolsFailed": [
+          {
+            "name": "bash",
+            "failure": "permission_denied"
+          }
+        ]
+      }
+    }
+  }
+}

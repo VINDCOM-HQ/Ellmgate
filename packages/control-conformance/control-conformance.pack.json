@@ -1,0 +1,32 @@
+{
+  "id": "community",
+  "edition": "community",
+  "cases": "cases",
+  "controls": "controls",
+  "cells": [
+    {
+      "id": "community",
+      "description": "Community gateway, Community licence",
+      "gateway": {
+        "manifest": "../gateway/Cargo.toml",
+        "bin": "ellmgate-gateway"
+      },
+      "licence": "community",
+      "entitlement": false,
+      "sources": [
+        "packages/gateway/**",
+        "packages/platform-log-rs/**",
+        "packages/control-conformance/control-conformance.pack.json",
+        "packages/ellmgate-engine/**",
+        "packages/local-storage-rs/**",
+        "packages/engine-config-rs/**"
+      ],
+      "engine": {
+        "manifest": "../ellmgate-engine/Cargo.toml",
+        "package": "ellmgate-engine",
+        "bin": "ellmgate-engine",
+        "features": ["insecure-test-storage"]
+      }
+    }
+  ]
+}

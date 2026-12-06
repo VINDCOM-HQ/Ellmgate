@@ -1,0 +1,201 @@
+---
+title: "Personas"
+description: "Define the agents people can use in every Ellmgate app: their prompts, models and tool permissions, the built-in agents, and the default agent for each app."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsolePersonasLight from "../../../assets/screenshots/admin-console/personas-light.webp"
+import adminConsolePersonasDark from "../../../assets/screenshots/admin-console/personas-dark.webp"
+import adminConsolePersonasRoutingLight from "../../../assets/screenshots/admin-console/personas-routing-light.webp"
+import adminConsolePersonasRoutingDark from "../../../assets/screenshots/admin-console/personas-routing-dark.webp"
+
+A persona is an agent your organisation publishes to every Ellmgate app. Each persona has a name, a system prompt, a mode that says whether people talk to it directly or other agents delegate to it, a model strategy, and optional permission rules that narrow what it may do. Use personas to give people focused agents, such as a security reviewer, a test writer or a documentation writer.
+
+Open **Configuration → AI → Personas** in the Admin Console (`/personas`). The page heading reads **Agent Personas**.
+
+People cannot create, change or delete managed personas in their apps. They choose from the agents you publish here.
+
+---
+
+## Who Can Open and Change It
+
+| Action                                                                        | Permission needed                                                                          |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the Personas page                                                        | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Add, edit, enable, disable or delete a persona                                | **Manage AI configuration** (`manage_ai`)                                                  |
+| Switch built-in agents on or off, set the default agent, set per-app defaults | **Manage the platform** (`manage_platform`)                                                |
+
+The built-in **AI Administrator** role can manage personas but not the defaults; **Global Administrator** can do both. See [Users and Roles](/admin-console/users-and-roles).
+
+---
+
+## Built-in Agents
+
+Every deployment starts with four built-in agents, created as personas when the deployment is set up:
+
+| Agent     | Shown as                  | Mode      | What it does                                                                         |
+| --------- | ------------------------- | --------- | ------------------------------------------------------------------------------------ |
+| `build`   | Build (primary)           | Primary   | The main working agent. Uses whichever tools its permission rules allow.             |
+| `plan`    | Plan (primary, read-only) | Primary   | Investigates and drafts plans. File edits are blocked.                               |
+| `general` | General-purpose           | Sub-agent | Handles delegated work that needs several steps.                                     |
+| `explore` | Explore (read-only)       | Sub-agent | Searches and reads the repository and reports back with file paths and line numbers. |
+
+You can edit a built-in agent's prompt, model and permissions like any persona, but you cannot rename or delete it. To remove one from every app, switch it off in the **Built-in agents** card at the top of the page. A disabled built-in agent is removed from the agent list, from sub-agent tasks and from mode switching. Your own personas are not affected.
+
+---
+
+## Default Agent per App
+
+The **Default agent per app** card sets the agent each app starts a session with when the person has not picked one. There is a list for **Desktop**, **Terminal (TUI)**, **VS Code**, **Web chat** and **Bots**.
+
+Each list offers **Organisation default** and every enabled primary agent or persona. An app left on **Organisation default** uses the persona marked **Default** in the table. If there is none, it uses the first usable primary persona by name that is not a built-in agent, and only then the built-in agents (`build`, then `plan`). Restoring or adding the built-in agents never changes which agent is the default. New deployments start with `build` marked as the organisation default.
+
+**To set the organisation default**, click **Set Default** in the **Default** column of a persona. Only enabled personas in **Primary** or **All** mode can be the default. Sub-agent personas show a dash.
+
+A persona cannot be the default when it is disabled, hidden, in **Sub-agent** mode, or chosen as the [Console Assistant](/admin-console/config-packs-and-console-assistant) persona.
+
+---
+
+## The Persona Table
+
+| Column          | Description                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Name**        | The persona name with its colour dot, and **(hidden)** when it is hidden.                                                      |
+| **Mode**        | **Primary**, **Sub-agent** or **All**.                                                                                         |
+| **Model**       | The model strategy: **Inherit**, **User Choice**, **Fixed** with the model, or **Routed** with the number of rules.            |
+| **Description** | The short description.                                                                                                         |
+| **Default**     | **Default** for the organisation default, otherwise **Set Default**. Also shows **Console Assistant** when it is that persona. |
+| **Status**      | **Enabled** or **Disabled**. Click to switch it.                                                                               |
+| **Actions**     | **Delete**. Click anywhere else on the row to edit.                                                                            |
+
+<Screenshot
+  light={adminConsolePersonasLight}
+  dark={adminConsolePersonasDark}
+  alt="The Personas page listing personas with their model strategy and status."
+/>
+
+---
+
+## How to Create a Persona
+
+1. Click **Add Persona**.
+2. Fill in the fields below. **Create Persona** stays disabled until **Name** and **System Prompt** are filled in.
+3. Click **Create Persona**. The console shows **Persona created.**
+
+| Field                        | Default   | Rules                                                                                                                                                  |
+| ---------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Name**                     | --        | Required. Up to 128 characters: lowercase letters, digits and hyphens, starting with a letter or digit, for example `security-review`. Must be unique. |
+| **Mode**                     | Sub-agent | **Primary** (people talk to it directly), **Sub-agent** (other agents delegate to it) or **All** (both).                                               |
+| **Description**              | Empty     | Up to 1,024 characters. Say when to use the persona; it is shown in the apps.                                                                          |
+| **Specialty**                | Empty     | Up to 128 characters, for example `testing`. A short label the main agent uses to match the persona to a task when it delegates.                       |
+| **Model Strategy**           | Inherit   | See [Model Strategy](#model-strategy).                                                                                                                 |
+| **System Prompt**            | --        | Required. The instructions that define the persona. Markdown is fine.                                                                                  |
+| **Color**                    | `#3498DB` | A six-digit hex colour shown as a dot beside the name.                                                                                                 |
+| **Enabled**                  | On        | Disabled personas are not delivered to the apps.                                                                                                       |
+| **Hidden from autocomplete** | Off       | Leaves the persona out of the agent list in the apps. A hidden persona cannot be a default agent, and the Web chat refuses it.                         |
+| **Permission Rules**         | None      | See [Permission Rules and Tool Access](#permission-rules-and-tool-access).                                                                             |
+
+---
+
+## Model Strategy
+
+| Strategy        | What the agent uses                                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Inherit**     | A sub-agent uses its parent's model. A primary agent uses the session's model. People can change it.                   |
+| **User Choice** | People choose the model.                                                                                               |
+| **Fixed**       | The model you pick from the enabled models on the [Models](/admin-console/models) page. People cannot change it.  |
+| **Routed**      | A model chosen per message by routing rules you define. People cannot change it. Optional; only use it if you need it. |
+
+**Fixed** needs a model, and **Routed** needs at least one rule; the console refuses to save otherwise.
+
+### Routing Rules
+
+A routed persona picks the model for each message by checking its rules in priority order, lowest number first; rules with the same priority keep the order you saved them in. The first rule whose conditions all match decides the model. If no rule matches, or the rule's model is not one the person is allowed to use, the persona uses its own model if it has one and the person may use it, otherwise your organisation's default model. The model the person picked never decides it. If none of these models is allowed, the message is refused with "model not available".
+
+<Screenshot
+  light={adminConsolePersonasRoutingLight}
+  dark={adminConsolePersonasRoutingDark}
+  alt="The persona editor showing routing rules that choose a model by request complexity."
+/>
+
+Each rule has a **Label**, a **Priority** (a whole number, 0 or more), a **Target Model**, and one or more conditions:
+
+| Condition            | Compares                                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Complexity Score** | A score worked out from the message length, code blocks, file names and words such as "refactor" or "debug" |
+| **Message Length**   | The number of characters in the message                                                                     |
+| **File Count**       | The number of distinct file names mentioned in the message                                                  |
+| **Keyword Match**    | A regular expression, matched without regard to case                                                        |
+| **Agent Mode**       | Whether the persona is running as a primary agent or a sub-agent                                            |
+
+:::note
+Routing rules apply in the Desktop, TUI and VS Code apps and in the [Console Assistant](/admin-console/config-packs-and-console-assistant). The apps show the model each reply used. The Console Assistant always runs as a primary agent, and if no rule matches it uses the persona's own model or does not answer. Web chat and integrations use the model the request names, not the persona's rules.
+
+Keyword patterns run in the console as JavaScript regular expressions and in the apps as Rust regular expressions. Use the syntax both understand: lookahead, lookbehind and back references do not work in the apps.
+:::
+
+---
+
+## Permission Rules and Tool Access
+
+A persona's own rules can only narrow what your [Policies](/admin-console/policies) already allow, never widen it. Policy rules always apply first. With no rules, the persona uses your policies and the default permissions as they are.
+
+**To add a rule**, click **+ Add Rule** under **Permission Rules** and fill in:
+
+| Field          | Example                     | Meaning                                                               |
+| -------------- | --------------------------- | --------------------------------------------------------------------- |
+| **Permission** | `bash`, `edit`, `read`, `*` | The tool or permission the rule covers                                |
+| **Pattern**    | `*`, `*.env`, `src/**`      | Which commands or paths it applies to                                 |
+| **Action**     | --                          | **Allow**, **Ask, allow for session**, **Ask every time** or **Deny** |
+
+Every rule needs both a permission and a pattern.
+
+**To add rules for whole tools**, tick tools under **Tool Access**, choose an **Action** and click **Add N Tool Rules**. The tools are: Shell Commands, File Edits, File Reads, File Pattern Search, Content Search, Directory Listing, Fetch URLs, Web Search, Spawn Subagents, Invoke Skills, Read Todo List and Write Todo List. Each adds a rule for that tool with the pattern `*`.
+
+**Example: a review-only persona.** Add `edit` `*` **Deny** and `bash` `*` **Ask every time**. The persona can read and search but cannot change files, and asks before each shell command.
+
+---
+
+## Editing, Disabling and Deleting
+
+**To edit a persona**, click its row, change the fields and click **Update Persona**. A built-in agent cannot be renamed.
+
+**To disable a persona**, click its **Enabled** badge. If it was the organisation default, the default is cleared.
+
+**To delete a persona**, click **Delete** and confirm. The persona is removed from every app at its next configuration sync. Built-in agents cannot be deleted; switch them off instead.
+
+The console refuses a change that would leave an app with no usable agent, or that removes an agent still chosen as a default. Choose another default first.
+
+---
+
+## What Happens When You Save
+
+- Connected apps are told to fetch their configuration again straight away. A change to a persona someone is using applies from their next message.
+- The Desktop, TUI, VS Code and bot apps run the persona prompt themselves. For the Web chat and other clients of the gateway, such as integrations that use an [integration key](/admin-console/integration-access-keys), the gateway adds the persona prompt to each request, after your [Instructions](/admin-console/instructions).
+- Persona and default changes are recorded in the [Audit Trail](/admin-console/audit-trail) with the resources `personas` and `tenant`.
+
+---
+
+## Troubleshooting
+
+| Message or symptom                                                                  | Fix                                                                                          |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| "Name must start with a lowercase letter or digit…"                                 | Use only lowercase letters, digits and hyphens.                                              |
+| "A persona with this name already exists"                                           | Choose another name.                                                                         |
+| "Model is required when strategy is 'Fixed'."                                       | Pick a model, or change the strategy.                                                        |
+| "At least one routing rule is required when strategy is 'Routed'."                  | Add a rule with a target model and at least one condition.                                   |
+| "Every permission rule needs a tool/permission name and a pattern."                 | Fill in both fields or remove the rule.                                                      |
+| "Built-in agents cannot be deleted. Switch them off under Built-in agents instead." | Use the **Built-in agents** card.                                                            |
+| "… is the default agent for …; choose another default before disabling it"          | Change the default for that app, or the organisation default, first.                         |
+| "This change would leave … with no usable agent."                                   | Enable or add another primary persona first.                                                 |
+| The model you want is not in the **Model** list                                     | Only enabled models are offered. Enable it on the [Models](/admin-console/models) page. |
+
+---
+
+## See Also
+
+- [Policies](/admin-console/policies) -- The rules personas cannot loosen
+- [Models](/admin-console/models) -- Models a persona can be fixed to
+- [Skills and Commands](/admin-console/skills-and-commands) -- Commands that run with a chosen persona
+- [Instructions](/admin-console/instructions) -- Rules that apply to every persona
+- [Personas and Agents in the TUI](/tui/personas-and-agents) -- What people see

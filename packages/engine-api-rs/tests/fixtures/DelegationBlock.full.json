@@ -1,0 +1,15 @@
+{
+  "id": "bk_01",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 3,
+  "type": "delegation",
+  "prompt": "Review",
+  "description": "Review the diff",
+  "agentName": "general",
+  "model": {
+    "providerId": "gateway",
+    "modelId": "m-1"
+  },
+  "commandName": "review"
+}

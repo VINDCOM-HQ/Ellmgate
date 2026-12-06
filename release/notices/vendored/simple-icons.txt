@@ -1,0 +1,10 @@
+Integration logos generated from Simple Icons by
+packages/admin-console/scripts/generate-integration-logos.mjs, from the
+simple-icons package and, for logos later removed from it, from simple-icons
+version 11. Simple Icons is dedicated to the public domain under CC0 1.0
+Universal; no attribution is required, and Ellmgate credits it as a courtesy.
+The logos depict third-party trademarks, which remain the property of their
+respective owners.
+
+Source: https://github.com/simple-icons/simple-icons
+License: CC0-1.0

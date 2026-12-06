@@ -1,0 +1,232 @@
+import { afterAll, describe, expect, mock, test } from "bun:test"
+import { PgDialect } from "drizzle-orm/pg-core"
+import { SQL, Table, getTableName, is } from "drizzle-orm"
+import * as actualModelsDev from "#lib/server/models-dev.ts"
+import * as actualRuntimeEnv from "#runtime-env"
+import { modelsDevFixture } from "#lib/server/model-limits.test-fixture.ts"
+
+const TENANT_ID = "c0f1e7a9-0000-4000-8000-000000000001"
+const USER_ID = "c0f1e7a9-0000-4000-8000-000000000002"
+const ROLE_ID = "c0f1e7a9-0000-4000-8000-000000000003"
+const NOW = new Date("2026-11-01T00:00:00.000Z")
+
+type FixtureRow = Record<string, unknown>
+
+const FIXTURES: ReadonlyMap<string, readonly FixtureRow[]> = new Map([
+  [
+    "tenant",
+    [
+      {
+        id: TENANT_ID,
+        name: "ETag guard",
+        slug: "etag-guard",
+        entraDirectoryId: TENANT_ID,
+        idpDirectoryId: TENANT_ID,
+        enabled: true,
+        configTtlHours: 72,
+        consoleIdleTimeoutMinutes: 30,
+        consoleAbsoluteTimeoutHours: 12,
+        agentIdleTimeoutMinutes: 30,
+        agentAbsoluteTimeoutHours: 12,
+        defaultPersonaName: null,
+        consoleAssistantPersonaName: null,
+        disabledNativeAgents: [],
+        defaultAgents: null,
+        policyRevision: 1,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    ],
+  ],
+  ["user", [{ id: USER_ID, idpUserId: "local:guard@ellmgate.invalid" }]],
+  ["role", [{ id: ROLE_ID, tenantId: TENANT_ID, name: "guard-role", applicability: "all", permissions: {} }]],
+  [
+    "sandbox_policy",
+    [
+      {
+        id: "c0f1e7a9-0000-4000-8000-000000000004",
+        tenantId: TENANT_ID,
+        scope: "hostname",
+        scopeId: "build-01",
+        mode: "strict",
+        allowNetwork: false,
+        allowHosts: [],
+        allowPaths: [],
+        updatedAt: NOW,
+      },
+    ],
+  ],
+  [
+    "token_limit",
+    [
+      {
+        id: "c0f1e7a9-0000-4000-8000-000000000005",
+        tenantId: TENANT_ID,
+        name: "guard-limit",
+        target: "global",
+        roleId: null,
+        departmentId: null,
+        period: "monthly",
+        limitType: "tokens",
+        maxTokens: 1000,
+        maxCostMicroCents: null,
+        startsAt: new Date("2026-01-01T00:00:00.000Z"),
+        endsAt: null,
+        enabled: true,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    ],
+  ],
+])
+
+const dialect = new PgDialect()
+const recorded = { reads: new Set<string>() }
+
+const READ_SOURCES = new Set(["from", "innerJoin", "leftJoin", "rightJoin", "fullJoin", "crossJoin"])
+
+function sourceName(source: unknown): string | undefined {
+  return is(source, Table) ? getTableName(source) : undefined
+}
+
+function chain(record: boolean): object {
+  const state = { table: "" }
+  const rows = (): FixtureRow[] => (FIXTURES.get(state.table) ?? []).map((row) => ({ ...row }))
+  const node: object = new Proxy(function chainNode() {}, {
+    get(_target, prop) {
+      if (prop === "then")
+        return (ok: (value: FixtureRow[]) => unknown, bad: (reason: unknown) => unknown) =>
+          Promise.resolve(record ? rows() : []).then(ok, bad)
+      if (prop === "catch")
+        return (bad: (reason: unknown) => unknown) => Promise.resolve(record ? rows() : []).catch(bad)
+      if (prop === "finally") return (done: () => void) => Promise.resolve(record ? rows() : []).finally(done)
+      if (typeof prop === "symbol") return undefined
+      if (record && READ_SOURCES.has(prop))
+        return (source: unknown) => {
+          const name = sourceName(source)
+          if (name) {
+            recorded.reads.add(name)
+            state.table = state.table === "" ? name : state.table
+          }
+          return node
+        }
+      return () => node
+    },
+    apply: () => node,
+  })
+  return node
+}
+
+function executor(): object {
+  const root: object = new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        if (prop === "then" || typeof prop === "symbol") return undefined
+        if (prop === "select" || prop === "selectDistinct" || prop === "selectDistinctOn") return () => chain(true)
+        if (prop === "insert" || prop === "update" || prop === "delete") return () => chain(false)
+        if (prop === "transaction") return async (run: (tx: object) => Promise<unknown>) => run(root)
+        if (prop === "execute")
+          return async (query: unknown) => {
+            recorded.reads.add(`raw:${is(query, SQL) ? dialect.sqlToQuery(query).sql : String(query)}`)
+            return []
+          }
+        throw new Error(`the ETag guard fake database has no ${String(prop)}`)
+      },
+    },
+  )
+  return root
+}
+
+mock.module("#db", () => ({
+  db: () => executor(),
+  withTenantDbTransaction: async (_tenantId: string, run: (tx: object) => Promise<unknown>) => run(executor()),
+}))
+mock.module("#lib/server/models-dev.ts", () => modelsDevFixture({ ...actualModelsDev }))
+mock.module("#runtime-env", () => ({
+  ...actualRuntimeEnv,
+  env: () => ({
+    ADMIN_CONSOLE_URL: "https://console.etag-guard.invalid",
+    GATEWAY_URL: "https://gateway.etag-guard.invalid",
+  }),
+}))
+
+const { resolveConfigCaller } = await import("./config-caller")
+const { buildManagedConfig, computeAgentConfigEtag } = await import("./managed-config-builder")
+
+const AUTH = {
+  tenantId: TENANT_ID,
+  userId: USER_ID,
+  subjectSpace: "console" as const,
+  email: "guard@ellmgate.invalid",
+  roles: [],
+  session: null,
+}
+
+const LIVE_USAGE =
+  "Usage limits carry live counters that change on every request; the heartbeat refreshes them and the gateway enforces the limit, so they must not move the ETag."
+
+const READ_ONLY_BY_THE_BODY: Readonly<Record<string, string>> = {
+  user: "The caller's own user row only identifies the subject; the role membership digest and the AGENTS.md subject digest cover what it selects.",
+  user_department_membership: LIVE_USAGE,
+  department: LIVE_USAGE,
+  token_usage_event: LIVE_USAGE,
+  token_limit_reservation: LIVE_USAGE,
+}
+
+async function readsOf(run: () => Promise<unknown>): Promise<ReadonlySet<string>> {
+  recorded.reads = new Set()
+  await run()
+  return new Set(recorded.reads)
+}
+
+async function guardCaller() {
+  const caller = await resolveConfigCaller(AUTH)
+  if (!caller) throw new Error("the guard tenant must resolve")
+  return caller
+}
+
+async function bodyReads(): Promise<ReadonlySet<string>> {
+  return readsOf(async () => {
+    const caller = await guardCaller()
+    await buildManagedConfig({ ...caller, idpUserId: USER_ID, hostname: "build-01", seedDefaults: false })
+  })
+}
+
+async function etagReads(): Promise<ReadonlySet<string>> {
+  const caller = await guardCaller()
+  return readsOf(() => computeAgentConfigEtag(TENANT_ID, caller.licenseCtx, caller.agentsMd))
+}
+
+describe("device config ETag inputs", () => {
+  test("every table the signed device config reads is an ETag input or is listed with a reason", async () => {
+    const body = await bodyReads()
+    const etag = await etagReads()
+
+    expect([...body].filter((table) => !etag.has(table) && !(table in READ_ONLY_BY_THE_BODY))).toEqual([])
+    expect(etag.has("sandbox_policy")).toBe(true)
+    expect(etag.has("agent_registration")).toBe(true)
+  })
+
+  test("every listed exception is still read by the body and is not already an ETag input", async () => {
+    const body = await bodyReads()
+    const etag = await etagReads()
+    const listed = Object.keys(READ_ONLY_BY_THE_BODY)
+
+    expect(listed.filter((table) => !body.has(table))).toEqual([])
+    expect(listed.filter((table) => etag.has(table))).toEqual([])
+  })
+})
+
+describe("device config logging block", () => {
+  test("the signed device config carries no logging member while no log level is set", async () => {
+    const caller = await guardCaller()
+    const built = await buildManagedConfig({ ...caller, idpUserId: USER_ID, hostname: "build-01", seedDefaults: false })
+    expect(Object.hasOwn(built.body, "logging")).toBe(false)
+    expect(JSON.stringify(built.body)).not.toContain('"logging"')
+  })
+})
+
+afterAll(() => {
+  mock.restore()
+})

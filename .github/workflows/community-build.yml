@@ -1,0 +1,103 @@
+name: community-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      smoke:
+        description: "Boot the built Community admin console, engine and gateway against throwaway Postgres and Redis"
+        required: false
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      smoke:
+        description: "Boot the built Community admin console, engine and gateway against throwaway Postgres and Redis"
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  community-build:
+    name: Community build check (non-blocking)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: community_check
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d community_check"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMUNITY_CHECK_DATABASE_URL: postgresql://test:test@localhost:5432/community_check
+      COMMUNITY_CHECK_REDIS_URL: redis://127.0.0.1:6379/14
+      COMMUNITY_CHECK_CARGO_TARGET_DIR: ${{ github.workspace }}/../community-target
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Prepare toolchain
+        uses: ./.github/actions/prepare-toolchain
+
+      - name: Install Rust
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+          components: clippy
+
+      - name: Install Tauri system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev
+
+      - name: Run the Community build check
+        env:
+          SMOKE: ${{ inputs.smoke }}
+        run: |
+          if [ "${SMOKE}" = "true" ]; then
+            bun run check:community --smoke --log-dir "${RUNNER_TEMP}/community-check"
+          else
+            bun run check:community --log-dir "${RUNNER_TEMP}/community-check"
+          fi
+
+      - name: Upload check logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: community-build-check-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/community-check
+          if-no-files-found: ignore
+          retention-days: 7

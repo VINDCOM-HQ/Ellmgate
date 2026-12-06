@@ -1,0 +1,16 @@
+Puts one or more multiple-choice questions to the user and waits for the answers. It stops your work until the user replies, so treat it as a last resort: when a reply, a greeting or a simple request can be handled directly, handle it and do not call this tool.
+
+Ask only in these cases:
+1. Two or more readings of the request would lead to clearly different results, and nothing in the project (files, history, configuration) tells you which one is meant.
+2. The next step cannot be undone, deletes data, reaches a live or production system, or changes costs or security settings, and you need the user to say yes first.
+3. You need a fact only the user has, such as a credential, an account or project id, or the exact system to act on.
+
+Never use it to:
+- Open the conversation, introduce yourself or ask what the user wants to do. Reply, or start on the work.
+- Check whether you may carry on. Choose the most sensible course, do it, and then report what you chose.
+- Offer a menu of directions when one of them is the obvious default. Take the default and mention that you did.
+
+Writing the question:
+- The user can always type a free-text answer, which the interface adds for you, so leave out "Other" or "Something else" options.
+- Each answer comes back as an array of the chosen option labels. Set `multiple` to true when more than one option may be picked.
+- When you favour one option, list it first and end its label with "(Recommended)".

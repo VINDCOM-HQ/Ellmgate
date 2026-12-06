@@ -1,0 +1,31 @@
+---
+import PageHeader from "./PageHeader.astro"
+
+const sampleMarkdown = `# Example Org — System Instructions
+
+You are an AI assistant for Example Org engineers.
+
+## Security
+- Never paste secrets, credentials or customer data into prompts or files.
+- Refuse requests that bypass code review or change management.
+
+## Style
+- Prefer concise, actionable answers.
+- Use conventional commit messages when suggesting git operations.`
+---
+
+<PageHeader
+  title="System Instructions"
+  desc="The system prompt prepended to every agent conversation across your organisation. The agent still reads a repository's AGENTS.md, but these instructions come first and take precedence over it."
+/>
+
+<div class="cm-card overflow-hidden">
+  <div class="flex items-center justify-between gap-3 border-b cm-divider px-4 py-2.5">
+    <span class="text-xs font-medium uppercase tracking-wide cm-muted">Markdown</span>
+    <span class="cm-badge cm-badge-amber">Unsaved changes</span>
+  </div>
+  <pre class="whitespace-pre-wrap p-4 font-mono text-[13px] leading-relaxed cm-strong">{sampleMarkdown}</pre>
+</div>
+<div class="mt-4 flex justify-end">
+  <span class="cm-btn-primary">Save Changes</span>
+</div>

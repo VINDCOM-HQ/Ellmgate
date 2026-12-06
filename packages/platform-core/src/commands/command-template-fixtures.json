@@ -1,0 +1,120 @@
+{
+  "parse": [
+    {
+      "arguments": "foo \"bar baz\" 'qux'",
+      "args": ["foo", "bar baz", "qux"]
+    },
+    {
+      "arguments": "  spaced   out  ",
+      "args": ["spaced", "out"]
+    },
+    {
+      "arguments": "see [Image 1] now",
+      "args": ["see", "[Image 1]", "now"]
+    },
+    {
+      "arguments": "",
+      "args": []
+    },
+    {
+      "arguments": "see [Image ١] now",
+      "args": ["see", "[Image ١]", "now"]
+    },
+    {
+      "arguments": "ab",
+      "args": ["a", "b"]
+    }
+  ],
+  "substitute": [
+    {
+      "name": "whole line",
+      "template": "do $ARGUMENTS now",
+      "arguments": "the thing",
+      "expected": "do the thing now"
+    },
+    {
+      "name": "every $ARGUMENTS",
+      "template": "$ARGUMENTS and $ARGUMENTS",
+      "arguments": "x",
+      "expected": "x and x"
+    },
+    {
+      "name": "last positional takes the rest",
+      "template": "$1 :: $2",
+      "arguments": "a b c d",
+      "expected": "a :: b c d"
+    },
+    {
+      "name": "single positional takes everything",
+      "template": "Review $1",
+      "arguments": "src/a.ts src/b.ts",
+      "expected": "Review src/a.ts src/b.ts"
+    },
+    {
+      "name": "missing positional is empty",
+      "template": "[$1] [$2] [$3]",
+      "arguments": "only",
+      "expected": "[only] [] []"
+    },
+    {
+      "name": "zero is never filled",
+      "template": "$0|$1",
+      "arguments": "a",
+      "expected": "|a"
+    },
+    {
+      "name": "quoted argument stays one word",
+      "template": "$1 then $2",
+      "arguments": "\"two words\" rest of it",
+      "expected": "two words then rest of it"
+    },
+    {
+      "name": "positional and whole line together",
+      "template": "$1: $ARGUMENTS",
+      "arguments": "fix the bug",
+      "expected": "fix the bug: fix the bug"
+    },
+    {
+      "name": "unused arguments are appended",
+      "template": "no placeholders",
+      "arguments": "extra args",
+      "expected": "no placeholders\n\nextra args"
+    },
+    {
+      "name": "nothing appended without arguments",
+      "template": "no placeholders",
+      "arguments": "   ",
+      "expected": "no placeholders"
+    },
+    {
+      "name": "empty arguments clear placeholders",
+      "template": "Review $ARGUMENTS for bugs",
+      "arguments": "",
+      "expected": "Review  for bugs"
+    },
+    {
+      "name": "replacement text is literal",
+      "template": "say $1",
+      "arguments": "$& $$ $2",
+      "expected": "say $& $$ $2"
+    },
+    {
+      "name": "a number too big to read is not a placeholder",
+      "template": "Say $99999999999999999999 hi",
+      "arguments": "x",
+      "expected": "Say  hi\n\nx"
+    },
+    {
+      "name": "non-ASCII digits are not a placeholder",
+      "template": "Say $١ hi",
+      "arguments": "x",
+      "expected": "Say  hi\n\nx"
+    },
+    {
+      "name": "a byte order mark still counts as text to append",
+      "template": "plain",
+      "arguments": "﻿",
+      "expected": "plain\n\n﻿"
+    }
+  ]
+}

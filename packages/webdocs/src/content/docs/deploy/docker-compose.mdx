@@ -1,0 +1,270 @@
+---
+title: "Install with Docker Compose"
+description: "Install the Admin Console, gateway, PostgreSQL, Redis and the search index with Docker Compose, create the first owner with the one-time setup code, and connect the gateway."
+---
+
+This is the supported way to install Ellmgate: one host, the repository's `docker-compose.yml`, and a reverse proxy in front for TLS. Podman works the same way with `podman compose`. Check [Requirements](/deploy/requirements) first.
+
+---
+
+## What the Compose File Starts
+
+| Command                                  | Services started                        |
+| ---------------------------------------- | --------------------------------------- |
+| `docker compose up -d`                   | `admin-console`, `postgres`, `redis`    |
+| `docker compose --profile gateway up -d` | The above, plus `gateway` and `searxng` |
+| `docker compose --profile all up -d`     | Everything above                        |
+
+The gateway sits behind a profile on purpose. It refuses to start until it has the config-signing pin from a running console, so you start it after first-run setup.
+
+The WebUI is not in the Compose file. Build and run it separately; see [Add the WebUI](#add-the-webui).
+
+---
+
+## 1. Get the Files
+
+```bash
+git clone https://github.com/VINDCOM-HQ/ellmgate.git
+cd ellmgate
+cp .env.example .env
+chmod 600 .env
+```
+
+You need `docker-compose.yml`, `docker-compose.release.yml`, `docker/init-databases.sh` and `docker/searxng/settings.yml` from the checkout. The images come from Docker Hub.
+
+---
+
+## 2. Fill In `.env`
+
+Compose refuses to start while a required value is empty, even for a service whose profile you have not started.
+
+1. Set `DOCKER_TAG` to the release version you are installing. There is no default and no `latest`.
+2. Generate the secrets:
+
+   ```bash
+   for name in POSTGRES_PASSWORD ENCRYPTION_KEY GATEWAY_ENCRYPTION_KEY \
+     GATEWAY_TO_CONSOLE_TOKEN CONSOLE_TO_GATEWAY_TOKEN; do
+     echo "$name=$(openssl rand -hex 32)"
+   done
+   ```
+
+   Copy each line into `.env`. `GATEWAY_TO_CONSOLE_TOKEN` and `CONSOLE_TO_GATEWAY_TOKEN` must be different values.
+
+3. Optionally set `POSTGRES_ADMIN_CONSOLE_PASSWORD` and `GATEWAY_DB_PASSWORD` so each service role has its own password. Unset, they fall back to `POSTGRES_PASSWORD`.
+4. Set the addresses, with no path:
+
+   ```bash
+   ADMIN_CONSOLE_URL=https://console.example.com
+   GATEWAY_URL=https://gateway.example.com
+   ```
+
+   `GATEWAY_URL` is REQUIRED: Compose refuses to start the console without it, and the console itself refuses to start unless it is an `http` or `https` origin with no credentials, path, query or fragment. It is the URL users' devices use to reach the gateway. Internal DNS is fine; it need not be internet-facing. Behind a TLS proxy it is the proxy's `https` address. The console sends it to every client in its signed configuration, calls the gateway on it, and registers MCP OAuth callbacks as `<GATEWAY_URL>/mcp/oauth/callback`. Compose passes it only to the console; the gateway has no public URL setting.
+
+   There is no activation setting to fill in. The console always uses the VINDCOM activation service at `https://activation.ellmgate.ai`; it needs outbound HTTPS to that host, as described in [Networking](/deploy/networking).
+
+   Behind a reverse proxy, also set `ADDRESS_HEADER`, `XFF_DEPTH` (default `1`), `PROTOCOL_HEADER` and `HOST_HEADER`, as described in [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls). List any WebUI origin in `ADDITIONAL_CORS_ORIGINS`. Compose passes all of these to the console.
+
+5. Keep `SECURE_COOKIES=true`, `ADMIN_REDIS_URL=rediss://redis:6380` and `REQUIRE_REDIS_TLS=true`. Set `SECURE_COOKIES=false` only for a local trial over plain HTTP.
+6. Keep PostgreSQL and Redis off the network. Their host ports exist for local development; bind them to loopback:
+
+   ```bash
+   POSTGRES_HOST_PORT=127.0.0.1:5432
+   REDIS_HOST_PORT=127.0.0.1:6379
+   ```
+
+   If the reverse proxy runs on the same host, bind the console and gateway the same way (`ADMIN_CONSOLE_PORT=127.0.0.1:3000`, `GATEWAY_PORT=127.0.0.1:8787`).
+
+[Environment Variables](/reference/environment-variables) lists every setting.
+
+---
+
+## 3. Create the Redis TLS Certificate
+
+The console keeps sign-in sessions in Redis and connects to it only over TLS. Redis reads its certificate from `./certs/redis`, and the console trusts the CA in `./certs/trust/deployment-ca.crt`. Use your organisation's PKI if you have one. Otherwise create a private CA for the deployment:
+
+```bash
+mkdir -p certs/authority certs/trust certs/redis
+
+openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -nodes \
+  -keyout certs/authority/deployment-ca.key \
+  -out certs/authority/deployment-ca.crt \
+  -subj "/CN=ellmgate-deployment-ca"
+
+openssl req -newkey rsa:4096 -nodes \
+  -keyout certs/redis/redis.key -out certs/redis/redis.csr \
+  -subj "/CN=redis"
+printf 'subjectAltName=DNS:redis\n' > certs/redis/redis.ext
+openssl x509 -req -in certs/redis/redis.csr \
+  -CA certs/authority/deployment-ca.crt -CAkey certs/authority/deployment-ca.key \
+  -CAcreateserial -out certs/redis/redis.crt -extfile certs/redis/redis.ext -days 365
+
+cp certs/authority/deployment-ca.crt certs/redis/ca.crt
+cp certs/authority/deployment-ca.crt certs/trust/deployment-ca.crt
+
+chmod 600 certs/authority/deployment-ca.key
+chmod 644 certs/redis/redis.crt certs/redis/ca.crt certs/trust/deployment-ca.crt
+```
+
+The Redis key must be readable by the user the Redis container runs as. With the bundled `redis:7-alpine` image that is uid 999:
+
+```bash
+sudo chown 999 certs/redis/redis.key
+sudo chmod 600 certs/redis/redis.key
+```
+
+:::caution
+Never put `certs/authority` in a container, and never mount the parent `./certs` folder. Each service mounts only its own sibling folder (`certs/trust` for the console and gateway, `certs/redis` for Redis). Keep the CA key offline once you have issued the certificates, and renew `redis.crt` before it expires.
+:::
+
+---
+
+## 4. Start the Core Services
+
+```bash
+docker compose pull
+docker compose up -d
+docker compose ps
+```
+
+On first start PostgreSQL runs `docker/init-databases.sh`, which creates:
+
+| Role            | Database           | Notes                                                      |
+| --------------- | ------------------ | ---------------------------------------------------------- |
+| `admin_console` | `admin_console`    | Not superuser, not `BYPASSRLS`; `vector` extension created |
+| `gateway`       | `ellmgate_gateway` | Not superuser, not `BYPASSRLS`                             |
+
+The script runs only when the `pgdata` volume is empty. The console then applies its database migrations, generates the first-run setup code and starts listening on port 3000. Wait until `docker compose ps` shows `admin-console` as healthy.
+
+---
+
+## 5. Create the Owner Account
+
+1. Read the one-time setup code from the console log:
+
+   ```bash
+   docker compose logs admin-console | grep "First-run setup code"
+   ```
+
+   The line reads `First-run setup code: XXXX-XXXX-… Enter it at /setup.`
+
+2. Open `https://console.example.com/setup`.
+3. Enter the setup code, your email address and a password of 12 to 128 characters.
+4. Download or print the **recovery key** the console shows next. It is shown once and the console keeps only its public half. Store it offline, away from your database backups. See [Disaster Recovery](/admin-console/disaster-recovery).
+
+The code is valid until setup completes or the console restarts; a restart before setup issues a new one. Setup allows 10 attempts per address every 15 minutes. Once an owner exists, `/setup` redirects to the sign-in page.
+
+:::note
+For automated installs, set `ADMIN_SETUP_TOKEN` (32 to 256 characters) to choose the code in advance. The console then logs that it is waiting for the preset code instead of printing one. If `ADMIN_CONSOLE_LOG_LEVEL` is `warn` or `error`, the setup code line is not logged.
+:::
+
+---
+
+## 6. Activate a Licence
+
+Open **System → License** and activate Community Edition. The console reaches the VINDCOM activation service at `https://activation.ellmgate.ai` for this, so it needs outbound HTTPS to that host. Until a licence is active the gateway refuses model traffic with `license_required`. See [Licensing and Activation](/platform/licensing-and-activation).
+
+---
+
+## 7. Start the Gateway
+
+The gateway accepts tokens only from issuers the console publishes, in a document the console signs. You give the gateway the signing key's pin so it can check that document.
+
+1. In the console open **System → Settings → Config Signing** and click **Copy pin value**. The value looks like `kid:publicKey`.
+2. Put it in `.env`:
+
+   ```bash
+   GATEWAY_CONFIG_TRUST_ANCHOR=<pasted pin>
+   ```
+
+3. Check `GATEWAY_URL` is set in `.env`. Only the console reads it; the gateway takes the address for MCP per-user OAuth from the console. An older `.env` that uses the previous name is covered in [Environment Variables](/reference/environment-variables).
+4. Start it:
+
+   ```bash
+   docker compose --profile gateway up -d
+   ```
+
+5. Check it is ready. From the host:
+
+   ```bash
+   curl -fsS http://127.0.0.1:8787/ready
+   ```
+
+   `{"status":"ok"}` means the database, token trust and revocation feed are loaded. A `503` names the failing `dependency`; see [Troubleshooting](/deploy/troubleshooting).
+
+6. Check the console can reach it. The console checks `GATEWAY_URL/ready` from its own host, so the address must resolve and connect from the console container as well as from your clients. Until it answers `{"status":"ok"}`, people with **Manage the platform** see "The console cannot reach the gateway." on the Dashboard, Getting Started and **System → Settings → Config Signing**. The notice never blocks the console; see [When the Console Cannot Reach the Gateway](/admin-console/getting-started#when-the-console-cannot-reach-the-gateway).
+
+The gateway runs its own database migrations on start. It waits for `searxng` to be healthy before it starts.
+
+:::note
+Docker Compose reads `docker-compose.override.yml` automatically. Use it for any setting the Compose file does not pass through. `GATEWAY_URL`, `ADDITIONAL_CORS_ORIGINS` and the proxy header settings in [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls) are passed through, so set them in `.env`.
+:::
+
+---
+
+## 8. Put It Behind the Reverse Proxy
+
+Terminate TLS for `console.example.com` and `gateway.example.com` in your reverse proxy and forward to ports 3000 and 8787. [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls) has the headers, timeouts and an example configuration.
+
+---
+
+## 9. Configure and Roll Out
+
+1. Add a provider and models on **Configuration → AI → Models**. Provider keys stay on the server. See [Models](/admin-console/models).
+2. Create roles and policies. See [Users and Roles](/admin-console/users-and-roles) and [Policies](/admin-console/policies).
+3. Enrol devices with a token or through MDM. See [Device Enrolment](/admin-console/device-enrollment).
+
+---
+
+## Add the WebUI
+
+The WebUI runs from the `webui` Compose profile. Set its addresses in `.env`, then start it:
+
+```bash
+VITE_ELLMGATE_GATEWAY_URL=https://gateway.example.com
+VITE_ELLMGATE_ADMIN_CONSOLE_URL=https://console.example.com
+```
+
+```bash
+docker compose --profile webui up -d
+```
+
+The image reads these when the container starts, so one image serves any deployment. The container refuses to start without `VITE_ELLMGATE_GATEWAY_URL`, or if an address is not `https` (loopback `http` is allowed). It serves on port 8080 (published as `WEBUI_PORT`, 4455 by default) with a strict Content Security Policy, a read-only root filesystem and no shell. Then allow the WebUI's origin on both services in `.env`, and run `docker compose --profile gateway up -d` again:
+
+```bash
+ADDITIONAL_CORS_ORIGINS=https://chat.example.com
+GATEWAY_CORS_ALLOWED_ORIGINS=https://chat.example.com
+```
+
+With Enterprise SSO the WebUI needs its own client registration. See [Identity and SSO](/platform/identity-and-sso) and [WebUI container settings](/reference/environment-variables#webui-container-settings).
+
+---
+
+## Pinned Release Images
+
+For production, pin each image by digest instead of a tag. `docker-compose.release.yml` replaces the console and gateway images with `ADMIN_CONSOLE_IMAGE_REF` and `GATEWAY_IMAGE_REF`, each in the form `registry/name:tag@sha256:<digest>`, and always pulls them. `scripts/compose-release.sh` adds that file for you:
+
+```bash
+cp .env.release.example .env.release
+# set DOCKER_TAG, ADMIN_CONSOLE_IMAGE_REF and GATEWAY_IMAGE_REF
+set -a; . ./.env.release; set +a
+./scripts/compose-release.sh --profile gateway up -d
+```
+
+The script passes its arguments to Compose, adds `--no-build` to `up`, and also adds the Enterprise overlays when they are present.
+
+---
+
+## Docker Swarm and Kubernetes
+
+Ellmgate does not ship a supported Docker Swarm or Kubernetes stack for the console and gateway. Run the Compose install, or translate it to your orchestrator and keep the same environment, roles and TLS settings. See [Scaling and High Availability](/deploy/scaling-and-high-availability).
+
+The repository also has package-level Compose files in `packages/admin-console`: `docker-compose.yml` and `docker-compose.swarm.yml`. They run the console alone, without the gateway, and are not the supported install. They set up the database and Redis the same way as this page: `docker/init-databases.sh` creates the `admin_console` role the console connects as, and Redis serves TLS only, with the certificates from step 3. The Swarm file delivers the init script and certificates as Swarm configs and the Redis key as a Swarm secret. Their settings are in `packages/admin-console/.env.example`.
+
+---
+
+## See Also
+
+- [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls) -- Publishing the console and gateway
+- [Backup and Restore](/deploy/backup-and-restore) -- What to back up before you go live
+- [Troubleshooting](/deploy/troubleshooting) -- Start-up problems and their fixes
+- [Environment Variables](/reference/environment-variables) -- Every setting, per service

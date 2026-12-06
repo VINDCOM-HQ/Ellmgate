@@ -1,0 +1,15 @@
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "The request body is invalid",
+    "status": 400,
+    "details": {
+      "issues": [
+        {
+          "path": "blocks",
+          "message": "Required"
+        }
+      ]
+    }
+  }
+}

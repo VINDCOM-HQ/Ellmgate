@@ -1,0 +1,408 @@
+{
+  "area": "console-rbac",
+  "controls": [
+    {
+      "id": "console.rbac.manage-platform-required-for-writes",
+      "title": "Writes in this configuration area need manage_platform; any other console permission is refused",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "PATCH /api/v1/tenant",
+        "PATCH/DELETE /api/v1/identity-provider",
+        "POST /license actions",
+        "POST /api/v1/config-packs/imports",
+        "PATCH /api/v1/session-export-policy",
+        "POST /api/v1/settings/config-signing-key/rotations",
+        "PATCH /api/v1/settings/network-proxy",
+        "PUT /api/v1/settings/trusted-certificates",
+        "POST /api/v1/security/tenant-key/rotations",
+        "PATCH /api/v1/observability/retention"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/tenant-settings.test.ts",
+          "name": "offers Save Settings only to manage_platform, not to a configuration viewer"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/UpdateBanner.test.ts",
+          "name": "shows the update notice to everyone but the dismiss button only to manage_platform"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.manage-security-required-for-writes",
+      "title": "Writes in this configuration area need manage_security; any other console permission is refused",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "POST/PATCH/DELETE /api/v1/policies",
+        "/api/v1/sandbox-policies",
+        "PATCH /api/v1/security-config",
+        "PATCH /api/v1/advisor-config",
+        "/api/v1/web-search/threat-feeds",
+        "POST /api/v1/audit-trail/verifications"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/console-page-access.test.ts",
+          "name": "keeps every administrator out of pages for other areas"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.manage-devices-required-for-writes",
+      "title": "Writes in this configuration area need manage_devices; any other console permission is refused",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "POST /api/v1/enrollments",
+        "revocations",
+        "PATCH /api/v1/user-key-settings",
+        "PATCH /api/v1/enrollment-activations/{id}/user-key-cap",
+        "POST /api/v1/agents/{id}/revocation",
+        "POST /api/v1/agent-offline-cleanups"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/agent-registration-actions.test.ts",
+          "name": "offers Revoke and Restore to manage_devices only"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/console-page-access.test.ts",
+          "name": "keeps every administrator out of pages for other areas"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.manage-ai-required-for-writes",
+      "title": "Writes in this configuration area need manage_ai; any other console permission is refused",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "POST/PATCH/DELETE /api/v1/models, personas, skills, commands, declarative-plugins, mcp-servers, mcp-grants, agents-md, config-lists, web-search, language-policy, memory, memory-policy, integration-access-keys, bot-hosts, evals"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/console-page-access.test.ts",
+          "name": "keeps every administrator out of pages for other areas"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.manage-usage-required-for-writes",
+      "title": "Writes in this configuration area need manage_usage; any other console permission is refused",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST/PATCH/DELETE /api/v1/token-limits", "POST/DELETE /api/v1/gateway-budget-policies"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/console-page-access.test.ts",
+          "name": "keeps every administrator out of pages for other areas"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.manage-departments-required-for-writes",
+      "title": "Writes in this configuration area need manage_departments; any other console permission is refused",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "POST/PATCH /api/v1/departments",
+        "POST /api/v1/departments/{id}/archival",
+        "POST /api/v1/department-idp-rules",
+        "POST /api/v1/department-imports",
+        "PATCH /api/v1/users/{id}/departments",
+        "POST /api/v1/usage/adjustments"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/departments/DepartmentIdpRulesCard.test.ts",
+          "name": "offers add, enable, priority and delete controls only to manage_departments"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/departments/departments-page-access.test.ts",
+          "name": "offers Add Department only to manage_departments"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.manage-users-required-for-writes",
+      "title": "Writes in this configuration area need manage_users; any other console permission is refused",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "POST /api/v1/users",
+        "PATCH/DELETE /api/v1/users/{id}",
+        "POST/DELETE /api/v1/users/{id}/suspension",
+        "POST /api/v1/users/{id}/password-reset"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/console-page-access.test.ts",
+          "name": "keeps every administrator out of pages for other areas"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/UsersTable.test.ts",
+          "name": "offers no enable, disable or delete to a viewer without manage_users and marks each row read only"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/UserAccountControls.test.ts",
+          "name": "shows the account state read only, with no actions, to a viewer without manage_users"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/users/users-page-local-accounts.test.ts",
+          "name": "offers Add user only to manage_users and tells anyone else the page is read only"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.view-configuration-is-read-only",
+      "title": "view_configuration (Global Reader) reads every configuration API but every write is refused",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["every GET under /api/v1 that names view_configuration"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/tenant-settings.test.ts",
+          "name": "offers Save Settings only to manage_platform, not to a configuration viewer"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/tenant-key-status.test.ts",
+          "name": "offers rotation only to manage_platform, not to a configuration viewer"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/roles/roles-page.test.ts",
+          "name": "offers Create Role to manage_admin_roles and manage_role_assignments only"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.view-fleet-for-agent-list",
+      "title": "The agent fleet list needs view_fleet, view_all_usage or manage_devices",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["GET /api/v1/agents", "/agents"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/sidebar-nav.test.ts",
+          "name": "shows each page to the matching view permission"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.department-usage-scoped-to-subtree",
+      "title": "view_department_usage only sees usage, sessions and chargeback for the role's department subtree",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["GET /api/v1/usage", "/api/v1/usage/governance", "/api/v1/chargeback-exports", "/usage"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/utils/usage-metrics.test.ts",
+          "name": "renders exactly the department rows the department-scoped usage API returned"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.role-directory-not-for-department-usage-viewer",
+      "title": "view_department_usage alone cannot list roles",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["GET /api/v1/roles"],
+      "surfaces": ["console-api"]
+    },
+    {
+      "id": "console.rbac.admin-role-change-requires-manage-admin-roles",
+      "title": "Creating, editing, assigning or deleting a role that carries console permissions needs manage_admin_roles",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/roles", "PATCH/DELETE /api/v1/roles/{id}", "/roles"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/role-form.test.ts",
+          "name": "shows the server's admin_role_change_forbidden refusal as a Global Administrator message"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/role-actions.test.ts",
+          "name": "locks a role that carries console permissions, a department scope or an Advisor policy for a viewer without manage_admin_roles"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/role-actions.test.ts",
+          "name": "lets a role assigner create and change end-user roles without granting console permissions"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/roles/RolesTable.test.ts",
+          "name": "offers no delete on a custom role the viewer may not change"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.built-in-roles-read-only",
+      "title": "Built-in roles keep their name and permissions for everyone and cannot be deleted",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH/DELETE /api/v1/roles/{id}"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/roles/RolesTable.test.ts",
+          "name": "shows a built-in role's name and permissions as a System role with no delete, and offers delete only on custom roles"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.built-in-role-membership-needs-manage-admin-roles",
+      "title": "Only manage_admin_roles may change who a built-in role applies to",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/roles/{id} (applicability, idpGroupIds, assignedUserIds)"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/role-form.test.ts",
+          "name": "shows the server's built_in_role_membership_forbidden refusal as needing a Global Administrator"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/role-actions.test.ts",
+          "name": "lets a role assigner change a built-in end-user role's effort but not who it applies to"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.everyone-role-cannot-hold-privileged-permission",
+      "title": "A tenant_default (Everyone) role holding console_access, manage_* or reviewed view_* permissions is invalid and matches nobody",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/roles", "PATCH /api/v1/roles/{id}"],
+      "surfaces": ["engine", "console-api"],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "The console refuses such a role on create and edit (privileged_tenant_default_forbidden, proved by the console-api case), so no engine can be provisioned with one and no engine turn carries it; the match-nobody rule for a stored row is proved by packages/admin-console/src/lib/server/role-applicability-validation tests."
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.admin-role-requires-explicit-assignment",
+      "title": "A role that carries console permissions must apply to explicit users or groups",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/roles/{id}"],
+      "surfaces": ["console-api"]
+    },
+    {
+      "id": "console.rbac.last-console-access-holder-protected",
+      "title": "A change that would leave no active user with console_access is refused",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "PATCH/DELETE /api/v1/roles/{id}",
+        "PATCH/DELETE /api/v1/users/{id}",
+        "POST /api/v1/users/{id}/suspension"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/role-form.test.ts",
+          "name": "shows the console_access_last_holder and global_administrator_last_holder 409 refusals as clear messages"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.last-global-administrator-protected",
+      "title": "A change that would leave nobody holding both console_access and manage_admin_roles is refused",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH/DELETE /api/v1/roles/{id}", "user disable/suspend/delete"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/role-form.test.ts",
+          "name": "shows the console_access_last_holder and global_administrator_last_holder 409 refusals as clear messages"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.administrator-changes-serialised",
+      "title": "Concurrent administrator removals are serialised under an advisory lock",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["role and user mutations"],
+      "surfaces": ["console-api"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/console-access-holders.postgres.test.ts",
+          "name": "with the lock, the second removal re-checks after the first commits and is refused"
+        }
+      ]
+    },
+    {
+      "id": "console.rbac.admin-user-change-needs-manage-admin-roles",
+      "title": "Suspending, disabling, deleting or resetting a user who holds console_access needs manage_admin_roles",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH/DELETE /api/v1/users/{id}", "/suspension", "/password-reset"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/user-requests.test.ts",
+          "name": "shows the server's admin_user_change_forbidden refusal when disabling someone with console access"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/UsersTable.test.ts",
+          "name": "locks disable and delete on someone with console access for a viewer without manage_admin_roles and keeps them on a member"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/UserAccountControls.test.ts",
+          "name": "locks disable and suspend on someone with console access for a viewer without manage_admin_roles"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/user-actions.test.ts",
+          "name": "offers reset password on an administrator to the owner only"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,184 @@
+---
+title: "Advisor"
+description: "The gateway's pre-execution safety gate: a second model reviews high-risk tool calls before an agent runs them, for every Ellmgate app."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleAdvisorLight from "../../../assets/screenshots/admin-console/advisor-light.webp"
+import adminConsoleAdvisorDark from "../../../assets/screenshots/admin-console/advisor-dark.webp"
+
+:::note[Enterprise Edition]
+Advisor needs an Enterprise licence with **Advisor** (`advisor`). In Community Edition the **Advisor** sidebar entry shows a lock, the page shows a locked card labelled **Advisor** with an **Activate Enterprise** button, `/api/v1/advisor-config` answers `403` with the code `license_required`, and the gateway reviews no tool calls.
+:::
+
+Advisor is a safety gate in the gateway. When a model proposes a high-risk tool call, such as a shell command, a file write or a delete, the gateway holds the call and asks a second model to review it. If the reviewer approves, the call goes to the app as normal. If it raises a concern, the gateway drops the call and tells the person why. Because the review happens in the gateway, it applies to the TUI, Desktop, VS Code, the WebUI and integration clients, and no client can switch it off.
+
+Open **Configuration → Security → Advisor** (`/advisor`).
+
+<Screenshot
+  light={adminConsoleAdvisorLight}
+  dark={adminConsoleAdvisorDark}
+  alt="The Advisor page with the safety gate on, Balanced sensitivity and the check categories."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action        | Permission needed                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| Open the page | **Manage security** (`manage_security`) or **View configuration** (`view_configuration`) |
+| Save changes  | **Manage security** (`manage_security`)                                                  |
+
+Every save is audited as `advisor_config.update` on the resource `advisor_config`, with the fields before and after.
+
+---
+
+## Settings
+
+Select **Save Configuration** after any change. The help button at the top right opens **How the Advisor Works**.
+
+### Advisor Safety Gate
+
+The master toggle (on by default). When it is off, no tool call is reviewed, whatever the other settings say. Other controls still apply: [Policies](/admin-console/policies), [Sandbox Policies](/admin-console/sandbox-policies) and [Security Scanning](/admin-console/security-scanning).
+
+### Sensitivity
+
+| Level          | Behaviour                                                                               | Default |
+| -------------- | --------------------------------------------------------------------------------------- | ------- |
+| **Strict**     | Flags anything potentially dangerous, even if the risk is low. Suited to regulated work |         |
+| **Balanced**   | Flags only concrete, actionable concerns. Marked **Recommended**                        | Yes     |
+| **Permissive** | Flags only obvious security risks and destructive mistakes                              |         |
+
+### Check Categories
+
+All four are on by default. A category that is off is not part of the review. With every category off, nothing is reviewed.
+
+| Category            | Looks for                                                            |
+| ------------------- | -------------------------------------------------------------------- |
+| **Hallucinations**  | Files, variables or APIs that do not exist in the context            |
+| **Logic Errors**    | Commands that will obviously fail or do something unintended         |
+| **Security Risks**  | Sensitive data leakage, shell injection or credential exposure       |
+| **Destructive Ops** | `rm -rf`, `DROP TABLE`, force push and other irreversible operations |
+
+### Safe Command Bypass
+
+Shell commands whose program is in an enabled category skip review. All five are on by default. Turn a category off to have those commands reviewed.
+
+| Category                | Examples                                                              |
+| ----------------------- | --------------------------------------------------------------------- |
+| **Network Diagnostics** | `ping`, `nslookup`, `dig`, `traceroute`, `netstat`, `ipconfig`        |
+| **System Info**         | `hostname`, `whoami`, `uname`, `uptime`, `systeminfo`, `env`          |
+| **Dev Tools**           | `git`, `node`, `bun`, `npm`, `cargo`, `go`, `python`, `tsc`, `eslint` |
+| **File Inspection**     | `cat`, `head`, `tail`, `wc`, `ls`, `dir`, `tree`, `df`, `du`          |
+| **Package Managers**    | `npm`, `pip`, `cargo`, `brew`, `apt` install and list                 |
+
+### Extra High-Risk Tools
+
+The advisor always reviews these tools, and you cannot remove them: `bash`, `shell`, `run_command`, `write`, `edit`, `multiedit`, `apply_patch`, `delete` and `office_write`. Read-only tools such as `read`, `glob`, `grep`, `list`, `web_search` and `web_fetch` are not reviewed unless you add them.
+
+Add more tool names here, for example an MCP tool that changes production systems.
+
+| Rule       | Detail                                                                    |
+| ---------- | ------------------------------------------------------------------------- |
+| Characters | Letters, digits, `_`, `.`, `:` and `-`; must start with a letter or digit |
+| Length     | Up to 128 characters                                                      |
+| Count      | Up to 50 extra names                                                      |
+| Matching   | Case-insensitive, so `Deploy_Prod` and `deploy_prod` are one entry        |
+
+### Advanced
+
+| Setting               | Rules                                                                                                                                         | Default |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| **Model Override**    | Optional `provider/model` (or `provider:model`), for example `anthropic/claude-haiku-4-5`. Blank uses the model of the session being reviewed | Blank   |
+| **Max Output Tokens** | 50 to 1,000. Lower is faster and cheaper                                                                                                      | 200     |
+
+---
+
+## What Happens to a Tool Call
+
+1. The model proposes a tool call. The gateway checks whether the tool is high risk (built-in or extra).
+2. If it is `bash` and the command's program is in an enabled safe category, the call goes through without review.
+3. Otherwise the gateway sends the tool name and arguments to the reviewing model with your sensitivity and check categories.
+4. If the reviewer approves, the call reaches the app.
+5. If the reviewer raises a concern, the gateway drops the call. The reviewer's own words are never shown to the caller or written to the logs. A streamed reply ends with a failure carrying the code `advisor_blocked` and the message "The safety advisor blocked a tool call in this reply, so the request was not completed." A request that is not streamed, such as an OpenAI-compatible call without `stream`, is refused with HTTP `422` and the code `advisor_blocked` in the body and the `x-ellmgate-error-code` header. The person can rephrase or take a different approach.
+
+A blocked call is a policy refusal, not a server error. A client must not retry a `422 advisor_blocked`: the same request is refused again. The gateway never fails over to another model after an Advisor refusal.
+
+Advisor **fails closed**. When it cannot review a call, the call is blocked too:
+
+| Situation                                                                      | Answer to a request that is not streamed                                                                                                                                              |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The reviewing model is unavailable or refuses the call                         | `503 advisor_unavailable` with `Retry-After`: "The safety advisor could not review a tool call in this reply, so the request was not completed. Try again shortly." Retrying is safe. |
+| The gateway cannot read the Advisor settings or check the person's usage limit | The same `503 advisor_unavailable`                                                                                                                                                    |
+| The person's usage limit is reached                                            | `429 quota_exceeded` with `Retry-After`, the same refusal as any other usage limit                                                                                                    |
+
+Each review is a model call. It is metered against the person's usage and counts towards their limits.
+
+The gateway reads the Advisor settings from the console for each review, so a saved change applies to the next tool call.
+
+### Role Overrides
+
+The settings on this page are the baseline for everyone. A role can relax them for the people who hold it with an Advisor override. There is no control for it in the role editor: set it with the `advisorPolicy` field of `POST /api/v1/roles` or `PATCH /api/v1/roles/{id}`, and clear it with `"advisorPolicy": null`. Only a Global Administrator (**Manage administrator roles**) can create, change, clear or assign a role that carries an override. See [Role API](/admin-console/users-and-roles#role-api).
+
+```json
+{
+  "advisorPolicy": {
+    "sensitivity": "permissive",
+    "additionalSafeCategories": ["package_managers"],
+    "disabledCheckCategories": ["hallucinations"]
+  }
+}
+```
+
+| Field                      | Effect                                                                                                    |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `sensitivity`              | `strict`, `balanced` or `permissive`. Used only when it is more permissive than the setting on this page. |
+| `additionalSafeCategories` | Safe command categories added to those ticked on this page                                                |
+| `disabledCheckCategories`  | Check categories removed from those ticked on this page                                                   |
+
+When a person holds several roles with overrides, the most permissive sensitivity wins, and the added safe categories and removed check categories combine. An override never makes review stricter than this page, and it cannot turn the Advisor on or off.
+
+The gateway applies the overrides on each review, for the person making the request or for the roles on the [integration key](/admin-console/integration-access-keys) the request uses.
+
+---
+
+## Finding Advisor Events
+
+1. Open **Operations → Observability → Audit Trail**.
+2. In the action filter, choose **Advisor events**. This shows actions starting `agent.advisor.` reported by the apps.
+3. For changes to the settings themselves, choose the specific action `advisor_config.update`.
+
+To see the conversation around a blocked call, search the session ID in **Explore** (see [Session Observability](/admin-console/session-observability)).
+
+---
+
+## How to Roll Out the Advisor
+
+1. Leave **Advisor Safety Gate** on with **Balanced** and all check categories.
+2. Leave every safe category on to start, so read-only diagnostics are not reviewed.
+3. Add any MCP tools that change production systems under **Extra High-Risk Tools**.
+4. Optionally set a small, fast model under **Model Override** to keep review latency and cost down.
+5. Select **Save Configuration**.
+6. For the first weeks, review **Advisor events** in the audit trail and ask teams which warnings were wrong. Adjust sensitivity or safe categories from what you find.
+
+---
+
+## Errors and Fixes
+
+| Message                                                    | Cause                                           | Fix                                                          |
+| ---------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------ |
+| "Max tokens must be between 50 and 1000."                  | **Max Output Tokens** is out of range           | Enter a whole number from 50 to 1,000                        |
+| "_name_ is already reviewed by default."                   | The tool is one of the built-in high-risk tools | Nothing to add                                               |
+| "You can add up to 50 extra tool names."                   | The extra list is full                          | Remove a name first                                          |
+| "Failed to load advisor configuration."                    | The console could not read the settings         | Reload the page                                              |
+| Every high-risk call is refused with `advisor_unavailable` | The override model is wrong or unavailable      | Check **Model Override** names an enabled model, or clear it |
+
+---
+
+## See Also
+
+- [Security Scanning](/admin-console/security-scanning): content scanning on prompts, responses and tool traffic
+- [Policies](/admin-console/policies): tool permission rules
+- [Sandbox Policies](/admin-console/sandbox-policies): operating system isolation for commands
+- [Audit Trail](/admin-console/audit-trail): advisor events and settings changes

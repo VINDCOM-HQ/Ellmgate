@@ -1,0 +1,121 @@
+{
+  "id": "community.gateway.key-for-disabled-person-refused",
+  "title": "An integration key with its own roles that acts for a person is refused on the models list and on chat once that person is disabled, with no gateway restart, instead of being judged on the key's roles alone",
+  "control": "Users: disable",
+  "proves": ["gateway.users.disabled"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/crates/core/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/policy-evaluations/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/gateway-roles.ts",
+    "packages/admin-console/src/lib/server/integration-key-budget-roles.ts",
+    "packages/admin-console/src/lib/server/integration-access-key.ts",
+    "packages/admin-console/src/lib/server/user-*.ts"
+  ],
+  "principals": {
+    "holder": {
+      "roles": [
+        {
+          "name": "Conformance key holder role"
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance key acting for a person",
+        "roleIds": ["{{principal:holder.role0}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "assignedUserId": "{{principal:holder.id}}",
+        "expiresInHours": 1,
+        "rateLimitRpm": 10000
+      },
+      "capture": [
+        {
+          "as": "holderKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "holderKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:holderKeyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "gateway": "GET",
+      "path": "/v1/models",
+      "key": "holderKey",
+      "expectStatus": [200]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/users/{{principal:holder.id}}",
+      "body": {
+        "enabled": false
+      },
+      "expectBody": [
+        {
+          "path": "data.enabled",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "gateway": "GET",
+      "path": "/v1/models",
+      "key": "holderKey",
+      "expectStatus": [401, 403]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "key": "holderKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [401, 403],
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [401, 403],
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

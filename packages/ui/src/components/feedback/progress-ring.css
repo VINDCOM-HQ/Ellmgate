@@ -1,0 +1,12 @@
+[data-component="ring-meter"] {
+  rotate: -90deg;
+
+  [data-slot="ring-meter-track"] {
+    stroke: var(--border);
+  }
+
+  [data-slot="ring-meter-fill"] {
+    stroke: var(--primary);
+    transition: stroke-dashoffset 300ms ease-in-out;
+  }
+}

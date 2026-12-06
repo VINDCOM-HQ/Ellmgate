@@ -1,0 +1,135 @@
+{
+  "area": "console-audit",
+  "controls": [
+    {
+      "id": "console.signin.auth-failure-sampling",
+      "title": "Unauthenticated sign-in failures are sampled per address so they cannot flood the audit trail",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["console-api"]
+    },
+    {
+      "id": "console.audit.admin-mutations-recorded",
+      "title": "Every admin mutation writes a signed audit row in every edition",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["console-api"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/audit-signing.test.ts",
+          "name": "signs the row so the chain verifier accepts it"
+        }
+      ]
+    },
+    {
+      "id": "console.audit.device-events-recorded",
+      "title": "Device audit events uploaded by the engine are recorded in the audit trail in every edition, with no Enterprise licence or package",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["console-api", "engine"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/device/audit-events/server.test.ts",
+          "name": "records device audit events on Community, with no Enterprise licence or package"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/device/audit-events/server.test.ts",
+          "name": "records under the token tenant and the resolved user, never a tenant named in the events"
+        }
+      ]
+    },
+    {
+      "id": "console.audit.gateway-events-recorded",
+      "title": "Gateway chat audit events are recorded in the audit trail in every edition, and the console tells the gateway to send them",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["console-api", "integration"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/internal/v1/gateway/audit-events/server.test.ts",
+          "name": "records the gateway chat audit row on Community, without the auditTrail licence"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/internal/v1/gateway/license/server.test.ts",
+          "name": "reports auditTrail true on Community, without reading the auditTrail licence"
+        }
+      ]
+    },
+    {
+      "id": "console.audit.community-list",
+      "title": "Holders of view_audit_trail can read a filtered, paginated, read-only audit event list in every edition; each read is audited and answered no-store",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["/audit-log", "GET /api/v1/audit-trail"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/audit-trail/server.test.ts",
+          "name": "lists audit events on Community, with no auditTrail licence"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/audit-trail/server.test.ts",
+          "name": "returns 403 for a member without view_audit_trail"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/audit-trail/server.test.ts",
+          "name": "never returns entries from a foreign tenant"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/audit-trail/server.test.ts",
+          "name": "audits every read with the filters used and never the actor searched for"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/audit-log-filters.test.ts",
+          "name": "selects device events by the agent_pep resource"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/audit/AuditEventList.test.ts",
+          "name": "offers the time, actor, action and source filters"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/console-page-access.test.ts",
+          "name": "gates the Community audit log on view_audit_trail"
+        }
+      ]
+    },
+    {
+      "id": "console.audit.app-token-actor-attribution",
+      "title": "A console caller is resolved to their console account by user id, IdP user id or Entra object id, so app token callers are recorded as the creator and actor",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["console-api"]
+    },
+    {
+      "id": "console.audit.service-writers-system-actor",
+      "title": "Audit rows written by console services (gateway credential reads, disaster recovery, retention sweeps, the sampled sign-in failure summary) name the all-zero system actor and the service as subject, never the tenant id",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["console-api"],
+      "waivers": [
+        {
+          "surface": "console-api",
+          "reason": "No console API triggers these writers: they run from internal gateway routes, the restore command and timed sweeps. Proved by packages/admin-console/src/routes/internal/v1/gateway/providers/[providerId]/credential/server.test.ts, mcp-oauth-clients/server.test.ts, src/lib/server/observability-retention.test.ts, src/lib/server/audit-auth-failure-sampling.test.ts, src/lib/server/disaster-recovery/restore.postgres.test.ts, plus the Enterprise evaluation retention test (eval-retention.test.ts)"
+        }
+      ]
+    }
+  ]
+}

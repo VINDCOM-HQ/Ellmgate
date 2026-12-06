@@ -1,0 +1,477 @@
+---
+title: "Identity & Single Sign-On"
+description: "How people sign in: local accounts with the Admin Console as issuer (Community Edition), or your organisation's identity provider (Enterprise Edition)."
+---
+
+:::note[Enterprise Edition]
+Sign-in through your own identity provider needs an Enterprise licence with **OIDC / SSO** (`oidcSso`), configured on the console's **IdP** page. In Community Edition the **IdP** page shows a locked card labelled **Identity Provider (single sign-on)**, the Admin Console is the sign-in issuer, and people sign in with local accounts. Everything on this page except the first table describes Enterprise sign-in.
+:::
+
+This page explains how people sign in to Ellmgate and what to register with your identity provider. The console settings themselves are described on [Identity Provider](/admin-console/identity-provider).
+
+---
+
+## Sign-in by edition
+
+| Edition                | Who signs people in                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Community Edition**  | The Admin Console's built-in issuer. People sign in with local accounts in each app's own sign-in form (terminal, Desktop, VS Code, WebUI); the app talks to the console only through its sign-in API, so no browser or console page is involved and apps keep working where browser access to the console is blocked. The issuer serves the coding clients, the WebUI and the gateway. Only people with the console sign-in permission can open the console itself. The first owner is created at `/setup` with the one-time setup code from the console log. No identity provider is needed. Local accounts have no multi-factor authentication, by design; for MFA, use Enterprise Edition with an identity provider that enforces it. |
+| **Enterprise Edition** | Your external identity provider (Entra ID, Okta, Auth0, Keycloak, Google Workspace or any OIDC provider), configured on the Identity Provider page once an Enterprise licence is active. People sign in with the credentials they already use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+
+The rest of this page describes sign-in with an external identity provider (**Enterprise**), where the apps use the browser (loopback PKCE with device-code fallback) at your identity provider. In Community the apps never open a browser: a person types their email and password into the app, and if an administrator gave them a temporary password the app asks for a new one before signing them in.
+
+---
+
+## How Authentication Works
+
+With an external identity provider (Enterprise), Ellmgate delegates authentication to your IdP: nobody needs a separate Ellmgate password, and everyone signs in with the credentials they already use.
+
+The sign-in experience differs depending on the product:
+
+| Product               | Sign-in Flow                                                        | What You Experience                                                                                                                                                                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Admin Console**     | Browser-based SSO                                                   | You click "Sign in", are redirected to your IdP login page, approve access, and are returned to the console.                                                                                                                                                                                                        |
+| **TUI Agent**         | Browser sign-in (loopback PKCE) with automatic device-code fallback | The agent opens your default browser to your IdP. Because you are already signed in to your organisation, sign-in usually completes with no code to copy. Over SSH, without a display or browser, or when every loopback port is busy, it shows a one-time code to enter on another device instead.                 |
+| **Desktop App**       | Browser sign-in (loopback PKCE)                                     | The app opens your default browser to your IdP and completes sign-in via a local loopback redirect. A local browser is required.                                                                                                                                                                                    |
+| **VS Code Extension** | Browser sign-in (loopback PKCE) with automatic device-code fallback | VS Code opens your default browser to your IdP and completes sign-in via a local loopback redirect. In a remote session whose port VS Code cannot forward (for example Codespaces in a browser), when every loopback port is busy, or when the browser cannot be opened, it shows a one-time code to enter instead. |
+| **ChatOps Bots**      | No direct auth                                                      | Administrators configure the bot. Users interact through their messaging platform. Bots run each message as the person who sent it; see [Bots and Connected Accounts](/platform/bots-and-connected-accounts).                                                                                                  |
+
+The **Admin Console** continues to use a server-side browser redirect to its own `https` callback and is unaffected by the agent sign-in flow described below.
+
+---
+
+## The Ellmgate API audience
+
+The TUI, Desktop and VS Code clients, the WebUI and the engine call Ellmgate (the gateway and the admin console) with the **access token** your identity provider issues, never with the ID token. The ID token only tells the client who signed in ([OpenID Connect Core 1.0, section 2](https://openid.net/specs/openid-connect-core-1_0.html#IDToken)). The access token must be a signed JWT issued for an Ellmgate API audience ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068)), so register that audience with your provider and list it on the **Identity Provider** page under **Additional audiences**:
+
+| Provider     | Register the Ellmgate API                                                                                                                                                                                                   | Scope the agents request                                           |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Entra ID     | On the agent app registration, **Expose an API**: set the Application ID URI (for example `api://ellmgate`) and add a scope such as `access`. Use v2 tokens (Step 6). List the Application ID URI as an additional audience | `api://ellmgate/access` plus `openid profile email offline_access` |
+| Okta         | Use a custom authorization server whose **Audience** is the Ellmgate API (for example `api://ellmgate`), add a scope, and give the console that server's discovery address                                                  | Your scope plus `openid profile email groups offline_access`       |
+| Keycloak     | Add a client scope with an **Audience** mapper that puts the Ellmgate API audience (for example `ellmgate-api`) in access tokens, and assign it to the agent client as a default scope                                      | The client scope name plus `openid profile email`                  |
+| Auth0        | Create an API whose **Identifier** is the Ellmgate API audience and set it as the tenant's **Default Audience**, so access tokens are JWTs for it                                                                           | `openid profile email offline_access`                              |
+| Generic OIDC | Configure the provider to issue JWT access tokens whose `aud` is the Ellmgate API audience                                                                                                                                  | As your provider documents                                         |
+
+Set the agent scopes on the **Identity Provider** page so they include the API scope. Apart from Google Workspace (below), a provider that only issues opaque access tokens cannot be used for agent sign-in, because the gateway verifies the access token's signature, issuer and audience.
+
+| Provider         | Register the Ellmgate API                                                                                                 | Scope the agents request |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Google Workspace | Nothing to register with Google. The agents exchange their Google sign-in at the admin console for a console access token | `openid profile email`   |
+
+### Google Workspace: console token exchange
+
+Google issues opaque access tokens to third-party applications ([Google OAuth 2.0](https://developers.google.com/identity/protocols/oauth2)), which the gateway cannot verify. After a Google sign-in, and after every refresh, the TUI, Desktop, VS Code and the WebUI exchange the Google ID token at the admin console with an [RFC 8693](https://www.rfc-editor.org/rfc/rfc8693) token exchange (`POST /api/oidc/token`, `grant_type=urn:ietf:params:oauth:grant-type:token-exchange`, `subject_token_type=urn:ietf:params:oauth:token-type:id_token`). The console:
+
+- verifies the ID token's signature, issuer and expiry against Google's keys, and requires its audience and authorized party to be the client ID that asks for the exchange: an agent client ID (listed under **Agent client IDs**) or the **WebUI client ID**;
+- requires the `hd` claim to equal the **Workspace domain**, and refuses an unverified email address, a suspended or disabled account, and a person outside the deployment's tenant;
+- issues a console access token typed `at+jwt` for the audience `ellmgate-gateway`, at most 15 minutes long and never longer than the Google ID token, carrying the requesting client ID as `client_id`.
+
+The agents and the WebUI then call the engine, the console and the gateway with that console access token only. The gateway verifies it like every other console token; it trusts no Google token directly, and the console lists the agent client IDs and the WebUI client ID as the clients whose console tokens it accepts. The WebUI signs in to Google through the console (see [WebUI app registration](#webui-app-registration)) and runs the same exchange from the browser; a Google answer without an ID token is refused rather than used.
+
+### Where the agents get these settings
+
+Before anyone signs in, Desktop and VS Code ask the engine for the sign-in settings (`GET /api/v1/sign-in/settings` on the engine), and the TUI does the same. The engine fetches them from the console it is enrolled with (`GET /api/v1/device/sign-in-settings`), checks the signature against the config-signing key pinned at enrolment and a fresh request nonce, and only then passes on the issuer, the client ID for each app, the scopes, the API audience, the edition and, for Google Workspace, the console token exchange endpoint. A device that is not enrolled, a console that answers for another deployment or an unsigned or altered answer means no sign-in starts.
+
+On a Community deployment the admin console is the issuer. Its access tokens are typed `at+jwt`, carry the audience `ellmgate-gateway` and the `client_id` of the app that signed in, and are separate from its ID tokens, which are addressed to that app. Nothing needs registering.
+
+---
+
+## Agent Loopback Redirect URIs
+
+The terminal agent, Desktop app, and VS Code extension are **public (native) clients**: they have **no client secret**. Their primary sign-in flow is OIDC Authorization Code with PKCE, completed through a local loopback redirect: the agent opens your browser, you authenticate at your IdP, and your IdP redirects back to a short-lived listener on `127.0.0.1`.
+
+You must register the following redirect URIs on the **agent** app registration in your IdP (Microsoft Entra needs only the first, because it ignores the port for loopback addresses; Google Desktop-app clients need none):
+
+```
+http://127.0.0.1:19284/auth/callback   (primary)
+http://127.0.0.1:19285/auth/callback   (fallback if 19284 is busy)
+http://127.0.0.1:19286/auth/callback   (fallback if 19285 is busy)
+```
+
+> **Caution:** Register the literal IPv4 address `127.0.0.1`, **not** `localhost`. The agent binds the IPv4 loopback interface; `localhost` may resolve to the IPv6 address `::1`, in which case the redirect never reaches the agent and sign-in hangs.
+
+**Security:** the agent uses PKCE (`S256`), a CSPRNG-generated `state` value (CSRF protection), and an OIDC `nonce`: all validated by the agent on the callback.
+
+### Sign-in flow
+
+Desktop uses OIDC Authorization Code with PKCE through a loopback redirect only. The TUI and VS Code try the same loopback flow first. The TUI falls back to the device code flow over SSH, without a display or browser, when the browser cannot be opened, or when all of the loopback ports (19284-19286) are in use. VS Code falls back when VS Code cannot forward its sign-in port to your browser in a remote session (Remote-SSH, WSL, Dev Containers, Codespaces), when the browser cannot be opened, or when all of the loopback ports are in use. See [Device-code sign-in](#device-code-sign-in).
+
+### Device-code sign-in
+
+The fallback in the terminal agent and VS Code uses the OAuth 2.0 Device Authorization Grant (RFC 8628). The user is shown a short code and an address on your IdP, and approves the sign-in on a phone or another computer. For this to work:
+
+- Your IdP's OpenID discovery document must publish a `device_authorization_endpoint` (over `https`). If it does not, the agent tells the user that the identity provider does not offer device sign-in.
+- The device code grant must be enabled for the **agent** app registration. The agent is a public client, so it sends no client secret. Where to enable it (checked against each vendor's documentation on 2026-10-22):
+  - **Microsoft Entra ID:** on the agent app registration, **Authentication** > **Advanced settings** > **Allow public client flows** = **Yes**, then **Save**. Microsoft requires this for the device code flow ([Configure desktop apps](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-configuration), "Enable public client flow"). In the manifest this is `isFallbackPublicClient` ([app manifest reference](https://learn.microsoft.com/en-us/entra/identity-platform/reference-microsoft-graph-app-manifest)).
+  - **Okta:** device authorization is only supported on a **Native Application**. On the agent app, select the **Device Authorization** grant type (with **Refresh Token**). With a custom authorization server such as `default` (the issuer in this guide's examples), also open **Security** > **API** > the authorization server > **Access Policies**, edit the rule that applies to the agent app and select **Device Authorization** as a grant type. The org authorization server needs no rule change ([Configure Device Authorization Grant Flow](https://developer.okta.com/docs/guides/device-authorization-grant/main/)).
+  - **Keycloak:** on the agent client (a public client: **Client authentication** off), turn on **OAuth 2.0 Device Authorization Grant** under **Capability config** ([Server Administration Guide](https://www.keycloak.org/docs/latest/server_admin/index.html), "Capability Config", checked against Keycloak 26.8).
+  - **Auth0:** the application type must be **Native**, with **Token Endpoint Authentication Method** set to **None**. Under **Settings** > **Advanced Settings**, turn on **OIDC Conformant** (**OAuth** tab) and tick **Device Code** (and **Refresh Token**) under **Grant Types**. The Device Code grant is only offered for native applications, and is not available to applications created through Dynamic Client Registration ([Call your API using the Device Authorization Flow](https://auth0.com/docs/get-started/authentication-and-authorization-flow/device-authorization-flow/call-your-api-using-the-device-authorization-flow), [Update grant types](https://auth0.com/docs/get-started/applications/update-grant-types)).
+  - **Google:** not supported. Google's device flow needs a separate OAuth client of type **TVs and Limited Input devices**, and its token request must carry that client's `client_secret`; Google also limits the flow to a few scopes ([OAuth 2.0 for TV and Limited-Input Device Applications](https://developers.google.com/identity/protocols/oauth2/limited-input-device), "Step 4: Poll Google's authorization server" and "Allowed scopes"). The agent is a public client and never sends a secret. Google's discovery document still advertises a `device_authorization_endpoint` ([Google discovery document](https://accounts.google.com/.well-known/openid-configuration)), so an agent that falls back to a device code against your **Desktop app** client is refused with `invalid_client`, which Google returns when "the OAuth client type is incorrect". Google deployments therefore sign in with the loopback flow only; over SSH or in a remote VS Code session that cannot forward its port, users must sign in from a local session. In VS Code, set `ellmgate.signInFlow` to `loopback` to skip the refused attempt; the installed terminal client has no flow setting.
+- The ID token the IdP returns must name your IdP as its issuer and the agent's client ID as its audience. The agent refuses any other token.
+
+Device codes can be phished: someone starts a sign-in and persuades a user to enter their code. The agent therefore:
+
+- always prefers the loopback flow;
+- names your IdP's host on the code screen and counts down to the code's expiry;
+- warns users never to enter a code that someone else sent them;
+- lets users cancel (**Esc** in the terminal, **Cancel** on the VS Code notification).
+
+If you do not want device sign-in at all, leave the grant disabled at your IdP. Agents still sign in with the loopback flow, but SSH and headless sessions cannot sign in. In VS Code users can force either flow with the `ellmgate.signInFlow` setting (`auto`, `loopback` or `device`; a workspace cannot set it). The installed terminal client always chooses automatically; `ELLMGATE_SSO_FLOW` works only in development builds.
+
+Community Edition has no device codes: every app signs in with its own form, so SSH and headless terminal sessions sign in the same way. With an identity provider enabled, every app signs in at the identity provider, including device sign-in.
+
+---
+
+## Supported Identity Providers
+
+Ellmgate works with any OpenID Connect (OIDC) compatible provider. The following have provider-specific presets with optimised claim mappings:
+
+- **Microsoft Entra ID** (formerly Azure AD)
+- **Okta**
+- **Auth0**
+- **Keycloak**
+- **Google Workspace**
+- **Any generic OIDC provider**
+
+---
+
+## Setting Up Entra ID (Azure AD)
+
+### Step 1: Register an Application
+
+1. Open the [Azure Portal](https://portal.azure.com) and navigate to **Microsoft Entra ID** > **App registrations** > **New registration**.
+2. Enter a name (e.g. "Ellmgate Admin Console").
+3. Under **Supported account types**, select "Accounts in this organizational directory only".
+4. Click **Register**.
+
+### Step 2: Set Redirect URIs
+
+**Admin Console (Web platform):**
+
+1. In the newly created app, go to **Authentication** > **Add a platform** > **Web**.
+2. Set the redirect URI to your Admin Console callback URL:
+   ```
+   https://your-admin-console.example.com/auth/callback
+   ```
+3. Click **Configure**.
+
+**Agent loopback (Mobile and desktop applications platform):**
+
+Microsoft Entra ignores the port when it matches a loopback redirect URI, and asks you not to register several loopback URIs that differ only in port, so register one URI; it also covers ports 19285 and 19286. Entra does not support the IPv6 loopback `[::1]` and recommends `127.0.0.1` over `localhost` ([Redirect URI best practices](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url), "Localhost exceptions").
+
+1. Open the app registration's **Manifest**.
+2. Add the URI to `publicClient.redirectUris` (the **Mobile and desktop applications** platform), then **Save**:
+   ```json
+   "publicClient": {
+     "redirectUris": ["http://127.0.0.1:19284/auth/callback"]
+   }
+   ```
+   Microsoft documents that the portal's redirect URI box does not accept an `http` loopback URI on `127.0.0.1`, so the manifest is the supported way to add it ([Redirect URI best practices](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url), [app manifest reference](https://learn.microsoft.com/en-us/entra/identity-platform/reference-microsoft-graph-app-manifest)).
+3. Use the literal `127.0.0.1`, not `localhost`.
+4. To allow the device-code fallback, set **Authentication** > **Advanced settings** > **Allow public client flows** to **Yes** (see [Device-code sign-in](#device-code-sign-in)).
+5. Under **Implicit grant and hybrid flows**, leave **Access tokens** and **ID tokens** unticked. Ellmgate uses the authorization code flow with PKCE and never the implicit or hybrid flow.
+
+### Step 3: Create a Client Secret
+
+1. Go to **Certificates & secrets** > **New client secret**.
+2. Enter a description and choose an expiry period.
+3. Copy the **Value** immediately (it will not be shown again).
+
+### Step 4: Configure Group Claims
+
+1. Go to **Token configuration** > **Add groups claim**.
+2. Select **Security groups** (and any other group types you use for role mapping).
+3. Under the **ID** token section, choose **Group ID**.
+4. Click **Add**.
+
+### Step 5: Note Your Configuration Values
+
+You will need:
+
+| Value         | Where to Find It                         |
+| ------------- | ---------------------------------------- |
+| Tenant ID     | Overview page, "Directory (tenant) ID"   |
+| Client ID     | Overview page, "Application (client) ID" |
+| Client Secret | The value you copied in Step 3           |
+
+### Step 6: Use v2 Tokens
+
+The gateway accepts only Microsoft identity platform v2 tokens (issuer `https://login.microsoftonline.com/<tenant-id>/v2.0`). In each app registration whose tokens reach the gateway, open **Manifest** and set `accessTokenAcceptedVersion` to `2`. Tokens with the v1 issuer (`https://sts.windows.net/<tenant-id>/`) are refused.
+
+### Step 7: Enter Values in Ellmgate
+
+Enter these values on the Admin Console's **IdP** (Identity Provider) page. See [Entering Your Provider in the Admin Console](#entering-your-provider-in-the-admin-console).
+
+---
+
+## Setting Up Okta
+
+Okta needs two application integrations: a **Web Application** for the Admin Console, and a **Native Application** for the agents (TUI, Desktop, VS Code).
+
+### Step 1: Create the Admin Console Application
+
+1. In the Okta Admin Console, go to **Applications** > **Create App Integration**.
+2. Select **OIDC - OpenID Connect** and **Web Application**.
+3. Click **Next**.
+
+### Step 2: Configure the Admin Console Application
+
+1. Enter a name (e.g. "Ellmgate Admin Console").
+2. Set the **Sign-in redirect URI** to:
+   ```
+   https://your-admin-console.example.com/auth/callback
+   ```
+3. Under **Assignments**, choose who should have access.
+4. Click **Save**.
+
+### Step 2a: Create the Agent (Native) Application
+
+1. Go to **Applications** > **Create App Integration** again.
+2. Select **OIDC - OpenID Connect** and **Native Application**.
+3. Enter a name (e.g. "Ellmgate Agent").
+4. Set the **Sign-in redirect URIs** to the three agent loopback URIs (use the literal `127.0.0.1`, not `localhost`):
+   ```
+   http://127.0.0.1:19284/auth/callback
+   http://127.0.0.1:19285/auth/callback
+   http://127.0.0.1:19286/auth/callback
+   ```
+5. Under **Grant type**, enable **Authorization Code** and **Refresh Token**. To allow the device-code fallback, also enable **Device Authorization** and allow it in the authorization server's access policy rule (see [Device-code sign-in](#device-code-sign-in)).
+6. Ensure **PKCE** is required (this is the default for native apps).
+7. Under **Assignments**, choose who should have access, then click **Save**.
+
+### Step 3: Configure Groups
+
+1. Go to **Security** > **API** > **Authorization Servers** > your default server.
+2. Under **Scopes**, add a scope called `groups` (if it does not already exist).
+3. Under **Claims**, add a claim:
+   - Name: `groups`
+   - Include in: ID Token (Always)
+   - Value type: Groups
+   - Filter: Matches regex `.*` (or a more specific filter)
+
+### Step 4: Note Your Configuration Values
+
+| Value         | Where to Find It                                                                         |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| Issuer URL    | Security > API > Authorization Servers (e.g. `https://your-org.okta.com/oauth2/default`) |
+| Client ID     | Application settings, "Client ID"                                                        |
+| Client Secret | Application settings, "Client secret"                                                    |
+
+---
+
+## Setting Up Keycloak
+
+### Step 1: Create a Realm and Client
+
+1. In the Keycloak Admin Console, select your realm (or create a new one).
+2. Go to **Clients** > **Create client**.
+3. Set the Client ID (e.g. "ellmgate") and click **Next**.
+4. For the agents, leave **Client authentication** **off** (a public client). The agent is a native/public client with no secret. If you use the same client for the confidential Admin Console flow, configure that separately.
+5. Under **Authentication flow**, enable **Standard flow** (Authorization Code). To allow the device-code fallback, also turn on **OAuth 2.0 Device Authorization Grant**. Click **Save**.
+
+### Step 2: Set Redirect URIs and PKCE
+
+1. Open the client you just created.
+2. Set the **Valid redirect URIs** to the three agent loopback URIs (use the literal `127.0.0.1`, not `localhost`):
+   ```
+   http://127.0.0.1:19284/auth/callback
+   http://127.0.0.1:19285/auth/callback
+   http://127.0.0.1:19286/auth/callback
+   ```
+   Do not use `http://127.0.0.1:*/auth/callback`: Keycloak accepts a wildcard only at the end of a redirect URI ([Server Administration Guide](https://www.keycloak.org/docs/latest/server_admin/index.html), "Valid Redirect URIs"). Add your Admin Console callback (`https://your-admin-console.example.com/auth/callback`) if this client also serves the console.
+3. Under **Capability config**, set **PKCE method** to **S256** (Keycloak 26; older releases put it under **Advanced** > **Advanced settings** as **Proof Key for Code Exchange Code Challenge Method**).
+4. Click **Save**.
+
+### Step 3: Configure Group Mapper
+
+1. Go to the **Client scopes** tab, then click the client's dedicated scope.
+2. Click **Add mapper** > **By configuration** > **Group Membership**.
+3. Set the **Token Claim Name** to `groups`.
+4. Disable **Full group path** (so that only the group name is sent, not the full path).
+5. Click **Save**.
+
+### Step 4: Note Your Configuration Values
+
+| Value         | Where to Find It                                                       |
+| ------------- | ---------------------------------------------------------------------- |
+| Issuer URL    | Realm settings (e.g. `https://keycloak.example.com/realms/your-realm`) |
+| Client ID     | Client settings                                                        |
+| Client Secret | Client > Credentials tab                                               |
+
+---
+
+## Setting Up Auth0
+
+Create a dedicated **Native** application for the agents.
+
+1. In the Auth0 Dashboard, go to **Applications** > **Create Application**.
+2. Choose **Native** as the application type.
+3. Under **Settings** > **Allowed Callback URLs**, add the three agent loopback URIs (use the literal `127.0.0.1`, not `localhost`):
+   ```
+   http://127.0.0.1:19284/auth/callback,
+   http://127.0.0.1:19285/auth/callback,
+   http://127.0.0.1:19286/auth/callback
+   ```
+4. PKCE is enabled by default for native applications: no client secret is required for the agent.
+5. To allow the device-code fallback, set **Token Endpoint Authentication Method** to **None**, and under **Advanced Settings** turn on **OIDC Conformant** and tick the **Device Code** grant type (see [Device-code sign-in](#device-code-sign-in)).
+6. Save your changes and note the **Domain** (issuer) and **Client ID**.
+
+For the Admin Console, create a separate **Regular Web Application** with the `https` Admin Console callback URL and a client secret.
+
+---
+
+## Setting Up Google Workspace
+
+Google issues a dedicated client type for native/loopback sign-in.
+
+1. In the [Google Cloud Console](https://console.cloud.google.com), go to **APIs & Services** > **Credentials** > **Create credentials** > **OAuth client ID**.
+2. Choose the application type **Desktop app**.
+3. Desktop-app clients accept a loopback redirect on `http://127.0.0.1` with any port, so no redirect URI is registered ([OAuth 2.0 for Desktop Apps](https://developers.google.com/identity/protocols/oauth2/native-app), "Loopback IP address").
+4. Desktop-app clients receive a refresh token from the code exchange without extra parameters; the agent does not send `access_type=offline`.
+5. Note the **Client ID** and list it under **Agent client IDs**. Google also shows a client secret; the agent does not use it (Google documents `client_secret` as optional in the Desktop-app code exchange and refresh, and treats Desktop apps as public clients).
+6. Device-code sign-in is not available with Google (see [Device-code sign-in](#device-code-sign-in)).
+7. Nothing needs registering for the Ellmgate API: the agents exchange each Google sign-in at the admin console for a console access token (see [Google Workspace: console token exchange](#google-workspace-console-token-exchange)).
+
+---
+
+## Setting Up a Generic OIDC Provider
+
+Any identity provider that supports OpenID Connect with PKCE will work with Ellmgate. Register the agent as a **public client with PKCE** and add the three loopback redirect URIs. You need the following values:
+
+| Value               | Required   | Description                                                                                          |
+| ------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| Discovery URL       | Yes        | The OIDC discovery endpoint (usually `.../.well-known/openid-configuration`)                         |
+| Client ID           | Yes        | The application/client identifier                                                                    |
+| Client Secret       | No (agent) | Not used by the agent (public/native client). Required only for the confidential Admin Console flow. |
+| Tenant Directory ID | Yes        | This deployment's tenant directory ID (a UUID). See below                                            |
+| Groups Claim Name   | No         | The claim name that contains group memberships (default: `groups`)                                   |
+
+Only Microsoft Entra puts a tenant identifier in the token (the `tid` claim). For every other provider you enter the tenant directory ID on the Admin Console's **IdP** page, and every sign-in through that provider is bound to it. Use this deployment's existing tenant directory ID, not a new UUID: a new value would bind sign-ins to a different tenant record from the one the deployment already uses. The Admin Console passes the value to the gateway, so there is no separate gateway setting to keep in step.
+
+Your provider's user identifier does not have to be a UUID. Okta issues subjects like `00u1a2b3c4d5e6f7g8h9`, Auth0 like `auth0|65f1a2b3...` and Google a long number; all of them work. Ellmgate treats the provider's subject as a lookup key and keeps its own user identifier, created the first time a person signs in and never changed afterwards, so changing your email address or display name at the provider does not affect the data or the connected accounts already associated with you.
+
+If the Admin Console is unavailable, the gateway cannot look a person up and returns **503 Service Unavailable** rather than a sign-in error. Clients should retry; there is nothing wrong with the user's credentials.
+
+Register the three agent loopback redirect URIs (use the literal `127.0.0.1`, not `localhost`):
+
+```
+http://127.0.0.1:19284/auth/callback
+http://127.0.0.1:19285/auth/callback
+http://127.0.0.1:19286/auth/callback
+```
+
+The Admin Console redirect URI remains your `https` callback URL.
+
+---
+
+## Entering Your Provider in the Admin Console
+
+The Admin Console is the single place SSO is configured. Open **Identity & Access → IdP**, choose your provider, fill in the fields, turn on **Enable OIDC sign-in** and select **Save**. Each field is described on [Identity Provider](/admin-console/identity-provider). The settings are stored in the Admin Console database; `SSO_*` environment variables are not where Ellmgate reads them from.
+
+The gateway picks up the change by itself. It asks the Admin Console which sign-ins to trust about every 30 seconds, so there is nothing to configure or restart on the gateway. Sign-ins through a newly saved provider may be refused for up to that interval.
+
+The Admin Console signs that answer, and the gateway only accepts it if the signature matches a key you pinned. Do this once when you install the gateway:
+
+1. In the Admin Console open **Settings → Config signing** and click **Copy pin value** on the active key.
+2. Set the copied value as `GATEWAY_CONFIG_TRUST_ANCHOR` in the gateway's environment (for Docker Compose, in `.env`) and restart the gateway.
+
+The gateway does not start without this value. After you **Promote** a new config signing key, copy the new pin into `GATEWAY_CONFIG_TRUST_ANCHOR` as well. A running gateway follows the rotation by itself, but after a restart it starts again from the pinned key.
+
+When SSO is turned on, the Admin Console refuses to save until these are correct (a configuration that is turned off can be saved incomplete):
+
+| Field                                   | Requirement                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tenant directory ID                     | Required for every provider, as a UUID. Entra: your Directory (tenant) ID. Any other provider: this deployment's existing tenant directory ID (see above)                                                                                                                                                                                                                                                                                                                              |
+| Domain (Okta, Auth0, Keycloak)          | A domain **or** a discovery URL. Host name only, optionally with a path, for example `your-org.okta.com/oauth2/default` or `keycloak.example.com/realms/your-realm`. A domain, when set, is used in preference to the discovery URL                                                                                                                                                                                                                                                    |
+| Workspace domain (Google)               | Required, for example `example.com`. Only accounts in this Google Workspace domain can sign in; personal Google accounts are refused                                                                                                                                                                                                                                                                                                                                                   |
+| Discovery URL (Generic OIDC)            | Required. Must use `https` and end in `/.well-known/openid-configuration`, with no user name, query or fragment                                                                                                                                                                                                                                                                                                                                                                        |
+| Agent client IDs / additional audiences | At least one. These are the client IDs whose tokens the gateway accepts (for example your Native agent application). Never list the Admin Console's own client ID here. The built-in client IDs (`ellmgate-console`, `ellmgate-console-chat`, `ellmgate-webui`, `ellmgate-tui`, `ellmgate-desktop`, `ellmgate-vscode`) are refused in any letter case                                                                                                                                  |
+| WebUI client ID                         | Optional. The client ID of a separate single-page app registration used only by the WebUI (see [WebUI app registration](#webui-app-registration)). It must differ (ignoring letter case) from the Admin Console client ID, every agent client ID, every additional audience and the built-in client IDs, otherwise the save is refused. While **Require enrolled device** is on, changing it needs the owner's password. Needed for the WebUI to keep working while that setting is on |
+| WebUI client secret                     | Google only, optional. The secret of the WebUI's own Google **Web application** client. The console uses it to redeem and refresh the WebUI's Google sign-in; it is stored encrypted, never returned (the page shows only that one is set) and dropped when the WebUI client ID changes or is cleared. Refused without a WebUI client ID                                                                                                                                               |
+| User ID claim                           | Optional (default `oid`, then `sub`). If set, it must be a value the user cannot change, such as `sub` or `oid`. `email`, `upn`, `preferred_username`, `name` and similar are refused                                                                                                                                                                                                                                                                                                  |
+
+Once SSO is on, the TUI, Desktop, VS Code and WebUI sign in through your identity provider. The Admin Console's own sign-in tokens are then accepted by the gateway only for the console's built-in chat and assistant.
+
+### WebUI app registration
+
+Register the WebUI as its own single-page application in your identity provider, separate from the Admin Console and the agent (native) application:
+
+1. Create an app registration of type **Single-page application** (Entra: **Authentication** > **Add a platform** > **Single-page application**; Okta and Auth0: **Single-Page Application**; Keycloak: a public client with PKCE). Set the redirect URI to the WebUI callback, for example `https://webui.example.com/auth/callback`. It needs no client secret.
+2. Let it request the same API scope your agent application exposes, so its access tokens carry an audience the gateway already accepts. Do not add its client ID under **Agent client IDs** or **Additional audiences**: the console refuses a WebUI client ID that is also an accepted audience, because that would let tokens issued to the WebUI be mistaken for agent tokens.
+3. Enter its client ID as **WebUI client ID** on the Identity Provider page, and build the WebUI with `VITE_ELLMGATE_SSO_CLIENT_ID` set to the same value.
+
+**Google Workspace.** Google has no single-page application type, and its token endpoint needs the client secret of a **Web application** client. Create an OAuth client of type **Web application** for the WebUI only, add the WebUI callback (for example `https://webui.example.com/auth/callback`) as an authorized redirect URI, and enter its client ID as **WebUI client ID** and its secret as **WebUI client secret** (shown for Google only). The browser never sees the secret: the WebUI redeems its code and refreshes through the console (`POST /api/oidc/webui/token`), which signs in as the WebUI's client, never as the Admin Console's, and answers `invalid_client` while no WebUI client ID is set. The WebUI then exchanges the Google ID token at the console like the agents do (see [Google Workspace: console token exchange](#google-workspace-console-token-exchange)). Changing the WebUI client ID drops the stored secret; enter the new client's secret with it.
+
+The console exempts this client ID, and only this one, from **Require enrolled device**, because the WebUI has no device keys. The exemption is for tokens issued by your identity provider (not for a console-issued token that happens to carry the same ID), except with Google Workspace, where the WebUI's bearer is the console token the exchange issued to the WebUI client ID, so the exemption is for that console token. Without it, **Settings → Enrolled Devices** warns that the WebUI will be refused while the requirement is on. An exempt WebUI token reaches only the chat, session, sharing, skills, commands, personas, providers, wiki and MCP connection routes; MCP tools, declarative plugins, web search and embeddings stay with the desktop and terminal apps on an enrolled device.
+
+### WebUI device posture
+
+The gateway cannot tell which device a browser runs on. With **Require enrolled device** on, Community Edition browser sign-ins are not device-bound: they keep the limited routes above, and only native engines must be enrolled. On Enterprise, enforce device posture for the WebUI in your identity provider, scoped to the WebUI's own app registration so the agent applications are unaffected.
+
+**Microsoft Entra ID (Conditional Access).** Create a Conditional Access policy:
+
+1. Under **Target resources** > **Resources**, include the WebUI's app (the WebUI app registration, shown as an enterprise application).
+2. Under **Grant**, choose **Require device to be marked as compliant**, **Require Microsoft Entra hybrid joined device**, or both with **Require one of the selected controls**.
+
+A compliant device must be registered in Microsoft Entra ID and enrolled in Intune (Windows 10 or later, iOS, Android, macOS and Ubuntu); the hybrid-joined control only accepts devices that are already Microsoft Entra hybrid joined. The managed-device grant controls are not supported with the OAuth device code flow, so they apply to the WebUI's browser authorization code flow only: do not target the agent applications with this policy while the TUI can fall back to device code sign-in. Sources: [Conditional Access grant controls](https://learn.microsoft.com/en-gb/entra/identity/conditional-access/concept-conditional-access-grant), [Require a compliant device](https://learn.microsoft.com/azure/active-directory/conditional-access/howto-conditional-access-policy-compliant-device).
+
+**Okta (Identity Engine).** Two parts:
+
+1. A device assurance policy (**Security** > **Device assurance policies**), defined per platform, with Okta Verify and/or Chrome Device Trust as the posture provider.
+2. An app sign-in policy rule for the WebUI app (**Security** > **Authentication Policies** > **App sign-in**) with **Device state is** Registered, **Device management is** Managed, and the device assurance policy.
+
+Device assurance is per platform, so add a separate rule for each platform. Put the most restrictive allow rule at the top and a catch-all deny rule at the bottom, and test the policy in preview before enforcing it. Sources: [Add a device assurance policy](https://help.okta.com/oie/en-us/content/topics/identity-engine/devices/device-assurance-add.htm), [Add device assurance to an app sign-in policy](https://help.okta.com/oie/en-us/Content/Topics/identity-engine/devices/device-assurance-policy-rule.htm).
+
+**Keycloak.** Keycloak has no native MDM or device-compliance integration. Either:
+
+- Add X.509 client certificate authentication to the browser flow used by the WebUI client, with device certificates issued by your MDM. This needs mutual TLS: the reverse proxy or web container validates the certificate chain, and Keycloak's authenticator adds expiry, revocation and key-usage checks. Users see the browser's certificate selection prompt at sign-in, and a browser without the certificate cannot sign in.
+- Or broker Keycloak to an upstream identity provider that enforces device posture, such as Microsoft Entra ID or Okta, configured as above.
+
+Source: [Red Hat build of Keycloak 26.0 Server Administration Guide](https://docs.redhat.com/en/documentation/red_hat_build_of_keycloak/26.0/html/server_administration_guide/), section "X.509 client certificate user authentication".
+
+---
+
+## Group-Based Role Mapping
+
+Once SSO is on, map your identity provider's groups to Ellmgate roles:
+
+1. Make sure your provider sends a groups claim (see the group steps for your provider above), and that **Groups claim** on the IdP page names it (default `groups`).
+2. Open **Identity & Access → Roles** and create or edit a role.
+3. In **IdP Group IDs**, enter the group identifiers exactly as they appear in the token: object IDs for Entra, names for Okta and Keycloak.
+4. Save the role.
+
+Group memberships are read at each sign-in, so a change at your provider takes effect the next time the person signs in. How several matching roles combine is described in [Users and Roles](/admin-console/users-and-roles).
+
+---
+
+## Session Timeouts
+
+Idle and absolute timeouts for the console and for agents are set on **System → Settings**; see [Settings](/admin-console/settings). With an identity provider, the **Agent session timeouts** panel on the IdP page shows whether the absolute agent timeout is measured from your provider's `auth_time` or tracked by the engine; see [Agent Session Timeouts](/admin-console/identity-provider#agent-session-timeouts).
+
+---
+
+## Troubleshooting
+
+| Problem                                                                                 | Likely Cause                                                                                                                                                        | Solution                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SSO redirect fails or loops                                                             | Redirect URI mismatch                                                                                                                                               | Verify that the redirect URI in your IdP application registration exactly matches your Admin Console callback URL, including the protocol (`https://`) and path.                                                                                                                                                                          |
+| User signs in but does not appear in Admin Console                                      | Group claims not configured                                                                                                                                         | Ensure your IdP sends group claims in the token. See the group configuration steps for your provider above.                                                                                                                                                                                                                               |
+| Browser did not open for agent sign-in                                                  | No local interactive browser (SSH, headless, or a VS Code remote session)                                                                                           | The TUI and VS Code show a one-time code to enter on another device instead, if the device grant is enabled for the agent app (see [Device-code sign-in](#device-code-sign-in)). Desktop needs a local session.                                                                                                                           |
+| "redirect_uri mismatch" on the agent                                                    | Loopback URIs not registered, or `localhost` used instead of `127.0.0.1`                                                                                            | Register the exact agent URIs `http://127.0.0.1:19284/auth/callback`, `:19285`, and `:19286`. Use the literal `127.0.0.1`, never `localhost` (it can resolve to IPv6 `::1`).                                                                                                                                                              |
+| Agent sign-in fails: "port in use"                                                      | Loopback ports 19284-19286 all occupied                                                                                                                             | The agent tries 19284, then 19285, then 19286. If all are occupied, the TUI and VS Code fall back to a device code (unless forced to `loopback`); otherwise free a port.                                                                                                                                                                  |
+| User groups not mapping to roles                                                        | Group claim format mismatch                                                                                                                                         | Check that the group identifiers in the token (often UUIDs for Entra, names for Okta/Keycloak) match what you entered in the role configuration. Use your IdP's token preview tool to inspect the actual claim values.                                                                                                                    |
+| Gateway returns 401 after SSO sign-in                                                   | Token audience or issuer not trusted                                                                                                                                | Changes take up to about 30 seconds to reach the gateway. Then check that your agent application's client ID is listed under agent client IDs or additional audiences. For Entra, check `accessTokenAcceptedVersion` is `2`. For Google, check the account belongs to the Workspace domain                                                |
+| Gateway returns 503 instead of 401                                                      | Gateway is still starting and has not loaded its trusted issuers, or cannot fetch your IdP's signing keys                                                           | Retry shortly; the user's credentials are fine. If it persists, check that the gateway can reach the Admin Console and your IdP's discovery and key URLs over `https`                                                                                                                                                                     |
+| Gateway does not start: "GATEWAY_CONFIG_TRUST_ANCHOR is required"                       | The config signing pin is not set                                                                                                                                   | Copy **Settings → Config signing → Copy pin value** from the Admin Console into `GATEWAY_CONFIG_TRUST_ANCHOR` and restart the gateway. A "not a valid config signing key pin" error means the value was cut short or mistyped; copy it again                                                                                              |
+| Gateway log: "token trust has not been confirmed by the admin console for over an hour" | The gateway cannot fetch or verify the Admin Console's signed list of trusted sign-ins, so SSO changes no longer reach it. It keeps using the last list it accepted | Check the gateway can reach the Admin Console and that `GATEWAY_TO_CONSOLE_TOKEN` matches on both. If the log says the document was signed by a key this gateway does not trust, update `GATEWAY_CONFIG_TRUST_ANCHOR` to the current pin. Monitor the `gateway_token_trust_confirmed_age_seconds` gauge on the gateway's metrics listener |
+| "No tenant found" error after sign-in                                                   | Tenant directory ID mismatch                                                                                                                                        | Ensure the directory/tenant ID configured in Ellmgate matches the one your IdP issues in tokens.                                                                                                                                                                                                                                          |
+| Large number of groups (200+)                                                           | Entra group overage                                                                                                                                                 | Entra ID omits group claims when a user belongs to more than 200 groups. Reduce group membership or contact support for Graph API group fetch guidance.                                                                                                                                                                                   |
+
+---
+
+## See Also
+
+- [Identity Provider](/admin-console/identity-provider): Every field on the console's IdP page
+- [Platform Overview](/platform/platform-overview): How the platform fits together
+- [Licensing & Activation](/platform/licensing-and-activation): Manage your Ellmgate licence
+- [Security Overview](/platform/security-overview): How your data is protected

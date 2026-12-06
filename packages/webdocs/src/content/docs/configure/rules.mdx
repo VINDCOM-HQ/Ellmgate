@@ -1,0 +1,43 @@
+---
+title: Rules
+description: How organisation rules reach the agent, and why project and personal rule files on your device are not read.
+---
+
+Rules are plain Markdown that tell the agent what a new colleague would need to know: how to build and test, where code lives, and the conventions your team follows. In Ellmgate, rules come from your organisation. Your administrator manages them in the Admin Console and every client receives the same rules.
+
+---
+
+## Rules from Your Organisation
+
+| Source                                               | What it does                                                                                                                                                                                                                      |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [AGENTS.md templates](/admin-console/agents-md) | The template assigned to you is added to the agent's context at the start of every turn. The engine also writes it as `AGENTS.md` at the top of each Git repository you work in, backing up an existing file before replacing it. |
+| [Instructions](/admin-console/instructions)     | Organisation-wide text that the gateway adds to every request, from every client.                                                                                                                                                 |
+
+The engine adds the template text it received from the Admin Console, not the `AGENTS.md` file on disk. Editing that file changes nothing for the agent, and the next sync replaces it. Propose changes to your administrator instead.
+
+---
+
+## Files on Your Device Are Not Read
+
+The engine never loads rule or instruction files from your device on its own:
+
+- no `AGENTS.md` in the folder you opened or any parent folder
+- no `CLAUDE.md`, `.claude/` or other tools' instruction files
+- no `~/.config/ellmgate/AGENTS.md` or other personal rules file
+
+The agent can still open any file in your workspace with its read tool when a task calls for it. To point it at a longer document, say so in your message, or ask your administrator to add the pointer to the organisation template:
+
+```markdown title="AGENTS.md template"
+## Further reading
+
+- Before changing the public API, read `docs/api-guidelines.md`.
+- Before writing a migration, read `db/README.md`.
+```
+
+---
+
+## See Also
+
+- [AGENTS.md templates](/admin-console/agents-md), for administrators
+- [Config](/getting-started/config)

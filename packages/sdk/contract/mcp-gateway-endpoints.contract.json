@@ -1,0 +1,204 @@
+{
+  "$comment": [
+    "The wire contract for the gateway's standalone MCP endpoints, GET /api/v1/mcp-inventory,",
+    "POST /api/v1/mcp-servers/{serverName}/tool-calls and POST /api/v1/mcp-servers/{serverName}/authorizations.",
+    "Ellmgate is a single-tenant deployment:",
+    "everything here is authorisation",
+    "within the one configured enterprise tenant, and the tenant is never a request field.",
+    "",
+    "This file is the shared vocabulary for both planes. The gateway's wire types are the DTOs in",
+    "packages/gateway-api-rs/src/mcp.rs; packages/gateway-api-rs/tests/mcp_vocabulary.rs asserts set",
+    "equality between their generated schemas and the field lists below. Any client of these endpoints should assert against",
+    "the same lists, so a rename on either side fails a test instead of silently deserialising",
+    "into an empty allow-set, which is how a shape mismatch fails closed while looking like",
+    "enforcement working."
+  ],
+  "version": 1,
+  "endpoints": {
+    "inventory": {
+      "method": "GET",
+      "path": "/api/v1/mcp-inventory",
+      "auth": "the same bearer credential as every other native route; unauthenticated is 401 with WWW-Authenticate before the handler runs",
+      "query": {
+        "struct": "McpInventoryQuery",
+        "fields": ["servers", "persona"],
+        "unknownFieldsRejected": true,
+        "notes": {
+          "servers": "optional comma-separated MCP server names, 1..8; absent means every server in the principal's resolved decision; a name outside the decision is dropped, never confirmed",
+          "persona": "optional agent-persona name applied as a narrowing lens; it can only narrow, never widen"
+        }
+      },
+      "response": {
+        "status": 200,
+        "envelope": "data",
+        "struct": "McpInventoryPayload",
+        "fields": ["generation", "policyVersion", "governanceMode", "servers", "tools", "serversPendingAuthorization"],
+        "nested": {
+          "McpInventoryServer": ["serverName", "gateRequirement", "toolCount", "generation"],
+          "McpInventoryTool": [
+            "wireName",
+            "policyName",
+            "serverName",
+            "severity",
+            "definitionHash",
+            "gateRequirement",
+            "function"
+          ],
+          "McpInventoryFunction": ["name", "description", "parameters"],
+          "McpPendingServer": ["serverName", "credentialMode", "reason"]
+        },
+        "notes": {
+          "generation": "sha256 hex over the whole inventory; servers[].generation is the same digest scoped to one server and is the value POST /api/v1/mcp-servers/{serverName}/tool-calls accepts",
+          "wireName": "model-facing, sanitised; this is the name the model emits and the name POST /api/v1/mcp-servers/{serverName}/tool-calls takes as `tool`",
+          "policyName": "the console's buildMcpWireName(slug, toolName); the allow-set and drift vocabulary, never shown to the model",
+          "function": "splice into an OpenAI tools array as { \"type\": \"function\", \"function\": <this> }; description may be null",
+          "serversPendingAuthorization": "servers the principal is granted but which need per-user authorisation; listed rather than omitted so a client can prompt"
+        }
+      }
+    },
+    "call": {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{serverName}/tool-calls",
+      "auth": "the same bearer credential as every other native route; unauthenticated is 401 with WWW-Authenticate before the handler runs",
+      "request": {
+        "struct": "McpToolCallRequest",
+        "pathParameter": "serverName: the serverName the inventory gave for this tool; a server outside the principal's decision is a governed denial, not a 404",
+        "fields": ["tool", "arguments", "generation", "gate", "persona"],
+        "required": ["tool"],
+        "unknownFieldsRejected": true,
+        "notes": {
+          "tool": "the inventory's wireName",
+          "arguments": "the raw JSON string the model produced, defaulting to \"\"",
+          "generation": "the servers[].generation the client's tool list came from; advisory, see generationStale",
+          "gate": "approved | not_required; absent is recorded as absent. Any other value is 400",
+          "persona": "optional narrowing lens, as on the inventory"
+        }
+      },
+      "response": {
+        "status": 200,
+        "envelope": "data",
+        "struct": "McpCallPayload",
+        "fields": ["tool", "policyName", "result", "isError", "generation", "generationStale", "gate"],
+        "notes": {
+          "isError": "true means the MCP tool itself reported failure and the model should see it. Governance and transport failures are never a 200; see failures",
+          "generation": "the server's current generation at call time",
+          "generationStale": "true when the client supplied a generation that no longer matches; the call still ran, because the authoritative staleness check is the definition-hash comparison",
+          "gate": "the attestation the gateway recorded for this call"
+        }
+      }
+    },
+    "authorizations": {
+      "$comment": [
+        "The begin leg of the per-user OAuth broker.",
+        "The gateway serves it from packages/gateway/src/routes/mcp_oauth/mod.rs with the DTOs",
+        "BeginAuthorizationResult in packages/gateway-api-rs/src/mcp.rs; the request has no body. The engine pins its half in",
+        "packages/ellmgate-engine/crates/ellmgate-engine/src/mcp_authorization.rs."
+      ],
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{serverName}/authorizations",
+      "auth": "the same bearer credential as every other native route; unauthenticated is 401 with WWW-Authenticate before the handler runs",
+      "pathParameter": "serverName: the serverName the inventory listed under serversPendingAuthorization; 1..200 chars of [A-Za-z0-9_-.:] and nothing else, otherwise 400",
+      "response": {
+        "status": 201,
+        "envelope": "data",
+        "location": "/api/v1/mcp-servers/{serverName}/authorizations/{authorizationId}",
+        "struct": "BeginAuthorizationResult",
+        "fields": ["authorizationId", "server", "launchUrl", "expiresAt"],
+        "notes": {
+          "authorizationId": "uuid of the transaction; readable only by the initiator through GET /api/v1/mcp-servers/{serverName}/authorizations/{authorizationId}",
+          "launchUrl": "a one-time bearer capability for exactly this transaction. It is minted per request, is single use, and belongs in the response and nowhere else: never a log line, never cached state, never the inventory",
+          "expiresAt": "RFC 3339 instant, 600s after minting. A client holding a launch url past this must mint another"
+        }
+      },
+      "failures": [
+        {
+          "condition": "no such server, a server that is not per_user_oauth, a disabled server, no linked OAuth client, or a client the console cannot name by mcp_server_id",
+          "status": 404,
+          "ellmgateErrorCode": null
+        },
+        {
+          "condition": "the server name is empty, over 200 chars, or carries a character outside the allowed set",
+          "status": 400,
+          "ellmgateErrorCode": null
+        },
+        {
+          "condition": "discovery or client registration against the provider was refused or could not be reached",
+          "status": 502,
+          "ellmgateErrorCode": "mcp_server_unavailable"
+        },
+        {
+          "condition": "the transaction store is unavailable",
+          "status": 503,
+          "ellmgateErrorCode": "service_unavailable"
+        },
+        {
+          "condition": "the per-principal oauth_start budget of twelve per minute is exhausted",
+          "status": 429,
+          "ellmgateErrorCode": null
+        }
+      ]
+    }
+  },
+  "failures": [
+    {
+      "condition": "the MCP server needs per-user authorisation, or challenged the gateway with 401/403/WWW-Authenticate",
+      "status": 403,
+      "ellmgateErrorCode": "mcp_authorization_required"
+    },
+    {
+      "condition": "the tool, or its server, is not in this principal's allow-set; includes a tool the model named but was never shown, an unmapped server, and an inactive principal",
+      "status": 403,
+      "ellmgateErrorCode": "mcp_tool_denied"
+    },
+    {
+      "condition": "the live definition hash does not match the console-approved hash",
+      "status": 403,
+      "ellmgateErrorCode": "mcp_definition_drift"
+    },
+    {
+      "condition": "the server requires an interactive gate and the call claimed none",
+      "status": 403,
+      "ellmgateErrorCode": "mcp_gate_required"
+    },
+    {
+      "condition": "the MCP server could not be reached, or the JSON-RPC call failed at transport level",
+      "status": 502,
+      "ellmgateErrorCode": "mcp_server_unavailable"
+    },
+    {
+      "condition": "the per-principal MCP budget for this operation is exhausted",
+      "status": 429,
+      "ellmgateErrorCode": null
+    },
+    {
+      "condition": "malformed body or query, unknown field, unrecognised gate value, oversized arguments",
+      "status": 400,
+      "ellmgateErrorCode": null
+    },
+    {
+      "condition": "the console policy resolver is unreachable while governance is enforcing",
+      "status": 503,
+      "ellmgateErrorCode": null
+    }
+  ],
+  "enums": {
+    "gateRequirement": ["none", "human_gate"],
+    "gateAttestation": ["approved", "not_required"],
+    "gateAttribution": ["gate:approved", "gate:not_required", "gate:absent"],
+    "governanceMode": ["enforce", "observe"],
+    "pendingReason": [
+      "user_authorization_required",
+      "credential_unavailable",
+      "server_misconfigured",
+      "server_unreachable",
+      "excluded_by_governance"
+    ]
+  },
+  "invariants": [
+    "Every 2xx body is the house envelope {\"data\": ...}; the struct named under response is its data member. Every 429 and 503 carries Retry-After.",
+    "The transport status is the answer. A governance failure is never a 200 carrying an error payload, because a 200 {isError:true} is narrated away by the model and never reaches the developer.",
+    "Listing-time filtering is not sufficient. Every call re-checks the allow-set and the definition hash before any outbound request.",
+    "No request field names a tenant, a user, an integration key, or an allow-set. The principal comes from the authenticated context and nothing else; an unknown query or body field is rejected rather than ignored.",
+    "The gate attestation is an unverified client claim. It is enforced where a server requires it and recorded on every call, but it is attribution, not proof."
+  ]
+}

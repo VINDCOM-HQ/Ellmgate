@@ -1,0 +1,26 @@
+{
+  "id": "qn_01jcz8k3m5n6p7q8r9s0t00001",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "items": [
+    {
+      "text": "Which database should the tests use?",
+      "heading": "Database",
+      "choices": [
+        {
+          "label": "SQLite",
+          "description": "Fast, local"
+        },
+        {
+          "label": "Postgres",
+          "description": "Matches production"
+        }
+      ],
+      "allowMultiple": false,
+      "allowCustom": true
+    }
+  ],
+  "toolCall": {
+    "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+    "callId": "tc_01jcz8k3m5n6p7q8r9s0t00001"
+  }
+}

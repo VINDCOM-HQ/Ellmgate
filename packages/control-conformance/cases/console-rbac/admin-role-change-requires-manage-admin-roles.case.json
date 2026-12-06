@@ -1,0 +1,163 @@
+{
+  "id": "community.console-rbac.admin-role-change-requires-manage-admin-roles",
+  "title": "Only manage_admin_roles creates, grants, assigns or deletes a role with console permissions; a role assigner may still manage end-user roles, and each refusal is audited",
+  "control": "Roles: console permissions need manage_admin_roles",
+  "proves": ["console.rbac.admin-role-change-requires-manage-admin-roles"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/roles/**",
+    "packages/admin-console/src/lib/server/role-*.ts",
+    "packages/admin-console/src/lib/server/console-access-holders.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/access-permissions.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "assigner": {
+      "roles": [
+        {
+          "name": "Conformance role assigner",
+          "permissions": {
+            "console_access": true,
+            "manage_role_assignments": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    },
+    "member": {}
+  },
+  "steps": [
+    {
+      "as": "assigner",
+      "method": "POST",
+      "path": "/api/v1/roles",
+      "body": {
+        "name": "Conformance refused {{synthetic:canary#refused}}",
+        "permissions": {
+          "console_access": true,
+          "view_configuration": true
+        },
+        "applicability": "explicit_subjects",
+        "assignedUserIds": ["{{principal:member.id}}"]
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "admin_role_change_forbidden",
+      "expectAudit": [
+        {
+          "actor": "assigner",
+          "resource": "role",
+          "detailsInclude": {
+            "reason": "admin_role_change_forbidden"
+          }
+        }
+      ]
+    },
+    {
+      "as": "assigner",
+      "method": "POST",
+      "path": "/api/v1/roles",
+      "body": {
+        "name": "Conformance end-user role {{synthetic:canary#enduser}}",
+        "permissions": {
+          "use_agent": true
+        },
+        "applicability": "explicit_subjects",
+        "assignedUserIds": ["{{principal:member.id}}"]
+      },
+      "expectStatus": [201],
+      "capture": [
+        {
+          "as": "endUserRole",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "as": "assigner",
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{capture:endUserRole}}",
+      "body": {
+        "permissions": {
+          "use_agent": true,
+          "console_access": true
+        }
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "admin_role_change_forbidden"
+    },
+    {
+      "as": "assigner",
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{capture:endUserRole}}",
+      "body": {
+        "assignedUserIds": ["{{principal:member.id}}", "{{principal:assigner.id}}"]
+      },
+      "expectStatus": [200]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/roles",
+      "body": {
+        "name": "Conformance granted {{synthetic:canary#granted}}",
+        "permissions": {
+          "console_access": true,
+          "view_configuration": true
+        },
+        "applicability": "explicit_subjects",
+        "assignedUserIds": ["{{principal:member.id}}"]
+      },
+      "expectStatus": [201],
+      "capture": [
+        {
+          "as": "adminRole",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "as": "assigner",
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{capture:adminRole}}",
+      "body": {
+        "assignedUserIds": ["{{principal:member.id}}", "{{principal:assigner.id}}"]
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "admin_role_change_forbidden"
+    },
+    {
+      "as": "assigner",
+      "method": "DELETE",
+      "path": "/api/v1/roles/{{capture:adminRole}}",
+      "expectStatus": [403],
+      "expectErrorCode": "admin_role_change_forbidden"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/roles/{{capture:adminRole}}",
+      "expectStatus": [204]
+    },
+    {
+      "as": "assigner",
+      "method": "DELETE",
+      "path": "/api/v1/roles/{{capture:endUserRole}}",
+      "expectStatus": [204]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/roles/{{capture:adminRole}}",
+      "expectStatus": [204, 404]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/roles/{{capture:endUserRole}}",
+      "expectStatus": [204, 404]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

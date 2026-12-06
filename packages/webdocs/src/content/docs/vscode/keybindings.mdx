@@ -1,0 +1,112 @@
+---
+title: "Keyboard Shortcuts"
+description: "The Ellmgate extension's VS Code shortcuts and commands, the keys in the chat panel and the questions list, how to rebind them, and the TUI keys inside its terminal."
+---
+
+The extension has two default shortcuts. Every other action is a command in the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**): type `Ellmgate` to list them. You can give any of them a shortcut of your own.
+
+---
+
+## Extension Shortcuts
+
+| Windows and Linux | macOS         | Command                             | When                    |
+| ----------------- | ------------- | ----------------------------------- | ----------------------- |
+| **Ctrl+Esc**      | **Cmd+Esc**   | **Ellmgate: Focus Chat**            | Anywhere                |
+| **Ctrl+Alt+K**    | **Cmd+Alt+K** | **Ellmgate: Add Selection to Chat** | A text editor has focus |
+
+---
+
+## Commands
+
+| Command                                         | Id                               | Also on                                      |
+| ----------------------------------------------- | -------------------------------- | -------------------------------------------- |
+| Ellmgate: Focus Chat                            | `ellmgate.focusPanel`            |                                              |
+| Ellmgate: New Session                           | `ellmgate.newSession`            | Chat view title bar                          |
+| Ellmgate: Open Chat in Editor                   | `ellmgate.openInEditor`          | Chat view title bar                          |
+| Ellmgate: Add Selection to Chat                 | `ellmgate.addSelectionToChat`    | Editor right-click menu                      |
+| Ellmgate: Attach Current File to Chat           | `ellmgate.attachCurrentFile`     | Editor right-click menu                      |
+| Ellmgate: Attach Selection to Chat              | `ellmgate.attachSelection`       | Editor right-click menu                      |
+| Ellmgate: Explain Selection                     | `ellmgate.explain`               | Editor right-click menu                      |
+| Ellmgate: Fix Selection                         | `ellmgate.fix`                   | Editor right-click menu                      |
+| Ellmgate: Open TUI in Terminal                  | `ellmgate.openTerminal`          |                                              |
+| Ellmgate: Open TUI in New Terminal              | `ellmgate.openNewTerminal`       |                                              |
+| Ellmgate: Insert At-Mention (Terminal)          | `ellmgate.addFilepathToTerminal` |                                              |
+| Ellmgate: Share Session                         | `ellmgate.shareSession`          | Chat view title bar, when sharing is allowed |
+| Ellmgate: Refresh MCP Servers                   | `ellmgate.mcp.refresh`           | MCP Servers view title bar                   |
+| Ellmgate: Authorise MCP Server                  | `ellmgate.mcp.authorize`         | A server row that needs authorisation        |
+| Ellmgate: Revoke My Sign-In for This MCP Server | `ellmgate.mcp.revokeCredential`  | A ready or unavailable server row            |
+| Ellmgate: Enrol Device                          | `ellmgate.enrollment.enrol`      |                                              |
+| Ellmgate: Unenrol Device                        | `ellmgate.enrollment.unenrol`    |                                              |
+| Ellmgate: Enrolment Status                      | `ellmgate.enrollment.status`     |                                              |
+
+The two MCP row commands act on a row, so they are not listed in the Command Palette.
+
+---
+
+## Rebinding
+
+Use VS Code's own shortcut settings:
+
+1. Open **Preferences: Open Keyboard Shortcuts** (**Ctrl+K Ctrl+S** / **Cmd+K Cmd+S**).
+2. Search for `Ellmgate`.
+3. Double-click a command and press the keys you want.
+
+In `keybindings.json` the same looks like this:
+
+```json
+[
+  { "key": "ctrl+alt+e", "command": "ellmgate.openTerminal" },
+  { "key": "ctrl+escape", "command": "-ellmgate.focusPanel" }
+]
+```
+
+The first line gives **Open TUI in Terminal** a shortcut; the second removes the default **Focus Chat** binding on Windows and Linux.
+
+---
+
+## In the Chat Panel
+
+| Key                     | Effect                                                        |
+| ----------------------- | ------------------------------------------------------------- |
+| **Enter**               | Send the message, or run it in shell mode                     |
+| **Shift+Enter**         | New line                                                      |
+| `!` at the start        | Shell mode: Enter runs the line as a command                  |
+| **Tab** / **Shift+Tab** | Move between the prompt box, the agent picker and the buttons |
+
+To stop a reply, use the **Stop** button. There is no key for it in the chat panel.
+
+### Approvals and questions
+
+Approval requests are VS Code notifications, and questions are VS Code quick picks, so VS Code's own keys apply:
+
+| Where                | Key                 | Effect                                     |
+| -------------------- | ------------------- | ------------------------------------------ |
+| Question list        | **Up** / **Down**   | Move between options                       |
+| Question list        | **Space**           | Tick an option, when several may be chosen |
+| Question list        | **Enter**           | Answer                                     |
+| Question list        | **Esc**             | Dismiss the question                       |
+| Reason or answer box | **Enter** / **Esc** | Confirm / skip                             |
+
+---
+
+## In the TUI Terminal
+
+Inside a terminal opened with **Open TUI in Terminal**, the keys are the TUI's own, listed on [TUI Keyboard Shortcuts](/tui/keybindings). The TUI's keys cannot be remapped.
+
+While a TUI terminal has focus, the extension sends these keys to the TUI instead of letting VS Code use them:
+
+| Key             | VS Code would      | The TUI does             |
+| --------------- | ------------------ | ------------------------ |
+| **Ctrl+P**      | Open Quick Open    | Open its command palette |
+| **Shift+Enter** | Send a plain Enter | Add a new line           |
+| **Ctrl+J**      | Toggle the panel   | Add a new line           |
+
+This applies only to the terminals the extension opens, not to a TUI you start yourself in another terminal. VS Code still takes some other keys before the terminal sees them, for example chords that start with **Ctrl+K**. If a TUI key does nothing, check `terminal.integrated.commandsToSkipShell` and `terminal.integrated.sendKeybindingsToShell` in VS Code's settings, or use the TUI's slash command for the same action.
+
+---
+
+## See Also
+
+- [Chat Panel](/vscode/chat-panel)
+- [Editor, Terminal and Sharing](/vscode/features-overview)
+- [TUI Keyboard Shortcuts](/tui/keybindings)

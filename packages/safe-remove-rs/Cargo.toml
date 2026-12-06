@@ -1,0 +1,15 @@
+[package]
+name = "ellmgate-safe-remove"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license-file = "../../licence.md"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

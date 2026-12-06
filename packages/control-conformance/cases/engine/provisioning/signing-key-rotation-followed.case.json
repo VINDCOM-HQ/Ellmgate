@@ -1,0 +1,96 @@
+{
+  "id": "community.engine-provisioning.signing-key-rotation-followed",
+  "title": "An enrolled engine follows a config signing key rotation and promotion: its provisioning refreshes keep verifying and its turns keep running",
+  "control": "Settings: config signing key rotation",
+  "proves": ["engine.config.signing-key-rotation"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_signature.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_trust.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision.rs",
+    "packages/admin-console/src/routes/api/v1/settings/config-signing-key/**",
+    "packages/admin-console/src/lib/server/config-signing-keys.ts",
+    "packages/gateway/src/device_assertion/evaluate.rs",
+    "packages/gateway/src/trusted_issuers/anchor.rs",
+    "packages/gateway/src/trusted_issuers/sync.rs"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": "conformance-signing-key-rotation/marker.txt",
+        "content": "fresh engine profile for signing-key-rotation"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/config-signing-key/rotations",
+      "body": {}
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/refreshes",
+      "expectStatus": [200]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/config-signing-key/promotions",
+      "body": {}
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/refreshes",
+      "expectStatus": [200]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/applications",
+      "expectStatus": [200]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/providers",
+      "expectBody": [
+        {
+          "path": "data.0.id",
+          "exists": true
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [202],
+      "replyIncludes": ["ready"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [202]
+      }
+    }
+  }
+}

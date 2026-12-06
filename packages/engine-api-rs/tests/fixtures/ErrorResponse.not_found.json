@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "not_found",
+    "message": "Session not found",
+    "status": 404,
+    "details": {
+      "resource": "session"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+---
+import PageHeader from "./PageHeader.astro"
+import MockTable from "./MockTable.astro"
+import type { MockCell } from "./pages"
+
+const on: MockCell = { badge: "Enabled", tone: "green" }
+const rows: (readonly MockCell[])[] = [
+  ["Protect secrets files", { badge: "file", tone: "amber" }, "4 rules (4 deny)", "All users", "100", on, { actions: [{ label: "Delete", danger: true }] }],
+  ["Shell restrictions", { badge: "tool", tone: "blue" }, "6 rules (2 allow, 3 deny, 1 ask every time)", "User", "90", on, { actions: [{ label: "Delete", danger: true }] }],
+  ["Approved models", { badge: "model", tone: "cyan" }, "3 rules (3 allow)", "Developer", "50", on, { actions: [{ label: "Delete", danger: true }] }],
+  ["Workspace directory scope", { badge: "directory", tone: "amber" }, "2 rules (1 allow, 1 deny)", "User, jo@example.com", "40", on, { actions: [{ label: "Delete", danger: true }] }],
+  ["Customer data filter", { badge: "content_filter", tone: "red" }, "2 blocking patterns", "All users", "20", { badge: "Disabled", tone: "gray" }, { actions: [{ label: "Delete", danger: true }] }],
+]
+---
+
+<PageHeader
+  title="Policy Builder"
+  desc="Define tool-access, file-edit, model-usage, and content-filter policies. Control shell capabilities across bash, PowerShell, and cmd.exe. Require approval for file edits and protect sensitive files. Policies are scoped to roles, can add specific users as exceptions, or apply to all users."
+  action="Create Policy"
+/>
+<MockTable headers={["Name", "Type", "Rules", "Applies to", "Priority", "Status", "Actions"]} rows={rows} minWidth="900px" />

@@ -1,0 +1,50 @@
+{
+  "valid": [
+    {
+      "name": "vector token",
+      "value": "egt_3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "expected": {
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "secret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "missing prefix",
+      "value": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+    },
+    {
+      "name": "uppercase prefix",
+      "value": "EGT_3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+    },
+    {
+      "name": "uppercase token id",
+      "value": "egt_3B7D2F64-0C1E-4A8B-9D5F-6E2A1C4B8F90.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+    },
+    {
+      "name": "short secret",
+      "value": "egt_3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh"
+    },
+    {
+      "name": "secret with non-canonical final character",
+      "value": "egt_3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh9"
+    },
+    {
+      "name": "two separators",
+      "value": "egt_3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8.x"
+    },
+    {
+      "name": "surrounding whitespace",
+      "value": " egt_3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+    },
+    {
+      "name": "legacy 128-character hex token",
+      "value": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"
+    },
+    {
+      "name": "empty",
+      "value": ""
+    }
+  ]
+}

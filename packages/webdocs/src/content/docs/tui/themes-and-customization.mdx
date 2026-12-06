@@ -1,0 +1,65 @@
+---
+title: "Themes & Customization"
+description: "The five ellmgate-tui themes, light and high-contrast modes, the status line, and which personal settings are saved on your device."
+---
+
+The TUI's look is yours to set. These settings stay on your device; the admin console does not send themes or colours.
+
+---
+
+## Themes
+
+`/theme` opens the theme list. Moving through it previews each theme; **Enter** keeps the choice and **Esc** puts the old one back.
+
+| Theme      | Look                                          |
+| ---------- | --------------------------------------------- |
+| `dusk`     | The default. Mint and cyan accents.           |
+| `aqua`     | Cyan and mint accents.                        |
+| `amber`    | Warm amber and orange accents.                |
+| `light`    | Darker text for light terminal backgrounds.   |
+| `contrast` | Bold white text with yellow and cyan accents. |
+
+Themes colour the text only. The background is transparent, so your terminal's own background, including any transparency or image, shows through. Dialogs have a solid background so they stay readable. For the intended colours, use a terminal with true colour (24-bit) support; `echo $COLORTERM` prints `truecolor` or `24bit` when it is on.
+
+The TUI uses your terminal's font. For the same look as the other Ellmgate apps, set your terminal font to IBM Plex Mono, which is free to download from Google Fonts and needs no licence.
+
+- `/appearance` switches between `light` and `dusk`. The TUI does not detect a light terminal; choose `light` yourself.
+- `/high-contrast` turns `contrast` on or off. Turning it on also stops spinner animations.
+
+Custom theme files and a `system` theme are not supported.
+
+---
+
+## Status Line and Display
+
+`/statusline` chooses what the status line shows: session id, model name, agent name, context gauge, token count and spend. [Chat Interface](/tui/chat-interface#display-switches) lists the other display switches, such as `/sidebar`, `/details`, `/timestamps` and `/accessibility`.
+
+---
+
+## What Is Saved
+
+| Setting                                   | Saved                                                                                                                         |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Theme                                     | In `tui-prefs.json` in the `prefs` folder of your Ellmgate folder ([Local data](/getting-started/troubleshooting#local-data)) |
+| Hidden status line items                  | In `tui-prefs.json`                                                                                                           |
+| Favourite and recent models               | In `tui-prefs.json`                                                                                                           |
+| Prompt history and drafts                 | Encrypted, for you alone on this device. See [Writing Prompts](/tui/writing-prompts#history)                                  |
+| Display switches, vim mode, mouse capture | Not saved; they reset when you quit                                                                                           |
+
+If `tui-prefs.json` cannot be read, the TUI sets it aside as `tui-prefs.corrupt-<time>.json` and starts with defaults.
+
+---
+
+## Prompt Box
+
+Prompt history, drafts, your own editor and vim mode are on [Writing Prompts](/tui/writing-prompts).
+
+Shortcuts cannot be remapped, and your organisation's configuration carries no key settings. See [Keyboard Shortcuts](/tui/keybindings#customising-keybindings).
+
+---
+
+## See Also
+
+- [Chat Interface](/tui/chat-interface)
+- [Writing Prompts](/tui/writing-prompts)
+- [Keyboard Shortcuts](/tui/keybindings)

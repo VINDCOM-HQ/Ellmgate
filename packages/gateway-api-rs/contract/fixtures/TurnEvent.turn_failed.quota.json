@@ -1,0 +1,12 @@
+{
+  "event": "turn.failed",
+  "data": {
+    "code": "quota_exceeded",
+    "message": "Usage limit reached",
+    "limit": {
+      "name": null,
+      "kind": "tokens",
+      "blockedUntil": null
+    }
+  }
+}

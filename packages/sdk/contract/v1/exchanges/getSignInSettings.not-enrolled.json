@@ -1,0 +1,18 @@
+{
+  "operationId": "getSignInSettings",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "vscode/0.1.0; api=1; rev=1"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "enrolled_device_required",
+        "message": "This device must be enrolled first.",
+        "status": 403
+      }
+    }
+  }
+}

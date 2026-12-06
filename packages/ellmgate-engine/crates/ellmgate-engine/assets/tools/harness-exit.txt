@@ -1,0 +1,1 @@
+Offers to leave harness mode and hand the conversation back to the build agent. Use it when every sprint is done, or when the user asks to stop. The harness file stays where it is so the plan and sprint results can still be read.

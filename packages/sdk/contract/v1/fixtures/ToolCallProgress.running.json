@@ -1,0 +1,8 @@
+{
+  "status": "running",
+  "input": {
+    "command": "git status"
+  },
+  "title": "git status",
+  "startedAt": "2024-11-14T02:06:40.600Z"
+}

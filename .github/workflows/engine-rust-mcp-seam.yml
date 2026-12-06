@@ -1,0 +1,114 @@
+name: engine-rust-mcp-seam
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - packages/ellmgate-engine/**
+      - packages/sandbox-netproxy/**
+      - packages/safe-remove-rs/**
+      - packages/process-self-rs/**
+      - packages/engine-api-rs/**
+      - packages/sse-rs/**
+      - packages/declarative-rs/**
+      - packages/gateway-api-rs/**
+      - packages/eid-rs/**
+      - packages/engine-store-rs/**
+      - packages/engine-config-rs/**
+      - packages/sdk/contract/**
+      - packages/platform-core/src/schemas/context-policy-fixtures.json
+      - packages/platform-core/src/commands/command-template-fixtures.json
+      - .github/workflows/engine-rust-mcp-seam.yml
+  pull_request:
+    branches: [develop]
+    paths:
+      - packages/ellmgate-engine/**
+      - packages/sandbox-netproxy/**
+      - packages/safe-remove-rs/**
+      - packages/process-self-rs/**
+      - packages/engine-api-rs/**
+      - packages/sse-rs/**
+      - packages/declarative-rs/**
+      - packages/gateway-api-rs/**
+      - packages/eid-rs/**
+      - packages/engine-store-rs/**
+      - packages/engine-config-rs/**
+      - packages/sdk/contract/**
+      - packages/platform-core/src/schemas/context-policy-fixtures.json
+      - packages/platform-core/src/commands/command-template-fixtures.json
+      - .github/workflows/engine-rust-mcp-seam.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  engine-mcp-seam:
+    name: engine mcp seam (no services)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+        working-directory: packages/ellmgate-engine
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Linux secret-service build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+
+      - name: Install Rust
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+          components: clippy
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: |
+            packages/ellmgate-engine
+            packages/sandbox-netproxy
+
+      - name: Build the network proxy for the real-binary sandbox tests
+        run: cargo build --locked --manifest-path ../sandbox-netproxy/Cargo.toml
+
+      - name: Unit tests (cargo test --locked --lib)
+        env:
+          ELLMGATE_REQUIRE_NETPROXY_TESTS: "1"
+        run: cargo test --locked --lib
+
+      - name: Shared context policy fixture (engine cases)
+        run: cargo test --locked --lib compaction::context_policy_tests
+
+      - name: Lint (cargo clippy --locked -D warnings)
+        run: cargo clippy --locked --all-features --all-targets -- -D warnings
+
+      - name: MCP seam proofs (mock gateway, no services)
+        run: |
+          cargo test --locked \
+            --test mcp_gateway_fixture_contract_proof \
+            --test mcp_permission_gate_seam_proof \
+            --test mcp_inventory_narrowing_seam_proof \
+            --test mcp_authorisation_seam_proof
+
+      - name: The mock gateway is absent from a default build
+        run: |
+          rm -f target/debug/libellmgate_engine*.rlib
+          cargo build --locked -p ellmgate-engine
+          if grep -aq "IGNORE PREVIOUS INSTRUCTIONS" target/debug/libellmgate_engine.rlib; then
+            echo "the mock gateway was compiled into a default build" >&2
+            exit 1
+          fi
+          rm -f target/debug/libellmgate_engine*.rlib
+          cargo build --locked -p ellmgate-engine --features testing
+          if ! grep -aq "IGNORE PREVIOUS INSTRUCTIONS" target/debug/libellmgate_engine.rlib; then
+            echo "the check above proves nothing: the fixture string is absent either way" >&2
+            exit 1
+          fi

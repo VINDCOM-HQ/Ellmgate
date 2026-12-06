@@ -1,0 +1,41 @@
+[data-component="diff-view"],
+[data-component="code-view"] {
+  position: relative;
+  overflow: hidden;
+  content-visibility: auto;
+}
+
+[data-component="code-view"] {
+  outline: none;
+
+  [data-slot="code-find"] {
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: max-content;
+    margin: 0 8px -36px auto;
+    padding: 2px 4px 2px 10px;
+    border: 1px solid var(--overlay-border);
+    border-radius: var(--radius-md);
+    background: var(--popover);
+    box-shadow: var(--overlay-highlight), var(--elevation-2);
+  }
+
+  [data-slot="code-find-input"] {
+    width: 10rem;
+    outline: none;
+    color: var(--foreground);
+    font-size: var(--type-sm);
+  }
+
+  [data-slot="code-find-count"] {
+    min-width: 6ch;
+    color: var(--muted-foreground);
+    font-size: var(--type-xs);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+}

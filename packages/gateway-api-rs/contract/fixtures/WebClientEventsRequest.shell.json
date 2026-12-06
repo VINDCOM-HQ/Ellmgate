@@ -1,0 +1,22 @@
+{
+  "events": [
+    {
+      "kind": "shell_egress",
+      "outcome": "blocked",
+      "host": "example.com",
+      "detail": "policy"
+    },
+    {
+      "kind": "shell_egress",
+      "outcome": "blocked",
+      "host": "adult.example",
+      "detail": "category",
+      "categoryId": "adult"
+    },
+    {
+      "kind": "shell_egress",
+      "outcome": "would_block",
+      "host": "example.org"
+    }
+  ]
+}

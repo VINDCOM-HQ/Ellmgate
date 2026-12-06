@@ -1,0 +1,83 @@
+---
+title: Agents
+description: What primary agents and subagents are, the agents built into the engine, and the agents and defaults your organisation manages.
+---
+
+An agent is a named configuration of the assistant: a system prompt, a set of permission rules and, optionally, a fixed model. Picking an agent changes how the assistant behaves without changing anything else about your session. In a managed deployment your administrator also publishes agents as [personas](/admin-console/personas), which you pick the same way.
+
+---
+
+## Two Kinds of Agent
+
+**Primary agents** are the ones you talk to. You choose one for each message, and you can switch between them during a session. Your organisation decides which ones you may use.
+
+**Subagents** take on a piece of work for a primary agent, which hands it over with the `task` tool (one subagent) or the `teammate` tool (several at once). Each one works in its own child session, and its result is returned to the agent that asked. In Desktop and the TUI you can also hand work to a subagent yourself by starting your message with `@` and its name:
+
+```txt frame="none"
+@explore list every place that reads the BILLING_REGION setting
+```
+
+An agent can also suggest moving to another primary agent, such as `plan` before a large change. It asks you first, and the client follows the agent you accept.
+
+### Choosing an agent in each client
+
+| Client  | How                                                                                                                                                        |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TUI     | **Shift+Tab** or `/mode` cycles, `/agents` lists, `/plan` toggles plan mode. See [Personas and Agents](/tui/personas-and-agents)                      |
+| Desktop | The **Agent** control under the prompt box, or **Ctrl+.** to step through. See [The Main Window](/desktop/features-overview#the-row-under-the-prompt) |
+| VS Code | The agent picker under the prompt box. See [Chat Panel](/vscode/chat-panel#choosing-an-agent)                                                         |
+| WebUI   | **Agent** under the message box. See [Models and Personas](/webui/chat#models-and-personas)                                                           |
+
+---
+
+## Built-in Agents
+
+| Agent     | Kind     | Use it for                                                                                                              |
+| --------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `build`   | primary  | Everyday work. Every tool is available, subject to the permission rules; edits and shell commands ask first by default. |
+| `plan`    | primary  | Thinking before changing anything. It cannot edit files other than its own plans in `.ellmgate/plans/`.                 |
+| `spec`    | primary  | Spec-driven work: requirements, then design, then a task list, written to `.ellmgate/specs/`.                           |
+| `harness` | primary  | Larger jobs run in sprints by planner, generator and evaluator subagents, with notes in `.ellmgate/harness/`.           |
+| `general` | subagent | Research and multi-step tasks handed off by a primary agent.                                                            |
+| `explore` | subagent | Quick, read-only searches of the codebase and the web.                                                                  |
+
+Three more agents run in the background and cannot be picked: `compaction` shortens long sessions, `title` names sessions and `summary` writes session summaries.
+
+The limits a built-in agent sets for itself, such as `plan` refusing edits outside its plan folder, cannot be loosened.
+
+---
+
+## Agents Your Organisation Manages
+
+There are no agent files on your device. Your administrator publishes agents as [personas](/admin-console/personas) in the admin console, and they reach the engine in its signed configuration. A persona has:
+
+| Field                    | Effect                                                                                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name` and `description` | How the agent is listed. A primary agent reads the descriptions of subagents when deciding whom to delegate to.                                                       |
+| `role`                   | `primary` (you talk to it), `subagent` (a primary agent hands work to it) or `any` (both).                                                                            |
+| `prompt`                 | The system prompt.                                                                                                                                                    |
+| `permissions`            | Rules for this agent. They are combined with your organisation's policy and the stricter decision wins for each rule; see [Permissions](/configure/permissions). |
+| `modelStrategy`, `model` | `inherit` or `user_choice` use the model you pick; `fixed` always uses `model` (`{"providerId", "modelId"}`); `routed` picks a model by the persona's routing rules.  |
+| `hidden`                 | Keeps the agent out of the pickers and the `@` list.                                                                                                                  |
+
+Your administrator also decides:
+
+- **The default agent for each app.** Your administrator can name a different starting agent for Desktop, the terminal (TUI), VS Code, web chat and bots, plus one organisation default for the rest. Each must be an enabled primary agent: a persona with the `primary` or `any` role, or `build` or `plan`. If the named agent is unavailable, the organisation default is used. With no organisation default, the app uses the first enabled primary persona by name that is not a built-in agent, then `build`, then `plan`. The agent list marks the default your app gets.
+- **Which built-in agents are switched off.** `build`, `plan`, `general` and `explore` can be switched off. A switched-off agent disappears from the agent list, from subagent tasks and from plan mode; asking for it is refused with `agent_not_available`.
+- **Thinking effort.** Your role may cap reasoning effort. The engine refuses a turn that asks for more effort than the cap, or for `auto` when your role does not allow it, with `effort_not_permitted`; see [Users and Roles](/admin-console/users-and-roles#thinking-effort).
+
+### Choosing which subagents an agent may start
+
+The `task` permission matches the subagent's name, so a policy or persona rule on `task` controls delegation: for example `task` `*` `deny` with `task` `explore` `allow` lets an agent start only the `explore` subagent. A subagent cannot start subagents of its own unless its permissions mention `task`.
+
+### Fixed models
+
+A persona with a `fixed` model always uses that model. It must be one your organisation allows; if it is not, nothing is sent and you see: "The model set for this agent is not allowed by your organisation's model policy. Change the agent's model setting or choose another agent."
+
+---
+
+## See Also
+
+- [Permissions](/configure/permissions)
+- [Models](/configure/models)
+- [Personas](/admin-console/personas), for administrators

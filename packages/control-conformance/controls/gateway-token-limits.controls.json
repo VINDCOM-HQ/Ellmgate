@@ -1,0 +1,67 @@
+{
+  "area": "gateway-token-limits",
+  "controls": [
+    {
+      "id": "gateway.token-limits.global-tokens-blocks",
+      "title": "A global token limit refuses a user's next turn once that user's period usage reaches it",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/token-limits (target global, limitType tokens, period daily|monthly, maxTokens)",
+        "PATCH|DELETE /api/v1/token-limits/{id}",
+        "/usage"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.token-limits.cost-limit-blocks",
+      "title": "A cost-type token limit refuses once the user's priced spend reaches maxCostMicroCents",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/token-limits (limitType cost|both, maxCostMicroCents)",
+        "PATCH /api/v1/models/{id} (pricing)",
+        "/usage",
+        "/pricing"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.token-limits.role-target",
+      "title": "A role-targeted token limit applies only to holders of that role (users via IdP groups, keys via roleIds)",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/token-limits (target role, roleId)", "/usage", "/roles"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.token-limits.department-target",
+      "title": "A department-targeted token limit is a shared pool across the department subtree",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/token-limits (target department, departmentId)",
+        "PATCH /api/v1/users/{id}/departments",
+        "/usage",
+        "/departments"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.token-limits.active-window",
+      "title": "A token limit is only enforced between startsAt and endsAt and only while enabled",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST|PATCH /api/v1/token-limits (startsAt, endsAt, enabled)", "/usage"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.token-limits.mid-turn",
+      "title": "The quota is rechecked between agentic steps, so a gateway tool loop stops when the limit is reached",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/token-limits", "/usage"],
+      "surfaces": ["integration", "webui", "engine"]
+    }
+  ]
+}

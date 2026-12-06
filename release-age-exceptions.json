@@ -1,0 +1,62 @@
+[
+  {
+    "kind": "npm",
+    "name": "cross-spawn",
+    "version": "7.1.2",
+    "advisory": "GHSA-ghv9-86vm-4v8m",
+    "reason": "Critical command injection in cross-spawn 7.0.6 on Windows; owner approved taking the fixed 7.1.2 early on 2026-12-01"
+  },
+  {
+    "kind": "npm",
+    "name": "dompurify",
+    "version": "3.5.0",
+    "advisory": "GHSA-hrxw-jjj6-2g2j",
+    "reason": "dompurify 3.4.18 is affected by GHSA-hrxw-jjj6-2g2j; 3.5.0 is the oldest fix and turns 14 days old on 2026-12-06"
+  },
+  {
+    "kind": "crate",
+    "name": "url",
+    "version": "2.5.9",
+    "advisory": "RUSTSEC-2026-0592",
+    "reason": "url 2.5.8 and earlier are affected by RUSTSEC-2026-0592; 2.5.9 is the fix and turns 14 days old on 2026-12-04"
+  },
+  {
+    "kind": "crate",
+    "name": "form_urlencoded",
+    "version": "1.2.3",
+    "advisory": "RUSTSEC-2026-0592",
+    "reason": "url 2.5.9, the fix for RUSTSEC-2026-0592, requires form_urlencoded ^1.2.3; turns 14 days old on 2026-12-04",
+    "fixes": {
+      "name": "url",
+      "version": "2.5.9"
+    }
+  },
+  {
+    "kind": "crate",
+    "name": "curve25519-dalek",
+    "version": "5.1.0",
+    "advisory": "RUSTSEC-2026-0620",
+    "reason": "curve25519-dalek 5.0.0 is affected by RUSTSEC-2026-0620; 5.1.0 is the fix and turns 14 days old on 2026-12-13"
+  },
+  {
+    "kind": "crate",
+    "name": "cookie",
+    "version": "0.18.3",
+    "advisory": "RUSTSEC-2026-0594",
+    "reason": "cookie 0.18.2 is affected by RUSTSEC-2026-0594 (GHSA-8wcq-xq25-7fhm); 0.18.3 is the fix and turns 14 days old on 2026-12-07"
+  },
+  {
+    "kind": "crate",
+    "name": "pin-project-lite",
+    "version": "0.2.19",
+    "advisory": "UPSTREAM-YANKED",
+    "reason": "0.2.19 fixes soundness bugs that let code break pinning and drop guarantees; upstream yanked 0.2.7 to 0.2.18, and our dependencies need at least 0.2.11. Turns 14 days old on 2026-12-16"
+  },
+  {
+    "kind": "image",
+    "name": "cgr.dev/chainguard/nginx",
+    "version": "sha256:4d55e189f7a719394e102b83d5037f95461d13b90eddb46a7a9e16653d10b4dc",
+    "advisory": "CVE-2026-107493",
+    "reason": "The 2026-11-19 nginx build carries openssl-4.0-libssl and -libcrypto 4.0.3-r8, affected by CVE-2026-107493 and 12 other OpenSSL advisories fixed in 4.0.4-r0; the 2026-12-03 build ships 4.0.4-r0. Owner approved taking it early on 2026-12-05; turns 14 days old on 2026-12-17"
+  }
+]

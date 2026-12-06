@@ -1,0 +1,924 @@
+{
+  "version": 1,
+  "generatedBy": "packages/platform-core/scripts/language-policy-fixtures.ts",
+  "cleanupRules": [
+    "Disabled policy, or no single-code-point forbidden characters: output equals input byte for byte.",
+    "Only entries that are exactly one Unicode code point participate; entries equal to space, tab, CR, LF or backtick are ignored. Longer entries are prompt-only.",
+    "Mapped replacements in prose: U+2013 -> '-', U+2026 -> '...', U+201C and U+201D -> '\"', U+2018 and U+2019 -> \"'\". Applied only when that character is in the policy list.",
+    "Spacing run: a maximal sequence of U+0020 spaces and spacing characters containing at least one spacing character. Spacing characters are U+2014 (when listed) and any listed character without a mapping (deleted).",
+    "A run containing U+2014 becomes: (the run's leading U+0020 spaces if the run starts the line, else ' ') + '-' + (no trailing space if the run ends the line, else ' ').",
+    "A run with only deleted characters and spaces becomes: at line start, '' if it also ends the line, else the run's leading U+0020 spaces; elsewhere ' ' when it contains a space and does not end the line, otherwise ''.",
+    "A run of spaces only is emitted unchanged. Line start means nothing other than spaces from the current run has been emitted since the last LF (a tab, any other character or code counts as content). Line end means the next character is LF, CR, or end of stream.",
+    "Fenced code: at line start, optional spaces or tabs then three or more backticks, or three or more tildes, opens a fence. The opening line (including any info string) and everything up to and including the closing line is emitted unchanged. A closing line is optional spaces or tabs, then at least as many of the same fence character as opened it, then only spaces, tabs or CR. An unterminated fence runs to end of stream.",
+    "At line start, one or two backticks are inline code delimiters; one or two tildes are prose. If a backtick appears in the info string of a backtick fence, it was not a fence: the opening run becomes an inline code span of that length and the backtick counts toward its closing run.",
+    "Inline code: in prose, a run of N backticks opens a span that closes at the next run of exactly N backticks on the same line. Span contents and delimiters are emitted unchanged. A span with no closing run ends at the next LF (the rest of the line is unchanged).",
+    "Streaming: the concatenated output of any chunking of the input equals the non-streaming output. Held state (line-start fence candidates and pending spacing runs) is released when decided or at end of stream."
+  ],
+  "promptBlocks": [
+    {
+      "name": "defaults_disabled",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": false
+      },
+      "block": ""
+    },
+    {
+      "name": "enabled_minimal_us",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **US English** (en-US). Use US spelling and conventions throughout.\n- Tone: **neutral and professional**. Direct, no filler, no overformality.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    },
+    {
+      "name": "disabled_with_rules",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": ["delve"],
+        "styleGuide": "Be brief.",
+        "enabled": false
+      },
+      "block": ""
+    },
+    {
+      "name": "au_formal_full",
+      "policy": {
+        "language": "en-AU",
+        "formality": "formal",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’"],
+        "forbiddenPhrases": ["delve", "it's worth noting", "certainly!"],
+        "styleGuide": "Use short sentences.\nPrefer active voice.",
+        "enabled": true
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **Australian English** (en-AU). Use Australian spelling and conventions throughout.\n- Tone: **formal**. Avoid contractions, slang, and casual filler.\n- **Do NOT use these characters in any response:** `—` (em-dash), `–` (en-dash), `…` (horizontal ellipsis), `“` (left smart quote), `”` (right smart quote), `‘` (left smart apostrophe), `’` (right smart apostrophe). If you need a substitute, use a regular hyphen `-`, three dots `...`, or straight quotes `\"` / `'`.\n- **Do NOT use these words or phrases:** \"delve\", \"it's worth noting\", \"certainly!\". Rewrite naturally without them — do not just substitute synonyms that mean the same thing.\n\n## Additional style guidance\n\nUse short sentences.\nPrefer active voice.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    },
+    {
+      "name": "gb_language_au_spelling_casual",
+      "policy": {
+        "language": "en-GB",
+        "formality": "casual",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true,
+        "spelling": "au"
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **British English** (en-GB). Use Australian spelling and conventions throughout.\n- Tone: **casual**. Plain language, contractions are fine.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    },
+    {
+      "name": "us_language_uk_spelling",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true,
+        "spelling": "uk"
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **US English** (en-US). Use British spelling and conventions throughout.\n- Tone: **neutral and professional**. Direct, no filler, no overformality.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    },
+    {
+      "name": "ca_spelling_override",
+      "policy": {
+        "language": "fr-CA",
+        "formality": "neutral",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true,
+        "spelling": "ca"
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **French (Canada)** (fr-CA). Use Canadian spelling and conventions throughout.\n- Tone: **neutral and professional**. Direct, no filler, no overformality.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    },
+    {
+      "name": "nz_derived_spelling",
+      "policy": {
+        "language": "en-NZ",
+        "formality": "neutral",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **New Zealand English** (en-NZ). Use New Zealand spelling and conventions throughout.\n- Tone: **neutral and professional**. Direct, no filler, no overformality.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    },
+    {
+      "name": "french_custom_characters",
+      "policy": {
+        "language": "fr-FR",
+        "formality": "neutral",
+        "forbiddenCharacters": ["★", "😀", "é"],
+        "forbiddenPhrases": ["say \"hello\""],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **French (France)** (fr-FR). Use the locale's standard spelling and conventions throughout.\n- Tone: **neutral and professional**. Direct, no filler, no overformality.\n- **Do NOT use these characters in any response:** `★` (U+2605), `😀` (U+1F600), `é` (U+0065). If you need a substitute, use a regular hyphen `-`, three dots `...`, or straight quotes `\"` / `'`.\n- **Do NOT use these words or phrases:** \"say \"hello\"\". Rewrite naturally without them — do not just substitute synonyms that mean the same thing.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    },
+    {
+      "name": "unknown_tag_locale_standard",
+      "policy": {
+        "language": "en-ZA",
+        "formality": "casual",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **en-ZA** (en-ZA). Use the locale's standard spelling and conventions throughout.\n- Tone: **casual**. Plain language, contractions are fine.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    },
+    {
+      "name": "object_prototype_names_are_not_known_tags",
+      "policy": {
+        "language": "valueOf",
+        "formality": "neutral",
+        "forbiddenCharacters": ["constructor"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **valueOf** (valueOf). Use the locale's standard spelling and conventions throughout.\n- Tone: **neutral and professional**. Direct, no filler, no overformality.\n- **Do NOT use these characters in any response:** `constructor` (U+0063). If you need a substitute, use a regular hyphen `-`, three dots `...`, or straight quotes `\"` / `'`.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    },
+    {
+      "name": "to_string_tag_prints_the_tag",
+      "policy": {
+        "language": "toString",
+        "formality": "neutral",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **toString** (toString). Use the locale's standard spelling and conventions throughout.\n- Tone: **neutral and professional**. Direct, no filler, no overformality.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    },
+    {
+      "name": "style_guide_trimmed",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "\n\n  Write for busy engineers.\n\n",
+        "enabled": true
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **US English** (en-US). Use US spelling and conventions throughout.\n- Tone: **neutral and professional**. Direct, no filler, no overformality.\n\n## Additional style guidance\n\nWrite for busy engineers.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    },
+    {
+      "name": "style_guide_whitespace_only_omitted",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "   \n\t ",
+        "enabled": true
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **US English** (en-US). Use US spelling and conventions throughout.\n- Tone: **neutral and professional**. Direct, no filler, no overformality.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    },
+    {
+      "name": "phrases_only",
+      "policy": {
+        "language": "de-DE",
+        "formality": "neutral",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": ["leverage", "in conclusion"],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "block": "# Language and Output Policy\n\n- Respond in **German (Germany)** (de-DE). Use the locale's standard spelling and conventions throughout.\n- Tone: **neutral and professional**. Direct, no filler, no overformality.\n- **Do NOT use these words or phrases:** \"leverage\", \"in conclusion\". Rewrite naturally without them — do not just substitute synonyms that mean the same thing.\n\nThese rules apply to **every** natural-language response, including code comments, commit messages, PR descriptions, error explanations, and inline conversational text."
+    }
+  ],
+  "cleanup": [
+    {
+      "name": "em_dash_between_words",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "word—word",
+      "output": "word - word"
+    },
+    {
+      "name": "em_dash_spaced",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "word — word",
+      "output": "word - word"
+    },
+    {
+      "name": "em_dash_extra_spaces",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "word   —   word",
+      "output": "word - word"
+    },
+    {
+      "name": "em_dash_pair_collapses",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "a——b",
+      "output": "a - b"
+    },
+    {
+      "name": "em_dash_space_on_one_side",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "left —right",
+      "output": "left - right"
+    },
+    {
+      "name": "em_dash_at_line_start",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "— quoted line",
+      "output": "- quoted line"
+    },
+    {
+      "name": "em_dash_at_line_end",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "trailing —\nNext line",
+      "output": "trailing -\nNext line"
+    },
+    {
+      "name": "em_dash_at_end_of_text",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "the end—",
+      "output": "the end -"
+    },
+    {
+      "name": "em_dash_before_crlf",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "a —\r\nb",
+      "output": "a -\r\nb"
+    },
+    {
+      "name": "en_dash",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "pages 10–20 and a – b",
+      "output": "pages 10-20 and a - b"
+    },
+    {
+      "name": "ellipsis",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "Wait… really…",
+      "output": "Wait... really..."
+    },
+    {
+      "name": "smart_double_quotes",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "He said “hello”.",
+      "output": "He said \"hello\"."
+    },
+    {
+      "name": "smart_single_quotes_and_apostrophes",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "It’s Jo’s ‘idea’, don’t panic",
+      "output": "It's Jo's 'idea', don't panic"
+    },
+    {
+      "name": "custom_character_deleted_with_spaces",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "Rated ★★★ today",
+      "output": "Rated today"
+    },
+    {
+      "name": "custom_character_deleted_inside_word",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "a★b",
+      "output": "ab"
+    },
+    {
+      "name": "custom_character_deleted_at_line_start",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "★ Starred item",
+      "output": "Starred item"
+    },
+    {
+      "name": "custom_character_deleted_at_line_end",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "Done ★\nNext",
+      "output": "Done\nNext"
+    },
+    {
+      "name": "only_listed_characters_change",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "“quotes” stay … dash—goes",
+      "output": "“quotes” stay … dash - goes"
+    },
+    {
+      "name": "multi_code_point_entry_is_prompt_only",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["é", "--"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "café café a--b",
+      "output": "café café a--b"
+    },
+    {
+      "name": "disabled_policy_no_change",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": false
+      },
+      "input": "word—word “q” don’t… ★",
+      "output": "word—word “q” don’t… ★"
+    },
+    {
+      "name": "no_forbidden_characters_no_change",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "word—word “q”",
+      "output": "word—word “q”"
+    },
+    {
+      "name": "prose_before_and_after_fence",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "Before—fence\n```\ncode — kept “as is”\n```\nAfter—fence",
+      "output": "Before - fence\n```\ncode — kept “as is”\n```\nAfter - fence"
+    },
+    {
+      "name": "fence_with_info_string",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "```typescript title=\"a—b\"\nconst s = \"don’t\"\n```\nDone…",
+      "output": "```typescript title=\"a—b\"\nconst s = \"don’t\"\n```\nDone..."
+    },
+    {
+      "name": "tilde_fence",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "~~~\nx — y\n~~~\nz—w",
+      "output": "~~~\nx — y\n~~~\nz - w"
+    },
+    {
+      "name": "tilde_fence_not_closed_by_backticks",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "~~~\n```\n—\n~~~\nok—",
+      "output": "~~~\n```\n—\n~~~\nok -"
+    },
+    {
+      "name": "longer_fence_needs_equal_or_longer_close",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "````md\n```\n— inner\n```\n````\nout—side",
+      "output": "````md\n```\n— inner\n```\n````\nout - side"
+    },
+    {
+      "name": "closing_fence_with_trailing_text_does_not_close",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "```\n``` not a close —\n```\nafter—",
+      "output": "```\n``` not a close —\n```\nafter -"
+    },
+    {
+      "name": "indented_fence_in_list",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "1. Step\n    ```sh\n    echo \"—\"\n    ```\n2. Next—step",
+      "output": "1. Step\n    ```sh\n    echo \"—\"\n    ```\n2. Next - step"
+    },
+    {
+      "name": "unterminated_fence_left_untouched",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "Intro—text\n```python\nprint(\"—\")\nstill code — here",
+      "output": "Intro - text\n```python\nprint(\"—\")\nstill code — here"
+    },
+    {
+      "name": "inline_code_untouched",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "Use `a—b` and `don’t` here—now",
+      "output": "Use `a—b` and `don’t` here - now"
+    },
+    {
+      "name": "nested_backticks_in_double_backtick_span",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "`` a ` b—c `` then—d",
+      "output": "`` a ` b—c `` then - d"
+    },
+    {
+      "name": "double_backticks_at_line_start_are_inline",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "``x—y``—z",
+      "output": "``x—y`` - z"
+    },
+    {
+      "name": "unterminated_inline_code_runs_to_line_end",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "Run `cmd — arg …\nNext—line",
+      "output": "Run `cmd — arg …\nNext - line"
+    },
+    {
+      "name": "em_dash_touching_inline_code",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "see —`x`— ok",
+      "output": "see - `x` - ok"
+    },
+    {
+      "name": "two_tildes_are_prose",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "~~strike—through~~",
+      "output": "~~strike - through~~"
+    },
+    {
+      "name": "em_dash_at_indented_line_start_keeps_indent",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "List:\n  — nested point",
+      "output": "List:\n  - nested point"
+    },
+    {
+      "name": "custom_character_at_indented_line_start_keeps_indent",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "  ★ indented star",
+      "output": "  indented star"
+    },
+    {
+      "name": "triple_backticks_with_backtick_in_info_are_inline",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "```a—b```—c",
+      "output": "```a—b``` - c"
+    },
+    {
+      "name": "tilde_fence_info_may_contain_backticks",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "input": "~~~ `x`—\n—\n~~~\nd—e",
+      "output": "~~~ `x`—\n—\n~~~\nd - e"
+    }
+  ],
+  "chunked": [
+    {
+      "name": "chunks_split_em_dash_run",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "chunks": ["word ", "—", " word"],
+      "output": "word - word"
+    },
+    {
+      "name": "chunks_split_fence_markers",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "chunks": ["Intro—x\n`", "``js\nconst a = '—'\n`", "``\nafter—y"],
+      "output": "Intro - x\n```js\nconst a = '—'\n```\nafter - y"
+    },
+    {
+      "name": "chunks_split_inline_code",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "chunks": ["Use `a", "—b` then", "—now"],
+      "output": "Use `a—b` then - now"
+    },
+    {
+      "name": "chunks_trailing_dash_flushed_at_end",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "chunks": ["the end", " —"],
+      "output": "the end -"
+    },
+    {
+      "name": "chunks_unterminated_fence_at_stream_end",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "chunks": ["```\n", "code — "],
+      "output": "```\ncode — "
+    },
+    {
+      "name": "chunks_one_code_point_each",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "chunks": [
+        "I",
+        "n",
+        "t",
+        "r",
+        "o",
+        "—",
+        "t",
+        "e",
+        "x",
+        "t",
+        " ",
+        "w",
+        "i",
+        "t",
+        "h",
+        " ",
+        "“",
+        "q",
+        "u",
+        "o",
+        "t",
+        "e",
+        "s",
+        "”",
+        ".",
+        "\n",
+        "`",
+        "`",
+        "`",
+        "j",
+        "s",
+        "\n",
+        "c",
+        "o",
+        "n",
+        "s",
+        "t",
+        " ",
+        "a",
+        " ",
+        "=",
+        " ",
+        "'",
+        "—",
+        "'",
+        "\n",
+        "`",
+        "`",
+        "`",
+        "\n",
+        "D",
+        "o",
+        "n",
+        "’",
+        "t",
+        " ",
+        "`",
+        "x",
+        "—",
+        "y",
+        "`",
+        " ",
+        "s",
+        "t",
+        "o",
+        "p",
+        "…"
+      ],
+      "output": "Intro - text with \"quotes\".\n```js\nconst a = '—'\n```\nDon't `x—y` stop..."
+    },
+    {
+      "name": "chunks_split_right_before_em_dash",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "chunks": ["word", "—word"],
+      "output": "word - word"
+    },
+    {
+      "name": "chunks_split_right_after_em_dash",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "chunks": ["word—", "word"],
+      "output": "word - word"
+    },
+    {
+      "name": "chunks_split_inside_inline_backtick_run",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "chunks": ["see `", "`a—b`", "` then—now"],
+      "output": "see ``a—b`` then - now"
+    },
+    {
+      "name": "chunks_split_inside_tilde_fence_marker",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": true
+      },
+      "chunks": ["~", "~", "~md\n— kept\n~~", "~\nout—side"],
+      "output": "~~~md\n— kept\n~~~\nout - side"
+    },
+    {
+      "name": "chunks_disabled_policy_no_change",
+      "policy": {
+        "language": "en-US",
+        "formality": "neutral",
+        "forbiddenCharacters": ["—", "–", "…", "“", "”", "‘", "’", "★"],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": false
+      },
+      "chunks": ["word", "—", "word “q”"],
+      "output": "word—word “q”"
+    }
+  ]
+}

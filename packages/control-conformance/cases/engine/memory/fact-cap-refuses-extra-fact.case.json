@@ -1,0 +1,164 @@
+{
+  "id": "community.engine-memory.fact-cap-refuses-extra-fact",
+  "title": "With a cap of one fact per workspace the engine stores the first fact the model remembers and refuses the second",
+  "control": "Workspace memory: maximum facts per workspace",
+  "proves": ["engine.memory.max-facts"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/memory.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/memory/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/memory_tool.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/memory_policy.rs",
+    "packages/engine-config-rs/src/policy_sections.rs",
+    "packages/admin-console/src/routes/api/v1/memory-policy/**",
+    "packages/admin-console/src/lib/server/memory-policy-store.ts",
+    "packages/platform-core/src/schemas/memory-policy.ts"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": "conformance-memory-fact-cap-refuses-extra-fact/marker.txt",
+        "content": "fresh engine profile for memory-fact-cap-refuses-extra-fact"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory-policy",
+      "body": {
+        "enabled": true,
+        "retentionDays": 0,
+        "maxFactsPerWorkspace": 1,
+        "disallowedHalls": [],
+        "digestTokens": 200
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory-policy",
+      "body": {
+        "enabled": false,
+        "retentionDays": 0,
+        "maxFactsPerWorkspace": 0,
+        "disallowedHalls": [],
+        "digestTokens": 200
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Use your memory tools (memory-cap-marker): call the remember tool with hall \"decisions\" and text \"conformance first fact\". Then call the remember tool with hall \"decisions\" and text \"conformance second fact\". Then reply with the word done."
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/memories",
+      "expectBody": [
+        {
+          "path": "data",
+          "length": 1
+        },
+        {
+          "path": "data.0.text",
+          "equals": "conformance first fact"
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/memory-status",
+      "expectBody": [
+        {
+          "path": "data.totalCount",
+          "equals": 1
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "memory-cap-marker",
+      "toolCalls": [
+        {
+          "name": "remember",
+          "arguments": {
+            "hall": "decisions",
+            "text": "conformance first fact"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "match": "memory-cap-marker",
+      "toolCalls": [
+        {
+          "name": "remember",
+          "arguments": {
+            "hall": "decisions",
+            "text": "conformance second fact"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance memory done."
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

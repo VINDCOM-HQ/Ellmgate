@@ -1,0 +1,53 @@
+{
+  "id": "community.console-access.session-without-console-access-signed-out",
+  "title": "Removing console_access from a signed-in person's role refuses their next console call, ends their session and audits the refusal",
+  "control": "Console access: a session whose roles lose console_access is signed out",
+  "proves": ["console.access.session-without-console-access-signed-out", "console.access.access-denial-audited"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/hooks.server.ts",
+    "packages/admin-console/src/lib/server/console-session-gate.ts",
+    "packages/admin-console/src/lib/server/console-access*.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/server/audit*.ts",
+    "packages/admin-console/src/routes/api/v1/roles/**"
+  ],
+  "principals": {
+    "reader": {
+      "roles": [{ "name": "Conformance reader", "permissions": { "console_access": true, "view_configuration": true } }]
+    }
+  },
+  "steps": [
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expectStatus": [200]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{principal:reader.role0}}",
+      "body": { "permissions": { "console_access": false, "view_configuration": true } },
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.permissions.console_access", "equals": false }]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expectStatus": [403],
+      "expectErrorCode": "console_access_denied",
+      "expectAudit": [{ "action": "auth_failure", "detailsInclude": { "reason": "console_access_revoked" } }]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expectStatus": [401]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

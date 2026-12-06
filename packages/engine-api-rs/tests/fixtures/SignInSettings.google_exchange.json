@@ -1,0 +1,21 @@
+{
+  "consoleUrl": "https://console.example.com",
+  "edition": "enterprise",
+  "provider": "google",
+  "issuer": "https://accounts.google.com",
+  "clientIds": {
+    "desktop": "agent-app",
+    "tui": "agent-app",
+    "vscode": "agent-app"
+  },
+  "scopes": [
+    "openid",
+    "profile",
+    "email"
+  ],
+  "apiAudience": "ellmgate-gateway",
+  "tokenExchange": {
+    "tokenEndpoint": "https://console.example.com/api/oidc/token",
+    "subjectTokenType": "urn:ietf:params:oauth:token-type:id_token"
+  }
+}

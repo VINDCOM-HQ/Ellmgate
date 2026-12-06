@@ -1,0 +1,12 @@
+---
+import Default from "@astrojs/starlight/components/Sidebar.astro"
+---
+
+<Default {...Astro.props} />
+
+<script>
+  import { holdSidebarScrollThroughFontLoad, keepOpenGroupsOpen } from "../lib/sidebar-persist"
+
+  void holdSidebarScrollThroughFontLoad()
+  keepOpenGroupsOpen()
+</script>

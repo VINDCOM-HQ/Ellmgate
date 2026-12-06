@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "client_api_unsupported",
+    "message": "Update the Ellmgate extension",
+    "status": 409
+  }
+}

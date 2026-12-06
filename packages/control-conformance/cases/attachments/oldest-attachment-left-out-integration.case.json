@@ -1,0 +1,145 @@
+{
+  "id": "community.attachments.oldest-attachment-left-out-integration",
+  "title": "Under an attachment policy of one file per request, an integration request whose history carries an older image and whose latest message attaches a new one reaches the provider with the new image only and a note telling the model, and answers with the attachments-omitted notice header",
+  "control": "Attachments: carried across turns",
+  "proves": ["gateway.attachments.carried-across-turns"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/routes/chat/turn_files.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/src/routes/chat/model_inputs.rs",
+    "packages/gateway/src/routes/chat/turn_history.rs",
+    "packages/gateway/src/routes/chat/turn_replay.rs",
+    "packages/gateway/src/routes/chat/persist.rs",
+    "packages/gateway/src/providers/openai.rs",
+    "packages/gateway/src/providers/openai_body.rs",
+    "packages/gateway/src/providers/anthropic.rs",
+    "packages/gateway/crates/core/src/providers.rs",
+    "packages/gateway/src/routes/compat/chat_request.rs",
+    "packages/gateway/src/openai_media.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/attachment-policy/**",
+    "packages/admin-console/src/lib/server/attachment-policy-rules.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance one attachment per request policy",
+        "type": "attachment",
+        "enabled": true,
+        "rules": [
+          {
+            "maxFileCount": 1
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Newer image read."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Describe the attached image (integration-drop-first-marker).",
+        "attachments": [
+          {
+            "fixture": {
+              "type": "png",
+              "width": 4,
+              "height": 4,
+              "colour": "#2a6fdb"
+            },
+            "filename": "older.png"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": "A blue square."
+      },
+      {
+        "role": "user",
+        "content": "Now describe this one (integration-drop-second-marker).",
+        "attachments": [
+          {
+            "fixture": {
+              "type": "png",
+              "width": 8,
+              "height": 8,
+              "colour": "#db2a6f"
+            },
+            "filename": "newer.png"
+          }
+        ]
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "upstreamRequests": 1,
+      "upstreamIncludes": [
+        "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAI",
+        "Files attached earlier in this conversation were left out of this request"
+      ],
+      "upstreamExcludes": ["iVBORw0KGgoAAAANSUhEUgAAAAQAAAAE"],
+      "expectHeaders": [
+        {
+          "name": "x-ellmgate-attachments-omitted",
+          "equals": "1"
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 2,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamRequests": 1,
+        "upstreamIncludes": [
+          "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAI",
+          "Files attached earlier in this conversation were left out of this request"
+        ],
+        "upstreamExcludes": ["iVBORw0KGgoAAAANSUhEUgAAAAQAAAAE"],
+        "expectHeaders": [
+          {
+            "name": "x-ellmgate-attachments-omitted",
+            "equals": "1"
+          }
+        ]
+      }
+    }
+  }
+}

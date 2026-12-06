@@ -1,0 +1,47 @@
+{
+  "area": "gateway-system-context",
+  "controls": [
+    {
+      "id": "gateway.instructions.organisation-policy",
+      "title": "Organisation instructions are placed first in the system prompt with a precedence preamble and a trailing reminder",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PUT /api/v1/config-lists/instructions", "/config-lists"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.persona.system-prompt",
+      "title": "The selected or default persona's system prompt is added by the gateway for WebUI and integration callers",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST|PATCH /api/v1/personas (systemPrompt)",
+        "PATCH /api/v1/tenant (default personas per app)",
+        "/personas"
+      ],
+      "surfaces": ["integration", "webui"]
+    },
+    {
+      "id": "gateway.persona.disabled-or-hidden",
+      "title": "A disabled or hidden persona cannot be used for a turn",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/personas/{id} (enabled false or hidden true)", "/personas"],
+      "surfaces": ["integration", "webui", "engine"],
+      "waivers": [
+        {
+          "surface": "integration",
+          "reason": "Integration traffic cannot name a persona: the OpenAI-wire request always resolves the organisation default persona (packages/gateway/src/routes/compat.rs openai_body leaves persona_id and persona_name empty), and the console refuses to disable or hide a persona while it is a default (409 from PATCH /api/v1/personas/{id}), so an integration request can never reach a disabled or hidden persona. The refusal itself is proved on the WebUI and engine surfaces."
+        }
+      ]
+    },
+    {
+      "id": "gateway.skills.injected",
+      "title": "Enabled managed skills requested for a turn are injected as system messages; disabled skills are not",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST|PATCH /api/v1/skills (disabled)", "/skills"],
+      "surfaces": ["webui"]
+    }
+  ]
+}

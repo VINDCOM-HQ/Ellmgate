@@ -1,0 +1,80 @@
+{
+  "id": "community.engine-enrolment.revoked-activation-reaches-engine",
+  "title": "Revoking the engine's enrolment activation through the activation revocations route reaches the engine as a signed notice: it reports itself revoked and refuses to sign in again",
+  "control": "Device enrolment: activation revocation",
+  "proves": ["engine.enrollment.machine-revoked"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/**",
+    "packages/admin-console/src/routes/api/v1/enrollments/**",
+    "packages/admin-console/src/routes/api/v1/device/enrollments/**",
+    "packages/admin-console/src/lib/server/enrollment/**",
+    "packages/platform-core/src/schemas/enrollment-token.ts",
+    "packages/admin-console/src/routes/api/v1/enrollment-activation-revocations/**"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": "conformance-enrolment-activation-revoked/marker.txt",
+        "content": "fresh engine profile for enrolment-activation-revoked"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "engine": "GET",
+      "path": "/api/v1/device-enrollment",
+      "expectBody": [
+        {
+          "path": "data.state",
+          "equals": "enrolled"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/enrollment-activations?status=active&limit=1",
+      "capture": [
+        {
+          "as": "activationId",
+          "from": "data.0.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollment-activation-revocations",
+      "body": {
+        "scope": "selected",
+        "activationIds": ["{{capture:activationId}}"]
+      }
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/device-enrollment",
+      "until": {
+        "timeoutMs": 120000,
+        "intervalMs": 2000
+      },
+      "expectBody": [
+        {
+          "path": "data.state",
+          "equals": "revoked"
+        }
+      ]
+    },
+    {
+      "engine": "PUT",
+      "path": "/api/v1/sign-in",
+      "body": {
+        "bearer": "conformance-sign-in-after-revocation"
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "enrollment_revoked"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

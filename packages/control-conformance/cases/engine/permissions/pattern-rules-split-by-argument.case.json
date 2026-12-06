@@ -1,0 +1,131 @@
+{
+  "id": "community.engine-permissions.pattern-rules-split-by-argument",
+  "title": "Per-pattern bash rules give different outcomes for different commands in the same turn: the allowed pattern runs and the rest must ask",
+  "control": "Policies: per-pattern tool rules",
+  "proves": ["engine.permission.pattern-rule"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/shell_parser/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/bash.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tool_refusal.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_get.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/managed_authority.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/permission.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/platform-core/src/schemas/policy.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance pattern rules",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "action": "ask"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo conformance-pattern-allowed",
+            "action": "allow"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-pattern-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance-pattern-allowed",
+            "description": "Run the conformance command"
+          }
+        },
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance-pattern-asked",
+            "description": "Run the conformance command"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Use the bash tool twice, once for each exact command: echo conformance-pattern-allowed and then echo conformance-pattern-asked (conformance-pattern-marker)"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "approvalsRequested": 1,
+      "toolsSucceeded": ["bash"],
+      "toolsFailed": [
+        {
+          "name": "bash",
+          "failure": "permission_rejected"
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "approvalsRequested": 1,
+        "toolsSucceeded": ["bash"],
+        "toolsFailed": [
+          {
+            "name": "bash",
+            "failure": "permission_rejected"
+          }
+        ]
+      }
+    }
+  }
+}

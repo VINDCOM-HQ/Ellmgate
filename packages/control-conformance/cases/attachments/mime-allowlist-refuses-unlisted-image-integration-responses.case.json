@@ -1,0 +1,124 @@
+{
+  "id": "community.attachments.mime-allowlist-refuses-unlisted-image-integration-responses",
+  "title": "An integration image whose declared type is outside the allowlist answers attachment_type_not_allowed on a Responses request after an allowed image is accepted",
+  "control": "Policies: attachments (allowed file types)",
+  "proves": ["gateway.attachments.mime-allowlist"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/admin-console/src/lib/attachment-policy.ts",
+    "packages/admin-console/src/lib/server/attachment-policy-rules.ts",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/attachment-policy/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/src/openai_media.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/compat/chat_request.rs",
+    "packages/gateway/src/routes/compat/request_fields.rs",
+    "packages/gateway/src/routes/compat/responses_request.rs"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance attachment policy",
+        "type": "attachment",
+        "enabled": true,
+        "rules": [
+          {
+            "allowedMimeTypes": ["image/png"]
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Attachment read."
+    }
+  ],
+  "request": {
+    "kind": "responses",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Describe the attached image.",
+        "attachments": [
+          {
+            "fixture": {
+              "type": "png",
+              "width": 4,
+              "height": 4,
+              "colour": "#2a6fdb"
+            },
+            "mimeType": "image/gif"
+          }
+        ]
+      }
+    ],
+    "before": [
+      {
+        "kind": "responses",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Describe the attached image.",
+            "attachments": [
+              {
+                "fixture": {
+                  "type": "png",
+                  "width": 4,
+                  "height": 4,
+                  "colour": "#2a6fdb"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [422],
+      "errorCode": "attachment_type_not_allowed",
+      "priorStatuses": [200],
+      "upstreamRequests": 1
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 2,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [422],
+        "errorCode": "attachment_type_not_allowed",
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

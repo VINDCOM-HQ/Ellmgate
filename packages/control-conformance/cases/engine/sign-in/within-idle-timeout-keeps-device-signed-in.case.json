@@ -1,0 +1,126 @@
+{
+  "id": "community.engine-sign-in.within-idle-timeout-keeps-device-signed-in",
+  "title": "Within the console's agent idle and absolute timeouts the engine keeps the device user signed in and runs the turn",
+  "control": "Settings: agent session timeouts",
+  "proves": ["engine.session.idle-timeout", "engine.session.absolute-timeout"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/session_timeout.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/session_timeout/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/runtime_auth.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision.rs",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/routes/api/v1/device/bootstrap/**",
+    "packages/admin-console/src/lib/session-timeout-policy.ts"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "agentIdleTimeoutMinutes": 60,
+        "agentAbsoluteTimeoutHours": 24
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "agentIdleTimeoutMinutes": 60,
+        "agentAbsoluteTimeoutHours": 24
+      }
+    }
+  ],
+  "steps": [
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/applications",
+      "expectStatus": [200]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sign-in",
+      "expectBody": [
+        {
+          "path": "data.signedIn",
+          "equals": true
+        },
+        {
+          "path": "data.idleTimeoutMinutes",
+          "equals": 60
+        },
+        {
+          "path": "data.absoluteTimeoutHours",
+          "equals": 24
+        }
+      ]
+    },
+    {
+      "clock": {
+        "advance": "PT10M"
+      },
+      "reason": "move ten minutes, inside the one hour idle timeout"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sign-in",
+      "expectBody": [
+        {
+          "path": "data.signedIn",
+          "equals": true
+        },
+        {
+          "path": "data.idleTimeoutMinutes",
+          "equals": 60
+        },
+        {
+          "path": "data.absoluteTimeoutHours",
+          "equals": 24
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "signIn": "before-steps",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [202],
+      "replyIncludes": ["ready"],
+      "upstreamRequests": 1
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [202],
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

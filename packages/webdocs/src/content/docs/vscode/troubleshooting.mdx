@@ -1,0 +1,190 @@
+---
+title: "Troubleshooting"
+description: "The messages the Ellmgate VS Code extension shows, what each one means and how to fix it: engine start-up, enrolment, sign-in, licence, chat, the TUI terminal and MCP."
+---
+
+Each section lists the messages exactly as the extension shows them. Problems that every client shares, such as `No gateway is configured` or a model that is not available, are on the shared [Troubleshooting](/getting-started/troubleshooting) page.
+
+---
+
+## Quick Checks
+
+1. Open the chat. While the engine starts, it shows **Starting Ellmgate** with the current step. If start-up fails, the chat shows what went wrong, the engine's own reason, and **Try again** and **Show Log** buttons.
+2. Hover over the dot beside the Ellmgate logo in the chat header: **Starting**, **Connected**, **Reconnecting** or **Disconnected**. When it is Disconnected, the banner under the header gives the reason.
+3. Look at the Ellmgate items in the status bar for licence and sync problems.
+4. Run **Ellmgate: Enrolment Status** to confirm the device is enrolled with the right admin console.
+5. Check that a folder is open: the engine works in the first folder of the workspace. With no folder open it works in an empty folder of its own, not in your home folder.
+6. Open the **Ellmgate** log: choose **Show Log** in the chat, or open the **Output** panel and choose **Ellmgate**.
+
+---
+
+## The Engine Will Not Start
+
+| Message                                                                                   | Cause and fix                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The chat stays on `Starting Ellmgate` with `Starting the Ellmgate engine…`                | The engine is still starting. A release build waits up to 20 seconds, then shows why it could not start                                                                                                                                                                                                                                                                                                     |
+| `Starting Ellmgate` with `Getting the sign-in settings from your admin console…`          | The engine is asking your admin console how to sign in. After 30 seconds without an answer the chat shows `The local Ellmgate engine could not provide the sign-in settings.`                                                                                                                                                                                                                               |
+| `The Ellmgate engine could not start.`                                                    | The box under the message is the engine's own reason, for example that it stopped while starting and its last output lines. The same text is in the Ellmgate log. Choose **Try again**; if it repeats, ask IT and share the log                                                                                                                                                                             |
+| `The local Ellmgate engine could not provide the sign-in settings.`                       | The engine started but did not answer in time, or answered with something unexpected. Choose **Try again**; if it repeats, reload the window and check the Ellmgate log                                                                                                                                                                                                                                     |
+| `Ellmgate could not finish starting.`                                                     | The extension hit an unexpected error while starting. Choose **Try again**; the Ellmgate log names the error                                                                                                                                                                                                                                                                                                |
+| No Ellmgate commands in the Command Palette                                               | The extension is not installed, or is disabled for this workspace. Check the Extensions view                                                                                                                                                                                                                                                                                                                |
+| `Agent unavailable: the agent could not be started` and `The agent could not be started.` | The engine is missing, failed its safety checks, or is from a different release than the extension. Ask IT to install or repair the Ellmgate package, and install the extension from the same release. Copying programs into the extension folder or onto `PATH` does not help: release builds ignore both. On Linux, use a VS Code build that is not sandboxed, such as the deb or rpm rather than Flatpak |
+| `Agent unavailable: the agent stopped and could not be restarted`                         | The engine stopped three times in a row. Run **Developer: Reload Window**; if it keeps happening, check the engine log below                                                                                                                                                                                                                                                                                |
+| The `ellmgate.cliPath` or `ellmgate.devServerUrl` setting has no effect                   | These are developer settings; a release build ignores them                                                                                                                                                                                                                                                                                                                                                  |
+
+---
+
+## Enrolment
+
+| Message                                                                                                                                                                | Cause and fix                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Ellmgate is not configured. Run "Ellmgate: Enrol Device" and enter the enrolment link or enrolment token from your Admin Console, or ask your administrator for one.` | Shown when you open the TUI before the device is enrolled or signed in. Enrol with the link or token from IT; if it is enrolled, sign in                                                                           |
+| `This device is not enrolled with an admin console, so Ellmgate cannot start.`                                                                                         | Shown in the chat. Ask IT for an enrolment link or token, then choose **Enrol Device**                                                                                                                             |
+| `This device is not enrolled with the admin console at <address>, so Ellmgate cannot start.`                                                                           | Ask IT for an enrolment token or link for that console, then choose **Enrol Device**                                                                                                                               |
+| `This device is enrolled with a different admin console (<address>) from the one Ellmgate is using now, so its signed settings are refused.`                           | Choose **Enrolment Status** to check, **Unenrol Device** to remove the old enrolment, then **Enrol Device** with a token from the console you want. A device-wide enrolment is removed from an administrator shell |
+| `The admin console's sign-in settings do not match this device's enrolment.`                                                                                           | The device is enrolled with another console, or the console was reset or replaced. Follow the same steps as above                                                                                                  |
+| `This device is enrolled with a different admin console from the one Ellmgate is set to use now at <address>, so Ellmgate cannot start.`                               | Choose **Enrolment Status** to check, **Unenrol Device** to remove the old enrolment, then **Enrol Device** with a token from the console you want                                                                 |
+| `The admin console at <address> signed sign-in settings that name a different admin console address, so Ellmgate cannot start.`                                        | The admin console's public address setting does not match the address this device uses. Ask IT to correct it; enrolling this device again does not help                                                            |
+| `This device's local trust data could not be opened and was set aside, so Ellmgate no longer trusts the admin console at <address> and cannot start.`                  | Ask IT for an enrolment token or link for that console, then choose **Enrol Device**                                                                                                                               |
+| `The machine enrolment policy on this device cannot be used, so Ellmgate cannot start.`                                                                                | Ask IT to repair it                                                                                                                                                                                                |
+| `Ellmgate could not read this device's enrolment, so it cannot start.`                                                                                                 | Unlock the operating-system credential store if it is locked, then choose **Try again**                                                                                                                            |
+| `This device's enrolment (<address>) was revoked, so Ellmgate cannot start.`                                                                                           | Choose **Unenrol Device**, then enrol again with a new token from IT                                                                                                                                               |
+| `The admin console at <address> could not be reached, so Ellmgate cannot start.`                                                                                       | Check your network connection, or ask IT whether the admin console is available, then choose **Try again**                                                                                                         |
+| `The admin console's sign-in settings cannot be used on this device, so Ellmgate cannot start.`                                                                        | Ask IT                                                                                                                                                                                                             |
+| `This is not a valid enrolment link. Ask IT for a new one.`                                                                                                            | The pasted link is damaged or incomplete                                                                                                                                                                           |
+| `The enrolment token or link is not valid. Ask IT for a new one.`                                                                                                      | The token was mistyped, has expired, or was already used                                                                                                                                                           |
+| `The admin console refused the enrolment token. Ask IT for a new one.`                                                                                                 | The console no longer accepts this token                                                                                                                                                                           |
+| `The admin console address must use HTTPS.`                                                                                                                            | Use the `https://` address IT gave you                                                                                                                                                                             |
+| `The deployment fingerprint did not match. Nothing was saved.`                                                                                                         | Stop and check with IT before trying again                                                                                                                                                                         |
+| `This device is managed by a different admin console.`                                                                                                                 | The device is enrolled elsewhere. Ask IT                                                                                                                                                                           |
+| `Your organisation does not allow users to enrol this device.`                                                                                                         | IT enrols devices for you                                                                                                                                                                                          |
+| `Your organisation does not allow users to unenrol this device. Ask IT.`                                                                                               | IT manages the enrolment                                                                                                                                                                                           |
+| `Machine enrolment changes need administrator rights.`                                                                                                                 | Ask IT                                                                                                                                                                                                             |
+| `The enrolment expired or was replaced. Start again.`                                                                                                                  | Run **Ellmgate: Enrol Device** again                                                                                                                                                                               |
+| `The admin console could not be reached or is busy. Try again later.`                                                                                                  | Check your network connection to the console                                                                                                                                                                       |
+| `This version of Ellmgate is too old for the engine on this device. Update Ellmgate.`                                                                                  | Install the extension from the same release as the Ellmgate package                                                                                                                                                |
+| `The Ellmgate engine on this device is too old. Update Ellmgate on this device.`                                                                                       | Ask IT to update the Ellmgate package                                                                                                                                                                              |
+| `The Ellmgate engine is not running. Restart Ellmgate and try again.`                                                                                                  | Reload the window, then try again                                                                                                                                                                                  |
+| `Enrolment cancelled. Nothing was saved.`                                                                                                                              | You closed a dialog. Start again when ready                                                                                                                                                                        |
+
+---
+
+## Signing In
+
+| Message or symptom                                                                                                                                | Cause and fix                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Sign-in did not complete. Try again.`                                                                                                            | The browser sign-in was cancelled, timed out after five minutes, or failed. Choose **Continue in browser** again                                                             |
+| No browser opens, or it opens but VS Code never hears back                                                                                        | In a remote window the sign-in port may not be forwarded. With `ellmgate.signInFlow` at `auto`, the extension shows a one-time code instead; you can also set it to `device` |
+| `VS Code could not forward the sign-in port to your browser. Set ellmgate.signInFlow to auto or device to sign in with a code instead.`           | `ellmgate.signInFlow` is `loopback` in a remote window. Change it to `auto` or `device`                                                                                      |
+| `The ellmgate.signInFlow setting and ELLMGATE_SSO_FLOW must be auto, loopback or device. Sign-in is blocked until it is corrected.`               | Fix the value of `ellmgate.signInFlow` in your user settings                                                                                                                 |
+| Your identity provider reports a redirect URI mismatch                                                                                            | Your administrator must register `http://127.0.0.1:19284/auth/callback`, `:19285` and `:19286` with the literal `127.0.0.1`, not `localhost`                                 |
+| `Your identity provider does not offer device sign-in. ...`                                                                                       | Code sign-in is not enabled for Ellmgate at your identity provider. Use the browser flow, or ask IT to enable the device authorisation grant                                 |
+| `The sign-in code expired before it was approved. Start again for a new code.`                                                                    | Sign in again and enter the new code sooner                                                                                                                                  |
+| `Could not reach the identity provider`                                                                                                           | Code sign-in could not contact your identity provider. Check your network, then try again                                                                                    |
+| `Sign-in was declined at your identity provider.`                                                                                                 | You or your identity provider refused the request. Start again                                                                                                               |
+| `Enterprise authentication expired. Please re-authenticate.`                                                                                      | Your sign-in ended: a timeout, a password change or a disabled account. Choose **Re-authenticate** and sign in again                                                         |
+| `Ellmgate still can't accept your sign-in after you signed in again. Ask IT to check your organisation's sign-in provider settings for Ellmgate.` | The gateway rejects tokens from your identity provider. Your administrator fixes the identity provider settings                                                              |
+| `Sign-in was not accepted by the Ellmgate engine. Sign in again.`                                                                                 | Sign in again; if it repeats, reload the window                                                                                                                              |
+| `Your Ellmgate session expired. Sign in again to continue.`                                                                                       | Your organisation's idle or absolute timeout was reached. Sign in again                                                                                                      |
+| You are asked to sign in every time VS Code starts                                                                                                | Expected: the extension keeps your sign-in only for the current VS Code session                                                                                              |
+
+Community Edition password messages, such as `Invalid credentials.` and `Too many attempts. Try again in n seconds.`, are listed on [Enrolment and Sign-In](/vscode/enterprise-login#community-edition-your-ellmgate-account).
+
+---
+
+## Licence, Configuration and the Device Key
+
+| Message                                                                                                                      | Cause and fix                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `This deployment is not activated. An administrator must activate a licence in the Admin Console.`                           | Your administrator activates a licence. A Community licence is free                     |
+| `This deployment's licence has expired. An administrator must renew it in the Admin Console.`                                | Your administrator renews it                                                            |
+| `This deployment's licence is suspended. Contact your administrator.`                                                        | Ask your administrator                                                                  |
+| `This deployment's licence was revoked. Contact your administrator.`                                                         | Ask your administrator                                                                  |
+| `Your Ellmgate licence is inactive.`                                                                                         | The licence blocks use, so the action was refused. See the banner for the reason        |
+| `No AI providers or models are configured. An administrator must configure at least one model in the Admin Console.`         | Your administrator enables a model                                                      |
+| `The admin console could not be reached and no cached configuration exists on this device. Check the network and try again.` | The engine needs to reach the console once. Check your network                          |
+| `This organisation requires an enrolled device. Ask IT to enrol this device.`                                                | Enrol the device                                                                        |
+| `Your organisation revoked this device's enrolment. Ask IT for a new enrolment link, then enrol again.`                      | Your sign-in is cleared. Enrol again with a new link                                    |
+| `Enterprise config sync failed. Retrying...`                                                                                 | The engine keeps the last good configuration and retries by itself                      |
+| `This device's keychain helper is missing from the Ellmgate installation, ...`                                               | macOS: ask IT to reinstall the Ellmgate package                                         |
+| `This device's keychain helper failed its file safety checks (ownership or permissions), ...`                                | macOS: ask IT to reinstall the Ellmgate package                                         |
+| `This Mac's keychain helper isn't signed by your organisation's release identity, ...`                                       | macOS: the installed helper is not a signed release build. Ask your administrator       |
+| `This device's key is unavailable, so your organisation's configuration can't be verified. Ask your administrator for help.` | The engine cannot read the device key from the credential store. Ask your administrator |
+
+---
+
+## Chat and Edits
+
+| Message or symptom                                                                            | Cause and fix                                                                                                                                                            |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `The request failed. Try again.`                                                              | The engine refused or did not answer the request. Try again; if it repeats, reload the window                                                                            |
+| `The session could not be loaded.`                                                            | The session was removed or cannot be opened in this folder. Choose **New chat**, or **Try again**                                                                        |
+| `The agent reported an error.`                                                                | The turn failed without a reason. Try again, or start a new session                                                                                                      |
+| `Your account has been suspended by your organisation.`                                       | Ask your administrator                                                                                                                                                   |
+| `Ellmgate: Usage limit reached. Contact your administrator to continue.`                      | A quota or budget is used up. Wait for the reset time in the message, or ask your administrator                                                                          |
+| `Ellmgate: This device's registration was revoked. Ask your administrator to enrol it again.` | Enrol the device again                                                                                                                                                   |
+| A slash command is answered like an ordinary prompt                                           | In the chat, only commands from your organisation's plugins run. Use **Open TUI in Terminal** for the TUI's commands and your organisation's commands and skills         |
+| No approval notification for an edit                                                          | Your rules allow that edit without asking, or VS Code is hiding notifications. Open the notification centre (the bell in the status bar) and turn off **Do Not Disturb** |
+| `Ellmgate could not send your decision: ...`                                                  | The engine did not take your answer. Ask again, or start a new turn                                                                                                      |
+| `Ellmgate could not send your answer: ...`                                                    | The engine did not take your answer to a question. Ask the agent again                                                                                                   |
+| Replies get slow or lose track                                                                | The session is long. Start a new session, or open the TUI terminal and run `/compact`                                                                                    |
+| The agent edits the wrong project                                                             | The engine works in the first folder of the workspace. Open the right folder first                                                                                       |
+
+---
+
+## The TUI Terminal
+
+| Message or symptom                                                                                                                         | Cause and fix                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `Ellmgate could not open the terminal: the Ellmgate program is not installed at ... Install the Ellmgate package from your administrator.` | The terminal client is checked the same way as the engine. Ask IT to install or repair the Ellmgate package      |
+| `Ellmgate could not open the terminal: ... is not signed by the Ellmgate release team ...`                                                 | macOS: the installed program is not a signed release build. Ask IT                                               |
+| `Ellmgate could not open the terminal: installed programs are not trusted inside a user namespace. ...`                                    | Linux: VS Code runs in a sandbox such as Flatpak. Use the deb or rpm build of VS Code                            |
+| `Ellmgate could not insert the reference into the terminal.`                                                                               | The engine did not accept the mention. Check that the TUI terminal is still connected, then try again            |
+| **Insert At-Mention (Terminal)** does nothing                                                                                              | The active terminal is not one the extension opened, or the active editor's file is not in the workspace         |
+| A TUI shortcut does nothing                                                                                                                | VS Code took the key. See [In the TUI terminal](/vscode/keybindings#in-the-tui-terminal)                         |
+| The terminal closed by itself                                                                                                              | Your sign-in ended, you signed in as someone else, or the licence check blocked use. Sign in again and reopen it |
+
+---
+
+## MCP Servers
+
+| Problem                        | What to do                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| **needs authorisation**        | Use **Authorise** on the row and finish in the browser. The link works once and lasts ten minutes      |
+| **unavailable**                | Expand the row for the reason, then ask your administrator                                             |
+| **policy stale**               | Refresh the view                                                                                       |
+| An `MCP access refused` banner | Sign in again when the banner says so; otherwise ask your administrator. Refreshing will not change it |
+| **status unknown**             | Check the chat's connection dot. Your other tools still work                                           |
+
+Every message from **Authorise** and **Revoke** is on [MCP Servers](/vscode/mcp-servers).
+
+---
+
+## Logs
+
+The engine writes daily log files (`ellmgate-engine.log.<date>`), keeps the last 14 days and redacts secrets:
+
+| Platform | Folder                              |
+| -------- | ----------------------------------- |
+| Windows  | `%ProgramData%\Ellmgate\logs\<SID>` |
+| macOS    | `/Library/Logs/Ellmgate/<uid>`      |
+| Linux    | `/var/log/ellmgate/<uid>`           |
+
+The last part is your account's ID (`whoami /user` on Windows, `id -u` on macOS and Linux). Only you and the device's administrators can open the folder; open it by its full path. [General Troubleshooting](/getting-started/troubleshooting#logs) lists every log file and where logs go when the device has no Ellmgate log folder.
+
+The extension writes its start-up steps and failures to the **Ellmgate** log output channel: choose **Show Log** in the chat, or open the **Output** panel and choose **Ellmgate**. It records when the engine starts and is ready, why the engine could not start (with the engine's last output lines), why the sign-in settings were not available, and the name of any unexpected error, along with sign-in and token failures. It never records tokens. **Developer: Set Log Level** controls how much it shows.
+
+---
+
+## Getting Help
+
+Your administrator can see your device, version and configuration state in the admin console, and can fix models, policies, licences and limits. For product problems, write to support@vindcom.com.au with the time of the problem and the exact message the extension showed. Never send tokens, enrolment links or session content.
+
+---
+
+## See Also
+
+- [Troubleshooting for every client](/getting-started/troubleshooting)
+- [Enrolment and Sign-In](/vscode/enterprise-login)
+- [Installation](/vscode/installation)
+- [TUI Troubleshooting](/tui/troubleshooting)

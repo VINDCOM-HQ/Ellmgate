@@ -1,0 +1,121 @@
+{
+  "area": "engine-session-export",
+  "controls": [
+    {
+      "id": "engine.session-export.disabled",
+      "title": "Session exports switched off refuse every export route on the device",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/session-export-policy", "page /sessions (export policy)", "enabled"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/session_exports_tests.rs",
+          "name": "a_disabled_response_from_the_engine_hides_the_commands"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/components/session-export/gate.test.ts",
+          "name": "is true only when the managed session export policy is enabled"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/session-export/client.test.ts",
+          "name": "maps the recorded refusal when exports are disabled"
+        }
+      ]
+    },
+    {
+      "id": "engine.session-export.max-bundle-bytes",
+      "title": "The export size cap refuses oversized bundles",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/session-export-policy", "page /sessions (export policy)", "maxBundleBytes"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.session-export.allowed-purposes",
+      "title": "Only allowed export purposes are accepted",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/session-export-policy", "page /sessions (export policy)", "allowedPurposes"],
+      "surfaces": ["engine", "tui", "desktop"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/session_export_tests.rs",
+          "name": "only_allowed_purposes_are_offered_and_default_ttl_comes_from_policy"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/components/session-export/share-state.test.ts",
+          "name": "refuses a purpose the policy does not allow"
+        }
+      ]
+    },
+    {
+      "id": "engine.session-export.max-ttl",
+      "title": "Export expiry beyond the maximum is refused",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "PATCH /api/v1/session-export-policy",
+        "page /sessions (export policy)",
+        "defaultTtlDays, maxTtlDays"
+      ],
+      "surfaces": ["engine", "tui"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/session_export_tests.rs",
+          "name": "expiry_is_clamped_to_the_policy_maximum"
+        }
+      ]
+    },
+    {
+      "id": "engine.session-export.audience-kinds",
+      "title": "Export audience kinds (users, roles, departments) can be switched off",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "PATCH /api/v1/session-export-policy",
+        "page /sessions (export policy)",
+        "audience.users, audience.roles, audience.departments, includeSubDepartments"
+      ],
+      "surfaces": ["engine", "tui", "desktop"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/session_export_tests.rs",
+          "name": "audience_kinds_the_policy_switches_off_are_never_offered"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/components/session-export/share-state.test.ts",
+          "name": "hides candidate kinds the policy or engine disables"
+        }
+      ]
+    },
+    {
+      "id": "engine.session-export.include-reasoning",
+      "title": "Reasoning parts are left out of exports unless allowed",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/session-export-policy", "page /sessions (export policy)", "includeReasoning"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.session-export.tool-output",
+      "title": "Tool outputs in exports are truncated or dropped",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "PATCH /api/v1/session-export-policy",
+        "page /sessions (export policy)",
+        "toolOutput truncated|none"
+      ],
+      "surfaces": ["engine"]
+    }
+  ]
+}

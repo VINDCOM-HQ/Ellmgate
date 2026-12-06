@@ -1,0 +1,41 @@
+{
+  "name": "@ellmgate-ai/webui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN ../../licence.md",
+  "exports": {
+    "./ui-kit": "./src/ui-kit.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:community": "env -u VITE_ELLMGATE_SSO_PROVIDER -u VITE_ELLMGATE_SSO_CLIENT_ID -u VITE_ELLMGATE_SSO_TENANT_ID -u VITE_ELLMGATE_SSO_DOMAIN -u VITE_ELLMGATE_SSO_DISCOVERY_URL -u VITE_ELLMGATE_SSO_SCOPES vite --mode community",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsgo --noEmit -p tsconfig.json",
+    "test": "bun test src test deploy"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.2.8",
+    "@fontsource/ibm-plex-mono": "5.2.7",
+    "@fontsource/space-grotesk": "5.2.8",
+    "@vindcom/platform-core": "workspace:*",
+    "@ellmgate-ai/sdk": "workspace:*",
+    "@ellmgate-ai/ui": "workspace:*",
+    "@solidjs/router": "catalog:",
+    "@vindcom/enterprise-core": "workspace:*",
+    "katex": "0.18.11",
+    "solid-js": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ellmgate-ai/util": "workspace:*",
+    "@happy-dom/global-registrator": "21.0.4",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@typescript/native-preview": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-solid": "catalog:"
+  }
+}

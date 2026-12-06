@@ -1,0 +1,164 @@
+{
+  "valid": [
+    {
+      "name": "an engine heartbeat from a TUI host",
+      "value": {
+        "hostname": "dev-laptop-01",
+        "machineUpn": "dev@example.test",
+        "agentType": "tui",
+        "agentVersion": "1.4.0",
+        "engineVersion": "1.4.0",
+        "sessionCount": 0,
+        "uptimeSeconds": 3600
+      }
+    },
+    {
+      "name": "an engine heartbeat that reports an unsupported config format",
+      "value": {
+        "hostname": "build-agent",
+        "agentType": "vscode",
+        "agentVersion": "2.0.1-rc.1+build.5",
+        "engineVersion": "2.0.1",
+        "configStatus": "config_format_unsupported",
+        "sessionCount": 0,
+        "uptimeSeconds": 0
+      }
+    },
+    {
+      "name": "a WebUI heartbeat",
+      "value": {
+        "hostname": "webui:chat.example.test:443",
+        "machineUpn": "https://chat.example.test",
+        "agentType": "webui",
+        "agentVersion": "1.4.0",
+        "sessionCount": 3,
+        "uptimeSeconds": 120
+      }
+    },
+    {
+      "name": "an engine heartbeat presenting its device credential",
+      "value": {
+        "hostname": "dev-laptop-01",
+        "agentType": "desktop",
+        "agentVersion": "1.4.0",
+        "engineVersion": "1.4.0",
+        "sessionCount": 0,
+        "uptimeSeconds": 60,
+        "device": {
+          "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "secret": "q7mZ0b4Yc1vR8sT2uW5xA9eD3fG6hJ0kL4nP7rS1tUv"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "an unknown field",
+      "value": {
+        "hostname": "dev-laptop-01",
+        "agentType": "tui",
+        "agentVersion": "1.4.0",
+        "sessionCount": 0,
+        "uptimeSeconds": 1,
+        "hostnameEncrypted": false
+      }
+    },
+    {
+      "name": "the retired uptime field name",
+      "value": {
+        "hostname": "dev-laptop-01",
+        "agentType": "tui",
+        "agentVersion": "1.4.0",
+        "sessionCount": 0,
+        "uptime": 1
+      }
+    },
+    {
+      "name": "an agent type that is not a client",
+      "value": {
+        "hostname": "dev-laptop-01",
+        "agentType": "integration",
+        "agentVersion": "1.4.0",
+        "sessionCount": 0,
+        "uptimeSeconds": 1
+      }
+    },
+    {
+      "name": "a missing agent type",
+      "value": {
+        "hostname": "dev-laptop-01",
+        "agentVersion": "1.4.0",
+        "sessionCount": 0,
+        "uptimeSeconds": 1
+      }
+    },
+    {
+      "name": "a negative uptime",
+      "value": {
+        "hostname": "dev-laptop-01",
+        "agentType": "tui",
+        "agentVersion": "1.4.0",
+        "sessionCount": 0,
+        "uptimeSeconds": -1
+      }
+    },
+    {
+      "name": "an unknown config status",
+      "value": {
+        "hostname": "dev-laptop-01",
+        "agentType": "tui",
+        "agentVersion": "1.4.0",
+        "configStatus": "ok",
+        "sessionCount": 0,
+        "uptimeSeconds": 1
+      }
+    },
+    {
+      "name": "a usage delta, which heartbeats no longer carry",
+      "value": {
+        "hostname": "webui:chat.example.test:443",
+        "machineUpn": "https://chat.example.test",
+        "agentType": "webui",
+        "agentVersion": "1.4.0",
+        "sessionCount": 3,
+        "uptimeSeconds": 120,
+        "usage": {
+          "inputTokens": 1200,
+          "outputTokens": 340,
+          "reasoningTokens": 0,
+          "cacheReadTokens": 64,
+          "cacheWriteTokens": 0,
+          "costMicroCents": 5100,
+          "requestCount": 2
+        }
+      }
+    },
+    {
+      "name": "a device credential without its secret",
+      "value": {
+        "hostname": "dev-laptop-01",
+        "agentType": "tui",
+        "agentVersion": "1.4.0",
+        "sessionCount": 0,
+        "uptimeSeconds": 1,
+        "device": {
+          "id": "0f8fad5b-d9cb-469f-a165-70867728950e"
+        }
+      }
+    },
+    {
+      "name": "a device credential whose id is not a UUID",
+      "value": {
+        "hostname": "dev-laptop-01",
+        "agentType": "tui",
+        "agentVersion": "1.4.0",
+        "sessionCount": 0,
+        "uptimeSeconds": 1,
+        "device": {
+          "id": "dev_01J9Z3K8V6Q2X4T7M5N8P0R2S4",
+          "secret": "q7mZ0b4Yc1vR8sT2uW5xA9eD3fG6hJ0kL4nP7rS1tUv"
+        }
+      }
+    }
+  ]
+}

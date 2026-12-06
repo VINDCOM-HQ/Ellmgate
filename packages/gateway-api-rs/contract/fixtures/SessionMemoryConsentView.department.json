@@ -1,0 +1,18 @@
+{
+  "memoryAllowed": true,
+  "destination": "department",
+  "destinationDepartmentId": "d-1",
+  "eligibleDepartments": [
+    {
+      "departmentId": "d-1",
+      "displayName": "Platform"
+    }
+  ],
+  "eligibleTeams": [],
+  "eligibleProjects": [
+    {
+      "projectId": "p-1",
+      "displayName": "Atlas"
+    }
+  ]
+}

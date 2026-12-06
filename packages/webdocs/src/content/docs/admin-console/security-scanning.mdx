@@ -1,0 +1,410 @@
+---
+title: "Security Scanning"
+description: "The Security page: secret scanning, prompt injection detection, the allowlist, term masking, PCI and international PII protection and custom patterns, applied to prompts, attachments, model responses, tool calls and tool results."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleSecurityScanningLight from "../../../assets/screenshots/admin-console/security-scanning-light.webp"
+import adminConsoleSecurityScanningDark from "../../../assets/screenshots/admin-console/security-scanning-dark.webp"
+import adminConsoleSecurityAdvancedLight from "../../../assets/screenshots/admin-console/security-advanced-light.webp"
+import adminConsoleSecurityAdvancedDark from "../../../assets/screenshots/admin-console/security-advanced-dark.webp"
+
+:::note[Enterprise Edition]
+The Security page needs an Enterprise licence with **Security policies** (`basicSecretScanning`). Term masking, PCI and PII protection, custom patterns and **Redact secrets in AI tool output** also need **Advanced data protection** (`dataProtection`). The export settings on the **Advanced** tab need **SIEM and log export** (`siemExport`). In Community Edition the **Security** sidebar entry shows a lock, the page shows a locked card labelled **Security policies** with an **Activate Enterprise** button, `/api/v1/security-config` answers `403` with the code `license_required`, agents receive a fully disabled security block, the gateway receives a fully disabled scanning configuration, and a config pack import skips the security section.
+:::
+
+The Security page decides what the gateway and the Ellmgate apps look for in AI traffic and what they do when they find it. Scanning covers both directions: prompts, attachments, model responses, tool calls and tool results. It detects credentials, prompt injection, payment card data, personal data from many countries, your own terms and your own patterns, and then redacts, blocks or records each finding.
+
+Open **Configuration → Security → Security** (`/security`).
+
+<Screenshot
+  light={adminConsoleSecurityScanningLight}
+  dark={adminConsoleSecurityScanningDark}
+  alt="The Security page on the Content Scanning tab, with secret scanning set to redact and its built-in patterns."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action                      | Permission needed                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| Open the Security page      | **Manage security** (`manage_security`) or **View configuration** (`view_configuration`) |
+| Save changes                | **Manage security** (`manage_security`)                                                  |
+| Read data protection events | **Manage security** or **View configuration**, plus the `dataProtection` licence feature |
+
+Every save is recorded in the audit trail as `security_config.update` on the resource `security_config`, with a summary of the fields that changed.
+
+---
+
+## Page Layout
+
+The page has a master toggle, four tabs and one **Save Configuration** button. Nothing takes effect until you save.
+
+| Part                  | Contents                                                                                                                                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Security Scanning** | Master switch (on by default). When it is off neither the gateway nor the apps scan anything, canary tokens are neither planted nor detected, no data protection events are recorded, and the tabs are hidden. Your settings are kept. |
+| **Content Scanning**  | Secret Scanning, Redact secrets in AI tool output, Prompt Injection Detection                                                                                                                                                          |
+| **Data Protection**   | Allowlist, Term Masking, PCI Data Protection, PII Data Protection                                                                                                                                                                      |
+| **Custom Patterns**   | Your own regular expressions                                                                                                                                                                                                           |
+| **Advanced**          | Trace Span Storage, OpenTelemetry Export, Operational Log Export, Scheduled SIEM Export, Observability Content Access, Canary Tokens                                                                                                   |
+
+A card that needs a licence feature you do not have shows a small locked panel in its place, naming the feature.
+
+---
+
+## Content Scanning Tab
+
+### Secret Scanning
+
+Detects credentials in AI traffic.
+
+| Setting     | Options              | Default |
+| ----------- | -------------------- | ------- |
+| **Enabled** | On or off            | On      |
+| **Action**  | Redact, Block, Audit | Redact  |
+
+The card lists the built-in pattern families: AWS keys, Azure secrets, GCP service accounts, OpenAI keys, Anthropic keys, GitHub tokens, GitLab tokens, Stripe keys, Datadog keys, JWTs, private keys, connection strings and bearer tokens. The detector also recognises further provider tokens beyond the families listed.
+
+| Action     | What happens                                                                                                                                                                                    |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Redact** | The secret is replaced with `***REDACTED***`, keeping a short leading fragment (up to six characters, never more than a quarter of the value) so a person can tell which credential was caught. |
+| **Block**  | The turn or output is refused.                                                                                                                                                                  |
+| **Audit**  | The finding is recorded and the content passes through unchanged.                                                                                                                               |
+
+### Redact Secrets in AI Tool Output
+
+Needs `dataProtection`. On by default for Enterprise deployments; always off in Community Edition.
+
+When a coding agent runs a tool on a developer's machine (reads a file, runs a command, fetches a page), the TUI, Desktop and VS Code apps check the result for credentials before anything else happens to it. Each credential is replaced with a placeholder, and only the redacted text is kept: it is what the model sees next and what is saved in the session history. Common credential types become `[REDACTED:<kind>]`, for example `[REDACTED:openai_key]`. Anything only the wider Enterprise detector recognises keeps a short leading fragment followed by `***REDACTED***`.
+
+It looks for the same secret families as Secret Scanning. It does not look for PII or payment card data, which the gateway handles.
+
+:::caution[Trade-off]
+The model only ever sees the placeholder. If a developer asks the agent to edit a file that holds a real key (a `.env` file, a deployment manifest), the agent cannot reproduce that key, so the edit may come back with the placeholder in place of the value. A person needs to make that change by hand, or you can turn the setting off. The gateway still redacts secrets in what it forwards to the model provider either way.
+:::
+
+If the licence lapses, clients receive the setting as off at their next configuration refresh, whatever value is stored.
+
+### Prompt Injection Detection
+
+Detects text that tries to override the agent's instructions, in prompts, file contents, tool output and write operations.
+
+| Setting         | Options                                                                                         | Default |
+| --------------- | ----------------------------------------------------------------------------------------------- | ------- |
+| **Enabled**     | On or off                                                                                       | On      |
+| **Action**      | Warn (log and continue), Block (prevent tool execution), Audit (log only, no user notification) | Warn    |
+| **Sensitivity** | Low (only critical patterns), Medium (balanced), High (all patterns including low confidence)   | Medium  |
+
+Detection methods:
+
+| Method         | Looks for                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Heuristic**  | Known injection phrases such as "ignore previous instructions", jailbreak patterns and fake chat delimiters |
+| **Structural** | Base64-encoded payloads that carry instructions, and a high density of imperative verbs in non-code text    |
+
+Only **Block** stops anything. **Warn** and **Audit** record the finding and let the content through.
+
+---
+
+## Data Protection Tab
+
+### Allowlist
+
+Values listed here are never treated as a finding, in any category on the page, in the gateway and in the clients. Enter one value per line. Blank lines and duplicates are dropped.
+
+| Limit            | Value               |
+| ---------------- | ------------------- |
+| Entries          | Up to 500           |
+| Length per entry | 1 to 256 characters |
+
+Use it for known test credentials and documentation examples that keep tripping a rule. A few well-known documentation placeholders, such as the example access key in the AWS documentation, are ignored without being listed.
+
+:::caution
+An allowlisted value is exempt everywhere, so keep the list short and review it. The list is sent to every client with the rest of the policy, so do not put anything in it that you would not want a developer to read.
+:::
+
+### Term Masking
+
+Needs `dataProtection`. Off by default.
+
+Replaces your own sensitive terms (company names, product names, code names) before content reaches the model. Matching is plain text on word boundaries: masking `Acme` replaces `Acme Corp` but not `AcmeData`.
+
+| Field              | Rules               | Default    |
+| ------------------ | ------------------- | ---------- |
+| **Term**           | 1 to 200 characters | None       |
+| **Replacement**    | Up to 50 characters | `[MASKED]` |
+| **Case sensitive** | On or off           | Off        |
+
+You can add up to 500 terms. Select **+ Add Term**, fill in the fields, select **Add Term** (or **Update Term** when editing), then **Save Configuration**.
+
+Term masking is applied to prompts, model responses and tool traffic. The terms are sent to every client, so treat the list as visible to anyone running an Ellmgate app.
+
+### PCI Data Protection
+
+Needs `dataProtection`. Off by default.
+
+| Setting                      | Options              | Default |
+| ---------------------------- | -------------------- | ------- |
+| **Enabled**                  | On or off            | Off     |
+| **Action**                   | Redact, Block, Audit | Redact  |
+| **Luhn checksum validation** | On or off            | On      |
+
+It detects card numbers (Visa, Mastercard, Amex, Discover, JCB, Diners Club, UnionPay), CVV and CVC codes, expiry dates and magnetic stripe Track 1 and Track 2 data. With Luhn validation on, a digit sequence only counts as a card number when its check digit is valid. The scanner normalises text first, so spacing and punctuation tricks do not hide a number.
+
+**Redact** shows only the last four digits, for example `****-****-****-1234`.
+
+### PII Data Protection
+
+Needs `dataProtection`. Off by default.
+
+| Setting     | Options              | Default |
+| ----------- | -------------------- | ------- |
+| **Enabled** | On or off            | Off     |
+| **Action**  | Redact, Block, Audit | Redact  |
+
+Coverage is international. Detectors fall into two classes.
+
+**Self-identifying formats** are redacted on sight, because the format and its check digit are distinctive on their own:
+
+| Data type                 | Market         | Validation                        |
+| ------------------------- | -------------- | --------------------------------- |
+| Email addresses           | Global         | Format                            |
+| IBAN                      | 80+ countries  | ISO 13616 mod-97                  |
+| National Insurance number | United Kingdom | Prefix rules and suffix A to D    |
+| Codice fiscale            | Italy          | Odd/even position check character |
+| NRIC / FIN                | Singapore      | Weighted mod-11 check letter      |
+| CURP                      | Mexico         | Mod-10 over the 37-character set  |
+| Resident identity card    | China          | ISO 7064 MOD 11-2                 |
+| PAN                       | India          | Format                            |
+| DNI / NIE                 | Spain          | Mod-23 check letter               |
+
+**Context-gated identifiers** are recognised only when a matching keyword appears within 80 characters, because the bare digits look like ordinary numbers. Nearly all must also pass a published check-digit algorithm:
+
+| Data type                        | Market         | Validation                       |
+| -------------------------------- | -------------- | -------------------------------- |
+| Dates of birth                   | Global         | Plausible-date check             |
+| Driver licence numbers           | Global         | Format                           |
+| Passport numbers                 | Global         | Format                           |
+| Phone numbers                    | Global         | Format                           |
+| SWIFT / BIC                      | Global         | Structural position rules        |
+| Australian Business Number       | Australia      | ABN modulus check                |
+| BSB and account number           | Australia      | Format                           |
+| Medicare number                  | Australia      | Medicare check digit             |
+| Tax File Number                  | Australia      | TFN check digit                  |
+| CNPJ                             | Brazil         | Two mod-11 check digits          |
+| CPF                              | Brazil         | Two mod-11 check digits          |
+| Social Insurance Number          | Canada         | Luhn                             |
+| NIR (numéro de sécurité sociale) | France         | Mod-97, Corsica 2A/2B handled    |
+| Steueridentifikationsnummer      | Germany        | ISO 7064 MOD 11,10               |
+| Aadhaar                          | India          | Verhoeff                         |
+| My Number                        | Japan          | Official weighted mod-11         |
+| BSN                              | Netherlands    | 11-proef                         |
+| IRD number                       | New Zealand    | Primary and secondary weightings |
+| PESEL                            | Poland         | Weighted mod-10                  |
+| Identity number                  | South Africa   | Luhn                             |
+| Resident registration number     | South Korea    | Format only, see below           |
+| Personnummer                     | Sweden         | Luhn                             |
+| NHS number                       | United Kingdom | Weighted mod-11                  |
+| Routing number (ABA)             | United States  | Weighted 3/7/1 mod-10            |
+| Social Security number           | United States  | Area, group and serial rules     |
+
+South Korean resident registration numbers issued from October 2020 carry a randomised tail, so that detector relies on format and keyword context alone.
+
+Keyword matching is whole-word, so `string` does not arm the phone detector and `using` does not arm the Canadian SIN detector. This keeps ordinary developer traffic, such as build numbers and part numbers, from being mangled.
+
+**Redact** replaces the value with a marker naming what was found, such as `[IBAN REDACTED]` or `[NHS NUMBER REDACTED]`. US Social Security numbers are masked to `***-**-1234` instead.
+
+---
+
+## Custom Patterns Tab
+
+Needs `dataProtection`.
+
+Add regular expressions for identifiers specific to your organisation.
+
+| Field            | Rules                                                                     | Default |
+| ---------------- | ------------------------------------------------------------------------- | ------- |
+| **Pattern Name** | 1 to 100 characters                                                       | None    |
+| **Regex**        | 1 to 500 characters, must compile and pass the safety check               | None    |
+| **Severity**     | Low, Medium, High, Critical                                               | Medium  |
+| **Action**       | Audit (log only), Redact (replace matches), Block (replace entire output) | Audit   |
+
+You can add up to 100 patterns.
+
+The safety check rejects patterns that could take a very long time to run (nested repetition, overlapping alternatives inside a repeat, bounded repeats above 1,000, a pattern that matches the empty string, or one that is slow against test strings). Rejected patterns fail the save with "Regex pattern rejected: potential catastrophic backtracking (ReDoS)". A pattern that does not compile shows "Invalid regex pattern." on the page and "Invalid regular expression syntax" from the API.
+
+| Example name         | Regex              | Severity | Action |
+| -------------------- | ------------------ | -------- | ------ |
+| Internal account IDs | `ACC-\d{8}`        | Medium   | Redact |
+| Employee IDs         | `EMP\d{6}`         | High     | Redact |
+| Project codes        | `PROJ-[A-Z0-9]{8}` | Low      | Audit  |
+
+The apps compile your patterns locally too. An invalid pattern is skipped on the client rather than failing the turn; the gateway still applies the valid ones.
+
+---
+
+## Advanced Tab
+
+| Card                             | Licence           | Default | Where it is described                                                            |
+| -------------------------------- | ----------------- | ------- | -------------------------------------------------------------------------------- |
+| **Trace Span Storage**           | Security policies | On      | [Session Observability](/admin-console/session-observability#trace-storage) |
+| **OpenTelemetry Export**         | `siemExport`      | Off     | [SIEM and Log Export](/admin-console/siem-export#opentelemetry-export)      |
+| **Operational Log Export**       | `siemExport`      | Off     | [SIEM and Log Export](/admin-console/siem-export#operational-log-export)    |
+| **Scheduled SIEM Export**        | `siemExport`      | Off     | [SIEM and Log Export](/admin-console/siem-export#scheduled-siem-export)     |
+| **Observability Content Access** | `siemExport`      | Off     | [Session Observability](/admin-console/session-observability#who-sees-what) |
+| **Canary Tokens**                | Security policies | Off     | Below                                                                            |
+
+<Screenshot
+  light={adminConsoleSecurityAdvancedLight}
+  dark={adminConsoleSecurityAdvancedDark}
+  alt="The Advanced tab with trace storage, OpenTelemetry export, log export, scheduled SIEM export and content access switches."
+/>
+
+### Canary Tokens
+
+A canary token is a tripwire: a secret value that must never show up in a reply, a tool call or a request that leaves your network. When one does, that is a canary trip.
+
+There are two kinds of token:
+
+- **The system token.** With canary tokens on, the gateway adds a short system message carrying this token to every chat turn it sends to a model, with an instruction never to repeat it. If the model ever writes it back, its instructions have leaked. The token changes every 30 days, and you can rotate it at any time with **Rotate system token**. Old tokens are still watched for 400 days.
+- **Decoys.** Tokens you create with **Create decoy** and paste somewhere nobody should read, such as a sensitive document, a shared folder or a tool configuration. If a decoy ever reaches a model, a tool or the web through Ellmgate, someone or something read that place.
+
+The gateway watches for every token in prompts and conversation history, replies (streamed or not), tool arguments and tool results, web searches and fetches, MCP calls and embeddings. Letter case and invisible characters do not hide a token.
+
+| Action              | What happens on a trip                                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Alert only**      | The traffic goes through unchanged. The trip is recorded                                                                                                |
+| **Alert and block** | The request, tool call, web request or MCP call is refused with `dlp_blocked`, or the reply is withheld with `dlp_reply_withheld`. The trip is recorded |
+
+Every trip adds to the token's trip count, writes a critical `canary_token_tripped` event to the [Audit Trail](/admin-console/audit-trail) (and so to your SIEM export), and, with `dataProtection`, a `canary_token` data protection event. The page shows a **Canary token tripped** alert naming the token that tripped last. The refusal people see does not mention canary tokens.
+
+Token values are stored encrypted, are never listed, and never appear in logs or audit records. Only a security manager can create a decoy, show its value again or delete it, and each of those actions is audited. The TUI, Desktop and VS Code apps send all their model, web and MCP traffic through the gateway, which does the planting and the watching.
+
+#### Canary alerts by email
+
+Under **Rotation and notifications** you can have the console email chosen administrators when a canary trips, as well as or instead of the signed webhook.
+
+1. Set up outgoing email on **Settings**, [Email tab](/admin-console/settings#email). Until then the section says mail is not set up and links there.
+2. Tick **Email chosen administrators when a canary trips**.
+3. Choose the recipients. Only console users who hold **Manage security** (`manage_security`) with console access are offered, and you pick people, not addresses. The console looks up their current address each time it sends, and skips anyone who has since lost the permission or been suspended.
+4. Click **Save canary settings**.
+
+The email is short plain text: which token tripped (its kind and label), the surface, whether the request was blocked or only alerted, the time in UTC, the session and request where known, and a link to the Security page. **It never includes the token value or the content that carried it.**
+
+A token sends at most one email every 15 minutes, so a burst of trips does not flood inboxes. A send that fails for a passing reason (the server cannot be reached, asks the console to try later, or does not answer) is retried after 2, 10 and 60 seconds. Each send is recorded in the audit trail as `canary_token.email_delivered` or `canary_token.email_failed` with the number of recipients and the outcome, never their addresses. Changing the recipients needs **Manage security** and is recorded as `canary_token.settings_update` with the recipient count.
+
+---
+
+## Where Scanning Happens
+
+| When                           | What is scanned                                                                                                                                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A turn is sent                 | Every message leaving for the model, not only the newest, so a value left in an earlier turn is caught when a client re-sends its history                                                         |
+| A message is retried or edited | The replayed history, on the same terms as a fresh turn                                                                                                                                           |
+| An attachment is added         | Text attachments are added to the prompt and scanned with it. Binary attachments can also go to your own malware scanner; see [Attachment Scanning](/admin-console/attachment-scanning)      |
+| Before a tool runs             | Tool calls and their arguments. A web search query or fetch URL gets the same web scan from every app, including the WebUI's built-in web tools: a fetch URL that would need redacting is refused |
+| After a tool runs              | Tool results, before they re-enter the model's context, on every surface including gateway-side MCP                                                                                               |
+| A response is generated        | The reply is scanned as it streams, with the same rules as a reply that is not streamed. Terms found in the prompt are masked, and values the model produces itself are redacted or blocked       |
+
+To scan a streamed reply, the gateway holds back a short tail of the newest text (about 160 characters, up to 512 when a longer rule or a custom pattern applies) until it is sure no protected value is still being written, so text appears slightly behind the model. A value is never split across the text the person has already seen. The same scan covers the model's reasoning, the arguments of the tool calls it makes and the output of sub-agents, whether the reply is streamed or not. If your policy blocks a value found in any of them, the reply stops, the person is told your organisation's data protection policy withheld it (`dlp_reply_withheld`), and the stored conversation keeps that notice instead of the value. A message the policy blocks before it reaches the model is refused with the code `dlp_blocked`. If the gateway cannot load your policy, it sends nothing and answers `dlp_policy_unavailable`; the person can try again shortly. A private key is redacted as a whole block, header, body and footer.
+
+The gateway applies scanning to every request it handles, whatever the calling application. A client cannot declare itself exempt. If the gateway cannot establish which protections the deployment is entitled to, it refuses the turn rather than forward an unscanned prompt.
+
+Detection runs inside your deployment. The gateway and the apps match against patterns built into the binaries. Nothing is sent to a vendor to verify a credential, so a finding means "this matched a rule", not "this is a live credential".
+
+---
+
+## What People See
+
+| Surface                                   | What the person sees                                                        |
+| ----------------------------------------- | --------------------------------------------------------------------------- |
+| TUI                                       | A toast naming the pattern and line, raised locally before the turn is sent |
+| Desktop                                   | The same warning as a toast                                                 |
+| VS Code                                   | The same warning as a dismissible banner above the composer                 |
+| WebUI                                     | A note under the composer reporting how many values the gateway redacted    |
+| Any other client using an integration key | The count, in the `x-ellmgate-dlp-redactions` response header               |
+
+The TUI, Desktop and VS Code apps act before the turn leaves the machine, on Secret Scanning, Custom Patterns and Term Masking. The same check covers a message typed while a reply is running and a slash command, which is checked on the full prompt it expands into, including the output of any commands its template runs:
+
+| Configured action   | What the app does                                        |
+| ------------------- | -------------------------------------------------------- |
+| Block               | Refuses to send the turn and explains why                |
+| Redact, Warn, Audit | Sends the turn and raises a warning naming what it found |
+| Category disabled   | Nothing                                                  |
+
+The apps take the policy only from the signed configuration the console sends, never from a setting a person can change on the device. If an Enterprise app has no verified copy of the policy, for example because the copy it stored fails its integrity check, it refuses to send the turn and says "The security policy could not be read, so this message was not sent." It sends turns again as soon as it next receives the configuration from the console, which happens when it starts and whenever you save a change.
+
+PCI and PII protection run only in the gateway. A client-side block is a convenience, not the control: the gateway enforces every rule independently. The apps also show the gateway's own redaction count, received from the engine as a `session.dlp.redacted` event.
+
+---
+
+## Data Protection Events
+
+Every gateway decision is recorded as a data protection event, whatever the action: a redaction, a block and an observe-only match all write a row. Recording needs `dataProtection`; without it the gateway keeps serving requests and records nothing.
+
+Each event holds the time, the surface (a chat prompt, a replayed turn, a system prompt override, tool arguments, a tool result, an assistant reply, a web search or fetch, an embeddings request or a direct MCP call), the category, the action (`block`, `redact` or `observe`), the number of matches, the names of the custom patterns that matched, the acting user, the integration access key where one was used, and the request and session where known. Every category is recorded, secret scanning and custom patterns included, and so is every canary trip. **An event never contains a matched value.**
+
+Events are kept for 400 days.
+
+The **DLP Events** panel at the bottom of the Security page lists the last 30 days, newest first, with a category filter. You can also read them from the API:
+
+`GET /api/v1/dlp-events`
+
+| Query parameter | Values                                                                                                   | Default |
+| --------------- | -------------------------------------------------------------------------------------------------------- | ------- |
+| `days`          | 1 to 400                                                                                                 | 30      |
+| `category`      | `secret_scanning`, `pci`, `pii`, `term_masking`, `custom_pattern`, `injection_detection`, `canary_token` | All     |
+| `limit`         | 1 to 500                                                                                                 | 200     |
+| `cursor`        | The `nextCursor` from the previous page                                                                  | None    |
+
+Results are newest first.
+
+---
+
+## How to Set Up Scanning for the First Time
+
+1. Open **Configuration → Security → Security** and check that **Security Scanning** is on.
+2. On **Content Scanning**, leave **Secret Scanning** on with **Redact**, and leave **Redact secrets in AI tool output** on.
+3. Set **Prompt Injection Detection** to **Audit** for the first week, then review what it flagged and move to **Block** if the findings are real.
+4. On **Data Protection**, turn on **PCI Data Protection** and **PII Data Protection** with **Redact** if your teams handle payment or personal data.
+5. Select **Save Configuration**. Clients pick up the change at their next configuration refresh; the gateway applies it to the next request.
+
+| Category                         | Suggested start   | Notes                                                              |
+| -------------------------------- | ----------------- | ------------------------------------------------------------------ |
+| Secret Scanning                  | Redact            | Catches leaked credentials without blocking work                   |
+| Redact secrets in AI tool output | On                | Turn off only if developers routinely edit files with real keys    |
+| Prompt Injection Detection       | Audit, then Block | Only Block acts on a finding                                       |
+| Term Masking                     | As needed         | For client names and code names                                    |
+| PCI and PII Data Protection      | Redact            | When the data is relevant to your teams                            |
+| Canary Tokens                    | Alert only        | Plant a decoy where sensitive data lives; move to block once quiet |
+
+## How to Stop a False Positive
+
+1. Find the value that keeps being flagged.
+2. If it is a fixed value (a test key, a documentation example), add it to the **Allowlist** on the **Data Protection** tab.
+3. If it is a whole family of values, change the rule instead: lower the injection **Sensitivity**, switch a noisy custom pattern from **Block** to **Redact**, or narrow its regex.
+4. Select **Save Configuration**.
+
+---
+
+## Errors and Fixes
+
+| Message                                                               | Cause                                                       | Fix                                                               |
+| --------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------- |
+| "Security policies require an Enterprise license."                    | The licence lacks `basicSecretScanning`                     | Activate an Enterprise licence that includes it                   |
+| "Advanced data protection requires an Enterprise license."            | You tried to turn on a `dataProtection` setting without it  | Leave those settings off, or activate a licence that includes it  |
+| "SIEM and log export requires an Enterprise license."                 | You tried to turn on an export setting without `siemExport` | Leave export settings off, or activate a licence that includes it |
+| "Regex pattern rejected: potential catastrophic backtracking (ReDoS)" | A custom pattern failed the safety check                    | Remove nested repeats and overlapping alternatives                |
+| "Failed to load security configuration."                              | The console could not read the settings                     | Reload the page; check the console's service logs if it persists  |
+
+---
+
+## See Also
+
+- [Advisor](/admin-console/advisor): reviews high-risk tool calls before they run
+- [Attachment Scanning](/admin-console/attachment-scanning): send attachments to your own malware scanner
+- [SIEM and Log Export](/admin-console/siem-export): the export settings on the Advanced tab
+- [Shadow AI Discovery](/admin-console/shadow-ai): the discovery setting stored with these policies
+- [Web Threat Feeds](/admin-console/web-threat-feeds): block malicious domains for web access
+- [Policies](/admin-console/policies): tool permission rules

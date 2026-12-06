@@ -1,0 +1,61 @@
+{
+  "data": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "source": "configuration",
+      "envVars": [],
+      "models": [
+        {
+          "id": "claude-sonnet",
+          "providerId": "anthropic",
+          "api": {
+            "id": "claude-sonnet",
+            "url": "https://gateway.example.internal/v1",
+            "package": "@ai-sdk/anthropic"
+          },
+          "name": "Claude Sonnet",
+          "family": "claude",
+          "capabilities": {
+            "temperature": true,
+            "reasoning": true,
+            "attachments": true,
+            "toolCalls": true,
+            "input": {
+              "text": true,
+              "audio": false,
+              "image": true,
+              "video": false,
+              "pdf": true
+            },
+            "output": {
+              "text": true,
+              "audio": false,
+              "image": false,
+              "video": false,
+              "pdf": false
+            },
+            "interleavedReasoning": {
+              "field": "reasoning_content"
+            }
+          },
+          "cost": {
+            "input": 3,
+            "output": 15,
+            "cacheRead": 0.3,
+            "cacheWrite": 3.75
+          },
+          "limits": {
+            "contextTokens": 200000,
+            "outputTokens": 64000
+          },
+          "status": "active",
+          "headers": {},
+          "releaseDate": "2025-05-14",
+          "variants": []
+        }
+      ],
+      "defaultModelId": "claude-sonnet"
+    }
+  ]
+}

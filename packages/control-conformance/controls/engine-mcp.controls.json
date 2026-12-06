@@ -1,0 +1,50 @@
+{
+  "area": "engine-mcp",
+  "controls": [
+    {
+      "id": "engine.mcp.managed-servers-only",
+      "title": "Only console-managed MCP servers are used; local MCP config is ignored",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/mcp-servers", "PATCH /api/v1/mcp-servers/[id]", "page /mcp-servers"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/mcp/tests/part_1.rs",
+          "name": "slash_mcp_asks_for_the_inventory_and_opens_the_panel"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/components/mcp/fetch-inventory.test.ts",
+          "name": "asks the engine for its governed inventory"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/agent-mcp.test.ts",
+          "name": "asks the engine's inventory route and identifies the workspace by header"
+        }
+      ]
+    },
+    {
+      "id": "engine.mcp.server-disabled",
+      "title": "Disabling an MCP server in the console removes it and its tools from devices",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/mcp-servers/[id] (enabled)", "page /mcp-servers"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.mcp.inventory-narrowed",
+      "title": "MCP tool approval state and grants narrow the tools the engine may call",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/mcp-servers/[id]/tools/[toolId]/approval",
+        "/api/v1/mcp-grants",
+        "page /mcp-servers"
+      ],
+      "surfaces": ["engine"]
+    }
+  ]
+}

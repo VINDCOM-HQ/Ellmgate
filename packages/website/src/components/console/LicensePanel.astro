@@ -1,0 +1,79 @@
+---
+import LucideIcon from "./LucideIcon.astro"
+import PageHeader from "./PageHeader.astro"
+
+const details = [
+  { label: "Edition", value: "Enterprise", community: "Community" },
+  { label: "Status", value: "Active" },
+  { label: "Expiry", value: "In 11 months", community: "Never (perpetual)" },
+  { label: "Last check", value: "Today" },
+]
+const cards = [
+  {
+    title: "Community license",
+    enterpriseOnly: false,
+    icon: "users",
+    desc: "Free self-activation through the official activation server.",
+    highlights: ["Console assistant for administrators", "Free self-activation — no license key required"],
+  },
+  {
+    title: "Enterprise license",
+    enterpriseOnly: true,
+    icon: "building",
+    desc: "Unlock SSO, advanced data protection, SIEM export, and the full Enterprise feature set with an operator-issued license.",
+    highlights: [
+      "OIDC / SSO and enterprise identity",
+      "Advanced data protection and shadow AI",
+      "SIEM export and operational telemetry",
+      "All Community features included",
+    ],
+  },
+]
+---
+
+<PageHeader title="License" desc="Manage your edition, enabled features, and activation status." />
+
+<div class="cm-card mb-4 p-5">
+  <h4 class="mb-4 text-base font-medium cm-strong">Details</h4>
+  <dl class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+    {
+      details.map((detail) => (
+        <div>
+          <dt class="cm-muted">{detail.label}</dt>
+          <dd class="mt-0.5 font-medium cm-strong">
+            <span data-only={detail.community ? "enterprise" : undefined}>{detail.value}</span>
+            {detail.community && <span data-only="community">{detail.community}</span>}
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+  {
+    cards.map((card) => (
+      <div class="cm-card p-5">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="cm-badge-blue flex h-9 w-9 items-center justify-center rounded-lg">
+              <LucideIcon name={card.icon} class="h-5 w-5" />
+            </span>
+            <h4 class="text-base font-medium cm-strong">{card.title}</h4>
+          </div>
+          <span class="cm-badge cm-badge-green" data-only={card.enterpriseOnly ? "enterprise" : undefined}>Active</span>
+          {card.enterpriseOnly && <span class="cm-badge cm-badge-cyan" data-only="community">Upgrade</span>}
+        </div>
+        <p class="mt-2 text-sm cm-muted">{card.desc}</p>
+        <ul class="mt-4 space-y-2">
+          {card.highlights.map((highlight) => (
+            <li class="flex items-center gap-2 text-sm cm-strong">
+              <LucideIcon name="check" class="h-3.5 w-3.5 text-[var(--ellmgate-primary)]" strokeWidth={2.5} />
+              {highlight}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))
+  }
+</div>

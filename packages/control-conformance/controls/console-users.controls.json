@@ -1,0 +1,157 @@
+{
+  "area": "console-users",
+  "controls": [
+    {
+      "id": "console.users.local-account-create",
+      "title": "manage_users creates local member accounts with a policy-checked password",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/users", "/users"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/user-requests.test.ts",
+          "name": "sends the email and temporary password to POST /api/v1/users with the CSRF header"
+        }
+      ]
+    },
+    {
+      "id": "console.users.self-delete-refused",
+      "title": "A user cannot delete their own account",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["DELETE /api/v1/users/{id}"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/UsersTable.test.ts",
+          "name": "offers no delete on the signed-in viewer's own row and still offers it on another local member"
+        }
+      ]
+    },
+    {
+      "id": "console.users.owner-cannot-be-deleted",
+      "title": "The console owner account cannot be deleted",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["DELETE /api/v1/users/{id}"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/UsersTable.test.ts",
+          "name": "offers no delete on the owner's row"
+        }
+      ]
+    },
+    {
+      "id": "console.users.integration-principal-managed",
+      "title": "Users backing integration access keys cannot be edited or deleted on the Users page",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH/DELETE /api/v1/users/{id}"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/UsersTable.test.ts",
+          "name": "shows a user backing an integration key as a service account managed in Keys with no enable, disable or delete"
+        }
+      ]
+    },
+    {
+      "id": "console.users.disable-blocks-sign-in-and-tokens",
+      "title": "Disabling a user ends their console sessions and refuses their app tokens",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/users/{id} {enabled:false}"],
+      "surfaces": ["integration", "webui", "engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/UsersTable.test.ts",
+          "name": "shows a disabled user as Disabled and offers Enable instead of Disable"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/UserAccountControls.test.ts",
+          "name": "hides reset password for a disabled user and offers Enable instead"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/user-password-reset.test.ts",
+          "name": "refuses a disabled user with user_disabled before asking for the admin password, and changes nothing"
+        }
+      ]
+    },
+    {
+      "id": "console.users.suspension",
+      "title": "Suspending a user blocks sign-in and token use until restored",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST/DELETE /api/v1/users/{id}/suspension"],
+      "surfaces": ["integration", "webui", "engine", "console-api", "bot"],
+      "waivers": [
+        {
+          "surface": "bot",
+          "reason": "Bot hosts are Enterprise only, so in the Community catalogue no bot carries a user to suspend. The Enterprise bot path is proved by the bot console delegation tests in the Enterprise tree."
+        }
+      ]
+    },
+    {
+      "id": "console.users.password-reset-forces-change",
+      "title": "An admin password reset issues a temporary password and forces a change before any other API",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/users/{id}/password-reset"],
+      "surfaces": ["engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/hooks.server.handle.test.ts",
+          "name": "a console page navigation is redirected to the forced change page"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/auth-password-change-required.test.ts",
+          "name": "is refused on every API route except change-password with a clear message"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/temporary-password.test.ts",
+          "name": "refuses a disabled account with a clear code, even for the owner"
+        }
+      ]
+    },
+    {
+      "id": "console.users.self-password-change-csrf-and-origin",
+      "title": "Self-service password change needs a same-origin request and the CSRF header",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PUT /api/v1/me/password", "/login/change-password"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/browser-session-client.test.ts",
+          "name": "sends the CSRF header from the session cookie on the change password PUT to /api/v1/me/password"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/me/password/server.test.ts",
+          "name": "returns 403 for a foreign or null Origin"
+        }
+      ]
+    },
+    {
+      "id": "console.users.password-change-revokes-other-credentials",
+      "title": "Changing a password bumps the credential epoch and revokes other sessions and issued tokens",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PUT /api/v1/me/password"],
+      "surfaces": ["webui", "engine", "console-api"]
+    }
+  ]
+}

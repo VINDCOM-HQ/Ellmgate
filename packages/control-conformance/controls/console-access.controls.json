@@ -1,0 +1,62 @@
+{
+  "area": "console-access",
+  "controls": [
+    {
+      "id": "console.access.session-without-console-access-signed-out",
+      "title": "A signed-in person whose roles lack console_access is signed out of the console",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["/roles", "PATCH /api/v1/roles/{id}", "/users"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/hooks.server.handle.test.ts",
+          "name": "is refused on the console page %s and ended"
+        }
+      ]
+    },
+    {
+      "id": "console.access.bearer-without-console-access-refused",
+      "title": "An app bearer token whose roles carry manage_* or view_* but not console_access cannot call permission-gated console APIs",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["/roles"],
+      "surfaces": ["integration", "engine", "console-api"],
+      "waivers": [
+        {
+          "surface": "integration",
+          "reason": "Integration traffic carries integration access keys to the gateway's /v1 routes only; an integration key is never an app bearer token and the gateway never presents one to a permission-gated console API, so this surface never carries the control. The app token half is proved on the engine and console-api surfaces."
+        }
+      ]
+    },
+    {
+      "id": "console.access.page-access-denied-by-sidebar-map",
+      "title": "Console pages render only for people holding a permission that opens them",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["every console page", "packages/admin-console/src/lib/sidebar-nav.ts"],
+      "surfaces": ["console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/console-page-access.test.ts",
+          "name": "maps every console page to a permission or a signed-in reason (deny by default)"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/sidebar-nav.test.ts",
+          "name": "filters sidebar items by permission flags"
+        }
+      ]
+    },
+    {
+      "id": "console.access.access-denial-audited",
+      "title": "Every refused permission check is written to the audit trail",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["console-api"]
+    }
+  ]
+}

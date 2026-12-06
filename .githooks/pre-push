@@ -1,0 +1,3 @@
+#!/bin/sh
+PATH="${BUN_INSTALL:-$HOME/.bun}/bin:$PATH"
+exec bun packages/repo-guard/src/cli.ts pre-push "$@"

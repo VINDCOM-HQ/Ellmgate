@@ -1,0 +1,73 @@
+{
+  "id": "community.gateway.disabled-user-refused-engine",
+  "title": "A disabled user's engine turn is refused with the disabled user's own error code before the provider",
+  "control": "Users: disable",
+  "proves": ["gateway.users.disabled"],
+  "enforcedBy": "gateway",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/revocation_feed/**",
+    "packages/gateway/crates/core/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/lib/server/user-*.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "steps": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/users/{{principal:member.id}}",
+      "body": {
+        "enabled": false
+      },
+      "expectBody": [
+        {
+          "path": "data.enabled",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "errorCode": "user_disabled",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "errorCode": "user_disabled",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

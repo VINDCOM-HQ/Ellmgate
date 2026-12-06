@@ -1,0 +1,51 @@
+{
+  "valid": [
+    {
+      "name": "registered MAK",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "registeredAt": "2027-01-15T08:00:00.000Z"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "version 2",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "registeredAt": "2027-01-15T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "malformed thumbprint",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "makThumbprint": "x",
+        "registeredAt": "2027-01-15T08:00:00.000Z"
+      }
+    },
+    {
+      "name": "missing registeredAt",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg"
+      }
+    },
+    {
+      "name": "unknown field",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "registeredAt": "2027-01-15T08:00:00.000Z",
+        "protection": "tpm"
+      }
+    }
+  ]
+}

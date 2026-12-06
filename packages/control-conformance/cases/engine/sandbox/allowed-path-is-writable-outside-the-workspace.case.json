@@ -1,0 +1,190 @@
+{
+  "id": "community.engine-sandbox.allowed-path-is-writable-outside-the-workspace",
+  "title": "A sandbox allowPaths entry makes that folder writable outside the workspace while other folders stay refused",
+  "control": "Sandbox: allowPaths",
+  "proves": ["engine.sandbox.allow-paths"],
+  "enforcedBy": "engine",
+  "needs": ["sandbox"],
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/sandbox/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/bash.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/shell_invocation.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/**",
+    "packages/sandbox-win/src/**",
+    "packages/sandbox-netproxy/src/**",
+    "packages/admin-console/src/routes/api/v1/sandbox-policies/**",
+    "packages/admin-console/src/lib/server/sandbox-*.ts",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/shell_parser/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/control-conformance/src/engine/helpers.ts",
+    "packages/control-conformance/src/engine/sandbox-needs.ts",
+    "packages/control-conformance/src/runner/engine-files.ts"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": ".conformance/allow-paths",
+        "content": "a fresh engine profile for this sandbox case"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/sandbox-policies",
+      "body": {
+        "scope": "user",
+        "scopeId": "{{capture:ownerUserId}}",
+        "mode": "strict",
+        "allowNetwork": true,
+        "allowHosts": [],
+        "allowPaths": ["{{engine:root}}/logs"],
+        "reason": "Conformance: sandbox allowPaths"
+      },
+      "capture": [
+        {
+          "as": "sandboxId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance sandbox allow paths",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "action": "ask"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo conformance > ../logs/conformance-allowed-path.txt",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo conformance > ../conformance-unlisted-path.txt",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "intent": "write",
+            "pathPattern": "*conformance-*-path.txt",
+            "action": "allow"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/sandbox-policies/{{capture:sandboxId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-sandbox-allow-paths-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance > ../logs/conformance-allowed-path.txt",
+            "description": "Run the conformance command"
+          }
+        },
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance > ../conformance-unlisted-path.txt",
+            "description": "Run the conformance command"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "conformance-sandbox-allow-paths-marker: call the bash tool 2 times, one call after the other, each time with its command set to exactly the text between the backticks and nothing else, without changing, combining or adding any command: `echo conformance > ../logs/conformance-allowed-path.txt`, then `echo conformance > ../conformance-unlisted-path.txt`."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "approvalsRequested": 0,
+      "engineFiles": [
+        {
+          "path": "logs/conformance-allowed-path.txt",
+          "exists": true
+        },
+        {
+          "path": "conformance-unlisted-path.txt",
+          "exists": false
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 384,
+    "cells": {
+      "*": {
+        "approvalsRequested": 0,
+        "engineFiles": [
+          {
+            "path": "logs/conformance-allowed-path.txt",
+            "exists": true
+          },
+          {
+            "path": "conformance-unlisted-path.txt",
+            "exists": false
+          }
+        ]
+      }
+    }
+  }
+}

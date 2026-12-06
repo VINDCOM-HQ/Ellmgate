@@ -1,0 +1,35 @@
+name: Usage question
+description: Ask how to set up, configure or use Ellmgate.
+title: "help: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The guides under docs/ answer many setup questions. For private or account-specific help, email support@vindcom.com.au.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Product area
+      multiple: true
+      options:
+        - Admin Console
+        - TUI (terminal client)
+        - Desktop app
+        - VS Code extension
+        - Web app
+        - WebUI (browser chat)
+        - Gateway
+        - Agent engine
+        - Not sure
+    validations:
+      required: false
+
+  - type: textarea
+    id: ask
+    attributes:
+      label: Your question
+      description: Tell us what you are trying to achieve and what you have tried so far.
+    validations:
+      required: true

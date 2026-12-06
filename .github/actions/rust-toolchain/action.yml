@@ -1,0 +1,57 @@
+name: "Rust toolchain"
+description: "Install a pinned Rust release with the runner's rustup and make it the default, without a third-party action"
+inputs:
+  toolchain:
+    description: "Rust release, for example 1.93 or 1.93.1"
+    required: true
+  targets:
+    description: "Extra compilation targets, comma or space separated"
+    required: false
+    default: ""
+  components:
+    description: "Extra rustup components, comma or space separated"
+    required: false
+    default: ""
+outputs:
+  rustc:
+    description: "The installed rustc version"
+    value: ${{ steps.install.outputs.rustc }}
+runs:
+  using: "composite"
+  steps:
+    - name: rustup ${{ inputs.toolchain }}
+      id: install
+      shell: bash
+      env:
+        TOOLCHAIN: ${{ inputs.toolchain }}
+        TARGETS: ${{ inputs.targets }}
+        COMPONENTS: ${{ inputs.components }}
+        RUSTUP_PERMIT_COPY_RENAME: "1"
+      run: |
+        set -euo pipefail
+        if ! [[ "${TOOLCHAIN}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+          echo "::error::toolchain '${TOOLCHAIN}' is not a Rust release number"
+          exit 1
+        fi
+        if ! command -v rustup > /dev/null; then
+          echo "::error::rustup is not on this runner; use a GitHub-hosted runner or install rustup in the image"
+          exit 1
+        fi
+        args=(--profile minimal --no-self-update)
+        for target in ${TARGETS//,/ }; do
+          [[ "${target}" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "::error::bad target ${target}"; exit 1; }
+          args+=(--target "${target}")
+        done
+        for component in ${COMPONENTS//,/ }; do
+          [[ "${component}" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "::error::bad component ${component}"; exit 1; }
+          args+=(--component "${component}")
+        done
+        rustup toolchain install "${TOOLCHAIN}" "${args[@]}"
+        rustup default "${TOOLCHAIN}"
+        {
+          [ -n "${CARGO_INCREMENTAL:-}" ] || echo "CARGO_INCREMENTAL=0"
+          [ -n "${CARGO_TERM_COLOR:-}" ] || echo "CARGO_TERM_COLOR=always"
+        } >> "$GITHUB_ENV"
+        echo "rustc=$(rustc --version)" >> "$GITHUB_OUTPUT"
+        rustc --version
+        cargo --version

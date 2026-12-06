@@ -1,0 +1,145 @@
+---
+title: "Gateway API"
+description: "The gateway's OpenAI-compatible routes for integration access keys: authentication, models, chat completions, responses, embeddings, streaming, headers and errors."
+---
+
+The gateway offers an OpenAI-compatible API under `/v1` so external tools, such as workflow automation and agentic code editors, can use your configured models. Calls go through the same checks as every other request: licence, user status, quotas, budgets, content policy and audit. Provider keys never leave the gateway.
+
+Create a key for each tool on **Configuration → Integration Keys**. See [Integration Access Keys](/admin-console/integration-access-keys).
+
+---
+
+## Base URL and Authentication
+
+| Item       | Value                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| Base URL   | `https://gateway.example.com/v1`                                                             |
+| Credential | `Authorization: Bearer igk_…`                                                                |
+| Key format | `igk_` followed by 128 lowercase hex characters. Shown once; the console stores only a hash. |
+
+```bash
+curl https://gateway.example.com/v1/models \
+  -H "Authorization: Bearer $ELLMGATE_KEY"
+```
+
+An integration key works only as a Bearer token. Sent with the `DPoP` scheme it is refused with `401`. Each request is validated by the console, so the gateway answers `503 console_unavailable` while it cannot reach the console.
+
+Requests made with a key are attributed to the user the key acts as, and carry the key's ID in usage records and the audit trail. A key's own settings also apply: allowed models, IP allowlist, MCP servers, per-minute request limit (120 by default) and budgets.
+
+---
+
+## Supported Routes
+
+| Method | Path                            | Notes                                                   |
+| ------ | ------------------------------- | ------------------------------------------------------- |
+| `GET`  | `/v1/models`                    | Models this key may use, as `provider/model` IDs        |
+| `GET`  | `/v1/models/{provider}/{model}` | One model; `404` if the key may not use it              |
+| `POST` | `/v1/chat/completions`          | JSON reply, or server-sent events with `"stream": true` |
+| `POST` | `/v1/responses`                 | JSON reply, or server-sent events with `"stream": true` |
+| `POST` | `/v1/embeddings`                | Supports `"encoding_format": "base64"`                  |
+
+Model IDs always include the provider, for example `anthropic/<model>` or `openai/<model>`. Use the `id` values from `/v1/models`.
+
+```bash
+curl https://gateway.example.com/v1/chat/completions \
+  -H "Authorization: Bearer $ELLMGATE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "openai/<model>",
+    "messages": [{ "role": "user", "content": "Summarise this changelog." }],
+    "stream": true
+  }'
+```
+
+Your organisation's [instructions](/admin-console/instructions) are added to the system prompt on the server, whatever the tool sends.
+
+### Not Supported
+
+Other OpenAI API families answer `501` with code `not_supported`: audio, images, files, batches, assistants, fine-tuning, organisation, legacy completions, vector stores, containers, evals, moderations and realtime. Any other unknown path answers `404`. There is no Anthropic-style `/v1/messages` route.
+
+---
+
+## Key Self-Rotation
+
+A tool can rotate its own key. These routes accept only an integration key:
+
+| Method | Path                                                      | Notes                                                |
+| ------ | --------------------------------------------------------- | ---------------------------------------------------- |
+| `GET`  | `/api/v1/integration-access-keys/current/rotation-status` | Whether a rotation is due or in progress             |
+| `POST` | `/api/v1/integration-access-keys/current/rotations`       | Issues a new key. Needs an `Idempotency-Key` header. |
+
+The old key keeps working for the overlap window set on the key.
+
+---
+
+## Request Headers
+
+| Header                  | Meaning                                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `Authorization`         | `Bearer igk_…`                                                                                                               |
+| `x-ellmgate-session-id` | Optional. Groups requests into one session in usage and audit views.                                                         |
+| `Idempotency-Key`       | Optional on most writes; required for key rotation. A reused key with a different body answers `409 idempotency_key_reused`. |
+| `x-request-id`          | Optional. Echoed back, and recorded with the request.                                                                        |
+
+## Response Headers
+
+| Header                      | Meaning                                                                 |
+| --------------------------- | ----------------------------------------------------------------------- |
+| `x-request-id`              | Correlation ID; quote it when you report a problem                      |
+| `x-ellmgate-error-code`     | The error code on any error response                                    |
+| `x-ellmgate-dlp-redactions` | Present when Enterprise content protection redacted part of the request |
+| `Retry-After`               | On `429` and `503`                                                      |
+
+---
+
+## Errors
+
+Errors under `/v1` use the OpenAI error shape, so OpenAI client libraries can read them:
+
+```json
+{
+  "error": {
+    "message": "The requested model is not available. Choose one of the models listed for your account.",
+    "type": "invalid_request_error",
+    "param": "model",
+    "code": "model_not_available"
+  }
+}
+```
+
+The `code` field can be `null` for some errors, such as a missing key. The `x-ellmgate-error-code` response header always carries the Ellmgate code, so read that when you need to tell errors apart.
+
+| HTTP | Code                      | Meaning                                                             |
+| ---- | ------------------------- | ------------------------------------------------------------------- |
+| 400  | `model_not_available`     | The model is unknown or not allowed for this key                    |
+| 400  | `context_length_exceeded` | The conversation is too long for the model                          |
+| 401  | `unauthorized`            | Missing, revoked or invalid key                                     |
+| 403  | `license_required`        | No active licence on the deployment                                 |
+| 403  | `ip_not_allowed`          | The calling address is not in the key's IP allowlist                |
+| 403  | `tool_not_allowed`        | The request declares a tool that is not on the key's tool allowlist |
+| 422  | `content_policy_blocked`  | The content policy blocked the request                              |
+| 422  | `advisor_blocked`         | The Advisor blocked a tool call in the reply; do not retry          |
+| 429  | `quota_exceeded`          | A token or cost limit was reached (`type` is `insufficient_quota`)  |
+| 429  | `budget_exceeded`         | The key's budget was reached                                        |
+| 429  | `rate_limit_exceeded`     | Too many requests; wait for `Retry-After`                           |
+| 501  | `not_supported`           | The OpenAI API family is not offered                                |
+| 502  | `provider_unavailable`    | The provider failed                                                 |
+| 503  | `advisor_unavailable`     | The Advisor could not review a tool call; retry after `Retry-After` |
+| 503  | `console_unavailable`     | The gateway cannot reach the console                                |
+| 504  | `provider_timeout`        | The provider did not answer in time                                 |
+
+The full list is in [Error Codes](/reference/error-codes).
+
+---
+
+## CORS
+
+The OpenAI-compatible routes are meant for servers and desktop tools. Browser apps on another origin need that origin in `GATEWAY_CORS_ALLOWED_ORIGINS`.
+
+---
+
+## See Also
+
+- [Integration Access Keys](/admin-console/integration-access-keys) -- Creating keys and setting their limits
+- [Model Providers](/reference/model-providers) -- Provider IDs used in model names
+- [Error Codes](/reference/error-codes) -- Every code and its fix

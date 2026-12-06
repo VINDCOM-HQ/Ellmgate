@@ -1,0 +1,41 @@
+{
+  "area": "console-licensing",
+  "controls": [
+    {
+      "id": "console.licence.console-assistant-api-needs-consoleassistant",
+      "title": "The console-assistant APIs are refused without the consoleAssistant licence flag",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["/api/v1/assistant/*"],
+      "surfaces": ["console-api"]
+    },
+    {
+      "id": "console.licence.activation-actions",
+      "title": "Licence activation, Enterprise request and deactivation need manage_platform and a safe activation server URL",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["/license actions activateCommunity, activate, requestEnterprise, deactivate"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/license/license-page.test.ts",
+          "name": "disables activation, the Enterprise request and deactivation for a caller without manage_platform"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/license/license-page.test.ts",
+          "name": "disables activation and the Enterprise request when no activation server is configured"
+        }
+      ]
+    },
+    {
+      "id": "console.licence.agent-blocked-when-unlicensed",
+      "title": "Agents are told they are blocked when the deployment has no active licence, with expiry and grace warnings",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["/license"],
+      "surfaces": ["engine"]
+    }
+  ]
+}

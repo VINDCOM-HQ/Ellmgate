@@ -1,0 +1,30 @@
+{
+  "id": "bk_01jcz8k3m5n6p7q8r9s0t00014",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+  "order": 14,
+  "type": "attachment",
+  "mediaType": "text/plain",
+  "url": "file:///home/dev/projects/atlas/src/auth.ts",
+  "origin": {
+    "type": "symbol",
+    "path": "src/auth.ts",
+    "range": {
+      "start": {
+        "line": 3,
+        "character": 0
+      },
+      "end": {
+        "line": 9,
+        "character": 1
+      }
+    },
+    "name": "login",
+    "symbolKind": 12,
+    "excerpt": {
+      "value": "#login",
+      "start": 0,
+      "end": 6
+    }
+  }
+}

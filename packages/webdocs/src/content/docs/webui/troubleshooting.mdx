@@ -1,0 +1,130 @@
+---
+title: "Troubleshooting"
+description: "Ellmgate WebUI error messages for signing in, loading your workspace, chatting and sharing: what each one means and how to fix it."
+---
+
+The WebUI shows a plain message for every problem it meets. Find the message below. Problems shared by every client, such as quotas and model availability, are also covered in [Troubleshooting](/getting-started/troubleshooting).
+
+When you ask your administrator for help, include the exact message, the time, and any `Reference:` id or **Error code** the WebUI shows. Never send your password.
+
+---
+
+## Signing In
+
+### Ellmgate account (Community Edition)
+
+| Message                                                                        | What to do                                                                                                                                                  |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Enter your email and password."                                               | Fill in both fields.                                                                                                                                        |
+| "Invalid credentials."                                                         | Check your email and password. The same message is shown for an account that is disabled or suspended, so ask your administrator if your details are right. |
+| "Too many attempts. Try again in N seconds."                                   | Wait for the time shown, then try again.                                                                                                                    |
+| "Your temporary password has expired. Ask an administrator for a new one."     | Ask your administrator to set a new temporary password.                                                                                                     |
+| "The two passwords do not match."                                              | Type the same new password in both fields.                                                                                                                  |
+| A message about the new password                                               | Your new password does not meet your organisation's rules. Choose another; it must be 12 to 128 characters.                                                 |
+| "The sign-in took too long. Sign in again."                                    | Start again from the email and password.                                                                                                                    |
+| "The sign-in server could not be reached."                                     | Check your network or VPN. If it persists, the admin console may be down: tell your administrator.                                                          |
+| "Signing in with a password is not available on this server."                  | Your organisation uses single sign-on or has turned password sign-in off. Ask your administrator how to sign in.                                            |
+| "The sign-in server must use HTTPS." or "The sign-in server refused this app." | The WebUI is set up incorrectly. Tell your administrator.                                                                                                   |
+
+### Single sign-on (Enterprise Edition)
+
+| Message                                                                                                          | What to do                                                                                                |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| "Access denied. Please contact your administrator."                                                              | Your identity provider refused the sign-in. Ask your administrator to give you access to the WebUI.       |
+| "Administrator consent is required for this application."                                                        | An identity provider administrator must approve the WebUI application first.                              |
+| "Additional authentication is required. Please try again."                                                       | Sign in again and complete any extra step your identity provider asks for.                                |
+| "Sign-in session expired. Please sign in again." or "Missing authorization code or state. Please sign in again." | The sign-in was started in another tab, or took too long. Select **Return to sign in** and sign in again. |
+| A message starting "State mismatch" or "Authentication request was tampered with. Please try again."             | Sign in again from the WebUI address. Do not reuse an old sign-in link.                                   |
+| "Authentication is not configured for this deployment."                                                          | The WebUI has no sign-in method set up. Tell your administrator.                                          |
+| "The authentication service is temporarily unavailable."                                                         | Your identity provider is having problems. Try again later.                                               |
+
+---
+
+## Loading Your Workspace
+
+After sign-in the WebUI shows **Loading your workspace…** while it loads your settings from the admin console. If that fails, it shows **Enterprise authentication paused** (whichever edition you use) with one of the headings below, an **Error code** where there is one, and **Retry sign-in**. Problems found later, while you work, show a heading with a **Reload** button instead.
+
+| Heading                                          | What to do                                                                                                                                                                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Session expired**                              | Your sign-in has ended. The WebUI takes you back to the sign-in page; sign in again.                                                                                                                                                 |
+| **Account suspended**                            | Your organisation has suspended your account. Contact your administrator.                                                                                                                                                            |
+| **Licence required**                             | Your deployment needs a licence that is not active. Contact your administrator.                                                                                                                                                      |
+| **Enrolled device required**                     | Your organisation only allows enrolled devices. Use Desktop, VS Code or the TUI on an enrolled device, or ask your administrator. With single sign-on, this can also mean the WebUI's own client ID is missing on the admin console. |
+| **Not authorised**                               | Sign in again. If it keeps happening, ask your administrator to check your account.                                                                                                                                                  |
+| **Rate limit exceeded**                          | Wait a moment and select **Retry sign-in**.                                                                                                                                                                                          |
+| **Workspace not found**                          | The WebUI is pointed at the wrong admin console. Tell your administrator.                                                                                                                                                            |
+| **Admin Console unavailable**                    | The admin console reported an error. Select **Retry sign-in** in a moment.                                                                                                                                                           |
+| **Can't reach the Admin Console**                | Check your network or VPN, then select **Retry sign-in**. If others are affected too, tell your administrator.                                                                                                                       |
+| **Can't reach the gateway**                      | The gateway is not responding. Select **Reload** later, and tell your administrator if it continues.                                                                                                                                 |
+| **Gateway not configured**                       | The WebUI was built without a gateway address. Tell your administrator.                                                                                                                                                              |
+| **Unexpected error** or **Something went wrong** | Select **Retry sign-in** or **Reload**. If it happens again, open **Show diagnostics** where shown and send the details to your administrator.                                                                                       |
+
+---
+
+## Chat Errors
+
+These appear above the message box. Your typed message stays in place, so you can try again.
+
+| Message                                                                                                                                                   | What to do                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| "Select a model before sending."                                                                                                                          | Choose a model with **Model**. If the list is empty, your role has no models: ask your administrator.           |
+| "This model does not accept images. Choose a model that does, or remove the image." (or PDF files)                                                        | Choose another model, or remove the file.                                                                       |
+| "At most 8 files per message."                                                                                                                            | Send the files over more than one message.                                                                      |
+| "File is too large" and the file name                                                                                                                     | Each file can be at most 12 MB.                                                                                 |
+| "File type not supported" and the file name                                                                                                               | Use plain text, an image or a PDF. SVG images are not accepted.                                                 |
+| "The model provider rejected this request. If it includes an attachment, the model may not accept that file type."                                        | Remove the attachment or choose another model. Quote the `Reference:` id if you ask for help.                   |
+| "An attachment was not accepted. Remove it or choose a different model, then try again."                                                                  | Remove the attachment, or choose another model.                                                                 |
+| "Usage limit reached:" followed by the limit                                                                                                              | You have used your token or cost limit. Wait until the reset time shown, or ask your administrator to raise it. |
+| "Your organisation's content policy blocked this prompt. Change the prompt and try again."                                                                | Reword the message.                                                                                             |
+| "This message is too large to check against your organisation's content policy. Shorten it or send it in smaller parts."                                  | Shorten the message, or split it.                                                                               |
+| "Your organisation's rate limit was reached. Wait a minute, then try again."                                                                              | Wait, then send again.                                                                                          |
+| "The AI provider is limiting requests. Wait a minute, then try again."                                                                                    | Wait, or choose a model from another provider.                                                                  |
+| "Your organisation's budget for this period has been used up. Ask your administrator to raise it."                                                        | Ask your administrator.                                                                                         |
+| "Your organisation does not allow this model for you. Choose another model."                                                                              | Choose another model with **Model**.                                                                            |
+| "Your organisation's policy does not allow a tool this turn needed. Ask your administrator if you need it."                                               | Try without the MCP server or tool, or ask your administrator.                                                  |
+| "Your organisation's web access policy blocked an address this turn needed. Ask your administrator if you need it."                                       | Ask your administrator if the site should be allowed.                                                           |
+| "This conversation is too long for the selected model. Compact it or start a new session."                                                                | Select **Summarize** next to **Model**, choose a model with a larger context window, or start a new chat.       |
+| "This provider has no API key yet. Ask your administrator to set one up in the admin console."                                                            | Choose another model, and tell your administrator.                                                              |
+| "The AI provider did not respond in time. Please try again, or choose a different model."                                                                 | Try again, or choose another model.                                                                             |
+| "The AI provider is temporarily unavailable. Please try again shortly."                                                                                   | Try again in a few minutes.                                                                                     |
+| "Your session has expired. Sign in again to continue."                                                                                                    | Sign in again. Your chats are kept.                                                                             |
+| "The gateway could not verify your sign-in, so signing in again will not help. Ask your administrator to check the gateway's sign-in settings."           | Tell your administrator.                                                                                        |
+| "Lost the connection to the gateway. Check your connection and try again." or "The gateway did not respond in time. Check your connection and try again." | Check your network or VPN, then try again.                                                                      |
+| "The response stopped arriving from the gateway. Please try again." or "The reply from the gateway ended before it finished. Please try again."           | Select **Try again** on the reply, or resend your message.                                                      |
+| "The gateway sent a reply this app cannot read. Reload the page and try again."                                                                           | Reload the page. The WebUI may have been updated.                                                               |
+| "Your account has been suspended by your organisation."                                                                                                   | Contact your administrator.                                                                                     |
+| "The request was rejected. Check MCP integrations, model selection, and attachments, then try again."                                                     | Check the model and any attachments. If you mentioned an MCP server, try without it.                            |
+
+### Something is missing
+
+| Symptom                                        | What to check                                                                                                                                                         |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Model** shows no models                      | Your role has no models enabled. Ask your administrator to check the Models page and your role.                                                                       |
+| **Web search** is greyed out                   | Your administrator has turned web search off.                                                                                                                         |
+| An MCP server does nothing when you mention it | The server needs your own account: authorise it once from Desktop, VS Code or the TUI. If your organisation requires an enrolled device, MCP servers work only there. |
+| No microphone buttons                          | Your browser does not provide speech recognition. Try another current browser.                                                                                        |
+| A chat's title is in italics                   | Its content cannot be decrypted after a key change. See [Chats That Cannot Be Read](/webui/sessions#chats-that-cannot-be-read).                                  |
+| You are asked to sign in after reloading       | This is expected: your sign-in lasts for the open tab only.                                                                                                           |
+
+---
+
+## Sharing Errors
+
+| Message                                                                                         | What to do                                                                                    |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| "Sharing is turned off for you by your administrator."                                          | Your role cannot share. Ask your administrator.                                               |
+| "The share was not accepted. Check the audience and expiry against your organisation's policy." | Choose a shorter expiry or a different audience.                                              |
+| "Too many sharing requests. Try again in a minute."                                             | Wait a minute and try again.                                                                  |
+| "The admin console is unavailable, so nothing was shared. Try again shortly."                   | Try again later.                                                                              |
+| "This shared chat isn’t available"                                                              | The link has expired, was unshared, or was not shared with you. Ask the person who shared it. |
+| "This shared chat couldn’t be loaded"                                                           | Ellmgate could not check your access. Try again shortly.                                      |
+
+---
+
+## See Also
+
+- [Getting Started](/webui/getting-started)
+- [Chat](/webui/chat)
+- [Chats and Sharing](/webui/sessions)
+- [Troubleshooting for every client](/getting-started/troubleshooting)
+- [Deploying the WebUI](/webui/deployment): fixes for administrators

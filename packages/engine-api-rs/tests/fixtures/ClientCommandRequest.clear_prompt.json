@@ -1,0 +1,6 @@
+{
+  "target": "terminal_client",
+  "command": {
+    "kind": "clear_prompt"
+  }
+}

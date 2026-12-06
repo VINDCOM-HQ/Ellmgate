@@ -1,0 +1,53 @@
+{
+  "data": [
+    {
+      "id": "sn_01",
+      "workspaceId": "ws_1",
+      "workspacePath": "/abs/path",
+      "parentId": "sn_00",
+      "slug": "brave-otter",
+      "title": "Fix tests",
+      "engineVersion": "0.1.0",
+      "createdAt": "2024-11-14T02:06:40.000Z",
+      "updatedAt": "2024-11-14T02:06:40.000Z",
+      "archivedAt": "2024-11-14T02:06:40.000Z",
+      "compactingSince": "2024-11-14T02:06:40.000Z",
+      "changeSummary": {
+        "additions": 3,
+        "deletions": 1,
+        "files": 2,
+        "changes": [
+          {
+            "path": "a.rs",
+            "before": "",
+            "after": "x",
+            "additions": 1,
+            "deletions": 0,
+            "status": "added"
+          }
+        ]
+      },
+      "toolRules": [
+        {
+          "permission": "bash",
+          "pattern": "git *",
+          "effect": "allow"
+        },
+        {
+          "permission": "edit",
+          "intent": "delete",
+          "pathPattern": "/etc/**",
+          "recursive": true,
+          "effect": "deny"
+        }
+      ],
+      "rewind": {
+        "messageId": "mg_02",
+        "blockId": "bk_03",
+        "snapshotRef": "abc",
+        "diff": "--- a"
+      }
+    }
+  ],
+  "nextCursor": null
+}

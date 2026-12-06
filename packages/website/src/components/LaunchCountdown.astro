@@ -1,0 +1,93 @@
+---
+import { COMMUNITY_LAUNCH, COUNTDOWN_UNITS, isLaunched } from "@/lib/launch"
+
+const launchedAtBuild = isLaunched(new Date())
+const placeholder = "--"
+---
+
+{!launchedAtBuild && (
+  <div class="launch-countdown mx-auto mt-10 max-w-md" data-launch-countdown data-launch-at={COMMUNITY_LAUNCH.at.toISOString()}>
+    <p class="mb-3 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 text-sm text-muted-foreground">
+      <span class="badge badge-green">Launching soon</span>
+      <span>
+        Community Edition launches{" "}
+        <time datetime={COMMUNITY_LAUNCH.at.toISOString()} class="font-medium text-foreground">{COMMUNITY_LAUNCH.label}</time>
+      </span>
+    </p>
+    <div
+      class="flex gap-2"
+      role="timer"
+      aria-live="off"
+      aria-label={`Time until Ellmgate Community Edition launches on ${COMMUNITY_LAUNCH.label}`}
+    >
+      {COUNTDOWN_UNITS.map((unit) => (
+        <div class="launch-countdown-tile">
+          <span class="launch-countdown-value" data-unit={unit.key}>{placeholder}</span>
+          <span class="launch-countdown-label">{unit.label}</span>
+        </div>
+      ))}
+    </div>
+  </div>
+)}
+
+<script>
+  import { countdownTo, formatCountdownUnit } from "@/lib/launch"
+
+  const root = document.querySelector<HTMLElement>("[data-launch-countdown]")
+  const launchAt = root?.dataset.launchAt ? new Date(root.dataset.launchAt) : null
+
+  if (root && launchAt && !Number.isNaN(launchAt.getTime())) {
+    const values = new Map(
+      Array.from(root.querySelectorAll<HTMLElement>("[data-unit]")).map((element) => [element.dataset.unit, element]),
+    )
+    let timer: number | undefined
+
+    const render = () => {
+      const countdown = countdownTo(launchAt, new Date())
+      if (!countdown) {
+        root.remove()
+        if (timer !== undefined) window.clearInterval(timer)
+        return
+      }
+      for (const [key, value] of Object.entries(countdown)) {
+        const element = values.get(key)
+        const text = formatCountdownUnit(value)
+        if (element && element.textContent !== text) element.textContent = text
+      }
+    }
+
+    render()
+    timer = window.setInterval(render, 1000)
+  }
+</script>
+
+<style>
+  .launch-countdown-tile {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.625rem 0;
+    text-align: center;
+    border-radius: var(--radius-lg, 0.5rem);
+    background: var(--card);
+    border: 1px solid var(--border);
+  }
+
+  .launch-countdown-value {
+    display: block;
+    font-family: var(--ellmgate-font-display, inherit);
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+
+  .launch-countdown-label {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+</style>

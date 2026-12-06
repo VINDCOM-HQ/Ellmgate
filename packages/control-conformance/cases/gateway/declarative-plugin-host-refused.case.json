@@ -1,0 +1,99 @@
+{
+  "id": "community.declarative-plugins.host-off-allowlist-refused",
+  "title": "A declarative plugin tool that calls a host off its allowedHosts list is refused without any request",
+  "control": "Declarative plugins: allowed hosts",
+  "proves": ["gateway.declarative-plugins.allowed-hosts"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/declarative/**",
+    "packages/gateway/src/routes/declarative_plugins.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/admin-console/src/routes/api/v1/declarative-plugins/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/declarative-plugins/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/declarative/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/declarative-plugins",
+      "body": {
+        "name": "conformance-plugin",
+        "description": "Conformance plugin",
+        "manifest": {
+          "apiVersion": "ellmgate.plugin/v1",
+          "name": "conformance-plugin",
+          "description": "Conformance plugin",
+          "tools": [
+            {
+              "name": "current",
+              "description": "Read the current conformance record",
+              "request": {
+                "method": "GET",
+                "url": "https://denied.fixture.invalid/current"
+              }
+            }
+          ]
+        },
+        "allowedHosts": ["allowed.fixture.invalid"],
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "pluginId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/declarative-plugins/{{capture:pluginId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "egress allowlist",
+      "text": "The plugin host was refused."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-plugin-marker",
+      "toolCalls": [
+        {
+          "name": "conformance-plugin_current",
+          "arguments": {}
+        }
+      ]
+    }
+  ],
+  "request": {
+    "declarativePluginNames": ["conformance-plugin"],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Read the current record with the conformance plugin (conformance-plugin-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["The plugin host was refused."],
+      "upstreamIncludes": ["is not on the egress allowlist"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "upstreamIncludes": ["is not on the egress allowlist"]
+      }
+    }
+  }
+}

@@ -1,0 +1,61 @@
+name: Declarative plugin integration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plugin-contract:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17@sha256:846a7ddaa67a4b354ae1d21087b683901aa6113a4ed626d3787cfbf6c85e3e07
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: admin_console_plugin_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d admin_console_plugin_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/admin_console_plugin_test
+      ADMIN_CONSOLE_DOTENV_DISABLED: "1"
+      ELLMGATE_REQUIRE_PLUGIN_DB_TEST: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-toolchain
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+      - name: Linux credential-store build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - name: Console publication and identity contracts
+        working-directory: packages/admin-console
+        run: bun test src/lib/server/declarative-plugin-validation.test.ts src/lib/server/config-etag.test.ts src/schema/declarative-plugin.migration.test.ts --isolate
+      - name: PostgreSQL migration, RLS, and revision proof
+        working-directory: packages/admin-console
+        run: bun test src/schema/declarative-plugin.postgres.test.ts --isolate
+      - name: Client delivery and VSCode invocation
+        run: |
+          cd packages/platform-core
+          bun test test/agent-modules.test.ts --test-name-pattern 'declarative|plugin'
+          cd ../../sdks/vscode
+          bun test src/panel/agent-bridge.test.ts
+      - name: Rust engine plugin integration
+        run: |
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib declarative
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib command::tests::managed_plugin_commands
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib runtime_auth::tests::plugin_dispatch
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib config_get::tests::enterprise_lockdown_pins_plugins
+      - name: Gateway plugin execution
+        run: cargo test --locked --manifest-path packages/gateway/Cargo.toml --lib declarative
+      - name: Rust TUI command catalog
+        run: cargo test --locked --manifest-path packages/ellmgate-tui/Cargo.toml -p ellmgate-app-core

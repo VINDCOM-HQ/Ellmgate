@@ -1,0 +1,433 @@
+---
+title: "Plugins"
+description: "Declarative plugins turn an HTTP API into agent tools with a YAML or JSON manifest: no code, no server to host, managed centrally in the Admin Console."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsolePluginsLight from "../../../assets/screenshots/admin-console/plugins-light.webp"
+import adminConsolePluginsDark from "../../../assets/screenshots/admin-console/plugins-dark.webp"
+
+A plugin exposes an existing HTTP API to the AI agent as one or more tools. Each tool declares the inputs it accepts, the HTTP request to make, and how to turn the response into text. Plugins are data, not code: a plugin cannot run a program, read files or open its own connections. It can only make the HTTP requests it declares, to the hosts you allow.
+
+Open **Configuration → Integrations → Plugins** in the Admin Console (`/declarative-plugins`). Plugins are part of Community Edition. People cannot add their own plugins; only plugins configured here are offered.
+
+### Plugins, MCP servers and skills
+
+| Mechanism                                             | What it is                                   | Use it when                                                  |
+| ----------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------ |
+| **Plugins**                                           | A manifest that maps inputs to HTTP requests | You have an HTTP API and want tools with no server to host   |
+| [**MCP servers**](/admin-console/mcp-servers)    | A hosted Model Context Protocol server       | The service already offers an MCP endpoint                   |
+| [**Skills**](/admin-console/skills-and-commands) | A prompt template                            | You want to shape how the agent works, with no external call |
+
+<Screenshot
+  light={adminConsolePluginsLight}
+  dark={adminConsolePluginsDark}
+  alt="The Plugins page listing plugins with their tools and allowed hosts."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action                              | Permission needed                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the Plugins page               | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Add, edit, enable or delete plugins | **Manage AI configuration** (`manage_ai`)                                                  |
+
+---
+
+## How a Plugin Reaches People
+
+1. You save an enabled plugin. Its manifest and allowed hosts are published in the signed configuration that clients receive; its secrets are not.
+2. The TUI, Desktop and VS Code load every enabled plugin's tools. In the WebUI, a plugin is used when the person runs one of its tools as a slash command.
+3. When a tool is called, the request is sent to the Gateway, which adds the secrets, checks the host, makes the HTTP request and returns the result.
+
+Plugin secrets stay on the server: clients never receive them. The managed configuration sends every plugin with an empty `secrets` map, and the Gateway fills the secrets in when it runs a tool. An engine with a configured Gateway runs plugin tools through it. An engine without one calls the plugin's host directly with no secrets, so a tool that uses a secret only works through the Gateway. Before running a tool, the Gateway also checks any web addresses in the tool's arguments against your [Web Search Policy](/admin-console/web-search-policy).
+
+---
+
+## The Security Envelope
+
+Every plugin call runs inside fixed limits that a manifest cannot change.
+
+| Protection               | Detail                                                                                                                                        |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Allowed hosts**        | A request can only go to a host on the plugin's allowed hosts. Anything else is refused before it is sent.                                    |
+| **No private addresses** | Loopback, private and link-local addresses (such as `127.0.0.1`, `10.x`, `192.168.x`, `169.254.x`, `::1`) are always refused, even if listed. |
+| **Contextual encoding**  | Values are encoded for where they appear (URL, header or JSON body), so input cannot break out of its field.                                  |
+| **No redirects**         | Redirects are not followed.                                                                                                                   |
+| **Bounded responses**    | Responses over 8 MiB are refused.                                                                                                             |
+| **Time limits**          | 30 seconds per request by default; a manifest can set up to 120 seconds.                                                                      |
+| **Substitution only**    | Templates have no branching, loops or expressions.                                                                                            |
+
+---
+
+## The Plugins Page
+
+| Column            | What it shows                        |
+| ----------------- | ------------------------------------ |
+| **Name**          | The plugin's name                    |
+| **Tools**         | How many tools the manifest declares |
+| **Allowed Hosts** | The hosts on the plugin record       |
+| **Description**   | The plugin's description             |
+| **Status**        | **Active** or **Disabled**           |
+| **Actions**       | **Delete**                           |
+
+Click a row to edit the plugin. The **?** button opens a short reference.
+
+---
+
+## How to Add a Plugin
+
+1. Click **Add Plugin**. The manifest box starts with a working example.
+2. Optionally, use **Import from OpenAPI** to generate the manifest (see below).
+3. Fill in the fields.
+4. Click **Create Plugin**. The console checks the manifest; if it is not valid, the message names the field and the problem.
+
+### Fields
+
+| Field                       | Required | Rules                                                                                                                                              |
+| --------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Name**                    | Yes      | Lowercase letters, digits and hyphens, starting with a letter or digit, up to 64 characters. Unique. The manifest's `name` is set to this on save. |
+| **Description**             | No       | Up to 512 characters. Shown in the list.                                                                                                           |
+| **Manifest (YAML or JSON)** | Yes      | The plugin definition. Checked against the plugin schema on save. After saving it is shown as JSON.                                                |
+| **Allowed Hosts**           | No       | One host per line (commas also work), up to 64. Combined with any `allowedHosts` in the manifest.                                                  |
+| **Secrets**                 | No       | Named values used by the manifest as `{{ secrets.<name> }}`. See [Secrets](#secrets).                                                              |
+| **Enabled**                 | No       | Ticked by default. Only enabled plugins are offered.                                                                                               |
+
+### How to import from OpenAPI
+
+**Import from OpenAPI** is offered when you add a plugin, not when you edit one.
+
+1. Click **Paste a spec**.
+2. Paste an OpenAPI 3.x document in YAML or JSON.
+3. Click **Generate manifest**.
+
+Each operation becomes a tool named from its `operationId`. Path and query parameters become inputs, and a JSON request body with an object schema maps its top-level properties to inputs. The first server URL gives the base URL and its host is added to **Allowed Hosts**. Anything the importer cannot express, such as a non-JSON body, is reported as a note rather than guessed. Review the result, add secrets and authentication, then save.
+
+### How to edit or delete a plugin
+
+- To edit, click the plugin's row, make changes and click **Update Plugin**.
+- To delete, click **Delete**, then **Confirm Delete**. Deletion is permanent, and the plugin's tools disappear from clients on their next configuration sync. Untick **Enabled** instead if you may want it back.
+
+---
+
+## The Manifest
+
+Manifest keys are case-sensitive and written in camelCase, for example `allowedHosts`, `timeoutMs` and `whenOk`. Unknown keys are rejected.
+
+```yaml
+apiVersion: ellmgate.plugin/v1
+name: weather
+description: Look up the weather for a city
+allowedHosts:
+  - api.example.com
+tools:
+  - name: current_weather
+    description: Current weather for a city
+    input:
+      city:
+        type: string
+        description: City name
+        required: true
+    request:
+      method: GET
+      url: https://api.example.com/weather?q={{ input.city }}
+      headers:
+        Authorization: Bearer {{ secrets.api_key }}
+    response:
+      whenOk: "{{ response.body.summary }} at {{ response.body.temp_c }}C"
+```
+
+### Top-level fields
+
+| Field          | Required | Description                                                                   |
+| -------------- | -------- | ----------------------------------------------------------------------------- |
+| `apiVersion`   | Yes      | Must be `ellmgate.plugin/v1`                                                  |
+| `name`         | Yes      | Set to the plugin's **Name** on save                                          |
+| `description`  | Yes      | Up to 2,048 characters                                                        |
+| `version`      | No       | Your own version string, up to 64 characters                                  |
+| `config`       | No       | Named constants (strings, numbers or booleans), used as `{{ config.<name> }}` |
+| `allowedHosts` | No       | Up to 64 hosts, added to the **Allowed Hosts** field                          |
+| `auth`         | No       | Authentication applied to every tool (see [Authentication](#authentication))  |
+| `tools`        | Yes      | 1 to 64 tools, each with a unique name                                        |
+
+### Tool fields
+
+| Field         | Required | Description                                                                                |
+| ------------- | -------- | ------------------------------------------------------------------------------------------ |
+| `name`        | Yes      | Lowercase letters, digits and underscores, up to 64 characters                             |
+| `description` | Yes      | Up to 2,048 characters. The agent decides when to call the tool from this, so be specific. |
+| `input`       | No       | The arguments the tool accepts                                                             |
+| `request`     | One of   | A single HTTP request                                                                      |
+| `steps`       | One of   | 1 to 8 requests in order, where later steps read earlier responses                         |
+| `transform`   | One of   | A templated output with no network call                                                    |
+| `auth`        | No       | Authentication for this tool                                                               |
+| `response`    | No       | How to turn the response into text                                                         |
+
+An HTTP tool has exactly one of `request` or `steps`.
+
+### Inputs
+
+```yaml
+input:
+  city:
+    type: string
+    description: City name
+    required: true
+  units:
+    type: string
+    enum: [metric, imperial]
+    default: metric
+```
+
+Each input has a `type` of `string`, `number`, `integer` or `boolean`, and optionally a `description` (up to 1,024 characters), `required`, an `enum` of allowed values and a `default`. Inputs are checked before the request is built.
+
+### Request
+
+```yaml
+request:
+  method: POST
+  url: "{{ config.base_url }}/tickets"
+  body:
+    title: "{{ input.title }}"
+    priority: "{{ input.priority }}"
+  timeoutMs: 10000
+  retry:
+    attempts: 3
+    backoffMs: 500
+```
+
+| Field       | Description                                   |
+| ----------- | --------------------------------------------- |
+| `method`    | `GET`, `POST`, `PUT`, `PATCH` or `DELETE`     |
+| `url`       | The address. `http` and `https` are accepted. |
+| `headers`   | Header names and templated values             |
+| `query`     | Query parameter names and templated values    |
+| `body`      | A JSON body                                   |
+| `auth`      | Authentication for this request               |
+| `timeoutMs` | 1 to 120,000 milliseconds. Default 30,000.    |
+| `retry`     | See [Retries](#retries)                       |
+
+In a URL, values from `input`, `secrets` and `steps` are always percent-encoded, so they cannot change the host or path structure. Values from `config` are inserted as written, so keep base URLs in `config`.
+
+### Retries
+
+| Field               | Description                                                                                                 |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `attempts`          | Total tries, 1 to 5                                                                                         |
+| `backoffMs`         | The first wait, 0 to 10,000 ms. It doubles on each retry, with a little random variation, up to 10 seconds. |
+| `idempotencyHeader` | A header name in which one random key is sent, the same on every attempt                                    |
+
+Retries happen after a connection failure or a 429, 500, 502, 503 or 504 response. When the service sends `Retry-After`, Ellmgate waits that long instead, up to one hour. `GET`, `PUT` and `DELETE` are retried. `POST` and `PATCH` are sent once unless you name an `idempotencyHeader`, because repeating them could create a second record. The idempotency header cannot be `Authorization`, `Host`, `Content-Length`, `Content-Type` or `Cookie`.
+
+### Response mapping
+
+Without a `response` block, a successful response is returned as text and a failure as `Request failed with status` and a short extract. To shape the output, use `whenOk` and `whenError`. They can read the `response` namespace: `status`, `headers` and the parsed `body`.
+
+```yaml
+response:
+  whenOk: "Created ticket {{ response.body.id }}: {{ response.body.title }}"
+  whenError: "Could not create the ticket (status {{ response.status }})"
+```
+
+---
+
+## Template Syntax
+
+Templates substitute values with `{{ path | filter }}`. Each template string is up to 8,192 characters.
+
+| Namespace  | Contents                                                     |
+| ---------- | ------------------------------------------------------------ |
+| `input`    | The checked tool arguments                                   |
+| `config`   | The manifest's `config` constants                            |
+| `secrets`  | The plugin's secrets, by name                                |
+| `steps`    | Earlier steps' responses, as `steps.<id>.body.*`             |
+| `response` | In response mapping only: `status`, `headers.*` and `body.*` |
+
+| Filter        | Effect                                      |
+| ------------- | ------------------------------------------- |
+| `default:"x"` | Uses `x` when the value is missing or empty |
+| `urlencode`   | Percent-encodes the value                   |
+| `json`        | Writes the value as JSON                    |
+| `lower`       | Lower case                                  |
+| `upper`       | Upper case                                  |
+| `trim`        | Removes surrounding spaces                  |
+
+Chain filters with pipes, for example `{{ input.city | trim | lower }}`. Any other filter name is an error.
+
+---
+
+## Secrets
+
+Never put a key, token or password in the manifest. Add it as a secret and reference it by name.
+
+1. In the plugin form, under **Secrets**, click **Add secret**.
+2. Enter a key, for example `api_key`, and the value.
+3. Reference it as `{{ secrets.api_key }}`.
+
+Secrets are encrypted and write-only. The form lists only the names of stored secrets. When you edit a plugin, its secrets are kept unless you tick **Replace all secrets with the entries below** and enter the full new set; any secret you leave out is removed. Do not reference secrets in `whenOk`, `whenError` or `transform` output, because that text goes to the AI.
+
+---
+
+## Allowed Hosts
+
+The hosts a plugin may call are the **Allowed Hosts** field and the manifest's `allowedHosts` together. List one host per line.
+
+```
+api.example.com
+*.internal.example.com
+```
+
+- A plain host matches only that host.
+- `*.example.com` matches any subdomain, such as `api.example.com`, but not `example.com` itself.
+- Matching ignores letter case.
+- Private, loopback and link-local addresses are refused even if listed.
+
+List only the hosts the plugin needs.
+
+---
+
+## Authentication
+
+A tool, a request or the whole plugin can declare an `auth` block instead of writing the header by hand.
+
+```yaml
+auth:
+  scheme: bearer
+  token: "{{ secrets.api_key }}"
+```
+
+| `scheme`  | Fields                 | Effect                                                                   |
+| --------- | ---------------------- | ------------------------------------------------------------------------ |
+| `bearer`  | `token`                | Adds `Authorization: Bearer <token>`                                     |
+| `basic`   | `username`, `password` | Adds `Authorization: Basic <base64>`                                     |
+| `api_key` | `name`, `value`, `in`  | Adds the key as a header (`in: header`) or query parameter (`in: query`) |
+
+---
+
+## Multi-step Tools
+
+Replace `request` with `steps` when one call depends on another. Each step has an `id` (lowercase letters, digits and underscores, unique within the tool) and a `request`. Later steps and the response mapping read earlier steps as `steps.<id>.body.*`. If a step fails, the tool stops and returns the `whenError` output.
+
+```yaml
+tools:
+  - name: assign_ticket
+    description: Find a user by email and assign a ticket to them
+    input:
+      ticket_id: { type: string, required: true }
+      email: { type: string, required: true }
+    steps:
+      - id: lookup
+        request:
+          method: GET
+          url: "{{ config.base_url }}/users?email={{ input.email }}"
+      - id: assign
+        request:
+          method: POST
+          url: "{{ config.base_url }}/tickets/{{ input.ticket_id }}/assign"
+          body:
+            assignee_id: "{{ steps.lookup.body.id }}"
+    response:
+      whenOk: "Assigned ticket {{ input.ticket_id }} to {{ steps.lookup.body.name }}"
+```
+
+---
+
+## Transform Tools
+
+A transform tool makes no network call. It formats its inputs into text.
+
+```yaml
+tools:
+  - name: format_address
+    description: Format address parts into a single line
+    input:
+      street: { type: string, required: true }
+      city: { type: string, required: true }
+      postcode: { type: string, required: true }
+    transform:
+      output: "{{ input.street }}, {{ input.city }} {{ input.postcode }}"
+```
+
+---
+
+## Worked Example: Raise a Ticket
+
+```yaml
+apiVersion: ellmgate.plugin/v1
+name: helpdesk
+description: Raise helpdesk tickets
+config:
+  base_url: https://helpdesk.example.com/api/v1
+allowedHosts:
+  - helpdesk.example.com
+tools:
+  - name: create_ticket
+    description: Create a helpdesk ticket. Use when the person asks to raise or log a ticket.
+    input:
+      title: { type: string, required: true, description: Short summary }
+      body: { type: string, required: true, description: Full description }
+      priority:
+        type: string
+        enum: [low, normal, high]
+        default: normal
+    auth:
+      scheme: bearer
+      token: "{{ secrets.api_token }}"
+    request:
+      method: POST
+      url: "{{ config.base_url }}/tickets"
+      body:
+        title: "{{ input.title }}"
+        description: "{{ input.body }}"
+        priority: "{{ input.priority }}"
+    response:
+      whenOk: "Raised ticket #{{ response.body.id }} ({{ input.priority }} priority)"
+      whenError: "Could not raise the ticket (status {{ response.status }})"
+```
+
+1. Click **Add Plugin** and enter the name `helpdesk`.
+2. Paste the manifest.
+3. Add a secret named `api_token` with your helpdesk API token.
+4. Leave **Enabled** ticked and click **Create Plugin**.
+
+---
+
+## Using a Plugin Tool Directly
+
+Every enabled plugin tool is also a slash command named `/<plugin>_<tool>`. A tool `create_ticket` in the plugin `helpdesk` is `/helpdesk_create_ticket`.
+
+- In the TUI, Desktop and VS Code, type `/` to find plugin tools alongside skills and commands.
+- In the WebUI, type `/` in the composer and pick the tool. The plugin is used for that message only.
+
+Text after the command is passed to the agent as the request, and the agent works out the tool's arguments from it. Managed commands and skills take precedence, so a plugin tool is offered as a command only when its name is not already taken.
+
+---
+
+## Audit Events
+
+Adding, editing and deleting plugins are recorded in the [audit trail](/admin-console/audit-trail) as `create`, `update` and `delete` actions on the `declarative-plugins` resource.
+
+---
+
+## Troubleshooting
+
+| Symptom                                                | Cause and fix                                                                                                                 |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Save fails naming a field such as `tools.0.response`   | The manifest does not match the schema. Check the field, including camelCase spelling (`whenOk`, not `when_ok`).              |
+| **A declarative plugin with this name already exists** | Names are unique. Choose another name or edit the existing plugin.                                                            |
+| **Invalid: must start with a-z/0-9, hyphens allowed.** | Use lowercase letters, digits and hyphens only.                                                                               |
+| The request is refused before it is sent               | The host is not on the allowed hosts, matches only through a wildcard that excludes the bare domain, or is a private address. |
+| Authentication fails                                   | Check the secret name in the manifest matches the stored secret, and that the value is set.                                   |
+| A value arrives empty                                  | The input was optional and not given. Add `required: true` or a `default`.                                                    |
+| The agent never calls the tool                         | Make the tool's description say clearly what it does and when to use it, or run it as a slash command.                        |
+| The tool does not appear in clients                    | Check the plugin is **Active** and wait for the next configuration sync.                                                      |
+
+---
+
+## See Also
+
+- [MCP Servers](/admin-console/mcp-servers) -- Connecting hosted Model Context Protocol servers
+- [Skills and Commands](/admin-console/skills-and-commands) -- Prompt templates with no external call
+- [Web Search Policy](/admin-console/web-search-policy) -- Domain rules that also apply to addresses in tool arguments

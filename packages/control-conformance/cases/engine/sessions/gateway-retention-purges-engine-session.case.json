@@ -1,0 +1,139 @@
+{
+  "id": "community.engine-sessions.gateway-retention-purges-engine-session",
+  "title": "The gateway session an engine turn makes for the owner is purged once it is older than the gateway session retention period",
+  "control": "Memory: gateway session retention",
+  "proves": ["gateway.sessions.retention"],
+  "enforcedBy": "gateway",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/gateway/src/session_retention.rs",
+    "packages/gateway/src/routes/sessions.rs",
+    "packages/gateway/src/routes/chat/persist.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/id_mint.rs",
+    "packages/admin-console/src/routes/api/v1/memory/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/**",
+    "packages/platform-core/src/schemas/memory-config.ts"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": {
+        "gatewaySessionRetentionDays": 1,
+        "confirmGatewayRetention": true
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": {
+        "gatewaySessionRetentionDays": null
+      }
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "steps": [
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "engineSessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:engineSessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Reply with the word ready (engine-gateway-retention-marker)."
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:engineSessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions?limit=1",
+      "expectBody": [
+        {
+          "path": "data",
+          "length": 1
+        }
+      ],
+      "capture": [
+        {
+          "as": "gatewaySessionId",
+          "from": "data.0.id"
+        }
+      ]
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions/{{capture:gatewaySessionId}}",
+      "expectStatus": [200]
+    },
+    {
+      "clock": {
+        "advance": "P2D"
+      },
+      "reason": "age the engine's gateway session past the one day retention period"
+    },
+    {
+      "refresh": "gateway"
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions"
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions/{{capture:gatewaySessionId}}",
+      "expectStatus": [404],
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 2000
+      }
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

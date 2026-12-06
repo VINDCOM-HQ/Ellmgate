@@ -1,0 +1,322 @@
+---
+title: "Policies"
+description: "Build allow, ask and deny rules for agent tools, shell commands and files, block chat prompts with content filters, set attachment limits, and target each policy at roles, specific users or everyone."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsolePoliciesLight from "../../../assets/screenshots/admin-console/policies-light.webp"
+import adminConsolePoliciesDark from "../../../assets/screenshots/admin-console/policies-dark.webp"
+
+Policies decide what AI agents may do. Each policy holds rules that allow a tool or command, ask the person first, or deny it. Policies can also be content filters, which stop a chat prompt that matches a pattern before it reaches a model. Admin policies are added after anything a person or project configures locally, so they always take precedence. Policies are part of Community Edition.
+
+Open **Configuration → Security → Policies** in the Admin Console (`/policies`). The page heading reads **Policy Builder**.
+
+Policies govern what an agent may attempt. To limit what a shell command can touch once it runs (files, network hosts, privileges), use [Sandbox Policies](/admin-console/sandbox-policies) as well.
+
+<Screenshot
+  light={adminConsolePoliciesLight}
+  dark={adminConsolePoliciesDark}
+  alt="The Policies page listing tool and file policies with their type, rules, priority and status."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action                                           | Permission needed                                                                        |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Open the Policies page                           | **Manage security** (`manage_security`) or **View configuration** (`view_configuration`) |
+| Create, edit, enable, disable or delete a policy | **Manage security** (`manage_security`)                                                  |
+
+Every create, update and delete is recorded in the audit trail with the action `create`, `update` or `delete` on the resource `policies`. When the targets change, the record includes how many roles and users the policy names.
+
+---
+
+## The Policy Table
+
+| Column         | What it shows                                                                                               |
+| -------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Name**       | The policy name                                                                                             |
+| **Type**       | `tool`, `file`, `directory`, `model`, `custom`, `content_filter` or `attachment`                            |
+| **Rules**      | A summary, for example "3 rules (1 allow, 2 deny)", or the number of blocking patterns for a content filter |
+| **Applies to** | The role names and the number of specific users, or **All users**                                           |
+| **Priority**   | The policy's priority number                                                                                |
+| **Status**     | **Enabled** or **Disabled**. Click it to switch the policy on or off straight away                          |
+| **Actions**    | **Delete**, then **Confirm** or **Cancel**                                                                  |
+
+Click a row to open the policy in the side panel and edit it.
+
+---
+
+## How to Create a Policy
+
+1. Click **Create Policy**.
+2. Enter a **Policy Name** and choose the **Policy Type**.
+3. Set the **Priority** and leave **Enabled** ticked.
+4. Under **Apply to Roles**, select the roles the policy is for. Add people under **Specific users** only for exceptions. Leave both empty to apply the policy to everyone.
+5. Add rules: click **+ Add Rule**, or use the quick controls for tool policies (see [Shell Capability Controls](#shell-capability-controls) and [File Edit Controls](#file-edit-controls)). For a content filter, click **+ Add Pattern**. For an attachment policy, set the limits instead (see [Attachment Policies](#attachment-policies)).
+6. Click **Create Policy**.
+
+To change a policy, click its row, make the change and click **Update Policy**.
+
+### Policy Fields
+
+| Field              | Default     | Rules                                                                                                                                                             |
+| ------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Policy Name**    | (none)      | Required, 1 to 255 characters. The save button stays disabled until you enter one                                                                                 |
+| **Policy Type**    | Tool Access | See [Policy Types](#policy-types). A policy with rules cannot switch between **Content Filter**, **Attachments** and the other types: create a new policy instead |
+| **Priority**       | `0`         | A whole number, 0 or more. Higher numbers are applied later and win on conflict                                                                                   |
+| **Enabled**        | On          | A disabled policy is kept but has no effect                                                                                                                       |
+| **Apply to Roles** | None        | Any roles defined on the Roles page                                                                                                                               |
+| **Specific users** | None        | Up to 200 people. Search for them by name or email                                                                                                                |
+| **Rules**          | None        | Up to 500 rules in one policy                                                                                                                                     |
+
+### Policy Types
+
+| Type                 | Stored as        | What it is for                                                                                                                                                             |
+| -------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tool Access**      | `tool`           | Agent tools: shell commands (`bash`), file edits (`edit`), reads (`read`), `webfetch`, `websearch` and others. Only this type shows the intent matchers and quick controls |
+| **File Access**      | `file`           | File reads and writes by path pattern, with the `edit` or `read` permission                                                                                                |
+| **Directory Access** | `directory`      | Directory listing and access outside the project, with the `list` or `external_directory` permission                                                                       |
+| **Model Usage**      | `model`          | Not enforced yet. Rules are stored but never evaluated. Restrict model access on the [Models](/admin-console/models) page instead                                     |
+| **Custom**           | `custom`         | Any other permission name                                                                                                                                                  |
+| **Content Filter**   | `content_filter` | Patterns the gateway checks against every chat prompt (see [Content Filters](#content-filters))                                                                            |
+| **Attachments**      | `attachment`     | Whether chats may carry files, and their size, count and type limits (see [Attachment Policies](#attachment-policies))                                                     |
+
+The type groups policies and decides which editor the page shows. Agents apply every rule by its permission name, whatever the type.
+
+---
+
+## Rules
+
+Each rule has a permission, a pattern and an action.
+
+| Part           | Rules                                                                                                                      | Examples                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Permission** | The tool or capability the rule covers. Required, up to 256 characters. Rules with no permission are dropped when you save | `bash`, `edit`, `read`, `webfetch`, `bash:file_delete` |
+| **Pattern**    | What the rule matches: a command, a file path or a URL. `*` matches anything. Up to 1,024 characters. Default `*`          | `*`, `git push *`, `*.env`, `src/**/*.ts`              |
+| **Action**     | What happens when the rule matches                                                                                         | See below                                              |
+
+| Action                     | What the person experiences                                 |
+| -------------------------- | ----------------------------------------------------------- |
+| **Allow**                  | Runs without asking                                         |
+| **Ask, allow for session** | Asks; the person may approve it for the rest of the session |
+| **Ask every time**         | Asks on every use; nothing is remembered                    |
+| **Deny**                   | Never runs. The agent is told the action is not permitted   |
+
+Tool permission names include `bash` (shell commands), `edit` (every tool that changes a file: edit, write, patch and multi-edit), `read`, `glob`, `grep`, `list`, `webfetch`, `websearch`, `task` (subagents), `skill`, `todoread`, `todowrite` and `external_directory`.
+
+### Shell Intent Matchers
+
+In a **Tool Access** policy each rule has a matcher under it. Leave it on **Literal pattern** to match the pattern text. Choose an intent to match what a shell command does, whichever shell the agent uses (bash, PowerShell, cmd or WSL). When an intent is set, the pattern field is not used.
+
+| Intent      | Matches                                                                                                                                                      | Example glob             |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
+| **delete**  | Commands that delete files, by path glob. **Recursive** and **Force** can be **Any**, **Yes** or **No**, so you can target `rm -rf` without catching `rm -f` | `/etc/**`, `*.env`       |
+| **write**   | Commands that write files, by path glob                                                                                                                      | `~/.aws/**`              |
+| **read**    | Commands that read files, by path glob                                                                                                                       | `secrets/**`             |
+| **network** | Commands that reach a URL, by URL glob                                                                                                                       | `https://api.internal/*` |
+| **env**     | Commands that use environment variables, by name glob                                                                                                        | `AWS_*`, `*_TOKEN`       |
+
+### Shell Capability Controls
+
+**Tool Access** policies show a list of shell categories. Each one covers a class of operation across bash, PowerShell and cmd.exe, so an agent cannot get round it by switching shells or using a different command.
+
+1. Tick the categories, or click a template to select a set.
+2. Choose the **Action**.
+3. Click **Add _n_ Category Rules**. Each category becomes a rule with the permission `bash:<category>` and the pattern `*`. Categories that already have a rule are skipped.
+
+| Category             | Permission                  | Covers, for example                                       |
+| -------------------- | --------------------------- | --------------------------------------------------------- |
+| File Deletion        | `bash:file_delete`          | `rm`, `Remove-Item`, `del`, `find -delete`                |
+| File Permissions     | `bash:file_permission`      | `chmod`, `chown`, `Set-Acl`, `icacls`                     |
+| Network Access       | `bash:network_outbound`     | `curl`, `wget`, `ssh`, `Invoke-WebRequest`                |
+| Network Listen       | `bash:network_listen`       | `nc -l`, `http.server`, `New-NetTCPIPListener`            |
+| Process Control      | `bash:process_control`      | `kill`, `pkill`, `Stop-Process`, `taskkill`               |
+| Package Install      | `bash:package_install`      | `npm`, `pip` or `apt` install, `Install-Module`           |
+| System Admin         | `bash:system_admin`         | `systemctl`, `service`, `Start-Service`, `sc`, `schtasks` |
+| Privilege Escalation | `bash:privilege_escalation` | `sudo`, `su`, `doas`, `runas`                             |
+| Arbitrary Code       | `bash:arbitrary_code`       | `python -c`, `Invoke-Expression`, `perl -e`               |
+| Container Exec       | `bash:container_exec`       | `docker exec`, `docker run`, `kubectl exec`               |
+| Git Destructive      | `bash:git_destructive`      | `push --force`, `reset --hard`, `clean`                   |
+| Destructive I/O      | `bash:destructive_io`       | `dd`, `mkfs`, `wipefs`, `Format-Volume`, `diskpart`       |
+| Bulk Disk Write      | `bash:disk_write_bulk`      | `tee` overwrite, `truncate`                               |
+
+| Template              | Selects                                                                                                                                             |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Read-Only Mode**    | File Deletion, File Permissions, Destructive I/O, Bulk Disk Write, Package Install                                                                  |
+| **Block Destructive** | File Deletion, Destructive I/O, Git Destructive, Bulk Disk Write                                                                                    |
+| **Block Network**     | Network Access, Network Listen                                                                                                                      |
+| **Sandbox Mode**      | File Deletion, Network Access, Network Listen, System Admin, Privilege Escalation, Arbitrary Code, Container Exec, Destructive I/O, Bulk Disk Write |
+
+### File Edit Controls
+
+**Tool Access** policies also show quick controls for the `edit` permission:
+
+- **Require Approval for All Edits** adds `edit` `*` **Ask every time**.
+- **Read-Only Agent** adds `edit` `*` **Deny**.
+- **Protect Sensitive Files**: tick patterns, choose **Ask, allow for session**, **Ask every time** or **Deny**, and click **Add _n_ Pattern Rules**. The patterns are `*.env`, `*.key`, `*.pem`, `*.sql`, `*.lock`, `.github/*`, `Dockerfile*` and `*.config.*`.
+
+A rule that already exists is not added twice.
+
+---
+
+## Content Filters
+
+A **Content Filter** policy holds blocking patterns instead of rules. The gateway checks every chat prompt against the content filters that apply to the person, and refuses the turn on the first match. This covers every client that chats through the gateway, and the text sent to `/v1/embeddings`: a matching embeddings input is refused with the same `content_policy_blocked` code and never reaches the provider.
+
+| Field                        | Rules                                                                                                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pattern**                  | A regular expression, 1 to 10,000 characters, matched without regard to case. Lookahead, lookbehind and backreferences are not supported and are refused when you save. Example: `\bproject\s+falcon\b` |
+| **Reason shown to the user** | Optional, up to 1,000 characters                                                                                                                                                                        |
+
+:::note
+In this release the person sees a general message that the organisation's content policy blocked the prompt. The reason is stored with the pattern for your own reference and is not sent to the person.
+:::
+
+A blocked turn is recorded as a policy denial. A prompt longer than 2,000,000 characters cannot be checked and is refused. If the gateway cannot reach the console to check a prompt, the turn fails rather than going through unchecked.
+
+---
+
+## Attachment Policies
+
+An **Attachments** policy sets what the gateway accepts as files attached to a chat: from the WebUI, from integrations through the OpenAI chat completions and Responses APIs, and from any other client that sends attachments. The gateway checks every file before anything reaches a model provider, including images given as web addresses, which it fetches itself. An attachment policy applies to the whole deployment, so the form hides **Apply to Roles** and **Specific users**, and the console refuses targets for this type.
+
+| Field                        | Default                         | Rules                                                                                                                                                                                               |
+| ---------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Allow attachments**        | On                              | Off refuses every chat that carries a file or an image                                                                                                                                              |
+| **Per-file size limit (MB)** | 10                              | 0.1 to 10                                                                                                                                                                                           |
+| **Total size limit (MB)**    | 30                              | 0.1 to 30, and at least the per-file limit. Counts every file in one message                                                                                                                        |
+| **Maximum files**            | 10                              | 1 to 10 per message, counting uploaded files and image web addresses together                                                                                                                       |
+| **Allowed file types**       | None ticked: every type allowed | Tick the types to allow. The list offers PNG, JPEG, GIF and WebP images, PDF, plain text, Markdown, CSV, JSON, XML and YAML                                                                         |
+| **Other text types**         | (none)                          | More types, separated by commas: any `text/` type such as `text/x-python`, and `application/toml`, `application/x-yaml`, `application/x-sh` or `image/jpg`. Wildcards such as `image/*` are refused |
+
+The limits can only be tighter than the gateway's own: 10 MB per file, 30 MB per message and 10 files. Without an attachment policy those are the limits, and every supported type is allowed.
+
+When several attachment policies are enabled, the strictest setting of each applies: attachments are allowed only if every policy allows them, each limit is the smallest one set, and only the types every policy with a type list allows are accepted. If those lists have no type in common, attachments are refused.
+
+What the person sees when a file is refused:
+
+| Reason                           | Response                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------- |
+| Attachments are off              | `403` with the code `attachments_disabled` (`400` on the OpenAI API)      |
+| A file or the message is too big | `400` naming the per-file or total limit                                  |
+| Too many files                   | `400` saying the most allowed, for example "too many attachments (max 3)" |
+| A type the policy does not allow | `422` with the code `attachment_type_not_allowed`                         |
+
+If the gateway cannot reach the console to read the policy, a chat with attachments fails rather than going through unchecked.
+
+---
+
+## How Policies Are Evaluated
+
+For each person the console builds one ordered list of rules from every enabled policy that applies to them:
+
+1. Policies are sorted by **priority**, lowest number first.
+2. At the same priority, policies for **all users** come first, then **role** policies, then policies that name the person under **Specific users**.
+3. The rules of each policy follow in the order they appear in the policy.
+4. When policies share both the priority and the scope, a stricter rule in one of them always beats a looser rule in another that could match the same command, whatever order they were saved in, even when the patterns only overlap (`curl *` asks although another policy allows `*`). Each policy's own rules keep their order, so an exception inside one policy, such as asking for every `bash` command but allowing `echo ok`, still holds next to a policy at the same priority that only denies `rm -rf *`.
+
+The agent adds this list after the person's own and the project's settings. When a tool runs, the **last matching rule wins**. So a policy with a higher priority number overrides a lower one, a user exception overrides a role policy at the same priority, and an admin rule always overrides local configuration. When no rule matches, the agent's built-in default applies; for tools that need approval, it asks.
+
+Rules a [persona](/admin-console/personas) sets can only make things stricter: when a persona and a policy both set the same permission and pattern, the more restrictive action is used.
+
+The gateway applies the same rules to tools it runs on a person's behalf, for example MCP servers and plugins used from the WebUI. For its own web search, web fetch and sub-agent tools it checks each call, as the apps do: a policy that allows `webfetch` only for `https://docs.example.com/*` lets the WebUI and integrations fetch those pages and refuses any other address with "Blocked by your organisation's policy". Web search is matched on the query and sub-agents on their name. A rule that asks shows the person an approval prompt in the WebUI, as a persona rule that asks does. Where nobody can be asked, such as an integration using an access key, the call is refused. A tool your policies deny for every call is not offered at all.
+
+### Who a Policy Applies To
+
+- A policy with **no roles and no specific users** applies to everyone.
+- A policy with roles applies to everyone who holds any of those roles.
+- A policy with specific users also applies to each of those people, whatever roles they hold. A policy can name both.
+
+Content filters use the same targeting.
+
+### When Changes Reach Agents
+
+When you save, the console announces the change and running agents fetch their configuration again within a few seconds. Agents also check every 60 seconds, so a change reaches every connected agent within about a minute. When the agent applies new settings, it also clears any "allow for session" approvals people gave earlier. Content filters are checked by the gateway on every prompt, so they apply from the next message.
+
+---
+
+## Examples
+
+### Block All Shell Access for a Role
+
+| Field          | Value              |
+| -------------- | ------------------ |
+| Name           | No Terminal Access |
+| Type           | Tool Access        |
+| Priority       | 100                |
+| Apply to Roles | Interns            |
+
+| Permission | Pattern | Action |
+| ---------- | ------- | ------ |
+| `bash`     | `*`     | Deny   |
+
+### Allow Read-Only Git, Block Destructive Git
+
+| Field    | Value            |
+| -------- | ---------------- |
+| Name     | Safe Git Only    |
+| Type     | Tool Access      |
+| Priority | 50               |
+| Roles    | None (all users) |
+
+| Permission             | Pattern       | Action |
+| ---------------------- | ------------- | ------ |
+| `bash`                 | `git status*` | Allow  |
+| `bash`                 | `git diff*`   | Allow  |
+| `bash`                 | `git log*`    | Allow  |
+| `bash:git_destructive` | `*`           | Deny   |
+
+The `bash:git_destructive` category catches force-push, hard reset and clean however they are written.
+
+### Protect Secrets
+
+| Field    | Value            |
+| -------- | ---------------- |
+| Name     | Protect Secrets  |
+| Type     | Tool Access      |
+| Priority | 10               |
+| Roles    | None (all users) |
+
+| Permission | Pattern    | Matcher               | Action |
+| ---------- | ---------- | --------------------- | ------ |
+| `edit`     | `*.env`    | Literal pattern       | Deny   |
+| `read`     | `*.key`    | Literal pattern       | Deny   |
+| `bash`     | (not used) | Intent: read, `*.env` | Deny   |
+
+The intent rule stops a shell command such as `cat .env` or `Get-Content .env` from reading the file the `edit` rule protects.
+
+### Block a Confidential Project Name
+
+| Field   | Value                  |
+| ------- | ---------------------- |
+| Name    | Confidential projects  |
+| Type    | Content Filter         |
+| Pattern | `\bproject\s+falcon\b` |
+
+---
+
+## Troubleshooting
+
+| Symptom                                                                              | Cause and fix                                                                                                                             |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| A rule does not block                                                                | A later rule wins. Check for a policy with a higher priority number, or a user exception at the same priority, that allows the same thing |
+| The agent gets round a command rule                                                  | Use a shell category or an intent matcher instead of a literal pattern; they work across shells                                           |
+| A Model Usage policy has no effect                                                   | Model Usage rules are not enforced yet. Use the role allow-list on [Models](/admin-console/models)                                   |
+| "Priority must be a non-negative integer."                                           | Enter a whole number of 0 or more                                                                                                         |
+| "Not valid. Actions are allow, ask_allow_session, ask or deny."                      | A rule has an unknown action or an empty field. Check each rule                                                                           |
+| "A policy can hold at most 500 rules"                                                | Split the rules across two policies                                                                                                       |
+| A content filter pattern is refused                                                  | Remove lookahead, lookbehind and backreferences, or fix the regular expression                                                            |
+| "Changing between a content filter and a permission policy would discard its rules." | Create a new policy of the other type                                                                                                     |
+| A change has not reached a person                                                    | Check the policy is **Enabled** and targets them, then wait up to a minute                                                                |
+
+---
+
+## See Also
+
+- [Sandbox Policies](/admin-console/sandbox-policies) -- Operating system isolation for shell commands
+- [Users and Roles](/admin-console/users-and-roles) -- Roles that policies target
+- [Personas](/admin-console/personas) -- Persona permissions, which can only tighten policies
+- [Models](/admin-console/models) -- Model access by role
+- [Audit Trail](/admin-console/audit-trail) -- Where policy changes and blocked prompts are recorded

@@ -1,0 +1,133 @@
+{
+  "id": "community.console-getting-started.dismissal-per-person-csrf-audited",
+  "title": "Dismissing the getting-started checklist needs the CSRF header, is audited, and hides the checklist only for the person who dismissed it",
+  "control": "Getting started: dismissal is per person, CSRF-checked and audited",
+  "proves": ["console.getting-started.dismissal"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/getting-started/**",
+    "packages/admin-console/src/lib/getting-started/**",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "dismisser": {
+      "roles": [
+        {
+          "name": "Conformance console reader",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    },
+    "colleague": {
+      "roles": [
+        {
+          "name": "Conformance colleague reader",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "dismisser",
+      "method": "GET",
+      "path": "/api/v1/getting-started",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.userState.checklistDismissed",
+          "equals": false
+        }
+      ],
+      "expectHeaders": [
+        {
+          "name": "cache-control",
+          "includes": "no-store"
+        }
+      ]
+    },
+    {
+      "as": "dismisser",
+      "csrf": false,
+      "method": "POST",
+      "path": "/api/v1/getting-started/dismissal",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "dismisser",
+      "method": "GET",
+      "path": "/api/v1/getting-started",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.userState.checklistDismissed",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "as": "dismisser",
+      "method": "POST",
+      "path": "/api/v1/getting-started/dismissal",
+      "body": {},
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.dismissed",
+          "equals": true
+        }
+      ],
+      "expectAudit": [
+        {
+          "actor": "dismisser",
+          "action": "getting_started.dismiss",
+          "resource": "getting_started_checklist",
+          "resourceId": "{{principal:dismisser.id}}"
+        }
+      ]
+    },
+    {
+      "as": "dismisser",
+      "method": "GET",
+      "path": "/api/v1/getting-started",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.userState.checklistDismissed",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "as": "colleague",
+      "method": "GET",
+      "path": "/api/v1/getting-started",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.userState.checklistDismissed",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "as": "anonymous",
+      "method": "POST",
+      "path": "/api/v1/getting-started/dismissal",
+      "body": {},
+      "expectStatus": [401, 403]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

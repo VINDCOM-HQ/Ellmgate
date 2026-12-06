@@ -1,0 +1,8 @@
+{
+  "id": "bk_01",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 3,
+  "type": "step_started",
+  "snapshotRef": "abc123"
+}

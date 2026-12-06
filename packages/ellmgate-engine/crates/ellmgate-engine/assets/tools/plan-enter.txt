@@ -1,0 +1,12 @@
+Offers to hand the conversation to the plan agent, which researches and writes a plan without changing files. The user is asked to approve the switch before it happens.
+
+When the user says they want a plan, call this before doing anything else.
+
+Good reasons to offer it:
+- The work is large or unclear enough that a written plan should come before any edits
+- You need to investigate the code and weigh options first
+- The change spans several files or involves a design decision with trade-offs
+
+Skip it when:
+- The request is small and obvious
+- The user has asked you to go ahead and make the change now

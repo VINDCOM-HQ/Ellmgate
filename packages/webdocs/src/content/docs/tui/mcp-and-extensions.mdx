@@ -1,0 +1,100 @@
+---
+title: "MCP Servers & Extensions"
+description: "The /mcp panel in ellmgate-tui: server states, signing in to a server that acts as you, removing that sign-in, and organisation plugins."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import tuiMcpPanelDark from "../../../assets/screenshots/tui/mcp-panel-dark.webp"
+
+MCP (Model Context Protocol) servers give the agent extra tools, such as reading tickets or querying an internal service. Every MCP server is approved by your administrator, reached through your deployment's gateway, and checked against your organisation's tool policy on each call. You cannot add a server on your own machine, and servers that run locally are not supported. [MCP Servers](/configure/mcp-servers) explains the concepts; this page shows the TUI panel.
+
+---
+
+## The MCP Panel
+
+Type `/mcp`. The panel lists each server your organisation offers you, with its state and how many tools it has. Press **t** on a server to expand its tools: each shows how risky the gateway rates it (`read`, `destructive`, `forced` or `unknown`) and `human gate` when every call needs a person's approval.
+
+<Screenshot light={tuiMcpPanelDark} alt="The TUI MCP panel listing servers and their tools." />
+
+| State                      | Meaning                                                            | What you can do                           |
+| -------------------------- | ------------------------------------------------------------------ | ----------------------------------------- |
+| ● **ready**                | Your administrator offers it to the model                          | Nothing needed                            |
+| ⚠ **needs authorisation** | The server acts as you, and you have not signed in to it yet       | **Enter** or **a** opens its sign-in page |
+| ○ **withheld**             | Your administrator withholds it from the model                     | Ask your administrator if you need it     |
+| ✖ **unavailable**         | It cannot be used; the row says why                                | **r** asks the engine again               |
+| ▲ **policy stale**         | The engine's copy of your organisation's MCP policy is out of date | **r** fetches the policy again            |
+| ⊘ **status unknown**       | The engine did not answer                                          | **r** asks the engine again               |
+
+When the panel cannot show the policy at all, a banner at the top says why instead:
+
+| Banner starts with                                        | What you can do                |
+| --------------------------------------------------------- | ------------------------------ |
+| mcp policy not loaded yet                                 | **r** asks the engine again    |
+| mcp access refused · sign in again                        | Sign in to Ellmgate again      |
+| mcp access refused · no agent persona is available to you | Ask your administrator         |
+| mcp access refused · ask your administrator               | Ask your administrator         |
+| mcp status unknown · the gateway could not be reached     | Check your network, then **r** |
+| mcp status unknown · the engine has not answered          | Wait, then **r**               |
+| mcp policy stale · … calls refused                        | **r** fetches the policy again |
+
+Every banner ends with "local tools unaffected": MCP calls are refused, but file, shell and web tools keep working. With no banner and no servers listed, the policy loaded and no MCP servers are configured for you.
+
+### Panel keys
+
+| Key                              | Effect                                                                |
+| -------------------------------- | --------------------------------------------------------------------- |
+| **j** / **k**, **Down** / **Up** | Move                                                                  |
+| **t**                            | Expand or collapse the server's tool list                             |
+| **Enter** or **Space**           | Sign in when the server needs it; otherwise show what its state means |
+| **a**                            | Sign in to the selected server                                        |
+| **x**                            | Remove your stored sign-in for the server, after you confirm          |
+| **r**                            | Refresh                                                               |
+| **Esc** or **q**                 | Close                                                                 |
+
+---
+
+## Signing In to a Server
+
+Some servers act on your behalf, so you sign in to the service behind them with your own account. Your administrator decides which servers work this way.
+
+1. Open `/mcp` and select a server marked **needs authorisation**.
+2. Press **a** (or **Enter**). The TUI says "asking the engine to sign you in to …" and opens the service's sign-in page in your default browser.
+3. Sign in and approve access.
+4. Back in the TUI, press **r** to refresh. The server shows **ready** and its tools are offered to the agent.
+
+The link works once and expires after a short time. If it lapses, press **a** again for a fresh one. Your sign-in is held for your Ellmgate account, not this device, so the other Ellmgate apps you use can use it too.
+
+| Message                                                                                                            | What to do                      |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| No browser could be opened for the sign-in page. Set a default browser, then press a again.                        | Set a default browser and retry |
+| The sign-in link had already lapsed when it was issued. Press a to ask for a fresh one.                            | Press **a**                     |
+| Too many sign-in attempts for now. Wait a minute, then press a again.                                              | Wait a minute                   |
+| This MCP server has no per-user sign-in configured. Ask an administrator to configure one for it.                  | Ask your administrator          |
+| You are not permitted to authorise this MCP server.                                                                | Ask your administrator          |
+| Your gateway session is no longer valid. Sign in to Ellmgate again, then press a.                                  | Sign in again                   |
+| The gateway could not be reached to start sign-in. Check your connection, then press a again.                      | Check your network              |
+| The MCP policy could not be refreshed, so sign-in cannot start. Press r to refetch the policy, then press a again. | Press **r**, then **a**         |
+
+### Removing your sign-in
+
+Press **x** on a server and confirm. The TUI asks: "Revoke your stored sign-in for …? This deletes the credential Ellmgate holds for your account, so every client you use loses access until you sign in again." Afterwards the server needs authorisation again; press **a** when you next need its tools.
+
+---
+
+## Plugins
+
+The agent does not load JavaScript custom tools or plugins. Your administrator can add **declarative plugins** in the admin console ([Plugins](/admin-console/plugins)). Each plugin tool appears as a command in the `/` list, named `/<plugin>_<tool>`, and the agent can call it under your organisation's rules. See [Slash Commands and Skills](/tui/slash-commands-and-skills#commands-from-your-organisation).
+
+---
+
+## Code Formatters
+
+Ellmgate does not run a formatter such as Prettier or gofmt after edits. Files are saved exactly as the agent writes them. Ask the agent to run your formatter as a shell command if you want it.
+
+---
+
+## See Also
+
+- [MCP Servers](/configure/mcp-servers)
+- [Tools and Permissions](/tui/tools-and-permissions)
+- [MCP Servers in the admin console](/admin-console/mcp-servers)

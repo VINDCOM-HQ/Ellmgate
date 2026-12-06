@@ -1,0 +1,20 @@
+{
+  "area": "console-tenant",
+  "controls": [
+    {
+      "id": "console.tenant.settings-write-needs-manage-platform",
+      "title": "Tenant settings (name, slug, timeouts, PCI, default agents) change only with manage_platform and are audited",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/tenant", "/settings"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/tenant-settings.test.ts",
+          "name": "offers Save Settings only to manage_platform, not to a configuration viewer"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "id": "community.engine.revoked-activation-blocks-only-that-device",
+  "title": "Revoking the engine's own device activation is refused back to that device, which reports itself revoked, while the agent registrations of the user's other enrolments on the same host stay usable",
+  "control": "Devices: activation revocation",
+  "proves": ["console.devices.activation-revocation"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/enrollment-activations/**",
+    "packages/admin-console/src/routes/api/v1/device/heartbeats/**",
+    "packages/admin-console/src/lib/server/agent-registration.ts",
+    "packages/admin-console/src/lib/server/enrollment/revocation-service.ts",
+    "packages/admin-console/src/lib/server/enrollment/activation-store.ts",
+    "packages/admin-console/src/lib/server/enrollment/request-gate.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/**"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": "conformance-revocation/marker.txt",
+        "content": "own engine for the activation revocation case"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "engine": "GET",
+      "path": "/api/v1/device-enrollment",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.state", "equals": "enrolled" }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/enrollment-activations?status=active&limit=1",
+      "expectStatus": [200],
+      "capture": [{ "as": "activationId", "from": "data.0.id" }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollment-activations/{{capture:activationId}}/revocation",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.status", "equals": "revoked" }],
+      "expectAudit": [
+        {
+          "action": "enrollment_activation_revoke",
+          "resourceId": "{{capture:activationId}}",
+          "actor": "owner"
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/device-enrollment",
+      "until": { "timeoutMs": 120000, "intervalMs": 2000 },
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.state", "equals": "revoked" }]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

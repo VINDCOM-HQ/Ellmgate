@@ -1,0 +1,98 @@
+---
+title: "Deploying the WebUI"
+description: "For administrators: build and host the WebUI image, connect it to your gateway and admin console, and set up sign-in."
+---
+
+This page is for the administrators who host the WebUI. People who use it start at [Getting Started](/webui/getting-started).
+
+The WebUI is a static web application served by a small web server container on port `8080`. It talks only to your gateway, for chat, and to your admin console, for sign-in and settings. It never connects to an engine on anyone's computer. Its settings are fixed when the image is built.
+
+---
+
+## Before You Start
+
+1. **Gateway.** Your gateway must be reachable from your users' browsers over HTTPS.
+2. **Admin console.** It must be reachable from the browsers too, and must allow the WebUI's origin: add the WebUI address to `ADDITIONAL_CORS_ORIGINS` on the admin console. In development, `http://localhost:4455` is allowed already.
+3. **Models and personas.** Enable models for the roles that will use the WebUI on [Models](/admin-console/models), and publish personas on [Personas](/admin-console/personas). A persona must be enabled and not hidden to appear in the WebUI.
+4. **Single sign-on (Enterprise Edition only).** Register the WebUI as its own single-page application with your identity provider, with the redirect URI `https://<webui-host>/auth/callback`, and enter its client ID as **WebUI client ID** on the admin console's Identity Provider page. See [WebUI app registration](/platform/identity-and-sso#webui-app-registration). Enterprise Edition is launching soon.
+
+With Community Edition, people sign in with their Ellmgate accounts in the WebUI's own form. The WebUI asks the admin console which sign-in mode it uses, so there is nothing extra to set up.
+
+---
+
+## Settings
+
+Set these in the WebUI container's environment, for example in Docker Compose's `.env`. The image carries none of them: it reads them when the container starts and refuses to start, naming the setting, if the gateway address is missing or any address is not `https`. Values starting with `VITE_` are sent to the browser, so never put a secret in one.
+
+| Setting                           | Purpose                                                                                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_ELLMGATE_GATEWAY_URL`       | **Required.** The gateway address, for example `https://gateway.example.com`. Without it the WebUI shows **Gateway not configured**.                    |
+| `VITE_ELLMGATE_ADMIN_CONSOLE_URL` | The admin console address, used for sign-in and to load each person's settings.                                                                         |
+| `VITE_ELLMGATE_SSO_PROVIDER`      | Enterprise SSO: `entra`, `google`, `okta`, `auth0`, `keycloak` or `oidc`.                                                                               |
+| `VITE_ELLMGATE_SSO_CLIENT_ID`     | Enterprise SSO: the WebUI's own client ID, the same value as **WebUI client ID** on the admin console.                                                  |
+| `VITE_ELLMGATE_SSO_TENANT_ID`     | Enterprise SSO with Entra: your directory (tenant) ID.                                                                                                  |
+| `VITE_ELLMGATE_SSO_DOMAIN`        | Enterprise SSO with Okta, Auth0 or Keycloak: your identity provider's domain.                                                                           |
+| `VITE_ELLMGATE_SSO_DISCOVERY_URL` | Enterprise SSO with a generic OIDC provider, or to override the derived address: the OpenID discovery document URL.                                     |
+| `VITE_ELLMGATE_SSO_SCOPES`        | Optional. Space-separated scopes.                                                                                                                       |
+| `VITE_ELLMGATE_REDIRECT_URI`      | Optional. Overrides the callback address, which is otherwise the WebUI's own origin followed by `/auth/callback`.                                       |
+| `ELLMGATE_WEBUI_CONNECT_SRC`      | Optional. Extra `https` origins the browser may call, for an identity provider whose token endpoint is on a different host from its discovery document. |
+| `ELLMGATE_WEBUI_HSTS`             | Optional. `auto` (default), `always` or `off`. See [Security headers](#security-headers).                                                               |
+
+Every address must use `https`. Plain `http` is accepted only for a loopback address in development. Any other value stops the image build with an error naming the setting.
+
+Display names on the sign-in page can be changed with `VITE_ELLMGATE_WEBUI_APP_NAME`, `VITE_ELLMGATE_WEBUI_APP_PRODUCT_NAME` and `VITE_ELLMGATE_WEBUI_APP_TAGLINE`. The logo in the sidebar comes from the admin console [Branding](/admin-console/branding) page.
+
+---
+
+## Security Headers
+
+The image sends a strict content security policy on every response. The browser may connect only to the WebUI itself, the gateway, the admin console and, with Enterprise SSO, your identity provider's discovery origin. The page cannot be framed. Every response also carries `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` and a `Permissions-Policy` that allows the microphone (for voice input) and blocks the camera, location and screen capture.
+
+The container serves plain HTTP behind your TLS proxy, so it cannot see the client's scheme. `ELLMGATE_WEBUI_HSTS` decides when it sends `Strict-Transport-Security`:
+
+| Value            | Behaviour                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------- |
+| `auto` (default) | Sent only when your proxy sets `X-Forwarded-Proto: https`                                       |
+| `always`         | Sent on every response. Use it when the proxy always serves HTTPS but does not set that header. |
+| `off`            | Never sent, for example when the proxy adds HSTS itself                                         |
+
+---
+
+## Sign-in Details
+
+- Sign-in tokens are held in the page's memory only, never in browser storage. Reloading the page or opening a new tab asks the person to sign in again.
+- Signing out ends a Community sign-in at the admin console as well as in the browser.
+- Community sign-in sends the email and password once to the admin console's sign-in API from the WebUI's own form. It never opens a console page, so it works where people can reach the console's API but not its pages. Signing in to the WebUI does not sign anyone in to the console.
+- With **Require enrolled device** on, browser sign-ins keep chat and chats, but MCP servers and plugin tools are available only on enrolled devices. With Enterprise SSO, the WebUI stays usable only when the **WebUI client ID** is set. See [Enrolled Device Adoption](/admin-console/enrolled-device-adoption).
+
+---
+
+## Updating
+
+Build and deploy a new image. The page itself is never cached, so people get the new version the next time they load or reload the WebUI.
+
+---
+
+## Troubleshooting for Administrators
+
+| Symptom                                                           | Fix                                                                                                                             |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Gateway not configured** on every page                          | Set `VITE_ELLMGATE_GATEWAY_URL` to an `https` address and restart the container.                                                |
+| Redirect URI mismatch at the identity provider                    | Register exactly the WebUI origin followed by `/auth/callback`: same scheme, host and port.                                     |
+| **Can't reach the Admin Console** after sign-in                   | Check `VITE_ELLMGATE_ADMIN_CONSOLE_URL`, that browsers can reach it, and that the WebUI origin is in `ADDITIONAL_CORS_ORIGINS`. |
+| **Enrolled device required** for WebUI users                      | **Require enrolled device** is on and, with Enterprise SSO, no **WebUI client ID** is set on the Identity Provider page.        |
+| "Authentication is not configured for this deployment."           | The image has no admin console address, or the console is in single sign-on mode and the image has no SSO settings.             |
+| Sign-in fails with a token endpoint error in the browser console  | Your identity provider's token endpoint is on another origin. Add it with `ELLMGATE_WEBUI_CONNECT_SRC`.                         |
+| **Agent** list is empty                                           | Enable at least one persona and make sure it is not hidden.                                                                     |
+| **Model** list is empty                                           | Enable models for the person's role.                                                                                            |
+| "The model provider rejected this request" with a `Reference:` id | Search the gateway log for that request id.                                                                                     |
+
+---
+
+## See Also
+
+- [Identity and SSO](/platform/identity-and-sso)
+- [Getting Started with the WebUI](/webui/getting-started)
+- [Troubleshooting](/webui/troubleshooting)
+- [Web Search Policy](/admin-console/web-search-policy)
+- [Shared Sessions](/admin-console/shared-sessions)

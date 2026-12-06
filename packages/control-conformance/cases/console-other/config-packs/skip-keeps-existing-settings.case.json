@@ -1,0 +1,80 @@
+{
+  "id": "community.config-packs.skip-keeps-existing-settings",
+  "title": "A config pack import with skip leaves an existing settings section untouched and says so, while overwrite replaces it",
+  "control": "Config packs: skip keeps existing settings sections; overwrite replaces them",
+  "proves": ["console.config-packs.skip-keeps-settings"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/config-packs/**",
+    "packages/admin-console/src/lib/server/config-pack.ts",
+    "packages/admin-console/src/lib/server/config-pack-apply.ts",
+    "packages/admin-console/src/lib/server/config-pack-memory-policy.ts",
+    "packages/admin-console/src/lib/server/language-policy.ts",
+    "packages/admin-console/src/routes/api/v1/language-policy/**"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/language-policy",
+      "body": { "styleGuide": "Conformance kept style guide." },
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.styleGuide", "equals": "Conformance kept style guide." }]
+    }
+  ],
+  "steps": [
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/imports",
+      "body": {
+        "yaml": "version: 1\nmeta:\n  name: conformance\nlanguagePolicy:\n  enabled: true\n  styleGuide: Conformance replaced style guide.\n",
+        "sections": ["languagePolicy"],
+        "strategy": "skip"
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.results.languagePolicy.skipped", "equals": 1 },
+        { "path": "data.results.languagePolicy.updated", "equals": 0 },
+        { "path": "data.results.languagePolicy.created", "equals": 0 },
+        { "path": "data.results.languagePolicy.notes.0", "includes": "already has these settings" }
+      ],
+      "expectAudit": [{ "actor": "owner", "detailsInclude": { "strategy": "skip" } }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/language-policy",
+      "expectBody": [{ "path": "data.styleGuide", "equals": "Conformance kept style guide." }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/imports",
+      "body": {
+        "yaml": "version: 1\nmeta:\n  name: conformance\nlanguagePolicy:\n  enabled: true\n  styleGuide: Conformance replaced style guide.\n",
+        "sections": ["languagePolicy"],
+        "strategy": "overwrite"
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.results.languagePolicy.updated", "equals": 1 },
+        { "path": "data.results.languagePolicy.skipped", "equals": 0 }
+      ],
+      "expectAudit": [{ "actor": "owner", "detailsInclude": { "strategy": "overwrite" } }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/language-policy",
+      "expectBody": [{ "path": "data.styleGuide", "equals": "Conformance replaced style guide." }]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/language-policy",
+      "body": { "styleGuide": "" },
+      "expectStatus": [200]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

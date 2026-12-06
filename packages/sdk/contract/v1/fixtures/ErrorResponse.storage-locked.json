@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "storage_locked",
+    "message": "Sign in to access local sessions",
+    "status": 401,
+    "details": {
+      "reason": "no_active_sign_in"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+[package]
+name = "ellmgate-keychain-helper-client"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license-file = "../../../licence.md"
+
+[dependencies]
+ellmgate-process-self = { path = "../../process-self-rs" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

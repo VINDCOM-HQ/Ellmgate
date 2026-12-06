@@ -1,0 +1,30 @@
+{
+  "id": "bk_01",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 3,
+  "type": "attachment",
+  "mediaType": "text/plain",
+  "url": "file:///w/a.rs",
+  "origin": {
+    "type": "symbol",
+    "path": "src/a.rs",
+    "range": {
+      "start": {
+        "line": 1,
+        "character": 2
+      },
+      "end": {
+        "line": 3,
+        "character": 0
+      }
+    },
+    "name": "main",
+    "symbolKind": 12,
+    "excerpt": {
+      "value": "@plan",
+      "start": 0,
+      "end": 5
+    }
+  }
+}

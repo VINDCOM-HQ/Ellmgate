@@ -1,0 +1,35 @@
+[package]
+name = "ellmgate-logdir"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license-file = "../../licence.md"
+description = "Creates the calling account's own folder in the Ellmgate machine log folder"
+
+[[bin]]
+name = "ellmgate-logdir"
+path = "src/main.rs"
+
+[workspace]
+members = [".", "sys"]
+resolver = "3"
+
+[dependencies]
+
+[target.'cfg(unix)'.dependencies]
+ellmgate-logdir-sys = { path = "sys" }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[profile.release]
+panic = "abort"
+lto = true
+strip = true
+opt-level = "z"
+codegen-units = 1

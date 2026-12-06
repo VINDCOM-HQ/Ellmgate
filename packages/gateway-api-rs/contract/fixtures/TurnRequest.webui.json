@@ -1,0 +1,30 @@
+{
+  "model": "openai/gpt-5",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Summarise this"
+    }
+  ],
+  "personaId": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0e",
+  "skillNames": [
+    "review"
+  ],
+  "mcpNames": [
+    "docs"
+  ],
+  "declarativePluginNames": [
+    "weather"
+  ],
+  "attachments": [
+    {
+      "filename": "notes.txt",
+      "mimeType": "text/plain",
+      "dataBase64": "aGVsbG8="
+    }
+  ],
+  "reasoningEffort": "high",
+  "toolPreferences": {
+    "web_search": false
+  }
+}

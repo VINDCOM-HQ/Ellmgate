@@ -1,0 +1,320 @@
+---
+title: "Settings"
+description: "Organisation-wide settings: tenant name and kill switch, session timeouts and PCI mode, session export policy, config signing, enrolled devices, network proxy, outgoing email and data retention."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleSettingsLight from "../../../assets/screenshots/admin-console/settings-light.webp"
+import adminConsoleSettingsDark from "../../../assets/screenshots/admin-console/settings-dark.webp"
+
+The **Settings** page holds the organisation-wide options that affect every administrator, person and device: the organisation name, the switch that stops all AI use, session timeouts, the session sharing policy, the configuration signing key, the enrolled-device requirement, the corporate network proxy, outgoing email and data retention.
+
+Open **System → Settings** in the Admin Console (`/settings`). The page heading reads **Tenant Settings**. It has seven tabs: **General**, **Session Exports**, **Config Signing**, **Enrolled Devices**, **Network Proxy**, **Email** and **Data Retention**. You can link straight to a tab by adding its name to the address, for example `/settings#network-proxy`.
+
+The default persona is set on the [Personas](/admin-console/personas) page, not here.
+
+<Screenshot
+  light={adminConsoleSettingsLight}
+  dark={adminConsoleSettingsDark}
+  alt="The Settings page with tenant settings and session timeouts."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action                                                                                                         | Permission needed                                                                            |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Open the page and read the settings                                                                            | **Manage the platform** (`manage_platform`) or **View configuration** (`view_configuration`) |
+| Save the General tab, the session export policy, the network proxy and authorities, and rotate the signing key | **Manage the platform** (`manage_platform`)                                                  |
+| Save the Email tab and send a test email                                                                       | **Manage the platform** (`manage_platform`)                                                  |
+| Widen the enrolled-device requirement, or confirm an identity provider timing switch                           | The owner, after signing in again (see the linked pages)                                     |
+
+Administrators always pass. Every save is recorded in the [audit trail](/admin-console/audit-trail).
+
+---
+
+## General Tab
+
+The **General** tab has three cards: **Tenant**, **Session Timeouts** and **Infrastructure**. The **Save Settings** button on the **Tenant** card saves both the Tenant card and every Session Timeouts slider in one go. The Session Timeouts card has no button of its own.
+
+### Tenant
+
+| Setting            | Description                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| **Tenant Name**    | Your organisation's display name, 1 to 255 characters.                                |
+| **Slug**           | A short identifier set during first-run setup. It is read only and cannot be changed: the console refuses any request that tries to change it. |
+| **Tenant Enabled** | The switch that allows AI use for the whole organisation. On by default.              |
+
+Only the owner and administrators (the **Manage the platform** permission, with console access) can save these settings, and every save is written to the audit trail. Turning **Tenant Enabled** off or on is recorded as its own action, `tenant.disable` or `tenant.enable`.
+
+### Turn off all AI use
+
+Turning **Tenant Enabled** off is an emergency stop, for example during a security incident.
+
+1. On the **General** tab, turn **Tenant Enabled** off.
+2. Click **Save Settings**.
+3. Confirm with **Disable tenant**. The console asks first because disabling the tenant stops all AI traffic.
+
+While it is off:
+
+- The gateway refuses every AI request with the code `tenant_disabled`, from every client: the WebUI, TUI, Desktop, VS Code and bots. The gateway caches this status for about 10 seconds, so requests already under way may finish and new ones stop within that time.
+- Integration keys stop working.
+- The console assistant refuses to run.
+- People with console access can still sign in to the console, investigate and turn it back on.
+- Licence sync and the licence heartbeat pause, so turn the tenant back on before a licence renewal is due.
+
+To resume, turn **Tenant Enabled** on and click **Save Settings**.
+
+---
+
+## Update Notices
+
+When a new TUI or Admin Console release is available, a notice appears at the top of every console page. Dismissing it hides it for everyone in the deployment, so only the owner and administrators (the **Manage the platform** permission) see the dismiss button. Each dismissal is written to the audit trail as `update.dismiss`.
+
+---
+
+## Session Timeouts
+
+The **Session Timeouts** card on the **General** tab controls how long people stay signed in to the console and to their Ellmgate apps before they must sign in again. Move the sliders, then click **Save Settings** on the **Tenant** card. The console refuses an idle timeout outside 1 to 480 minutes and a session duration outside 1 to 720 hours; the sliders stay inside the narrower ranges below. No timeout can be turned off.
+
+### Admin Console Timeouts
+
+| Setting          | Range          | Default    | Recommendation                         |
+| ---------------- | -------------- | ---------- | -------------------------------------- |
+| Idle Timeout     | 1 to 120 minutes | 30 minutes | 15 minutes for PCI DSS compliance      |
+| Session Duration | 1 to 24 hours    | 8 hours    | 8 hours aligns with a standard workday |
+
+- **Idle Timeout** -- If an administrator has no interaction with the console for this period, their session ends and they must log in again.
+- **Session Duration**: the maximum time an administrator can stay signed in regardless of activity. It is always on, with a minimum of 1 hour.
+
+### Agent Timeouts
+
+| Setting          | Range                 | Default    | Recommendation                              |
+| ---------------- | --------------------- | ---------- | ------------------------------------------- |
+| Idle Timeout     | 1 to 480 minutes        | 60 minutes | Adjust based on developer workflow patterns |
+| Session Duration | 1 to 168 hours (7 days) | 24 hours   | 24 hours balances security and convenience  |
+
+- **Idle Timeout** -- If a developer's agent has no activity for this period, the agent must re-authenticate. Activity means prompts, commands, steering, shell commands, permission and question answers, and keystrokes in an agent terminal; background work and heartbeats do not count.
+- **Session Duration** -- The maximum time an agent can remain authenticated regardless of activity, measured from when the user signed in. The AI gateway enforces it too when the sign-in token says when the user signed in: a request made with a sign-in older than this is refused and the user must sign in again, even if it bypasses the agent. If your identity provider does not include that information, the agent alone enforces Session Duration (the session assurance panel on the **IdP** (Identity Provider) page shows which applies).
+
+The Ellmgate engine on each device enforces both agent timeouts for every client that runs it (Rust TUI, Desktop, VS Code). Changes reach a device at its next sign-in or engine start. When a timeout passes, the agent stops, the user's open terminals are closed, and the client asks the user to sign in again.
+
+#### Agent timeouts and your identity provider
+
+How precisely Session Duration is measured depends on whether your identity provider puts the sign-in time (the OpenID Connect `auth_time` claim) in its ID tokens. The **IdP** page shows which level your provider reaches, based on your own most recent sign-in:
+
+- **Measured from the sign-in time from your identity provider** (`idp_auth_time`) -- the strongest level. Session Duration runs from the moment the user actually signed in at the identity provider. A silently refreshed token keeps the original sign-in time, so it cannot extend a session.
+- **Tracked by the Ellmgate engine** (`engine_tracked`) -- the fallback when the provider sends no `auth_time`. Timeouts are still enforced. Each device measures Session Duration from the user's last interactive sign-in, and after expiry it accepts only a sign-in the client marks as interactive. This relies on the Ellmgate client marking only real, interactive sign-ins, so enable `auth_time` where your provider supports it.
+
+No setting locks users out: if a provider never sends `auth_time`, sessions are engine-tracked.
+
+The console records the level from agents' own sign-ins. A provider that starts sending `auth_time` upgrades the deployment at once. The console never switches back to engine-tracked on its own: when interactive sign-ins arrive without `auth_time`, the Identity Provider page raises an alert with the pending observations and a **Confirm switch** button.
+
+While a switch is pending, agents whose tokens lack `auth_time` cannot start new sessions or run models: the engine and the gateway both expect `auth_time` from a provider that used to send it. If your identity provider has stopped sending `auth_time`, restore the claim at the provider or confirm the switch promptly. Only the owner can confirm, after re-entering their password (local sign-in) or signing in again with the identity provider within the last five minutes. If your provider does not send `auth_time`, sign out of the console and sign in again, then confirm within five minutes.
+
+**Require auth_time (strict)** is available only while your provider sends `auth_time`. It keeps the gateway refusing agent tokens without `auth_time` and blocks confirming a switch until it is turned off; turning it off needs the same owner re-authentication. Every change of level, every new pending switch, every confirmation and every strict-mode change is recorded in the audit trail.
+
+| Identity provider                           | `auth_time` in ID tokens                                                                                                                                                                                                                                                                                                                                            | Refresh tokens                                                                                                                                                        | What to do                                                                                                                                                                                                                                                                                                                | Vendor documentation                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Microsoft Entra ID                          | Only as a configured optional claim; not in v2.0 ID tokens by default                                                                                                                                                                                                                                                                                               | Returns a new ID token when the `openid` scope is requested. Microsoft does not say whether it keeps the original `auth_time`; check with a test sign-in              | In the agent app registration open **Token configuration**, choose **Add optional claim**, select **ID** and add `auth_time` (or add `auth_time` under `optionalClaims.idToken` in the **Manifest**). `prompt=login` is honoured; Microsoft does not document `max_age`                                                   | [Optional claims reference](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference), [Configure optional claims](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims), [Authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow)                                                                                                                                            |
+| Okta (org and custom authorization servers) | Included on both server types                                                                                                                                                                                                                                                                                                                                       | Returns a new ID token when the refresh request includes the `openid` scope. Okta does not say whether it keeps the original `auth_time`; check with a test sign-in   | Nothing; make sure agents request the `openid` scope. `max_age` and `prompt=login` are honoured                                                                                                                                                                                                                           | [OpenID Connect and OAuth 2.0 API](https://developer.okta.com/docs/reference/api/oidc/), [Refresh access tokens](https://developer.okta.com/docs/guides/refresh-tokens/main/)                                                                                                                                                                                                                                                                                                      |
+| Auth0                                       | Included when the client sends `max_age` or `prompt=login` (Ellmgate clients send `max_age`)                                                                                                                                                                                                                                                                        | Returns a new ID token when the original request included the `openid` scope. Auth0 does not say whether it keeps the original `auth_time`; check with a test sign-in | Use OIDC-conformant application settings. `max_age` (including `max_age=0`) and `prompt=login` are honoured                                                                                                                                                                                                               | [Force reauthentication in OIDC](https://auth0.com/docs/authenticate/login/max-age-reauthentication), [Use refresh tokens](https://auth0.com/docs/secure/tokens/refresh-tokens/use-refresh-tokens)                                                                                                                                                                                                                                                                                 |
+| Keycloak                                    | Included through the default `basic` client scope (Keycloak 25 and later)                                                                                                                                                                                                                                                                                           | Not documented; check with a test sign-in                                                                                                                             | Nothing, as long as the agent client keeps the `basic` default client scope. A realm that already had its own scope named `basic` before upgrading does not get it; add an `auth_time` mapper yourself. `max_age` and `prompt=login` are honoured                                                                         | [Upgrading guide (new default client scope `basic`)](https://www.keycloak.org/docs/latest/upgrading/), [Server Administration Guide](https://www.keycloak.org/docs/latest/server_admin/)                                                                                                                                                                                                                                                                                           |
+| Google (Workspace and Google Identity)      | When **Session age claims** is turned on. Ellmgate clients ask for `auth_time` in the `claims` parameter whenever the provider's discovery document sets `claims_parameter_supported`, which Google does; with the setting off, expect engine-tracked. Google does not support `prompt=login`, so a forced re-sign-in uses `prompt=select_account` with `max_age=0` | Not documented; check with a test sign-in                                                                                                                             | To turn it on: in Google Auth Platform (app in production and verified) open **Settings**, then under **Advanced Settings** turn on **Session age claims**. Google documents only `none`, `consent` and `select_account` for `prompt` and does not document `max_age`, so do not count on Google to force a fresh sign-in | [OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect), [Security bundle (session age claims)](https://developers.google.com/identity/siwg/security-bundle)                                                                                                                                                                                                                                                                                        |
+| PingOne                                     | Included                                                                                                                                                                                                                                                                                                                                                            | Not documented; check with a test sign-in                                                                                                                             | Nothing. `max_age` (including `max_age=0`) and `prompt=login` are honoured                                                                                                                                                                                                                                                | [Token claims](https://developer.pingidentity.com/pingone-api/foundations/authentication-concepts/access-tokens-and-id-tokens/token-claims.html), [OpenID Connect/OAuth 2](https://developer.pingidentity.com/pingone-api/auth/openid-connect-oauth-2.html)                                                                                                                                                                                                                        |
+| PingFederate                                | Included; set from the time the user authenticated                                                                                                                                                                                                                                                                                                                  | Returns an ID token only when **Return ID Token On Refresh Grant** is selected on the OpenID Connect policy; check `auth_time` with a test sign-in                    | To get refreshed ID tokens, select **Return ID Token On Refresh Grant** under **Applications** > **OAuth** > **OpenID Connect Policy Management**. Do not map a fixed value into `auth_time` in the policy contract. `max_age` and `prompt=login` are honoured                                                            | [Special attribute names in contracts](https://docs.pingidentity.com/pingfederate/latest/administrators_reference_guide/pf_special_attr_names_contracts.html), [Authorization endpoint](https://docs.pingidentity.com/pingfederate/latest/developers_reference_guide/pf_authorization_endpoint.html), [OpenID Connect policy management](https://docs.pingidentity.com/pingfederate/latest/administrators_reference_guide/help_policymanagementtasklet_policymanagementstate.html) |
+| AD FS                                       | Not documented; check with a test sign-in                                                                                                                                                                                                                                                                                                                           | Returns a new ID token; `auth_time` handling is not documented                                                                                                        | If missing, sessions are engine-tracked. `prompt=login` is honoured on Windows Server 2016 and later (and 2012 R2 with the July 2016 update rollup); `max_age` is not documented                                                                                                                                          | [AD FS OpenID Connect concepts](https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/development/ad-fs-openid-connect-oauth-concepts), [AD FS OpenID Connect flows](https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/overview/ad-fs-openid-connect-oauth-flows-scenarios), [AD FS prompt=login](https://learn.microsoft.com/en-us/windows-server/identity/ad-fs/operations/ad-fs-prompt-login)                                                           |
+| OneLogin                                    | Listed as a supported claim; check with a test sign-in that it appears                                                                                                                                                                                                                                                                                              | Returns a new ID token; `auth_time` handling is not documented                                                                                                        | If missing, sessions are engine-tracked. `prompt=login` is honoured; `max_age` is not documented (OneLogin forces a fresh sign-in with the `onelogin:nist:level:1:re-auth` ACR value)                                                                                                                                     | [Provider configuration](https://developers.onelogin.com/openid-connect/api/provider-config), [Authorization code flow](https://developers.onelogin.com/openid-connect/api/authorization-code), [Refresh token](https://developers.onelogin.com/openid-connect/api/refresh-token)                                                                                                                                                                                                  |
+| Any OpenID Connect provider                 | Required by the standard when the client sends `max_age` or asks for `auth_time` as an essential claim                                                                                                                                                                                                                                                              | The provider may leave the ID token out. If it returns one, its `auth_time` must be the original sign-in time                                                         | Enable `auth_time` for the agent client if your provider makes it optional. The standard says an exceeded `max_age` must force a fresh sign-in, and `max_age=0` is the same as `prompt=login`                                                                                                                             | [OpenID Connect Core 1.0: ID Token](https://openid.net/specs/openid-connect-core-1_0.html#IDToken), [Authentication request](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest), [Refresh responses](https://openid.net/specs/openid-connect-core-1_0.html#RefreshTokenResponse)                                                                                                                                                                                   |
+| Admin Console local sign-in (Community)     | Always included                                                                                                                                                                                                                                                                                                                                                     | Refreshed tokens keep the original sign-in time                                                                                                                       | Nothing                                                                                                                                                                                                                                                                                                                   | --                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+
+The table is a starting point, not a guarantee: providers change defaults and tenants differ. The Identity Provider page check is authoritative for your deployment. The rows were checked against the linked vendor documentation in October 2026, not by signing in to each provider. Where a vendor does not document a behaviour, the row says to check with a test sign-in.
+
+### Compliance Considerations
+
+- **PCI DSS 8.2.8** recommends a maximum idle timeout of 15 minutes for administrative sessions.
+- **NIST 800-53 AC-12** recommends enforcing both idle and absolute session timeouts for all interactive sessions.
+
+Idle timeouts are always on, with a minimum of 1 minute. Session durations are always on too, with a minimum of 1 hour, because OWASP ASVS 5.0 (V7.3.2) requires an absolute session timeout. Earlier versions offered a session duration of 0, shown as **Disabled**. If your deployment still has 0 stored, the console enforces the default instead (8 hours for the console, 24 hours for agents) and the slider shows that value; click **Save Settings** to store it.
+
+### PCI mode
+
+The **PCI mode** switch at the top of **Session Timeouts** applies the PCI DSS 4.0.1 settings the console can enforce itself:
+
+| PCI DSS 4.0.1 requirement                         | What PCI mode does                                                                                                                                  |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 8.2.8: re-authenticate after 15 minutes idle      | Caps the Admin Console idle timeout at 15 minutes. A longer saved value is lowered to 15 when you turn PCI mode on, and a save above 15 is refused. |
+| 8.3.6: passwords contain both letters and numbers | New local passwords (at `/setup`, when adding a member and on password change) must contain at least one letter and one digit.                      |
+
+These protections apply in every mode, with or without PCI mode:
+
+| PCI DSS 4.0.1 requirement                                                          | Ellmgate behaviour                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 8.3.4: lock the account after at most 10 invalid attempts, for at least 30 minutes | After 10 failed local sign-ins the account is locked for 30 minutes; sign-in is also rate limited per address.                                                                      |
+| 8.3.6: passwords of at least 12 characters                                         | Local passwords need at least 12 characters and are checked against a list of common and breached passwords.                                                                        |
+| 10.2.1.4: log invalid logical access attempts                                      | Every failed local sign-in, rate-limited attempt and lockout is written to the audit trail (`auth_failure`), with a hash of the attempted username rather than the username itself. |
+
+The lockout is per account on purpose, to meet PCI DSS 8.3.4. OWASP ASVS 5.0 (V6.1.1, V6.3.1) points out that someone who knows a user's email could use it to keep that user locked out. Ellmgate accepts that trade-off: the per-address rate limit slows anyone trying it, and every lockout is in the audit trail, so a deliberate lockout shows up there.
+
+PCI mode does not cover requirements that depend on your environment, such as multi-factor authentication (provided by your identity provider with Enterprise SSO), network segmentation or log retention. Community local sign-in has no MFA.
+
+---
+
+## Identity Provider page (Enterprise)
+
+Single sign-on through an identity provider is an Enterprise Edition capability: it needs an Enterprise licence, or a licence that grants single sign-on (`oidcSso`). Community Edition uses local sign-in only.
+
+- **Without the licence** the **IdP** page shows a licence notice instead of the form, and the console refuses to read, save or test identity provider settings, or to turn on strict session timing. Reading the session timing and turning strict mode off still work. If an identity provider was saved earlier, the page offers **Remove saved identity provider**.
+- **If the licence lapses or is downgraded** while an identity provider is saved, the console switches to local sign-in within about 30 seconds. Anyone signed in through the identity provider is signed out at their next request, and the AI gateway stops accepting identity provider tokens on its next sync. The owner, and other local accounts, sign in with their password. Re-activating an Enterprise licence turns the saved identity provider back on without re-entering it.
+- **If no administrator has a local password, nobody can sign in to the console until the licence is renewed.** The console picks up a renewal from the activation server on its own (at start-up and then every three days, so restarting the console applies it sooner), and single sign-on then resumes. Keep a local owner password for this reason.
+- First-run setup never reopens because of this fallback.
+
+---
+
+## Infrastructure Status
+
+The **Infrastructure** card at the bottom of the **General** tab shows read-only health checks. The database and Redis connections are set by environment variables when the console is deployed and cannot be changed here.
+
+| Card               | Healthy                                    | Unhealthy                                               |
+| ------------------ | ------------------------------------------ | ------------------------------------------------------- |
+| **Single sign-on** | **Configured**                             | **Not Configured**                                      |
+| **Database**       | **Connected**, with the PostgreSQL latency | **Disconnected**, with a prompt to check `DATABASE_URL` |
+| **Redis**          | **Connected**, with the Redis latency      | **Disconnected**, with a prompt to check `REDIS_URL`    |
+
+Without an Enterprise licence that includes single sign-on, the **Single sign-on** card is replaced by an Enterprise notice. The checks run each time you open the page. If a check fails:
+
+- **Single sign-on: Not Configured** -- No identity provider is active: none is saved, or it is turned off. Local sign-in keeps working. Check the **IdP** page.
+- **Database: Disconnected** -- The console cannot read or store configuration. Check `DATABASE_URL` and that PostgreSQL is running.
+- **Redis: Disconnected** -- Console sessions and change notifications to the gateway and agents depend on Redis. Check `REDIS_URL` and that Redis is running.
+
+For load balancers and container orchestrators, the console also answers `/health` and `/ready` without sign-in; see [Troubleshooting](/admin-console/troubleshooting#health-and-readiness-checks).
+
+---
+
+## Session Exports Tab
+
+The **Session Exports** tab holds the sharing policy: whether sharing and import are allowed, the size limit, default and maximum expiry, allowed purposes, who people can share with, the support roles, and how secrets, reasoning, tool output and administrator access are handled. Anyone signed in can read the current values; saving needs **Manage the platform**. Each save is audited as `policy_update`. Apps pick up changes on their next configuration refresh. See [Session Exports](/admin-console/shared-sessions#policy-settings-session-exports).
+
+---
+
+## Data Retention Tab
+
+Administrators set how long the console keeps service logs (default 30 days), trace spans (default 30 days) and the audit trail (default 365 days, never less). Changing these needs Enterprise Edition and the `siemExport` licence feature; on Community Edition the tab shows the Enterprise card and the defaults apply. An hourly job removes older rows in both editions. See [Session Observability](/admin-console/session-observability#data-retention).
+
+---
+
+## Enrolled Devices Tab
+
+The **Require enrolled device** card sets the mode (**Off**, **Report only** or **Enforce**) and the **Attestation window**: how recent a device's machine attestation must be to count as attested, in whole hours from 1 to 168 (default 24). Narrowing the window applies straight away; widening it, like moving the mode down, needs the owner's confirmation. Changes are audited and reach gateways within about a minute. [Enrolled device adoption](/admin-console/enrolled-device-adoption) explains how to move from Off through Report only to Enforce.
+
+---
+
+## Network Proxy
+
+The **Network Proxy** tab sets the corporate proxy and the extra certificate authorities that managed devices use. Every install is a managed device, and release apps start their engine without your shell's environment, so `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` and `NO_PROXY` no longer reach it. These settings are part of Community Edition.
+
+| Field                                             | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Use a proxy**                                   | When off, devices connect directly.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| **Proxy URL**                                     | `http://` or `https://`, a host and an optional port, for example `http://proxy.example.com:8080`. A path (such as a PAC file), a query, a fragment, port 0, credentials in the URL and SOCKS proxies are refused. An `https://` proxy is reached over TLS.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| **Bypass list**                                   | Up to 100 entries, one per line. A domain such as `corp.example.com` also covers its subdomains (`*.corp.example.com` and `.corp.example.com` mean the same). An IP address, a range such as `10.0.0.0/8` or `fd00::/8`, or `<local>` for host names without a dot. Ports and `*` are refused.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| **Proxy credentials**                             | Optional user name and password, sent with HTTP Basic authentication. They are encrypted in the console database and never shown or returned again; the tab only says whether credentials are saved. On the device they are kept in the engine's protected local storage, not in the configuration file, so sandboxed commands cannot read them. To change the proxy URL while credentials are saved, enter them again or remove them, so they are never sent to a different proxy. NTLM and Kerberos proxy authentication are not supported; use a local authenticating helper on the device.                                                                                                                                                                                                                                                           |
+| **Share the credentials with agent tools**        | Off by default. Shell commands the engine starts (the agent's shell tool, custom commands and the terminal) get `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` (and the lower-case forms). When off, that URL has no credentials, so tools reach only an unauthenticated proxy or the bypass list. When on, the user name and password are in that URL and every program those commands run can read them. The engine's own connections always authenticate.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| **The proxy may resolve names this device can't** | Off by default. Plugin calls and sandboxed commands that go through the proxy resolve the host name on the device first, refuse it if any address is internal, and send the request to the checked address. When off, a name the device cannot resolve is refused. When on, such a name goes to the proxy by name and the proxy resolves it; the allowed-hosts rules and the refusal of private and loopback addresses written as numbers still apply. **Turn it on only if the proxy itself refuses internal destinations** (private, loopback, link-local and cloud metadata addresses). Otherwise a name that resolves to an internal address at the proxy can reach your internal network. The first-contact proxy from machine policy always behaves as if this is off. The gateway's `GATEWAY_OUTBOUND_PROXY_RESOLVES_NAMES` follows the same rule |
+| **Trusted Certificate Authorities**               | One to ten PEM certificate authorities that devices trust in addition to the built-in public roots, for example the authority of a proxy that inspects TLS. Each must be a current authority (CA:true, inside its validity period) when you save it; the card shows the subject, SHA-256 fingerprint and expiry, and marks an authority that has since expired as not usable. Devices never turn certificate checking off.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+
+What devices do with it:
+
+- The engine sends its admin console, gateway, web search and fetch, MCP, log shipping and web category pack traffic and declarative plugin calls through the proxy, and checks every TLS server against the public roots plus your authorities.
+- Declarative plugin calls that go through the proxy are checked against the plugin's allowed hosts and refused for private or loopback addresses by name. The device then resolves the name, refuses it if any address is internal and sends the call to the checked address. A name the device cannot resolve is refused unless **The proxy may resolve names this device can't** is on. Calls on the bypass list still resolve locally and pin the address.
+- Traffic to the device itself (`localhost`, `127.0.0.0/8`, `::1`) never uses the proxy, nor does the connection between the app and its own engine.
+- Tools also get your authorities: `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO` and `CURL_CA_BUNDLE` point at a bundle of the public roots plus your authorities, and `NODE_EXTRA_CA_CERTS` at your authorities alone. The engine writes both files in the user's own state folder.
+- When agent shell commands run behind the sandbox network proxy (allow-host sandboxes and web access policy), that proxy forwards through your proxy, including an `https://` one, honours every bypass form and trusts your authorities. Tools then talk to the sandbox proxy, so they never see your proxy credentials.
+- A change reaches a device at its next configuration sync and is kept in the device's signed configuration cache, so it also applies when the engine restarts.
+- For the first sign-in on a network where the proxy is mandatory, set the first-contact proxy and authorities in machine policy ([deployment notes](/admin-console/mdm-deployment#corporate-proxy)). Once the console's setting arrives, the console's proxy wins.
+- The gateway and bot hosts are servers configured by their operator. These settings do not apply to them.
+
+Reading the proxy and authorities needs **Manage the platform** or **View configuration**; changing them needs **Manage the platform**. Proxy changes are recorded in the [audit trail](/admin-console/audit-trail) as `network_proxy.updated` with the before and after values and whether the credentials were kept, replaced or cleared; the credentials themselves are never recorded. Authority changes are recorded as `trusted_certificates.updated` with the fingerprints before and after.
+
+---
+
+## Logging
+
+The **Logging** tab sets how much the engine, the apps, the sandbox network proxy, the gateway and the WebUI write to their own logs. It is part of Community Edition. It changes only the level each component writes locally; it does not collect or send logs anywhere.
+
+| Field             | What it does                                                                                                                                                                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Default level** | **Error** records only failures. **Warning** adds degraded and refused operations. **Information** adds lifecycle events such as start, sign-in and configuration changes. **Debug** adds per-request detail. **Not set** sends nothing, so every component keeps its built-in level. |
+| **Per component** | Overrides the default for the engine, the terminal app, the Desktop app, the VS Code extension, the sandbox network proxy, the gateway or the WebUI. **Default** follows the default level. The **In effect** column shows the result.         |
+
+What happens when you save:
+
+- Devices apply the level at their next configuration sync, the WebUI at its next sign-in or configuration fetch, and the gateway at its next trust sync (about 30 seconds).
+- The WebUI writes only warnings and errors to the browser console until it has signed in and received the level. In VS Code, the **Ellmgate** output channel's own log level still applies: the stricter of the two wins.
+- The gateway's `GATEWAY_LOG_LEVEL` is only its starting level. Once it receives a level from the console, the console's level wins, and it keeps the last level it received while the console cannot be reached.
+- **Upgrade the gateway and every device first.** Older versions refuse configuration that carries a log level; they keep their last configuration until they are upgraded. Nothing changes for them while no level is set.
+- Debug writes much more. Turn it back down once you have what you need.
+
+Reading the levels needs **Manage the platform** or **View configuration**; changing them needs **Manage the platform**. Changes are recorded in the [audit trail](/admin-console/audit-trail) as `logging.updated` with the changed fields and the levels before and after.
+
+---
+
+## Email
+
+The **Email** tab sets the mail server the console sends email through, for example [canary token alerts](/admin-console/security-scanning#canary-alerts-by-email). Outgoing email is part of Community Edition; until it is set up and switched on, the console sends no email at all.
+
+| Field                   | What it does                                                                                                                                                                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Send email**          | When off, the console sends no email.                                                                                                                                                                                                                      |
+| **Mail server**         | Host name or IPv4 address of your mail server or relay, without a scheme or port, for example `smtp.example.com`.                                                                                                                                          |
+| **Port**                | 1 to 65535. Usually 587 for STARTTLS and 465 for TLS; switching the security mode moves between the two.                                                                                                                                                  |
+| **Security**            | **STARTTLS** connects, then upgrades to TLS before anything else is sent; a server that does not offer STARTTLS is refused. **TLS** is encrypted from the first byte. There is no unencrypted option.                                                      |
+| **User name, Password** | Optional, for a relay that needs sign-in. The password is encrypted in the console database and never shown again. To change the server, port or user name while a password is saved, enter the password again, so it is never sent to a different server. |
+| **From address**        | The bare address the email comes from, for example `console@example.com`. Display names are not supported.                                                                                                                                                |
+| **Reply-to address**    | Optional bare address for replies.                                                                                                                                                                                                                         |
+
+The console always uses TLS 1.2 or later and checks the server certificate and its host name. It signs in only over that verified connection, so a password is never sent in plain text. Clearing the user name removes the saved password. A relay whose certificate comes from a private certificate authority needs that authority in the console's own trust store (for example `NODE_EXTRA_CA_CERTS` for the console container); the **Trusted Certificate Authorities** on the Network Proxy tab are for devices.
+
+**Send test email** sends one short email to your own console address, so you can check the settings without typing an address. If it fails, the tab says why: the server could not be reached, did not offer a trusted TLS connection, refused the user name or password, refused the message, or did not answer in time.
+
+Limits and records:
+
+- A message goes to at most 20 recipients, and the console sends at most 30 messages every 10 minutes. You can send 5 test emails every 10 minutes.
+- Header fields and addresses with line breaks are refused, so a value can never add a header or a recipient.
+- Changes are recorded in the [audit trail](/admin-console/audit-trail) as `email_settings.updated` with the changed field names and whether the password was kept, replaced or cleared; test sends as `email_settings.test_sent` with the recipient count and the outcome. Addresses and the password are never recorded, and the console's logs hold only counts and outcomes.
+
+---
+
+## Config Signing Tab
+
+Apps check that every configuration they receive was signed by your console with an Ed25519 key. The **Config Signing** tab shows the **Active key** with its key id, public key and dates, the **Next key (announced)** while a rotation is in progress, and keys retired recently. The copy button copies the pin value. If your installer or device management tool pre-provisions the key (for example the TUI keyvault entry `config-signing-public-key`), compare it with this value. Otherwise devices pin the key when they first enrol, and refuse configuration signed by any other key afterwards.
+
+### Rotate the signing key
+
+1. Click **Prepare next key**. The console creates the next key and announces it to devices in every signed configuration.
+2. Wait until devices have checked in. Leave at least a week if some devices are rarely online.
+3. Click **Promote next key** and confirm. The console starts signing with the next key and retires the old one.
+
+Devices that checked in since the key was prepared, or that can follow the chain of endorsements from older keys, keep working. A device offline for longer than four rotations must be enrolled again. Rotating needs **Manage the platform**. The steps are audited as `config_signing_key.rotation_prepared` and `config_signing_key.rotation_promoted`.
+
+---
+
+## Tips
+
+- **Check infrastructure status after maintenance.** After any database, cache, or identity provider maintenance window, visit Settings to confirm all services have reconnected.
+- **Set timeouts before rollout.** Configure session timeouts before enrolling developers to ensure consistent security posture from day one.
+- **Document your timeout choices.** If your organisation must comply with specific security standards, record which timeout values you selected and why.
+- **Practise the emergency stop.** Know who can turn **Tenant Enabled** off, and check that a test request is refused with `tenant_disabled`.
+
+---
+
+## See Also
+
+- [Personas](/admin-console/personas) -- Setting the default persona
+- [Session Exports](/admin-console/shared-sessions) -- The session sharing policy in detail
+- [Enrolled Device Adoption](/admin-console/enrolled-device-adoption) -- Moving to **Enforce** on the Enrolled Devices tab
+- [MDM Deployment](/admin-console/mdm-deployment) -- First-contact proxy and signing key in machine policy
+- [Identity and SSO](/platform/identity-and-sso) -- Identity provider set-up (Enterprise)
+- [Audit Trail](/admin-console/audit-trail) -- All setting changes are recorded in the audit log
+- [Troubleshooting](/admin-console/troubleshooting) -- Interpreting health check results and resolving connectivity issues

@@ -1,0 +1,9 @@
+Integration logos taken from SVG Logos by Gil Barbara; firecrawl.svg and
+monday.svg are fetched from it by
+packages/admin-console/scripts/generate-integration-logos.mjs. SVG Logos is
+dedicated to the public domain under CC0 1.0 Universal; no attribution is
+required, and Ellmgate credits it as a courtesy. The logos depict third-party
+trademarks, which remain the property of their respective owners.
+
+Source: https://github.com/gilbarbara/logos
+License: CC0-1.0

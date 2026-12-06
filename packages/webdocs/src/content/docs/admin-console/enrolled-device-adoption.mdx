@@ -1,0 +1,313 @@
+---
+title: "Enrolled Device Adoption Runbook"
+description: "Take a fleet from enrolled devices to Require enrolled device enforced: inventory, upgrade, attest Windows by ring, run report mode, enforce, monitor, roll back and handle incidents."
+---
+
+This runbook takes a fleet from "devices are enrolled" to **Require enrolled device** enforced: inventory, upgrade, attest Windows machines by ring, handle macOS, Linux, cloned machines and machines that lost their device key, run report mode, enforce, monitor, roll back and handle incidents.
+
+Device commands, installers and exit codes are in [MDM Deployment](/admin-console/mdm-deployment); the console pages are described in [Device Enrolment](/admin-console/device-enrollment). Enrolment, device binding and Require enrolled device are Community Edition features. One deployment is one configured enterprise tenant.
+
+---
+
+## What Require Enrolled Device Admits
+
+Under **Enforce**, a native client (TUI, Desktop, VS Code, through the engine) is admitted at the console and the gateway only from:
+
+- a **machine-attested** per-user key: registered on a Windows machine enrolment that has a machine attestation key (MAK), co-signed by it, and attested within the attestation window (default 24 hours, shown on the Settings card as "Attestation window"); or
+- a **single-device enrolment** (a user enrolment with a single-device token).
+
+Everything else is refused: asserted keys (macOS, Linux, Windows machines without a MAK), stale attestations and requests without a device proof. The first-party browser clients listed on the Settings card stay admitted on their scoped routes; integration access keys and service tokens are never subject to the requirement. Enforcement is per request, so per device: a user with one attested laptop and one asserted workstation is refused on the workstation.
+
+---
+
+## Who Can Do What
+
+| Action                                                                                        | Permission needed                                                                      |
+| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Read **Fleet adoption**, **Would-refuse telemetry** and the readiness figures                 | **Manage devices** (`manage_devices`) or **View configuration** (`view_configuration`) |
+| Select **Report only** or **Enforce**, or narrow the attestation window                       | **Manage devices** (`manage_devices`)                                                  |
+| Move down (Enforce to Report only or Off, Report only to Off) or widen the attestation window | **Manage devices** and being the **owner**, with a fresh sign-in                       |
+
+The mode and the attestation window are on **System → Settings → Enrolled Devices**; the dashboards are on **System → Device enrolment**.
+
+---
+
+## 1. Inventory
+
+Open **Device enrolment** and scroll to **Fleet adoption** (also linked from **Settings → Enrolled Devices** as "See fleet adoption by device"). The headline gives the share of active devices that are machine-attested. Each active device (bot host replicas excluded) is in exactly one state:
+
+| State               | Panel label                       | Meaning                                                                                     | Next step                                                                    |
+| ------------------- | --------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `attested_tpm`      | Attested, TPM (reported)          | MAK registered; the device reports it as TPM-backed                                         | None                                                                         |
+| `attested_software` | Attested, software key (reported) | MAK registered in the software key storage provider (no usable TPM)                         | None; an administrator of the machine could copy the key                     |
+| `user_enrolled`     | Single-device enrolment           | A single-device token enrolment; already satisfies the requirement                          | None                                                                         |
+| `attestable`        | Windows, not attested             | Reported platform Windows, device key present, no MAK                                       | [Attest](#3-attest-windows-by-ring)                                          |
+| `non_windows`       | macOS and Linux                   | Everything else: macOS and Linux are asserted by design, or the device reported no platform | [Single-device enrolment for users who must be admitted](#4-macos-and-linux) |
+
+Drill-downs (paged with **Load more**):
+
+- **Show devices** on a state row lists the active devices in that state (hostname and platform as reported, last heartbeat). API: `GET /api/v1/enrollment-adoption/devices?state=<state>&cursor=&limit=`. The device list above the panel accepts the same `attestation` filter (`GET /api/v1/enrollment-activations?attestation=<state>`).
+- **User keys** shows active per-user keys by binding (Machine-attested, Asserted) and reported platform, with how many are admitted under the current policy.
+- **Agents without device proofs** shows registrations seen in the last 7 days that send no usable device proof, by reported agent version: these engines must be upgraded ([step 2](#2-upgrade-order)).
+- **Show users who would be refused** lists every recently active user with at least one device session in a refused tier, with their devices by tier (Attested, Enrolled device, Attestation stale, Asserted, No device proof). API: `GET /api/v1/enrollment-adoption/users?tier=refused` (`tier` also takes a single tier).
+
+Per-user readiness: **Settings → Enrolled Devices** shows "Users seen in the last 7 days" by best tier and "_n_ of _m_ would be admitted; _k_ would be refused on at least one of their devices". The refused figure is `refusedUsers` from `GET /api/v1/enrolled-device-readiness`: a user counts as refused when any one of their device sessions is attestation-stale, asserted or has no device proof. Plan against `refusedUsers`, not the best-tier counts.
+
+On a device, `ellmgate-engine enrollment status --machine --json` run as SYSTEM or root gives the device-side view of the same state (see [Machine status](/admin-console/mdm-deployment#machine-status)). The console stays the authority: a key whose registration answer was lost is `pending` on the device and `attestable` in the console until the next run.
+
+---
+
+## 2. Upgrade Order
+
+Upgrade in this order and do not change the mode until every step is done:
+
+1. **Admin console** (every replica). The console goes first: the gateway refuses revocation feed pages that do not echo their request position, and the console must be able to take the gateway's would-refuse records and heartbeats.
+2. **Every gateway replica.** A gateway older than the console's policy document refuses the signed trusted-issuers document that carries the device policy and keeps its previous identity settings. Gateways advertise what they support on every console poll (`x-ellmgate-gateway-capabilities`): `device-assertion-v1,bot-delegation-v1,device-policy-report-v1`. The console records each poller for 10 minutes and refuses:
+   - **Report** with `409 gateway_report_unconfirmed` unless a gateway polled the revocation feed in the last 5 minutes and every gateway seen in the last 10 minutes advertises `device-policy-report-v1`;
+   - **Enforce** with `409 gateway_enforcement_unconfirmed` unless a gateway polled the revocation feed in the last 5 minutes and every gateway seen in the last 10 minutes advertises `device-assertion-v1`.
+
+   A gateway that advertises no capabilities, or Redis being unavailable, blocks both. **Settings → Enrolled Devices** lists the gateways seen in the last ten minutes: "Enforces device checks", "Needs an update" or "Update for report mode". A retired replica stops blocking 10 minutes after its last poll. Device certificates are verified only with managed, pinned token trust (`GATEWAY_CONFIG_TRUST_ANCHOR`); in static OIDC mode or with `GATEWAY_ALLOW_UNSIGNED_TRUST` every agent request is `503 device_check_unavailable` under Enforce.
+
+3. **Engines and clients** (TUI, Desktop, VS Code): only engines with per-user keys and device certificates send device proofs. Engines that send no device proof appear under **Agents without device proofs** by version and are refused under Enforce.
+
+---
+
+## 3. Attest Windows by Ring
+
+Target: every `attestable` device. Roll out in rings (pilot machines, then about 10%, then all), and between rings watch the **Fleet adoption** headline, the **Windows, not attested** count and the audit action `enrollment_user_key_register_failed` on the **Audit Trail** page. All commands run as SYSTEM, which holds the machine device key.
+
+### Intune Remediations
+
+The script package in `packaging/mdm/windows/intune/` (see [Intune Remediations](/admin-console/mdm-deployment#intune-remediations-attest-existing-machines)):
+
+- `Detect-EllmgateAttestation.ps1` runs `enrollment status --machine --json` and exits `0` exactly when `machine.attestation.state` is `registered` and `machine.deviceKey` is `present`; otherwise `1` (also for a missing or too-old engine).
+- `Remediate-EllmgateAttestation.ps1` runs `enrollment attest --machine --json` (with `--require-tpm` when you set `$RequireTpm = $true` in its `param` block before uploading) and exits with the engine's code.
+
+Create the remediation under **Devices → Scripts and remediations → Remediations**, with **Run this script using the logged-on credentials: No**, **Enforce script signature check: No** and **Run script in 64-bit PowerShell: Yes**. The scripts are unsigned; with the signature check on they would run under the device's execution policy and fail. Keep them UTF-8 without a byte order mark, as shipped. Assign one ring's device group at a time; a daily schedule is enough, hourly finishes interrupted registrations sooner.
+
+**Licensing prerequisites.** Remediations need users licensed for Windows Enterprise E3 or E5 (included in Microsoft 365 F3, E3 or E5), Windows Education A3 or A5 (included in Microsoft 365 A3 or A5) or Windows Virtual Desktop Access per user, and devices that are Microsoft Entra joined or hybrid joined and Intune-enrolled on Windows Enterprise, Professional or Education, or co-managed (Microsoft, checked 2026-10-22; see the [MDM guide](/admin-console/mdm-deployment#intune-remediations-attest-existing-machines) for the source). Confirm once before first use.
+
+### Configuration Manager configuration item
+
+Use the same two scripts with `[string]$Platform = 'ConfigMgr'` in both: detection returns `Compliant` or `NonCompliant: <reason>` with exit `0`, and remediation throws on failure. Compliance rule **Equals** `Compliant` with **Run the specified remediation script when this setting is noncompliant**; leave the 32-bit scripting host off; deploy in a baseline to a ring's device collection. The client setting **PowerShell execution policy** defaults to **All Signed**, which refuses the unsigned scripts: set **Bypass** in a custom client device setting for those collections (see [Configuration Manager configuration item](/admin-console/mdm-deployment#configuration-manager-configuration-item)).
+
+### MSI properties (new installs and redeployments)
+
+The enrolment policy MSI can attest during install (see [Enrolment policy MSI](/admin-console/mdm-deployment#enrolment-policy-msi)):
+
+| Property                 | Effect                                                                                                                                                                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ELLMGATE_ATTEST=1`      | Runs `enrollment attest --machine` as SYSTEM after the policy is written (needs `ELLMGATE_CLI` or the engine in the default folder). Its failure never fails the install: read its exit code from the MSI log                       |
+| `ELLMGATE_REQUIRE_TPM=1` | Adds `--require-tpm` to the token redemption and the attest step. Redemption on a machine without a usable TPM exits `11` and rolls the install back; the attest step logs `11`. Needs `ELLMGATE_TOKEN_FILE` or `ELLMGATE_ATTEST=1` |
+| `ELLMGATE_REQUIRE_MAK=1` | Adds `--require-mak` to the token redemption, so a console that cannot take a MAK fails the install instead of enrolling without one. Needs `ELLMGATE_TOKEN_FILE`                                                                   |
+
+### Fallbacks without a Remediations licence
+
+- **Intune Win32 app** whose install command runs `Remediate-EllmgateAttestation.ps1` (`-ExecutionPolicy Bypass`, install behaviour **System**) and whose custom detection script is `Detect-EllmgateAttestation.ps1` (**Enforce script signature check: No**, not 32-bit). Add return codes `6` and `14` as **Retry**.
+- **Group Policy startup script** running `Remediate-EllmgateAttestation.ps1` from `NETLOGON` with `-ExecutionPolicy Bypass`. It runs as Local System at every boot and is idempotent; there is no compliance report, so track progress in **Fleet adoption**.
+
+Steps for both: [Without an Intune Remediations licence](/admin-console/mdm-deployment#without-an-intune-remediations-licence).
+
+### Exit codes during the rollout
+
+| Code     | What to do                                                                                                                                                                                                                                                                                                      |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`      | Done (`"attestation":"already"` on later runs)                                                                                                                                                                                                                                                                  |
+| `13`     | The console accepted the key but it could not be recorded on the machine, so it was deleted: run with `--replace`. The remediation script already retries once with `--replace`; a `13` it reports means that retry failed too                                                                                  |
+| `14`     | The console's answer was lost; the key is kept. Retry next cycle: the next detection finds the machine not compliant and the next remediation finishes the registration without `--replace`                                                                                                                     |
+| `6`      | Console unreachable; retry next cycle                                                                                                                                                                                                                                                                           |
+| `5`      | The console refused, or already holds another key for this enrolment. Never automated with `--replace`: check the device on **Device enrolment** first (a **Possible clone** badge, a restored image). Run `ellmgate-engine enrollment attest --machine --replace` by hand only when the key was genuinely lost |
+| `11`     | `--require-tpm` set and no usable TPM: fix the TPM or drop the requirement for that device group                                                                                                                                                                                                                |
+| `12`     | The machine is not enrolled or has lost its machine device key: take it out of the ring and [re-enrol](#5-lost-device-keys-and-clones)                                                                                                                                                                          |
+| `3`, `7` | Machine policy missing, or naming another deployment or keys: fix the policy first                                                                                                                                                                                                                              |
+| `77`     | Not elevated: run as SYSTEM                                                                                                                                                                                                                                                                                     |
+
+Full table: [MDM guide, exit codes](/admin-console/mdm-deployment#exit-codes).
+
+---
+
+## 4. macOS and Linux
+
+macOS and Linux have no machine attestation key: every per-user key there is **asserted by design** and never satisfies Enforce. Still deploy the user-keys document so their keys appear in the fleet view and are revocable:
+
+- **Jamf:** run `packaging/mdm/macos/jamf/user-keys.sh` from a policy (idempotent; exit `12` means the Mac is not enrolled, `77` not root). The extension attribute `jamf/extension-attribute-enrollment-state.sh` reports `<state> device-key=<…> user-keys=<…>`: change smart groups that tested **is** `enrolled` to **like** `enrolled ` (with the space), and scope the user-keys policy with **like** `user-keys=absent` (see [Jamf Pro](/admin-console/mdm-deployment#jamf-pro)).
+- **Salt:** `packaging/mdm/linux/salt/ellmgate/user-keys.sls` runs the helper's `user-keys` on an enrolled machine unless `check … user-keys` already finds the document; `init.sls` includes policy, enrolment and user keys (see [Salt](/admin-console/mdm-deployment#salt)).
+
+**Users who must be admitted under Enforce** need a single-device (user) enrolment on that Mac or Linux machine. Create a **Single device** token per user on **Device enrolment** (one device, 10 minutes) and have the user enrol with `ellmgate-tui enroll`, the Desktop app or the VS Code extension, confirming the deployment fingerprint. Machine policy must not set `AllowUserEnrollment` to false on those machines, or the engine refuses the user enrolment (`403 user_enrollment_disabled`). The enrolment shows as **Single-device enrolment** (`user_enrolled`) and its user's sessions as **Enrolled device**. Machine device proofs (sent only by root) never admit a user session.
+
+---
+
+## 5. Lost Device Keys and Clones
+
+### A machine that lost its device key
+
+A machine whose machine device key is missing (`enrollment status --machine` reports `deviceKey` `absent`) cannot be repaired in place (see [Re-enrolling a machine that lost its device key](/admin-console/mdm-deployment#re-enrolling-a-machine-that-lost-its-device-key)):
+
+1. **Revoke** the device on **Device enrolment** (or **Revoke selected** for up to 500). First, because without its device key the machine's unenrolment cannot notify the console.
+2. As SYSTEM or root run `ellmgate-engine unenroll --machine --yes` (exit `0` with a warning that the console was not notified is expected). The engine binary is `/usr/bin/ellmgate-engine` on Linux, `C:\Program Files\Ellmgate\ellmgate-engine.exe` on Windows and `/Library/Application Support/ellmgate/bin/ellmgate-engine` on macOS; give the full path on Windows and macOS, where it is not on the PATH.
+3. As SYSTEM or root run `ellmgate-engine enroll --machine --token-file <path>` with a new bulk token. On Windows create it with **Require a machine attestation key** (and set `ELLMGATE_REQUIRE_MAK=1` when the MSI redeems it); on macOS and Linux use a bulk token without that requirement.
+
+The device reappears as a new enrolment; users' engines register new keys at their next sign-in.
+
+### Golden images and clones
+
+Never enrol inside an image that is later cloned: every clone shares the machine device key and MAK. Enrol at first boot (after sysprep specialize, or a first-run state).
+
+An hourly clone check marks an active enrolment whose bound agent registrations reported two or more distinct hostnames within 24 hours with an amber **Possible clone** badge beside the hostname on **Device enrolment**, and audits `enrollment_mak_duplicate_suspected` at most once per enrolment per 24 hours (activation id, MAK thumbprint, hostname count and up to 20 registration ids; never hostnames). It **only flags and never revokes**: nothing changes for the devices. Triage:
+
+1. Check in your MDM inventory whether the machine was imaged after enrolment, or simply renamed (a rename clears the badge once the old name has been quiet for 24 hours).
+2. For a real clone, revoke the enrolment, then enrol each machine at first boot with its own enrolment (steps 2 and 3 above).
+
+The check runs with the enrolment retention scheduler; `ENROLLMENT_RETENTION_ENABLED=false` turns it off.
+
+---
+
+## 6. Report Mode
+
+On **Settings → Enrolled Devices**, select **Report only** (available once every gateway supports report mode; from Off it applies straight away). Every device is admitted; nothing is refused for the policy. Forged, replayed, expired and revoked devices, and every `503` case, are still refused in all three modes.
+
+What is recorded:
+
+- **Console:** each request it would refuse is admitted, logged (`enrolled device would be required`, with purpose, reason and mode) and audited `enrolled_device_would_refuse` (details `reason`, `purpose`, `subject`), sampled to one per user and reason per 10 minutes per console process.
+- **Gateway:** admitted, counted and posted to the console audit as `gateway_device_would_refuse`, with the reason, the client id and, when the device certificate verified, the enrolment. Repeats from one user, device, reason and client are folded into one record per 10-minute window with a count, so a misconfigured fleet cannot flood the audit trail. Also `gateway_device_assertion_total{outcome="would_refuse"}` and `gateway_enrolled_device_refused_total{reason, mode="report"}` with `reason` `no_device`, `asserted` or `attestation_stale`, and an info log `outcome=would_refuse` with the reason only. A certificate from an announced but unpinned signer (`unknown_signer`) and a request whose URL a proxy rewrote (`htu_mismatch`) are also recorded as would-refuse, because Enforce refuses both. Every gateway also sends a heartbeat (see [Insufficient data](#if-the-badge-reads-insufficient-data)). Upgrade the console before the gateways.
+
+Where to see would-refuse numbers: in report mode the Settings card shows **Would have been refused**: the number of distinct users the console would have refused in the last 7 days, and by reason ("No device proof", "Asserted, not attested", "Attestation stale", "No machine attestation key", "Machine proof only"). This is `wouldRefuse` from `GET /api/v1/enrolled-device-readiness`. For gateway traffic use **Would-refuse telemetry** on **Device enrolment** (below); for names, use **Show users who would be refused** on **Fleet adoption**.
+
+### Use the dashboards before enforcing
+
+Open **Device enrolment** and scroll to **Would-refuse telemetry**, below **Fleet adoption**.
+
+1. **Read the badge first.** It is computed from report-mode data only and never changes the mode.
+
+   | Badge              | Meaning                                                                                                                                                                                       |
+   | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Safe to enforce    | Report only has run for at least 7 days, neither the gateway nor the console recorded a user who would be refused, and the gateway heartbeats show complete reporting, all in the last 7 days |
+   | Not safe yet       | The gateway or the console recorded at least one user who would be refused in the last 7 days; the text gives both counts                                                                     |
+   | Collecting data    | Report only has run for less than 7 days with nobody refused so far, or the mode change that started it is no longer in the audit trail                                                       |
+   | Insufficient data  | Nobody would be refused, but the gateway heartbeats do not prove complete reporting: [see below](#if-the-badge-reads-insufficient-data)                                                       |
+   | Not in report mode | The mode is Off: select **Report only** first                                                                                                                                                 |
+   | Enforcing          | The mode is Enforce; the counts are refusals                                                                                                                                                  |
+
+2. **Work the reasons table.** Requests and distinct users for the last 24 hours, 7 days and 30 days, by category:
+
+   | Category                     | What to do                                                                                                                                                                                                                      |
+   | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | No assertion                 | Unenrolled devices or engines without device keys: enrol them or upgrade the engine                                                                                                                                             |
+   | Not attested                 | Asserted or stale attestation: attest the Windows machine and check the remediation runs within the attestation window                                                                                                          |
+   | Bad signature or certificate | Refused in every mode, except an unknown signer, which Report only admits and Enforce refuses (a gateway that does not yet trust a newly announced console signing key). Otherwise look for clock skew or a forged client       |
+   | Stale, replayed or rewritten | Refused in every mode, except a rewritten URL, which Report only admits and Enforce refuses: check device clocks, and that a TLS proxy is in `GATEWAY_TRUSTED_PROXY_CIDRS` and sends `X-Forwarded-Proto` and `X-Forwarded-Host` |
+   | Revoked                      | Expected after a revocation; a steady stream means a revoked device is still in use                                                                                                                                             |
+
+   **No assertion**, **Not attested**, unknown signers and rewritten URLs change when you switch to Enforce: Report only admits them and Enforce refuses them.
+
+3. **Work the top devices and clients** over 24 hours, 7 days or 30 days. Devices show the reported hostname, the categories, the console's status and a **Possible clone** badge; the line above counts possible clones and unenrolled devices among the 500 most-refused. Clients show each client id with "console sign-in" or "enterprise SSO": an unexpected client here would lose access under Enforce.
+4. **Switch when the badge reads Safe to enforce**, or when the only users left are ones you have decided to accept refusing.
+
+The counts use the time the console stored each record, not the time the gateway saw it, so a record delivered late counts in the window it arrived in. The report is cached for 60 seconds per window; a settings or mode change clears it at once.
+
+### If the badge reads Insufficient data
+
+Nobody would have been refused, but the gateways cannot show that they reported every request, so the console does not call it safe. Every gateway sends a heartbeat every 10 minutes and at shutdown with the requests it evaluated under the policy, its would-refuse and refused counts, and the records it dropped. The line under the badge summarises the last 7 days, and the panel lists each reason with a next step:
+
+| Reason                                                                                              | Next step                                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No gateway heartbeat in the last 7 days                                                             | Upgrade every gateway to a release that sends heartbeats, and check it reaches the console with its service token                                                 |
+| No request evaluated under Report only                                                              | Keep Report only on while people use the clients; check again once traffic has gone through the gateways                                                          |
+| Records or requests dropped                                                                         | Check the gateway logs and the dropped-records metrics; raise `GATEWAY_DEVICE_REFUSAL_AUDIT_MAX_WINDOWS` if the window cap was reached; wait 7 days without drops |
+| A gateway predates complete would-refuse reporting, or polls the console without sending heartbeats | Upgrade that gateway, then wait 7 days so every heartbeat in the window comes from a current release                                                              |
+
+The console compares the gateways that polled it in the last 10 minutes with the heartbeats: a replica that polls without a recent heartbeat keeps the badge at **Insufficient data**, as does a console that cannot read that list. A replica that has just started counts as silent until its first heartbeat, 10 minutes later. More than 200 gateway instances in an hour are refused and audited: check for a leaked gateway service token.
+
+How long to run it: at least one full 7-day window (the would-refuse and readiness windows), and longer if some users connect less often than weekly (month-end, on-call, contractors). Move on when the console's would-refuse count and the gateway's `mode="report"` counters have stopped growing apart from users you have decided to accept refusing. `attestation_stale` usually means machines that did not check in within the attestation window. Change the window under **Attestation window** on **Settings → Enrolled Devices** (whole hours, 1 to 168; the same field as `attestationMaxAgeHours` on `PATCH /api/v1/user-key-settings`). Narrowing applies straight away; widening needs the owner's step-up ("Widen the attestation window"). The console refuses any other value with `400`, records the change as `enrollment_user_key_settings_change` with the before and after hours, and gateways enforce the new `attestation_max_age_hours` from the next signed `device_policy` they poll, within about a minute.
+
+:::note
+Report mode applies to the whole deployment; it cannot be limited to a pilot group of users. Pilot through the attestation rings instead.
+:::
+
+---
+
+## 7. Turn On Enforce
+
+1. Confirm **Would-refuse telemetry** on **Device enrolment** reads **Safe to enforce**, or that every user it still lists is one you accept refusing.
+2. Confirm the gateway list on the card shows every replica as "Enforces device checks" and the gateway badge reads "Gateway ready".
+3. Select **Enforce**. The confirmation, "Enforce Require enrolled device", states how many recently active users would be refused on at least one device (`refusedUsers`). The console re-checks the gateways and answers `409 gateway_enforcement_unconfirmed` if one is not ready.
+4. The change is audited as `tenant_require_enrolled_device_change` (`before`/`after` and `beforeMode`/`afterMode`) and `enrollment_user_key_settings_change`. Gateways pick it up at their next trusted-issuers poll.
+
+Moving down (Enforce to Report only, Enforce to Off, Report only to Off) needs the owner's step-up: local owner accounts enter their password; owners who use single sign-on must have signed in within the last five minutes.
+
+What users see: the console and the gateway answer `403` with code `enrolled_device_required` and the message "This organisation requires an enrolled device. Ask IT to enrol this device." Engines show that message instead of treating it as an expired sign-in. In the WebUI, MCP servers and declarative plugins show as unavailable; browser sign-ins keep chat and sessions. The enrolment endpoints stay reachable so a refused device can still be enrolled. An Enterprise SSO WebUI stays admitted only with its own **WebUI client ID** on the Identity Provider page; the card warns when it is missing.
+
+---
+
+## 8. Monitor and Alert
+
+### Gateway metrics
+
+Scraped from `/metrics` on each gateway's metrics listener (`GATEWAY_METRICS_BIND_ADDR`, default `127.0.0.1:9464`). The public gateway port does not serve it.
+
+:::caution
+`/metrics` reveals refusal counts and feed lag. Bind the metrics listener only to the monitoring network, never to the public ingress.
+:::
+
+Labels are bounded; there are no tenant, user, key or device ids.
+
+| Metric                                                | Watch for                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gateway_device_assertion_total{outcome}`             | Outcomes `verified`, `absent`, `exempt_client`, `not_applicable`, `unverifiable`, `htu_mismatch_admitted`, `unknown_signer_admitted`, `refused_invalid`, `refused_revoked`, `refused_required`, `refused_unavailable`, `would_refuse`. Alert on a rising `refused_unavailable` (any mode) and on `refused_invalid` bursts |
+| `gateway_enrolled_device_refused_total{reason, mode}` | `reason` `no_device`, `asserted`, `attestation_stale`; `mode` `report` (admissions) or `enforce` (refusals). After enforcing, a jump means a fleet segment fell out of compliance (an engine rollback, attestation lapsing)                                                                                               |
+| `gateway_revocation_feed_lag_seconds`                 | Seconds since the last successful feed poll; `-1` before the first sync. Normally below about 36 s (30 s poll with jitter). Alert above 120 s (the stale threshold) and on `-1` more than a minute after a replica starts                                                                                                 |
+| `gateway_revocation_feed_failures_total`              | Failed feed polls                                                                                                                                                                                                                                                                                                         |
+| `gateway_revocation_feed_entries`                     | Size of the in-memory revocation set (cap 500,000; overflow fails closed)                                                                                                                                                                                                                                                 |
+| `gateway_device_refusal_audit_dropped_total`          | Refusal and would-refuse audit records dropped because a bound was reached (the window cap is `GATEWAY_DEVICE_REFUSAL_AUDIT_MAX_WINDOWS`, default 10,000) or the console refused or could not be reached. A steady rise means the console is missing records, and the badge reads **Insufficient data**                   |
+| `gateway_device_refusal_audit_dropped_requests_total` | The requests those dropped records carried                                                                                                                                                                                                                                                                                |
+| `gateway_device_refusal_audit_aggregated_total`       | Repeats folded into an open 10-minute audit window. A fast rise with few new records means a small set of devices retrying in a loop                                                                                                                                                                                      |
+
+The gateway also logs `event=revocation_feed outcome=stale` while the feed is stale and `outcome=unsupported` when the console does not serve the current revocation feed.
+
+### Console audit events
+
+On the **Audit Trail** page (Action column; see [Audit Trail](/admin-console/audit-trail)):
+
+| Action                                  | Meaning                                                                                                                       |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `enrolled_device_required_refused`      | Console refused under Enforce (sampled; reason `no_proof`, `asserted`, `attestation_stale`, `no_mak`)                         |
+| `enrolled_device_would_refuse`          | Console would have refused, in report mode (sampled)                                                                          |
+| `gateway_device_refused`                | Gateway `401`/`403` device refusals in any mode (aggregated per user, device, reason and client per 10 minutes, with a count) |
+| `gateway_device_would_refuse`           | Gateway admitted in report mode what Enforce would refuse (aggregated the same way)                                           |
+| `tenant_require_enrolled_device_change` | Mode changed (who, before and after)                                                                                          |
+| `enrollment_mak_duplicate_suspected`    | Possible clone flagged                                                                                                        |
+| `enrollment_user_key_register_failed`   | A per-user key registration failed                                                                                            |
+| `enrollment_user_key_revoke`            | A per-user key was revoked                                                                                                    |
+
+**Would-refuse telemetry** on **Device enrolment** summarises the two gateway actions above by reason, device and client over 24 hours, 7 days and 30 days. After enforcing, a rise in **No assertion** or **Not attested** means a fleet segment fell out of compliance. To follow the attested share over time, track it with **Fleet adoption** snapshots.
+
+---
+
+## 9. Roll Back
+
+Move down on **Settings → Enrolled Devices**: **Report only** keeps the would-refuse data flowing, **Off** stops the policy check entirely. Both need the owner's step-up ("Report instead of enforcing" or "Stop requiring an enrolled device") and are audited. Agents on devices that are not enrolled can use the console and the gateway again within about a minute, as gateways pick up the new document. Revocation and the refusal of forged, replayed or revoked device certificates continue in every mode.
+
+To undo migration `0228` itself, roll back any later migration first, then apply the admin console's rollback script `migrations/rollback/0228_require_enrolled_device_mode.down.sql`: report mode becomes off and enforce stays on through the earlier on/off setting.
+
+---
+
+## 10. Incidents
+
+**Stale revocation feed** (`gateway_revocation_feed_lag_seconds` above 120, `outcome=stale` logs). The gateway keeps enforcing its last known revocations (fail-static) and keeps admitting; revocations made since are not enforced at the gateway until the feed is reachable again. Failed polls retry after 15 s, doubling to at most 2 minutes, with ±20% jitter. Restore gateway-to-console connectivity; if a device must lose access immediately, also disable the user in your identity provider.
+
+**`503 device_check_unavailable` at gateway start.** A new replica has no feed yet, so requests that carry device headers get `503` until the first trusted-issuers sync publishes the console anchor and the first feed page verifies (normally a few seconds). Requests without device headers, integration keys and service tokens are unaffected; engines show a "temporarily unavailable" message and retry on the user's next action. Run more than one replica. `/ready` answers `503` with `dependency` `revocation_feed` until the first feed page verifies (at most 180 seconds), so a load balancer that gates on it keeps a new replica out of rotation until then. The same `503` appears whatever the mode when Redis is down or times out (250 ms), or the feed overflowed or is unsupported.
+
+**A gateway lacks a capability.** Selecting a mode answers `409 gateway_enforcement_unconfirmed` or `409 gateway_report_unconfirmed`, and the card marks the replica "Needs an update" or "Update for report mode". Upgrade it, or retire it and wait 10 minutes. If an older replica starts polling after report or enforce was selected, it refuses the new trusted-issuers document and keeps its previous identity settings, so it does not apply the requirement: upgrade it at once.
+
+**MSI uninstalled without the engine.** The MSI runs `unenroll --machine --yes` on uninstall only when it has `ELLMGATE_CLI` (given, remembered or found) and the engine is still present; otherwise it deletes `enrollment-record.json`, `machine-attestation.json` and `machine-user-keys.json` but leaves the MAK in the machine's CNG key storage and the console activation **active**. Revoke the device on **Device enrolment** first, then uninstall; or revoke it afterwards if the uninstall already happened.
+
+**Revocation propagation bound.** A revocation reaches the gateway within 60 s while the console feed is reachable (30 s poll with ±20% jitter plus round trips; worst case modelled at 36 s). A failed poll backs off as above, so one failed poll can stretch it to about 54 s and two to about 90 s. The gateway refuses a revoked device only when its engine sends a device certificate; under Enforce, devices without one are refused anyway.
+
+---
+
+## See Also
+
+- [MDM Deployment](/admin-console/mdm-deployment)
+- [Device Enrolment](/admin-console/device-enrollment)
+- [Audit Trail](/admin-console/audit-trail)
+- [Settings](/admin-console/settings)

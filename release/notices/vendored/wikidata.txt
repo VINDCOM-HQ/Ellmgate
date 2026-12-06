@@ -1,0 +1,8 @@
+The web category pack's social media seed list (curated/wikidata-social-seed.tsv)
+holds rows from a Wikidata snapshot of social networking services (Q3220391) and
+their official websites, kept after curation. Wikidata's structured data is
+dedicated to the public domain under CC0 1.0 Universal; no attribution is
+required, and Ellmgate credits Wikidata as a courtesy.
+
+Source: https://query.wikidata.org/sparql (query recorded in packages/web-categories/sources.lock.json)
+License: CC0-1.0

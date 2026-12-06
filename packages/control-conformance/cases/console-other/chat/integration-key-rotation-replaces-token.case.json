@@ -1,0 +1,115 @@
+{
+  "id": "community.integration-keys.rotation-replaces-token",
+  "title": "Rotating an integration access key without overlap hands out a new token that works on the gateway while the old token is refused before any provider call",
+  "control": "Integration access keys: lifecycle",
+  "proves": ["console.integration-keys.lifecycle"],
+  "enforcedBy": "console",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key.ts",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/platform-core/src/schemas/integration-access-key.ts",
+    "packages/gateway/src/auth_context.rs",
+    "packages/gateway/crates/core/src/auth_context.rs",
+    "packages/gateway/src/admin/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance rotated key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1
+      },
+      "capture": [
+        {
+          "as": "oldKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "rotatedKeyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys/{{capture:rotatedKeyId}}/rotations",
+      "body": {
+        "overlapSeconds": 0
+      },
+      "capture": [
+        {
+          "as": "newKey",
+          "from": "data.plaintextToken"
+        }
+      ],
+      "expectStatus": [201],
+      "expectAudit": [
+        {
+          "resourceId": "{{capture:rotatedKeyId}}",
+          "actor": "owner"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:rotatedKeyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "pong"
+    }
+  ],
+  "request": {
+    "key": "newKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word pong."
+      }
+    ],
+    "before": [
+      {
+        "key": "oldKey",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word pong."
+          }
+        ],
+        "expectStatus": [401]
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "priorStatuses": [401],
+      "upstreamRequests": 1,
+      "replyIncludes": ["pong"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "priorStatuses": [401],
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

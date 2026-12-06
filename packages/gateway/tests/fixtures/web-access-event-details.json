@@ -1,0 +1,30 @@
+{
+  "details": [
+    "policy",
+    "category",
+    "threat_feed",
+    "unrecognised_host",
+    "categories_unavailable",
+    "threat_feed_unavailable",
+    "dlp",
+    "secret_detected",
+    "observe_mode",
+    "private_address",
+    "fetch_failed",
+    "index_unavailable",
+    "rate_limited",
+    "internal_error",
+    "invalid_request",
+    "too_many_urls",
+    "arguments_too_deep",
+    "unparseable_url"
+  ],
+  "clientDetails": [
+    "policy",
+    "category",
+    "threat_feed",
+    "unrecognised_host",
+    "categories_unavailable",
+    "threat_feed_unavailable"
+  ]
+}

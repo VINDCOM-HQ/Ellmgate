@@ -1,0 +1,15 @@
+Offers to hand the conversation to the spec agent, which writes a specification in three stages (Requirements → Design → Tasks) before any code changes. The user is asked to approve the switch before it happens.
+
+When the user asks for a spec, for SDD or for spec-driven development, call this before doing anything else.
+
+Good reasons to offer it:
+- The feature is big enough that a written specification should come before the code
+- The requirements are vague and need acceptance criteria agreed up front
+- The user wants a structured, staged development workflow
+- Several components, APIs or design choices have to be worked out together
+
+Skip it when:
+- The request is small and obvious
+- The user has asked you to go ahead and make the change now
+- The session is already in plan mode (you may mention spec mode as another option)
+- The job is a quick fix or touches a single file

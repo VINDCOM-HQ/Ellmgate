@@ -1,0 +1,378 @@
+services:
+  admin-console:
+    image: ${DOCKER_IMAGE_ADMIN_CONSOLE:-vindcomofficial/ellmgate-admin-console}:${DOCKER_TAG:?DOCKER_TAG must be set (release version tag)}
+    ports:
+      - "${ADMIN_CONSOLE_PORT:-3000}:3000"
+    environment:
+      - DATABASE_URL=postgresql://admin_console:${POSTGRES_ADMIN_CONSOLE_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/admin_console
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - REDIS_URL=${ADMIN_REDIS_URL:-rediss://redis:6380}
+      - REQUIRE_REDIS_TLS=${REQUIRE_REDIS_TLS:-true}
+      - SSO_PROVIDER=${SSO_PROVIDER:-}
+      - SSO_CLIENT_ID=${SSO_CLIENT_ID:-}
+      - SSO_CLIENT_SECRET=${SSO_CLIENT_SECRET:-}
+      - SSO_TENANT_ID=${SSO_TENANT_ID:-}
+      - SSO_DOMAIN=${SSO_DOMAIN:-}
+      - SSO_DISCOVERY_URL=${SSO_DISCOVERY_URL:-}
+      - SSO_SCOPES=${SSO_SCOPES:-}
+      - SSO_CLAIM_USER_ID=${SSO_CLAIM_USER_ID:-}
+      - SSO_CLAIM_EMAIL=${SSO_CLAIM_EMAIL:-}
+      - SSO_CLAIM_GROUPS=${SSO_CLAIM_GROUPS:-}
+      - SSO_ADDITIONAL_AUDIENCES=${SSO_ADDITIONAL_AUDIENCES:-}
+      - SSO_AGENT_CLIENT_IDS=${SSO_AGENT_CLIENT_IDS:-}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:?ENCRYPTION_KEY must be set (64-char hex, generate with openssl rand -hex 32)}
+      - GATEWAY_TO_CONSOLE_TOKEN=${GATEWAY_TO_CONSOLE_TOKEN:?GATEWAY_TO_CONSOLE_TOKEN must be set (>=32 chars)}
+      - CONSOLE_TO_GATEWAY_TOKEN=${CONSOLE_TO_GATEWAY_TOKEN:?CONSOLE_TO_GATEWAY_TOKEN must be set (>=32 chars)}
+      - ADMIN_CONSOLE_URL=${ADMIN_CONSOLE_URL:-http://localhost:3000}
+      - GATEWAY_URL=${GATEWAY_URL:?GATEWAY_URL must be set to the URL users devices use to reach the gateway}
+      - ADDITIONAL_CORS_ORIGINS=${ADDITIONAL_CORS_ORIGINS:-}
+      - ADDRESS_HEADER=${ADDRESS_HEADER:-}
+      - XFF_DEPTH=${XFF_DEPTH:-1}
+      - PROTOCOL_HEADER=${PROTOCOL_HEADER:-}
+      - HOST_HEADER=${HOST_HEADER:-}
+      - GATEWAY_DATABASE_URL=postgresql://gateway:${GATEWAY_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/ellmgate_gateway
+      - NODE_EXTRA_CA_CERTS=${NODE_EXTRA_CA_CERTS:-/app/certs/deployment-ca.crt}
+      - APP_NAME=${APP_NAME:-Ellmgate Admin Console}
+      - BRANDING_DIR=/app/branding
+      - SECURE_COOKIES=${SECURE_COOKIES:-true}
+      - ADMIN_CONSOLE_LOG_LEVEL=${ADMIN_CONSOLE_LOG_LEVEL:-info}
+      - PASSWORD_BREACH_LOOKUP=${PASSWORD_BREACH_LOOKUP:-off}
+      - COMPROMISED_PASSWORD_LIST_PATH=${COMPROMISED_PASSWORD_LIST_PATH:-}
+      - TLS_CERT=${TLS_CERT:-}
+      - TLS_KEY=${TLS_KEY:-}
+      - TLS_CA=${TLS_CA:-}
+      - PORT_HEADER=${PORT_HEADER:-}
+      - BODY_SIZE_LIMIT=${BODY_SIZE_LIMIT:-512K}
+      - DATABASE_READ_URL=${DATABASE_READ_URL:-}
+      - BRANDING_CUSTOM=${BRANDING_CUSTOM:-}
+      - ADMIN_SETUP_TOKEN=${ADMIN_SETUP_TOKEN:-}
+      - ADMIN_RLS_BYPASS_WINDOW_MINUTES=${ADMIN_RLS_BYPASS_WINDOW_MINUTES:-}
+      - KEY_PROVIDER=${KEY_PROVIDER:-}
+      - ENCRYPTION_KEY_PREVIOUS=${ENCRYPTION_KEY_PREVIOUS:-}
+      - DEK_CRYPTO_PERIOD_DAYS=${DEK_CRYPTO_PERIOD_DAYS:-}
+      - VAULT_ADDR=${VAULT_ADDR:-}
+      - VAULT_TOKEN=${VAULT_TOKEN:-}
+      - VAULT_TRANSIT_KEY=${VAULT_TRANSIT_KEY:-}
+      - AWS_KMS_KEY_ID=${AWS_KMS_KEY_ID:-}
+      - AWS_KMS_REGION=${AWS_KMS_REGION:-}
+      - AWS_KMS_ACCESS_KEY_ID=${AWS_KMS_ACCESS_KEY_ID:-}
+      - AWS_KMS_SECRET_ACCESS_KEY=${AWS_KMS_SECRET_ACCESS_KEY:-}
+      - AZURE_KEYVAULT_KEY_URL=${AZURE_KEYVAULT_KEY_URL:-}
+      - AZURE_KEYVAULT_TOKEN=${AZURE_KEYVAULT_TOKEN:-}
+      - OP_CONNECT_URL=${OP_CONNECT_URL:-}
+      - OP_CONNECT_TOKEN=${OP_CONNECT_TOKEN:-}
+      - OP_VAULT_ID=${OP_VAULT_ID:-}
+      - BWS_API_URL=${BWS_API_URL:-}
+      - BWS_ACCESS_TOKEN=${BWS_ACCESS_TOKEN:-}
+      - BWS_PROJECT_ID=${BWS_PROJECT_ID:-}
+      - UPDATE_CHECK_ENABLED=${UPDATE_CHECK_ENABLED:-}
+      - GITHUB_REPO=${GITHUB_REPO:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - MODELS_DEV_REFRESH_ENABLED=${MODELS_DEV_REFRESH_ENABLED:-}
+      - ELLMGATE_OUTBOUND_ALLOWLIST=${ELLMGATE_OUTBOUND_ALLOWLIST:-}
+      - OBSERVABILITY_RETENTION_ENABLED=${OBSERVABILITY_RETENTION_ENABLED:-}
+      - METRIC_ROLLUP_SCHEDULER_ENABLED=${METRIC_ROLLUP_SCHEDULER_ENABLED:-}
+      - METRIC_SAMPLE_RETENTION_DAYS=${METRIC_SAMPLE_RETENTION_DAYS:-}
+      - GATEWAY_REQUEST_LOG_ENABLED=${GATEWAY_REQUEST_LOG_ENABLED:-}
+      - GATEWAY_REQUEST_LOG_PURGE_ENABLED=${GATEWAY_REQUEST_LOG_PURGE_ENABLED:-}
+      - SESSION_EXPORT_PURGE_ENABLED=${SESSION_EXPORT_PURGE_ENABLED:-}
+      - SIEM_EXPORT_SCHEDULER_ENABLED=${SIEM_EXPORT_SCHEDULER_ENABLED:-}
+      - MCP_DISCOVERY_SCHEDULER_ENABLED=${MCP_DISCOVERY_SCHEDULER_ENABLED:-}
+      - WEB_THREAT_FEED_SCHEDULER_ENABLED=${WEB_THREAT_FEED_SCHEDULER_ENABLED:-}
+      - ENROLLMENT_RETENTION_ENABLED=${ENROLLMENT_RETENTION_ENABLED:-}
+    volumes:
+      - ${HOST_BRANDING_DIR:-./branding}:/app/branding:ro
+      - ${HOST_TRUST_CERTS_DIR:-./certs/trust}:/app/certs:ro,z
+    networks:
+      - backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  gateway:
+    image: ${DOCKER_IMAGE_GATEWAY:-vindcomofficial/ellmgate-gateway}:${DOCKER_TAG:?DOCKER_TAG must be set (release version tag)}
+    profiles: [gateway, all]
+    build:
+      context: .
+      dockerfile: packages/gateway/Dockerfile
+    ports:
+      - "${GATEWAY_PORT:-8787}:8787"
+    environment:
+      - GATEWAY_BIND_ADDR=0.0.0.0:8787
+      - GATEWAY_METRICS_BIND_ADDR=${GATEWAY_METRICS_BIND_ADDR:-127.0.0.1:9464}
+      - GATEWAY_DATABASE_URL=postgres://gateway:${GATEWAY_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/ellmgate_gateway
+      - GATEWAY_REDIS_URL=redis://redis:6379/3
+      - GATEWAY_ADMIN_CONSOLE_URL=${GATEWAY_ADMIN_CONSOLE_URL:-http://admin-console:3000}
+      - GATEWAY_TO_CONSOLE_TOKEN=${GATEWAY_TO_CONSOLE_TOKEN:?GATEWAY_TO_CONSOLE_TOKEN must be set (>=32 chars)}
+      - CONSOLE_TO_GATEWAY_TOKEN=${CONSOLE_TO_GATEWAY_TOKEN:?CONSOLE_TO_GATEWAY_TOKEN must be set (>=32 chars)}
+      - GATEWAY_ALLOW_PLAINTEXT_CONSOLE_URL=${GATEWAY_ALLOW_PLAINTEXT_CONSOLE_URL:-true}
+      - GATEWAY_ALLOW_INSECURE_OIDC=${GATEWAY_ALLOW_INSECURE_OIDC:-false}
+      - GATEWAY_TRUST_SYNC_INTERVAL_SECS=${GATEWAY_TRUST_SYNC_INTERVAL_SECS:-}
+      - GATEWAY_CONFIG_TRUST_ANCHOR=${GATEWAY_CONFIG_TRUST_ANCHOR:-}
+      - GATEWAY_ALLOW_UNSIGNED_TRUST=${GATEWAY_ALLOW_UNSIGNED_TRUST:-false}
+      - GATEWAY_OIDC_DISCOVERY_URL=${GATEWAY_OIDC_DISCOVERY_URL:-}
+      - GATEWAY_OIDC_ISSUER=${GATEWAY_OIDC_ISSUER:-}
+      - GATEWAY_OIDC_AUDIENCE=${GATEWAY_OIDC_AUDIENCE:-}
+      - GATEWAY_OIDC_ADDITIONAL_AUDIENCES=${GATEWAY_OIDC_ADDITIONAL_AUDIENCES:-}
+      - GATEWAY_OIDC_ALLOW_NO_AUDIENCE=${GATEWAY_OIDC_ALLOW_NO_AUDIENCE:-}
+      - GATEWAY_ENCRYPTION_KEY=${GATEWAY_ENCRYPTION_KEY:?GATEWAY_ENCRYPTION_KEY must be set (>=32 bytes hex/base64)}
+      - GATEWAY_ENTITLEMENT_PUBLIC_KEY_PEM=${GATEWAY_ENTITLEMENT_PUBLIC_KEY_PEM:-}
+      - GATEWAY_ENTITLEMENT_PUBLIC_KEYS=${GATEWAY_ENTITLEMENT_PUBLIC_KEYS:-}
+      - GATEWAY_ENTITLEMENT_TENANT_ID=${GATEWAY_ENTITLEMENT_TENANT_ID:-}
+      - GATEWAY_CORS_ALLOWED_ORIGINS=${GATEWAY_CORS_ALLOWED_ORIGINS:-}
+      - GATEWAY_TRUSTED_PROXY_CIDRS=${GATEWAY_TRUSTED_PROXY_CIDRS:-}
+      - GATEWAY_RATE_LIMIT_FAIL_OPEN=${GATEWAY_RATE_LIMIT_FAIL_OPEN:-}
+      - GATEWAY_LOG_LEVEL=${GATEWAY_LOG_LEVEL:-info}
+      - GATEWAY_LOG_DIR=/app/logs
+      - GATEWAY_MAX_STREAMS_PER_POD=${GATEWAY_MAX_STREAMS_PER_POD:-250}
+      - GATEWAY_WEB_SEARCH_URL=${GATEWAY_WEB_SEARCH_URL:-http://searxng:8080}
+      - GATEWAY_OUTBOUND_PROXY=${GATEWAY_OUTBOUND_PROXY:-}
+      - GATEWAY_OUTBOUND_NO_PROXY=${GATEWAY_OUTBOUND_NO_PROXY:-}
+      - GATEWAY_EXTRA_CA_FILE=${GATEWAY_EXTRA_CA_FILE:-}
+      - GATEWAY_OUTBOUND_PROXY_RESOLVES_NAMES=${GATEWAY_OUTBOUND_PROXY_RESOLVES_NAMES:-}
+      - GATEWAY_ADMIN_STATUS_CACHE_TTL_SEC=${GATEWAY_ADMIN_STATUS_CACHE_TTL_SEC:-}
+      - GATEWAY_OIDC_CLAIM_USER_ID=${GATEWAY_OIDC_CLAIM_USER_ID:-}
+      - GATEWAY_OIDC_CLAIM_TENANT_ID=${GATEWAY_OIDC_CLAIM_TENANT_ID:-}
+      - GATEWAY_OIDC_TENANT_DIRECTORY_ID=${GATEWAY_OIDC_TENANT_DIRECTORY_ID:-}
+      - GATEWAY_REQUESTS_PER_USER_PER_MINUTE=${GATEWAY_REQUESTS_PER_USER_PER_MINUTE:-}
+      - GATEWAY_REQUESTS_PER_TENANT_PER_MINUTE=${GATEWAY_REQUESTS_PER_TENANT_PER_MINUTE:-}
+      - GATEWAY_CHAT_PER_USER_PER_MINUTE=${GATEWAY_CHAT_PER_USER_PER_MINUTE:-}
+      - GATEWAY_CHAT_PER_TENANT_PER_MINUTE=${GATEWAY_CHAT_PER_TENANT_PER_MINUTE:-}
+      - GATEWAY_BYTES_PER_USER_PER_MINUTE=${GATEWAY_BYTES_PER_USER_PER_MINUTE:-}
+      - GATEWAY_BYTES_PER_TENANT_PER_MINUTE=${GATEWAY_BYTES_PER_TENANT_PER_MINUTE:-}
+      - GATEWAY_DB_POOL_SIZE=${GATEWAY_DB_POOL_SIZE:-}
+      - GATEWAY_PROVIDER_FIRST_RESPONSE_TIMEOUT_SECS=${GATEWAY_PROVIDER_FIRST_RESPONSE_TIMEOUT_SECS:-}
+      - GATEWAY_PROVIDER_STREAM_IDLE_TIMEOUT_SECS=${GATEWAY_PROVIDER_STREAM_IDLE_TIMEOUT_SECS:-}
+      - GATEWAY_DEVICE_REFUSAL_AUDIT_MAX_WINDOWS=${GATEWAY_DEVICE_REFUSAL_AUDIT_MAX_WINDOWS:-}
+      - GATEWAY_ALLOWED_PROVIDER_HOSTS=${GATEWAY_ALLOWED_PROVIDER_HOSTS:-}
+      - GATEWAY_ALLOW_PRIVATE_PROVIDER_HOSTS=${GATEWAY_ALLOW_PRIVATE_PROVIDER_HOSTS:-}
+      - GATEWAY_ALLOW_HTTP_PROVIDER_HOSTS=${GATEWAY_ALLOW_HTTP_PROVIDER_HOSTS:-}
+      - GATEWAY_TITLE_MODEL=${GATEWAY_TITLE_MODEL:-}
+      - GATEWAY_FAILOVER_ENABLED=${GATEWAY_FAILOVER_ENABLED:-}
+      - GATEWAY_FAILOVER_CONFIG_JSON=${GATEWAY_FAILOVER_CONFIG_JSON:-}
+      - GATEWAY_WEB_CATEGORY_PACK_DIR=${GATEWAY_WEB_CATEGORY_PACK_DIR:-}
+      - GATEWAY_MCP_GOVERNANCE=${GATEWAY_MCP_GOVERNANCE:-}
+      - GATEWAY_MCP_GOVERNANCE_OBSERVE_EXPIRES_AT=${GATEWAY_MCP_GOVERNANCE_OBSERVE_EXPIRES_AT:-}
+      - GATEWAY_MCP_GATE_REQUIREMENT_DEFAULT=${GATEWAY_MCP_GATE_REQUIREMENT_DEFAULT:-}
+      - GATEWAY_MCP_HUMAN_GATE_SERVERS=${GATEWAY_MCP_HUMAN_GATE_SERVERS:-}
+      - GATEWAY_TOOL_APPROVAL_TIMEOUT_SECONDS=${GATEWAY_TOOL_APPROVAL_TIMEOUT_SECONDS:-}
+      - GATEWAY_REQUEST_LOG_ENABLED=${GATEWAY_REQUEST_LOG_ENABLED:-}
+      - GATEWAY_CE_GUARDRAIL_ESSENTIALS_ENABLED=${GATEWAY_CE_GUARDRAIL_ESSENTIALS_ENABLED:-}
+      - GATEWAY_SHUTDOWN_DRAIN_SECS=${GATEWAY_SHUTDOWN_DRAIN_SECS:-}
+      - GATEWAY_SHUTDOWN_HTTP_DRAIN_SECS=${GATEWAY_SHUTDOWN_HTTP_DRAIN_SECS:-}
+      - GATEWAY_SHUTDOWN_READY_DELAY_SECS=${GATEWAY_SHUTDOWN_READY_DELAY_SECS:-}
+    volumes:
+      - ${HOST_TRUST_CERTS_DIR:-./certs/trust}:/app/certs:ro,z
+    networks:
+      - backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      admin-console:
+        condition: service_started
+      searxng:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/ellmgate-gateway", "health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  searxng:
+    image: docker.io/searxng/searxng:2026.11.19-368baa340@sha256:5b72d7ef63a3d214c2a690016ecf53a17f1ab7f02dcc4a1de1669837d9340fc9
+    profiles: [gateway, all]
+    user: "977:977"
+    ports:
+      - "127.0.0.1:${SEARXNG_PORT:-8888}:8080"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        if [ -z "$${SEARXNG_SECRET}" ]; then
+        f=/var/cache/searxng/.secret;
+        if [ ! -s "$$f" ]; then umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$$f"; fi;
+        SEARXNG_SECRET="$$(cat "$$f")"; export SEARXNG_SECRET;
+        fi;
+        exec /usr/local/searxng/entrypoint.sh
+    environment:
+      - SEARXNG_SECRET=${SEARXNG_SECRET:-}
+      - FORCE_OWNERSHIP=false
+    volumes:
+      - ${SEARXNG_SETTINGS_FILE:-./docker/searxng/settings.yml}:/etc/searxng/settings.yml:ro,Z
+      - searxng_cache:/var/cache/searxng
+    networks:
+      - backend
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  webui:
+    image: ${DOCKER_IMAGE_WEBUI:-vindcomofficial/ellmgate-webui}:${DOCKER_TAG:?DOCKER_TAG must be set (release version tag)}
+    profiles: [webui, all]
+    build:
+      context: .
+      dockerfile: packages/webui/Dockerfile
+    ports:
+      - "${WEBUI_PORT:-4455}:8080"
+    environment:
+      - VITE_ELLMGATE_GATEWAY_URL=${VITE_ELLMGATE_GATEWAY_URL:-}
+      - VITE_ELLMGATE_ADMIN_CONSOLE_URL=${VITE_ELLMGATE_ADMIN_CONSOLE_URL:-}
+      - VITE_ELLMGATE_SSO_PROVIDER=${VITE_ELLMGATE_SSO_PROVIDER:-}
+      - VITE_ELLMGATE_SSO_CLIENT_ID=${VITE_ELLMGATE_SSO_CLIENT_ID:-}
+      - VITE_ELLMGATE_SSO_TENANT_ID=${VITE_ELLMGATE_SSO_TENANT_ID:-}
+      - VITE_ELLMGATE_SSO_DOMAIN=${VITE_ELLMGATE_SSO_DOMAIN:-}
+      - VITE_ELLMGATE_SSO_DISCOVERY_URL=${VITE_ELLMGATE_SSO_DISCOVERY_URL:-}
+      - VITE_ELLMGATE_SSO_SCOPES=${VITE_ELLMGATE_SSO_SCOPES:-}
+      - VITE_ELLMGATE_REDIRECT_URI=${VITE_ELLMGATE_REDIRECT_URI:-}
+      - VITE_ELLMGATE_WEBUI_USE_ADMIN_MODEL=${VITE_ELLMGATE_WEBUI_USE_ADMIN_MODEL:-}
+      - VITE_ELLMGATE_WEBUI_APP_NAME=${VITE_ELLMGATE_WEBUI_APP_NAME:-}
+      - VITE_ELLMGATE_WEBUI_APP_PRODUCT_NAME=${VITE_ELLMGATE_WEBUI_APP_PRODUCT_NAME:-}
+      - VITE_ELLMGATE_WEBUI_APP_TAGLINE=${VITE_ELLMGATE_WEBUI_APP_TAGLINE:-}
+      - ELLMGATE_WEBUI_CONNECT_SRC=${ELLMGATE_WEBUI_CONNECT_SRC:-}
+      - ELLMGATE_WEBUI_HSTS=${ELLMGATE_WEBUI_HSTS:-auto}
+    read_only: true
+    tmpfs:
+      - /var/lib/ellmgate-webui:uid=65532,gid=65532,mode=0755,size=1m
+      - /var/lib/nginx/tmp:uid=65532,gid=65532,mode=0700,size=16m
+      - /run:uid=65532,gid=65532,mode=0755,size=1m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  postgres:
+    image: docker.io/pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: postgres
+      POSTGRES_ADMIN_CONSOLE_PASSWORD: ${POSTGRES_ADMIN_CONSOLE_PASSWORD:-}
+      GATEWAY_DB_PASSWORD: ${GATEWAY_DB_PASSWORD:-}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro,Z
+    networks:
+      - backend
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: docker.io/library/redis:7-alpine@sha256:6ab0b6e7381779332f97b8ca76193e45b0756f38d4c0dcda72dbb3c32061ab99
+    hostname: redis
+    command:
+      - redis-server
+      - --port
+      - "6379"
+      - --tls-port
+      - "6380"
+      - --tls-cert-file
+      - /tls/redis.crt
+      - --tls-key-file
+      - /tls/redis.key
+      - --tls-ca-cert-file
+      - /tls/ca.crt
+      - --tls-auth-clients
+      - "no"
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - allkeys-lru
+    ports:
+      - "${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+      - ${HOST_REDIS_CERTS_DIR:-./certs/redis}:/tls:ro,Z
+    networks:
+      - backend
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "redis-cli", "--tls", "--cacert", "/tls/ca.crt", "-h", "redis", "-p", "6380", "PING"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  pgdata:
+  redisdata:
+  searxng_cache:

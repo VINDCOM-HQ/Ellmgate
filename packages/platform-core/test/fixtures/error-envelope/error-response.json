@@ -1,0 +1,116 @@
+{
+  "genericCodes": [
+    { "status": 400, "code": "invalid_request" },
+    { "status": 401, "code": "unauthorized" },
+    { "status": 403, "code": "forbidden" },
+    { "status": 404, "code": "not_found" },
+    { "status": 405, "code": "method_not_allowed" },
+    { "status": 409, "code": "conflict" },
+    { "status": 412, "code": "precondition_failed" },
+    { "status": 413, "code": "payload_too_large" },
+    { "status": 415, "code": "unsupported_media_type" },
+    { "status": 422, "code": "unprocessable" },
+    { "status": 429, "code": "rate_limited" },
+    { "status": 500, "code": "internal_error" },
+    { "status": 502, "code": "upstream_failed" },
+    { "status": 503, "code": "service_unavailable" },
+    { "status": 504, "code": "upstream_timeout" },
+    { "status": 418, "code": "invalid_request" },
+    { "status": 507, "code": "internal_error" }
+  ],
+  "valid": [
+    {
+      "name": "minimal",
+      "body": {
+        "error": { "code": "not_found", "message": "Not found", "status": 404 }
+      }
+    },
+    {
+      "name": "every field",
+      "body": {
+        "error": {
+          "code": "session_busy",
+          "message": "Another turn is running in this session.",
+          "status": 409,
+          "details": { "sessionId": "sn_01J9Z3K8V6Q2X4T7M5N8P0R2S4" },
+          "retryAfterSeconds": 5,
+          "requestId": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0d"
+        }
+      }
+    },
+    {
+      "name": "validation issues",
+      "body": {
+        "error": {
+          "code": "invalid_request",
+          "message": "The request is not valid",
+          "status": 400,
+          "details": { "issues": [{ "path": "name", "message": "Required" }] }
+        }
+      }
+    },
+    {
+      "name": "server error with request id",
+      "body": {
+        "error": {
+          "code": "internal_error",
+          "message": "Internal server error",
+          "status": 500,
+          "requestId": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0e"
+        }
+      }
+    },
+    {
+      "name": "rate limited",
+      "body": {
+        "error": {
+          "code": "rate_limited",
+          "message": "Too many requests. Try again shortly.",
+          "status": 429,
+          "retryAfterSeconds": 0
+        }
+      }
+    }
+  ],
+  "invalid": [
+    { "name": "flat string error", "body": { "error": "Not found" } },
+    { "name": "flat string error with code", "body": { "error": "Not found", "code": "not_found" } },
+    { "name": "flat code and message", "body": { "code": "not_found", "message": "Not found" } },
+    { "name": "named data", "body": { "name": "TurnFailed", "data": { "message": "boom" } } },
+    {
+      "name": "openai error",
+      "body": { "error": { "message": "x", "type": "invalid_request_error", "param": null, "code": null } }
+    },
+    { "name": "missing status", "body": { "error": { "code": "not_found", "message": "Not found" } } },
+    { "name": "missing message", "body": { "error": { "code": "not_found", "status": 404 } } },
+    { "name": "empty message", "body": { "error": { "code": "not_found", "message": "", "status": 404 } } },
+    {
+      "name": "code not snake case",
+      "body": { "error": { "code": "NotFound", "message": "Not found", "status": 404 } }
+    },
+    {
+      "name": "code with a hyphen",
+      "body": { "error": { "code": "not-found", "message": "Not found", "status": 404 } }
+    },
+    { "name": "success status", "body": { "error": { "code": "ok", "message": "Fine", "status": 200 } } },
+    { "name": "status above range", "body": { "error": { "code": "x", "message": "Fine", "status": 600 } } },
+    { "name": "fractional status", "body": { "error": { "code": "x", "message": "Fine", "status": 404.5 } } },
+    {
+      "name": "negative retry",
+      "body": { "error": { "code": "rate_limited", "message": "Wait", "status": 429, "retryAfterSeconds": -1 } }
+    },
+    {
+      "name": "details not an object",
+      "body": { "error": { "code": "x", "message": "y", "status": 400, "details": ["a"] } }
+    },
+    {
+      "name": "unknown error field",
+      "body": { "error": { "code": "x", "message": "y", "status": 400, "reason": "z" } }
+    },
+    {
+      "name": "unknown top-level field",
+      "body": { "error": { "code": "x", "message": "y", "status": 400 }, "data": {} }
+    },
+    { "name": "empty request id", "body": { "error": { "code": "x", "message": "y", "status": 400, "requestId": "" } } }
+  ]
+}

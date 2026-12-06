@@ -1,0 +1,93 @@
+---
+title: Ellmgate Documentation
+description: Install, run and use Ellmgate, the fair-code, self-hosted platform for governed AI agents at work.
+tableOfContents: false
+pagefind: true
+hero:
+  title: Ellmgate documentation
+  tagline: Run AI agents at work on your own infrastructure. Administrators choose the models, tools, policies and budgets; everyone else works in the apps they already use, and every model request goes through your own gateway.
+  actions:
+    - text: Install Ellmgate
+      link: /platform/getting-started/
+      variant: primary
+    - text: How Ellmgate works
+      link: /platform/platform-overview/
+      variant: secondary
+---
+
+import { Card, CardGrid, LinkCard } from "@astrojs/starlight/components"
+
+## Start with your role
+
+<CardGrid>
+  <LinkCard
+    title="I run the deployment"
+    description="Install the console, database and gateway, create the first owner and activate a licence."
+    href="/platform/getting-started"
+  />
+  <LinkCard
+    title="I administer Ellmgate"
+    description="Add models, set roles and policies, approve MCP servers and enrol devices."
+    href="/admin-console/getting-started"
+  />
+  <LinkCard
+    title="I use Ellmgate"
+    description="Enrol your device, sign in and start your first session in the app you prefer."
+    href="/getting-started/enrol-and-sign-in"
+  />
+  <LinkCard
+    title="I look after security"
+    description="How credentials, configuration, devices and audit records are protected."
+    href="/platform/security-overview"
+  />
+</CardGrid>
+
+## What a deployment contains
+
+<CardGrid>
+  <Card title="Admin Console" icon="setting">
+    Where administrators set up models, roles, departments, policies, MCP servers and device enrolment. Clients receive
+    its configuration signed by your deployment. [Tour the console](/admin-console/getting-started).
+  </Card>
+  <Card title="Gateway" icon="server">
+    Makes every model call. It holds the provider credentials and checks sign-in, quotas, budgets and content policy
+    before a request reaches a provider. [How it fits together](/platform/platform-overview).
+  </Card>
+  <Card title="Desktop, VS Code and Terminal" icon="laptop">
+    Coding apps that run the Ellmgate engine on your machine, work in your project and follow your organisation's
+    policies. [Desktop](/desktop/getting-started), [VS Code](/vscode), [Terminal](/tui).
+  </Card>
+  <Card title="WebUI" icon="comment">
+    Chat in the browser, with nothing to install. It signs in to your deployment and talks only to the gateway. [Get
+    started with the WebUI](/webui/getting-started).
+  </Card>
+</CardGrid>
+
+## Editions
+
+Community Edition is the baseline, published under the Ellmgate Fair-Code License: the console, the gateway, every app and the controls that govern them. Enterprise Edition is launching soon and adds single sign-on through your identity provider, content scanning, audit and observability tools, and Ellmgate bots for Slack, Teams and Discord. See [Licensing and Activation](/platform/licensing-and-activation).
+
+## Popular pages
+
+<CardGrid>
+  <LinkCard
+    title="Models"
+    description="Add providers and choose who can use each model."
+    href="/admin-console/models"
+  />
+  <LinkCard
+    title="Device enrolment"
+    description="Bind laptops to your deployment one at a time or through MDM."
+    href="/admin-console/device-enrollment"
+  />
+  <LinkCard
+    title="MCP servers"
+    description="Give agents governed access to your organisation's tools."
+    href="/admin-console/mcp-servers"
+  />
+  <LinkCard
+    title="Troubleshooting"
+    description="Fix sign-in, enrolment, network and model problems."
+    href="/getting-started/troubleshooting"
+  />
+</CardGrid>

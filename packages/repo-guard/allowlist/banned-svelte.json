@@ -1,0 +1,26 @@
+{
+  "rule": "banned-svelte",
+  "entries": [
+    {
+      "path": "packages/admin-console/src/lib/components/assistant/AssistantMarkdown.svelte",
+      "reason": "Renders assistant markdown only after DOMPurify.sanitize with an explicit tag and attribute allowlist in the same component",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-13",
+      "expires": "2027-05-13"
+    },
+    {
+      "path": "packages/admin-console/src/lib/components/session-export/TranscriptMarkdown.svelte",
+      "reason": "Renders exported transcript markdown only after DOMPurify.sanitize with an explicit allowlist config in the same component",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-13",
+      "expires": "2027-05-13"
+    },
+    {
+      "path": "packages/admin-console/src/lib/components/LicenseLegalPanel.svelte",
+      "reason": "Renders the shipped licence document only after DOMPurify.sanitize with an explicit allowlist config in the same component",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-13",
+      "expires": "2027-05-13"
+    }
+  ]
+}

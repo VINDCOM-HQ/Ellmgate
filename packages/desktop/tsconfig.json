@@ -1,0 +1,25 @@
+{
+  "include": ["src", "package.json"],
+  "references": [{ "path": "./ui" }],
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "emitDeclarationOnly": false,
+    "outDir": "node_modules/.ts-dist",
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "allowJs": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@/*": ["./ui/src/*"]
+    }
+  }
+}

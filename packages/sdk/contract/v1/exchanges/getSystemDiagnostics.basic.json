@@ -1,0 +1,30 @@
+{
+  "operationId": "getSystemDiagnostics",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "engineVersion": "0.1.0",
+        "logLevel": "info",
+        "paths": {
+          "homePath": "/home/dev",
+          "dataPath": "/home/dev/.local/share/ellmgate",
+          "configPath": "/home/dev/.config/ellmgate",
+          "statePath": "/home/dev/.local/state/ellmgate",
+          "cachePath": "/home/dev/.cache/ellmgate",
+          "logPath": "/home/dev/.local/share/ellmgate/log"
+        },
+        "runtime": {
+          "platform": "linux",
+          "arch": "x64",
+          "pid": 4100
+        }
+      }
+    }
+  }
+}

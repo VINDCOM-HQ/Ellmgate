@@ -1,0 +1,76 @@
+{
+  "publicKey": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+    "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+  },
+  "cases": [
+    {
+      "name": "the registration co-signature",
+      "message": "ellmgate-mak-cosign-v1\nhttps://console.example.com\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\nHlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI\nNmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE\n1800000000\ngIGCg4SFhoeIiYqLjI2Ojw\n6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+      "valid": true
+    },
+    {
+      "name": "a low-S signature",
+      "message": "ellmgate-mak-cosign-v1\nhttps://console.example.com\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\nHlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI\nNmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE\n1800000000\ngIGCg4SFhoeIiYqLjI2Ojw\n6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+      "valid": true
+    },
+    {
+      "name": "the same signature in high-S form",
+      "message": "ellmgate-mak-cosign-v1\nhttps://console.example.com\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\nHlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI\nNmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE\n1800000000\ngIGCg4SFhoeIiYqLjI2Ojw\n6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOW5Z7xgBPNbiSOgGDK89GCYfUeLaO6N6hw1uxmDwYlu3w",
+      "valid": true
+    },
+    {
+      "name": "a DER-encoded signature",
+      "message": "ellmgate-mak-cosign-v1\nhttps://console.example.com\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\nHlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI\nNmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE\n1800000000\ngIGCg4SFhoeIiYqLjI2Ojw\n6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "MEQCIETjNpQr6whoHwKgQpryD7hKigz84fB1cIyXp1bVFHjlAiBGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+      "valid": false
+    },
+    {
+      "name": "a signature over another message",
+      "message": "ellmgate-mak-cosign-v1\nhttps://console.example.com\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\nHlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI\nNmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE\n1800000000\ngIGCg4SFhoeIiYqLjI2Ojw\n6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4x",
+      "signature": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+      "valid": false
+    },
+    {
+      "name": "r equal to zero",
+      "message": "ellmgate-mak-cosign-v1\nhttps://console.example.com\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\nHlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI\nNmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE\n1800000000\ngIGCg4SFhoeIiYqLjI2Ojw\n6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+      "valid": false
+    },
+    {
+      "name": "s equal to the group order",
+      "message": "ellmgate-mak-cosign-v1\nhttps://console.example.com\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\nHlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI\nNmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE\n1800000000\ngIGCg4SFhoeIiYqLjI2Ojw\n6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOX_____AAAAAP__________vOb6racXnoTzucrC_GMlUQ",
+      "valid": false
+    },
+    {
+      "name": "s above the group order",
+      "message": "ellmgate-mak-cosign-v1\nhttps://console.example.com\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\nHlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI\nNmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE\n1800000000\ngIGCg4SFhoeIiYqLjI2Ojw\n6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOX_____AAAAAP__________vOb6racXnoTzucrC_GMlUg",
+      "valid": false
+    },
+    {
+      "name": "a signature by another MAK",
+      "message": "ellmgate-mak-cosign-v1\nhttps://console.example.com\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\nHlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI\nNmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE\n1800000000\ngIGCg4SFhoeIiYqLjI2Ojw\n6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "irx_SOEltCilQMuS2HvX-ArekD3ydh2d6Pbza8UxeYuPEhibPhT9i_G7JZql6QvGQk3h42jivgArx7Lnyzg5vQ",
+      "valid": false
+    },
+    {
+      "name": "a padded signature",
+      "message": "ellmgate-mak-cosign-v1\nhttps://console.example.com\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\nHlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI\nNmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE\n1800000000\ngIGCg4SFhoeIiYqLjI2Ojw\n6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg==",
+      "valid": false
+    },
+    {
+      "name": "a truncated signature",
+      "message": "ellmgate-mak-cosign-v1\nhttps://console.example.com\n6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f\nHlHgCcjrhbeyw80VMef51yPwhyRqjiwLdwSLRqo7hSI\nNmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE\n1800000000\ngIGCg4SFhoeIiYqLjI2Ojw\n6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "signature": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2c",
+      "valid": false
+    }
+  ]
+}

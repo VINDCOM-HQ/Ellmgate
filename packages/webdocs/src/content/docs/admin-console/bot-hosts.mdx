@@ -1,0 +1,199 @@
+---
+title: "Bot Hosts"
+description: "Set up the Teams, Slack and Discord bots end to end: one bot per platform, each message run as the person who sent it."
+---
+
+:::note[Enterprise Edition]
+Bot hosts need an Enterprise licence with **Bot hosts** (`botHosts`) and the bot host deployment files supplied with Enterprise Edition. In Community Edition the **Bot Hosts** sidebar entry shows a lock, the page shows a locked card labelled **Bot hosts** with an **Activate Enterprise** button, **Connected Accounts** is hidden, and every bot host API answers `403` with the code `license_required`.
+:::
+
+Bot hosts run the Ellmgate bots for Microsoft Teams, Slack and Discord. Each platform is served by one bot, and every message runs **as the person who sent it**, with their permissions, memory and your organisation's policies. Staff never type codes into chat.
+
+Open **Configuration → Integrations → Bot Hosts** (`/bot-hosts`).
+
+A bot host is made of two parts that run on your own infrastructure: a **supervisor** (the headless Ellmgate engine, which holds the identity and talks to the console and gateway) and one **adapter** per platform (Teams, Slack or Discord). For what staff see, share [Bots and Connected Accounts](/platform/bots-and-connected-accounts).
+
+:::note
+Bot hosts replace the earlier bot bridges and their `/link` pairing command.
+:::
+
+---
+
+## Who Can Use It
+
+| Action                                                                                                                       | Permission needed                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the page, read hosts, replicas and Discord links                                                                        | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Register, change, suspend, resume or revoke hosts; issue tokens; revoke replicas and Discord links; change platform settings | **Manage AI configuration** (`manage_ai`)                                                  |
+
+---
+
+## Platforms
+
+The **Platforms** card turns each platform on or off for the whole deployment. Teams and Slack are on by default; **Discord is off** until you turn it on. A platform that is off refuses every message, and you cannot register a host for it ("Turn on a platform in bot host settings first."). Each platform can be served by **one bot host** at a time.
+
+---
+
+## Register a Bot Host
+
+Select **Register bot host**. The dialog is titled **Register a bot host**.
+
+| Field            | Teams                                                                                                                                       | Slack                                                                        | Discord                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **Name**         | For example `Ellmgate for Teams`                                                                                                            | Same                                                                         | Same                                                                                                    |
+| **Platform**     | Teams                                                                                                                                       | Slack                                                                        | Discord                                                                                                 |
+| Platform IDs     | **Entra tenant ID**, **Bot app (client) ID**, **Application ID URI (optional)** (for example `api://botid-<app id>`, needed for silent SSO) | **Workspace ID** (`T…`), **Grid org ID** (`E…`, optional), **App ID** (`A…`) | **Application ID**, **Server (guild) IDs** (at least one, up to 50), **Role IDs (optional)** (up to 50) |
+| **Network mode** | **HTTPS behind your reverse proxy or WAF**                                                                                                  | **Socket Mode (outbound only)** or **HTTP Events API (signed requests)**     | **Gateway (outbound only, direct messages)** or **HTTP Interactions (slash commands, Ed25519)**         |
+
+Select **Register**. The dialog then shows:
+
+- the **Registration token**, shown **once**, valid for 24 hours, with **Copy token**;
+- **Download enrollment.json**, which pins this console's signing keys and forbids user enrolment;
+- a **Deployment snippet** for **Docker Compose** or **Kubernetes**, filled in with this host's ID, platform and network mode. It contains no secret: tokens, client secrets and certificates appear as placeholders in angle brackets, and the key-encryption key and supervisor password are generated on your machine.
+
+Select **Done** when you have copied the token and downloaded the file.
+
+---
+
+## Platform Setup
+
+Do this at the platform before you start the bot host. Every secret is read from a file, never from an environment variable. Each file must be owned by UID 1001 (or root) with mode `0400`.
+
+### Microsoft Teams
+
+1. In your own Entra tenant, create an **Azure Bot** with a **single-tenant** app registration. Note the app (client) ID and your tenant ID for the console dialog.
+2. Create a client secret and save it as `secrets/microsoft_app_password`.
+3. Set the bot's messaging endpoint to `https://<bot host>/api/messages`, published through your reverse proxy or WAF.
+4. For silent sign-in (recommended): on the app registration expose an API with the Application ID URI `api://botid-<app id>`, add a scope, pre-authorise the Teams and Microsoft 365 clients, set the access token version to 2, and create an OAuth connection on the Azure Bot whose **Token Exchange URL** is the Application ID URI. Put the connection name in `TEAMS_SSO_CONNECTION_NAME`.
+5. Publish the bot to your users as a Teams app for personal chat.
+
+`TEAMS_SERVICE_URL_PREFIXES` (default `https://smba.trafficmanager.net/`) lists the Bot Framework service addresses the adapter accepts.
+
+### Slack
+
+1. Create one Slack app for the deployment.
+2. Bot token scopes: `app_mentions:read`, `im:history`, `chat:write`, `commands`, `users:read`, `users:read.email`. Do not grant `channels:history` or `groups:history`.
+3. Event subscriptions: `app_mention`, `message.im`, `user_change`. Slash command: `/ellmgate`. Turn on **Interactivity**.
+4. For **Socket Mode**, turn Socket Mode on and create an app-level token (`xapp-…`); save it as `secrets/slack_app_token`. For **HTTP Events API**, set the request URL for events, the slash command and interactivity to `https://<bot host>/slack/events` and save the signing secret as `secrets/slack_signing_secret`.
+5. Install the app to the workspace and save the bot token (`xoxb-…`) as `secrets/slack_bot_token`.
+
+`SLACK_COMMAND` changes the slash command (default `/ellmgate`).
+
+### Discord
+
+1. Turn Discord on in the **Platforms** card.
+2. In the Discord developer portal, create an application and a bot. Save the bot token as `secrets/discord_bot_token`. No privileged intents are needed.
+3. Under OAuth2, turn on **Public Client** and add `https://<console>/account/discord-callback` as a redirect, so staff can connect their Discord account.
+4. For **HTTP Interactions**, set the interactions endpoint to `https://<bot host>/interactions` and set `DISCORD_PUBLIC_KEY` to the application's public key.
+5. Invite the bot to the servers you list on the host, and register the `/ellmgate prompt:<text>` command once for the application.
+
+---
+
+## How to Deploy a Bot Host with Docker Compose
+
+1. Register the host in the console and keep the registration token and `enrollment.json`.
+2. On the bot host machine, open the bot host deployment folder from the Enterprise deployment files.
+3. Run the **Docker Compose** snippet from the dialog. It writes `.env` with `ELLMGATE_CONSOLE_URL`, `ELLMGATE_GATEWAY_URL` and `ELLMGATE_REPLICA`, creates `secrets/` with the key-encryption key, supervisor password and registration token, and copies `enrollment.json` to `secrets/enrollment.json`.
+4. Set `ELLMGATE_GATEWAY_URL` to your gateway's `https` address, replace the angle-bracket placeholders with the platform secret files from **Platform Setup**, and check file ownership.
+5. Run `docker compose --profile <platform> up -d` (the snippet fills in the profile). For HTTP network modes, also start the `http` profile, which publishes port 443 through the bundled TLS proxy with `secrets/bot_tls.pem`.
+6. Back in the console, the host card shows the replica as **Leader** within a few seconds.
+7. Set the identity and policy settings below, then send the bot a direct message.
+
+For Kubernetes, use the **Kubernetes** snippet, which creates the secrets and a kustomize overlay for the provided manifests.
+
+Behind a mandatory outbound proxy or TLS inspection, set `ELLMGATE_BOT_OUTBOUND_PROXY`, `ELLMGATE_BOT_OUTBOUND_NO_PROXY` and `ELLMGATE_BOT_EXTRA_CA_FILE`, with proxy credentials in the file named by `ELLMGATE_BOT_OUTBOUND_PROXY_CREDENTIALS_FILE`. Every network mode works through the proxy, including Slack Socket Mode and the Discord Gateway. The bot hosts ignore `HTTPS_PROXY` and `NO_PROXY`.
+
+:::caution
+Each registration token enrols **one** replica, and each replica needs its own local or block volume (a Docker named volume or local bind mount, or a block-backed Kubernetes volume claimed `ReadWriteOncePod`). The bot host refuses to start on NFS, SMB, EFS, Azure Files or another network filesystem. Never run two replicas on the same volume. A TLS terminator in front of an HTTP mode must never log the `Authorization` header or request bodies.
+:::
+
+---
+
+## Replicas, Lease and Epoch
+
+A host can have up to 8 replicas. One is the **Leader** and answers messages; the others are **Standby**. To add a standby, select **New registration token** on the host card and enrol another replica with it on its own volume. **New registration token** also revokes any earlier token that has not been used.
+
+The **Replicas** list shows each replica, its **Role**, **Key** and **Last seen**. The leader holds a 15-second lease with the current **epoch**. When it stops renewing, a standby takes the lease with a new epoch, and tokens from the old epoch stop working at the console and the gateway. A restart or a reattached volume brings the same replica back.
+
+**Revoke** on a replica revokes its key and enrolment at once and releases its lease; if it was the leader, a standby takes over.
+
+Each replica rotates its own key every 30 days. A supervisor starting with a key that old creates a new key, proves to the console that it holds both, and switches once the console confirms; the change is audited as `bot_replica_key_rotate`. A supervisor that is running when its key reaches 30 days drains and exits so that the orchestrator restarts it on a new key, which may move the lease for a few seconds. If the console cannot be reached, the replica keeps its key and tries again a day later. Keep the restart policy at `unless-stopped` (Compose) or `Always` (Kubernetes), as the deployment files set it.
+
+Bot host replicas are excluded from the **Fleet adoption** counts on the [Device Enrolment](/admin-console/device-enrollment) page.
+
+---
+
+## How Staff Are Identified
+
+Each host card has an identity section; select **Save identity settings** after a change.
+
+| Platform | Setting                                                                                                                                                                                                    | Default                   |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Teams    | **Minimum assurance**: accept the signed Teams activity identity when silent SSO is not available (**Platform signed (Teams fallback) or better**), or only silent SSO (**IdP verified (Teams SSO) only**) | Platform signed or better |
+| Slack    | **I attest this workspace enforces SSO with our identity provider**. Until you tick it, every Slack message is refused                                                                                     | Not attested              |
+| Slack    | **Allowed email domains (optional, comma-separated)**, up to 20                                                                                                                                            | Any                       |
+| Discord  | Staff connect Discord themselves from **Connected Accounts** after signing in to the console                                                                                                               | Not applicable            |
+| All      | **Sign-in freshness (days since the last interactive Ellmgate sign-in)**: 1 to 365                                                                                                                         | 30                        |
+
+A person who is suspended, disabled, deleted, a guest, not a directory (SSO) account, or outside the freshness window gets one generic notice: "Sign in to Ellmgate once to keep using the bot. If that does not help, contact your administrator." The reason is in the audit trail (`bot_delegate_refuse`), never in the chat.
+
+---
+
+## Policy
+
+Bots run under a fixed ceiling. In the host's policy section, select **Save policy** after a change.
+
+| Setting                                            | Options                                                              | Notes                                                                                                                                                           |
+| -------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Tools**                                          | **Remember**, **Recall**, **Session search**                         | Shell, terminal, sub-agent and teammate tools are always denied. Remember and Recall work only while agent memory is on                                         |
+| **Replies**                                        | **Direct messages only** or **Direct messages or ephemeral replies** | Replies are never posted where other people can read them                                                                                                       |
+| **Shared MCP servers (optional, comma-separated)** | MCP server names, up to 32                                           | "Only enabled, approved servers that use no credentials or a shared organisation credential are offered to bots." Each person's own MCP permissions still apply |
+
+At the gateway, bots reach only chat, models, their own sessions and these MCP servers.
+
+---
+
+## Suspend, Resume, Revoke
+
+- **Suspend** stops the host straight away: the lease is fenced and tokens of the old epoch are refused. **Resume** lets it start again.
+- **Revoke** is permanent: "Every replica stops at once and its tokens are refused at the console and the gateway. This cannot be undone." Tick **Wipe data** to tell the replicas to erase their stored data and delete the identity mappings the host built.
+
+---
+
+## Discord Links
+
+When Discord is on, the **Discord links** table lists each **Person** who connected an account and when (**Connected**). **Revoke** removes a link and the identity mappings built from it; the bot stops answering that Discord account until the person connects it again. The Discord bot answers only members of the servers you list on the host, and only holders of the listed roles when you list any.
+
+---
+
+## Audit
+
+Every change is audited with resource `bot_host`: `bot_host_create`, `bot_host_update`, `bot_host_suspend`, `bot_host_resume`, `bot_host_revoke`, `bot_host_registration_token`, `bot_host_settings_change`, `bot_replica_enrol`, `bot_replica_revoke`, `bot_replica_key_rotate`, `bot_lease_acquire`, `bot_lease_release`, `bot_delegate_grant`, `bot_delegate_refuse`, `bot_discord_link`, `bot_discord_unlink`, `bot_discord_link_revoke` and `bot_identity_mapping_invalidate`. Delegation events name the real person as the actor with `via: bot`; they never contain chat IDs, names or message content.
+
+---
+
+## Errors and Fixes
+
+| Symptom                                                                     | Cause                                               | Fix                                                                                     |
+| --------------------------------------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| "Turn on a platform in bot host settings first."                            | No platform is on                                   | Turn the platform on in the **Platforms** card                                          |
+| "No replica has enrolled yet. Start a replica with the registration token." | The replica has not enrolled                        | Check the token is unexpired and `ELLMGATE_CONSOLE_URL` is reachable over `https`       |
+| Every Slack message is refused                                              | The SSO attestation is not ticked                   | Tick **I attest this workspace enforces SSO with our identity provider**                |
+| Staff see "Sign in to Ellmgate once to keep using the bot…"                 | Outside the freshness window, or an account problem | Ask them to sign in to any Ellmgate app; check `bot_delegate_refuse` in the audit trail |
+| The adapter answers `503`                                                   | It is a standby, or has no signed binding yet       | Route traffic to the leader's `/ready`; check the supervisor is running                 |
+| Bot host will not start                                                     | State volume on a network filesystem                | Use a local or block volume                                                             |
+
+---
+
+## API
+
+`/api/v1/bot-hosts` and its sub-routes need the permissions above, the `botHosts` licence feature and, from a browser, the CSRF header; responses are `Cache-Control: no-store`. `GET /api/v1/bot-hosts` and `GET /api/v1/bot-host-discord-links` are paged lists, `{"data": [...], "nextCursor": ...}`, newest first, `limit` 1 to 500 (default 100). The platform switches are `GET` and `PATCH /api/v1/bot-host-settings`. `POST /api/v1/bot-hosts` answers `201` with a `Location` header, and `POST /api/v1/bot-hosts/{id}/registration-token` answers `200`, because the token is shown once and has no address of its own.
+
+---
+
+## See Also
+
+- [Bots and Connected Accounts](/platform/bots-and-connected-accounts): what staff see and how they connect Discord
+- [Identity Provider](/admin-console/identity-provider): the identity provider bots rely on for Teams and Slack
+- [MCP Servers](/admin-console/mcp-servers): approve servers for bots
+- [Audit Trail](/admin-console/audit-trail): bot host and delegation events

@@ -1,0 +1,12 @@
+{
+  "scannedAt": "2026-11-01T09:30:00Z",
+  "sessionsScanned": 3,
+  "foldersScanned": 1,
+  "sessionsAffected": 0,
+  "foldersAffected": 0,
+  "messagesUnavailable": 0,
+  "attachmentsUnavailable": 0,
+  "affectedSessionIds": [],
+  "sessionIdsTruncated": false,
+  "sessions": []
+}

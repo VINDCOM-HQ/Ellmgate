@@ -1,0 +1,65 @@
+{
+  "area": "gateway-device",
+  "controls": [
+    {
+      "id": "gateway.device.enrolled-device-enforce",
+      "title": "In enforce mode signed-in engine traffic must come from an enrolled device",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/user-key-settings (requireEnrolledDeviceMode enforce)", "/device-enrollment"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "gateway.device.report-mode",
+      "title": "In report mode device failures are recorded but not refused",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/user-key-settings (requireEnrolledDeviceMode report)", "/device-enrollment"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "gateway.device.attestation-max-age",
+      "title": "A device attestation older than the configured maximum age is refused",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/user-key-settings (attestationMaxAgeHours 1-168)", "/device-enrollment"],
+      "surfaces": ["engine"],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "The attestation maximum age applies only to machine-attested device certificates (the MachineAttested arm of binding in packages/gateway/src/device_assertion/evaluate.rs; a user-scope enrolment is admitted without an attestation), and the conformance engine can only enrol with user scope because the engine surface refuses to run on a machine-enrolled host, so no engine turn in this harness ever carries an attestation to age. The gateway's refusal of a stale machine attestation is proved by the_requirement_admits_fresh_attestation_and_user_enrolments_only in packages/gateway/src/device_assertion/evaluate_tests.rs."
+        }
+      ]
+    },
+    {
+      "id": "gateway.device.user-key-revocation",
+      "title": "A revoked per-user device key is refused",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/user-keys/{id}/revocation",
+        "POST /api/v1/user-key-revocations",
+        "/device-enrollment"
+      ],
+      "surfaces": ["engine"],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "The engine registers a per-user device key only on a machine-enrolled host (applicable in packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/user_key.rs needs a verified machine record), and the engine surface refuses to run on a machine-enrolled host, so the conformance engine holds no user key to revoke (POST /api/v1/user-key-revocations answers revoked 0 for its user). The gateway's refusal of a revoked user key is proved by a_revoked_user_key_enrolment_or_device_key_is_refused_after_the_signature_verifies in packages/gateway/src/device_assertion/evaluate_tests.rs, and enrolment revocation is proved on the engine by community.device.revoked-enrolment-refused."
+        }
+      ]
+    },
+    {
+      "id": "gateway.device.enrollment-revocation",
+      "title": "Revoking a device enrolment refuses every user on that device",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/enrollments/{id}/revocation",
+        "POST /api/v1/enrollment-activations/{id}/revocation",
+        "/device-enrollment"
+      ],
+      "surfaces": ["engine"]
+    }
+  ]
+}

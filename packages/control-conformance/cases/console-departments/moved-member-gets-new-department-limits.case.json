@@ -1,0 +1,126 @@
+{
+  "id": "community.console-departments.moved-member-gets-new-department-limits",
+  "title": "Moving a user into a department with an exhausted budget takes effect on the engine's next turn, which is refused before the provider is called",
+  "control": "Departments: the primary department manage_departments assigns is the one traffic is governed by",
+  "proves": ["console.users.department-membership"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/users/**",
+    "packages/admin-console/src/lib/server/department*.ts",
+    "packages/admin-console/src/routes/internal/v1/gateway/principals/**",
+    "packages/gateway/src/budgets/**"
+  ],
+  "principals": {
+    "deptadmin": {
+      "roles": [
+        {
+          "name": "Conformance department mover",
+          "permissions": {
+            "console_access": true,
+            "manage_departments": true
+          }
+        }
+      ]
+    },
+    "mover": {
+      "department": {
+        "name": "Conformance starting department"
+      }
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "body": {
+        "name": "Conformance budgeted department",
+        "code": "{{synthetic:canary#budgeted}}",
+        "costCentre": "CC-BUDGET"
+      },
+      "expectStatus": [201],
+      "capture": [
+        {
+          "as": "budgetedId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-budget-policies",
+      "body": {
+        "periodType": "daily",
+        "hardLimitEnabled": true,
+        "tokenLimit": 1,
+        "scopeType": "department",
+        "departmentId": "{{capture:budgetedId}}"
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "as": "deptadmin",
+      "method": "PATCH",
+      "path": "/api/v1/users/{{principal:mover.id}}/departments",
+      "body": {
+        "departmentId": "{{capture:budgetedId}}"
+      },
+      "expectStatus": [200]
+    },
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/gateway-budget-policies/{{capture:policyId}}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/departments/{{capture:budgetedId}}/archival",
+      "expectStatus": [200, 404, 409]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Budget reply ready."
+    }
+  ],
+  "request": {
+    "as": "mover",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "errorCode": "budget_exceeded",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "cells": {
+      "*": {
+        "errorCode": "budget_exceeded",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

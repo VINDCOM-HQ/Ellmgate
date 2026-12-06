@@ -1,0 +1,52 @@
+{
+  "area": "engine-workspace-memory",
+  "controls": [
+    {
+      "id": "engine.memory.disabled",
+      "title": "Workspace memory switched off removes the memory tool and refuses memory routes",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "PATCH /api/v1/memory-policy",
+        "page /memory (Workspace memory card)",
+        "enabled",
+        "POST /api/v1/config-packs/imports",
+        "POST /api/v1/config-packs/previews",
+        "page /config-packs"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.memory.retention-days",
+      "title": "Workspace memory retention sets an expiry on each fact",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/memory-policy", "page /memory (Workspace memory card)", "retentionDays"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.memory.max-facts",
+      "title": "Workspace memory caps the facts per workspace",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/memory-policy", "page /memory (Workspace memory card)", "maxFactsPerWorkspace"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.memory.disallowed-halls",
+      "title": "Blocked memory categories (halls) cannot be written or recalled",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/memory-policy", "page /memory (Workspace memory card)", "disallowedHalls"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.memory.digest-tokens",
+      "title": "The memory digest token budget bounds what is injected into the system prompt",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/memory-policy", "page /memory (Workspace memory card)", "digestTokens"],
+      "surfaces": ["engine"]
+    }
+  ]
+}

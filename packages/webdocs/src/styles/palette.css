@@ -1,0 +1,61 @@
+:root,
+:root[data-theme="light"],
+:root[data-theme="dark"] {
+  --sl-font: var(--type-sans);
+  --sl-font-mono: var(--type-mono);
+
+  --sl-color-white: var(--foreground);
+  --sl-color-gray-1: color-mix(in srgb, var(--foreground) 88%, var(--background));
+  --sl-color-gray-2: color-mix(in srgb, var(--foreground) 78%, var(--background));
+  --sl-color-gray-3: var(--muted-foreground);
+  --sl-color-gray-4: color-mix(in srgb, var(--muted-foreground) 65%, var(--background));
+  --sl-color-gray-5: var(--border);
+  --sl-color-gray-6: var(--card);
+  --sl-color-gray-7: var(--inset);
+  --sl-color-black: var(--background);
+
+  --sl-color-accent-low: color-mix(in srgb, var(--primary) 16%, var(--background));
+  --sl-color-accent: var(--primary);
+  --sl-color-accent-high: var(--link);
+
+  --sl-color-text: var(--sl-color-gray-2);
+  --sl-color-text-accent: var(--link);
+  --sl-color-text-invert: var(--primary-foreground);
+  --sl-color-bg: var(--background);
+  --sl-color-bg-nav: var(--card);
+  --sl-color-bg-sidebar: var(--card);
+  --sl-color-bg-inline-code: var(--inset);
+  --sl-color-bg-accent: var(--primary);
+  --sl-color-hairline-light: var(--border-subtle);
+  --sl-color-hairline: var(--border);
+  --sl-color-hairline-shade: var(--border-strong);
+  --sl-color-backdrop-overlay: color-mix(in srgb, var(--ellmgate-sidebar) 62%, transparent);
+
+  --sl-color-green-low: var(--success-soft);
+  --sl-color-green: var(--success);
+  --sl-color-green-high: color-mix(in srgb, var(--success) 70%, var(--foreground));
+  --sl-color-blue-low: var(--info-soft);
+  --sl-color-blue: var(--info);
+  --sl-color-blue-high: color-mix(in srgb, var(--info) 60%, var(--foreground));
+  --sl-color-orange-low: var(--warning-soft);
+  --sl-color-orange: var(--warning);
+  --sl-color-orange-high: color-mix(in srgb, var(--warning) 65%, var(--foreground));
+  --sl-color-red-low: var(--destructive-soft);
+  --sl-color-red: var(--destructive);
+  --sl-color-red-high: color-mix(in srgb, var(--destructive) 65%, var(--foreground));
+  --sl-color-purple-low: color-mix(in srgb, var(--accent) 14%, transparent);
+  --sl-color-purple: var(--accent);
+  --sl-color-purple-high: color-mix(in srgb, var(--accent) 60%, var(--foreground));
+
+  --sl-shadow-sm: var(--elevation-1);
+  --sl-shadow-md: var(--elevation-2);
+  --sl-shadow-lg: var(--elevation-3);
+
+  --sl-text-h1: 2.25rem;
+  --sl-text-h2: 1.625rem;
+  --sl-text-h3: 1.3125rem;
+  --sl-text-h4: 1.125rem;
+  --sl-line-height: 1.7;
+  --sl-line-height-headings: 1.25;
+  --sl-content-width: 48rem;
+}

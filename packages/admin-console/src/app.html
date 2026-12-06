@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script nonce="%sveltekit.nonce%">
+      (function () {
+        var path = location.pathname
+        var authShell =
+          path === "/login" ||
+          path.indexOf("/login/") === 0 ||
+          path === "/setup" ||
+          path.indexOf("/setup/") === 0
+        var m = document.cookie.match(/(?:^|;\s*)__color_mode=(\w+)/)
+        var mode = m ? m[1] : "system"
+        var dark =
+          authShell ||
+          mode === "dark" ||
+          (mode !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches)
+        var root = document.documentElement
+        root.dataset.theme = dark ? "dark" : "light"
+        if (dark) root.classList.add("dark")
+
+        if (authShell) {
+          root.dataset.booted = "true"
+        } else {
+          setTimeout(function () {
+            if (!root.dataset.booted) root.dataset.booting = "true"
+          }, 250)
+          setTimeout(function () {
+            root.dataset.booted = "true"
+          }, 15000)
+        }
+      })()
+    </script>
+    <style>
+      html.dark,
+      html.dark body,
+      html[data-theme="dark"],
+      html[data-theme="dark"] body {
+        background: #07111f;
+        color-scheme: dark;
+        color: #eef3f7;
+      }
+      html:not(.dark):not([data-theme="dark"]),
+      html:not(.dark):not([data-theme="dark"]) body,
+      html[data-theme="light"],
+      html[data-theme="light"] body {
+        background: #eef3f7;
+        color-scheme: light;
+        color: #07111f;
+      }
+
+      #app-boot {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        pointer-events: none;
+        opacity: 0;
+        visibility: hidden;
+        transition:
+          opacity 220ms ease,
+          visibility 0s linear 220ms;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        font-size: 13px;
+        letter-spacing: 0.02em;
+      }
+      html[data-booting]:not([data-booted]) #app-boot {
+        opacity: 1;
+        visibility: visible;
+        transition:
+          opacity 220ms ease,
+          visibility 0s linear 0s;
+      }
+      html.dark #app-boot,
+      html[data-theme="dark"] #app-boot {
+        background: #07111f;
+        color: #9bb0c7;
+      }
+      html:not(.dark):not([data-theme="dark"]) #app-boot,
+      html[data-theme="light"] #app-boot {
+        background: #eef3f7;
+        color: #2b5c8a;
+      }
+      #app-boot .app-boot-mark {
+        position: relative;
+        width: 76px;
+        height: 76px;
+        animation: app-boot-breathe 2400ms ease-in-out infinite;
+      }
+      #app-boot .app-boot-mark img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      #app-boot .app-boot-sheen {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        -webkit-mask: url("/assets/branding/logo-mark-eg.png") center / contain no-repeat;
+        mask: url("/assets/branding/logo-mark-eg.png") center / contain no-repeat;
+      }
+      #app-boot .app-boot-sheen::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: -25%;
+        bottom: -25%;
+        width: 50%;
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.62) 50%, rgba(255, 255, 255, 0) 100%);
+        animation: app-boot-sheen 2000ms ease-in-out infinite;
+      }
+      @keyframes app-boot-breathe {
+        0%,
+        100% {
+          transform: scale(1);
+          opacity: 0.92;
+        }
+        50% {
+          transform: scale(1.045);
+          opacity: 1;
+        }
+      }
+      @keyframes app-boot-sheen {
+        0% {
+          transform: translateX(-150%) skewX(-12deg);
+        }
+        100% {
+          transform: translateX(320%) skewX(-12deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #app-boot .app-boot-mark {
+          animation: app-boot-pulse 1600ms ease-in-out infinite;
+        }
+        #app-boot .app-boot-sheen {
+          display: none;
+        }
+        @keyframes app-boot-pulse {
+          0%,
+          100% {
+            opacity: 0.45;
+          }
+          50% {
+            opacity: 1;
+          }
+        }
+      }
+    </style>
+    <link rel="icon" href="/assets/branding/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/assets/branding/favicon.ico" sizes="16x16 32x32" />
+    <link rel="apple-touch-icon" href="/assets/branding/apple-touch-icon.png" />
+    %sveltekit.head%
+  </head>
+  <body class="antialiased" style="background:var(--ellmgate-background,#eef3f7);color:var(--ellmgate-text,#07111f)" data-sveltekit-preload-data="hover">
+    <div id="app-boot" role="status" aria-live="polite">
+      <div class="app-boot-mark">
+        <img src="/assets/branding/logo-mark-eg.png" alt="" />
+        <span class="app-boot-sheen"></span>
+      </div>
+      <span>Starting Ellmgate Admin Console…</span>
+    </div>
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>

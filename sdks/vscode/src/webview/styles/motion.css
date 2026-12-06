@@ -1,0 +1,53 @@
+@keyframes eg-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes eg-bounce {
+  from,
+  to {
+    opacity: 0.4;
+    translate: 0 0;
+  }
+  50% {
+    opacity: 1;
+    translate: 0 -4px;
+  }
+}
+
+@keyframes eg-toast-in {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+    scale: 0.98;
+  }
+}
+
+@keyframes eg-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    .eg-typing span,
+    .eg-dot--starting,
+    .eg-dot--restarting,
+    .eg-chip--running,
+    .eg-agent-logo--pulse,
+    .eg-toast,
+    .eg-jump,
+    .eg-start-hero,
+    .eg-boot,
+    .eg-login-card
+  ) {
+    animation: none;
+  }
+
+  :is(.eg-composer-card, .eg-send, .eg-select, .eg-icon-btn, .eg-btn) {
+    transition: none;
+  }
+}

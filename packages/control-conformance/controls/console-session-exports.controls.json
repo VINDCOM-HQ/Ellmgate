@@ -1,0 +1,227 @@
+{
+  "area": "console-session-exports",
+  "controls": [
+    {
+      "id": "console.session-export.policy-write",
+      "title": "Session export policy changes need manage_platform and the CSRF header and are audited",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/session-export-policy", "/settings (Session Exports)"],
+      "surfaces": ["engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/session-export/session-export-view.test.ts",
+          "name": "lets only an administrator change the policy"
+        }
+      ]
+    },
+    {
+      "id": "console.session-export.edition-limits",
+      "title": "The archive purpose and retention beyond 90 days need Enterprise",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/session-export-policy {allowedPurposes, maxTtlDays}"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/session-export/session-export-view.test.ts",
+          "name": "offers the archive purpose and expiry beyond 90 days only with Enterprise"
+        }
+      ]
+    },
+    {
+      "id": "console.session-export.disabled",
+      "title": "Turning session exports off refuses new exports",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/session-export-policy {enabled:false}"],
+      "surfaces": ["webui", "engine", "console-api"],
+      "waivers": [
+        {
+          "surface": "webui",
+          "reason": "The WebUI creates a share through the gateway share API (POST /api/v1/sessions/{id}/shares, packages/gateway/src/routes/shared.rs), which registers the export on the console through /internal/v1/gateway/session-exports, where this policy is applied. The WebUI surface of the harness sends only chat turns and has no share step, so no case can create or revoke a share; harness need: a WebUI share step that posts the share request with the signed-in user's token and device proof."
+        }
+      ]
+    },
+    {
+      "id": "console.session-export.bundle-size",
+      "title": "maxBundleBytes caps an export bundle",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/session-export-policy {maxBundleBytes}"],
+      "surfaces": ["engine", "console-api"],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "The engine applies this rule only when it builds, uploads or revokes an export (POST /api/v1/sessions/{id}/export-previews, POST /api/v1/sessions/{id}/exports and POST /api/v1/session-exports/{id}/revocation in packages/ellmgate-engine/crates/ellmgate-engine/src/session_export/routes.rs). Engine steps are GET only and the engine turn sends one prompt, so no case can drive those routes; harness need: an engine POST step for the session export routes."
+        }
+      ],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-export/ingest.test.ts",
+          "name": "rejects a chunked body without content-length once it passes the cap, without reading the rest"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-export/ingest.test.ts",
+          "name": "rejects early when content-length already exceeds the cap"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-export/routes.postgres.test.ts",
+          "name": "rejects invalid uploads with the right status and stores nothing"
+        }
+      ]
+    },
+    {
+      "id": "console.session-export.purpose-and-ttl",
+      "title": "Exports must use an allowed purpose and a TTL within the cap",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/session-export-policy {allowedPurposes, defaultTtlDays, maxTtlDays}"],
+      "surfaces": ["webui", "engine", "console-api"],
+      "waivers": [
+        {
+          "surface": "webui",
+          "reason": "The WebUI creates a share through the gateway share API (POST /api/v1/sessions/{id}/shares, packages/gateway/src/routes/shared.rs), which registers the export on the console through /internal/v1/gateway/session-exports, where this policy is applied. The WebUI surface of the harness sends only chat turns and has no share step, so no case can create or revoke a share; harness need: a WebUI share step that posts the share request with the signed-in user's token and device proof."
+        },
+        {
+          "surface": "engine",
+          "reason": "The engine applies this rule only when it builds, uploads or revokes an export (POST /api/v1/sessions/{id}/export-previews, POST /api/v1/sessions/{id}/exports and POST /api/v1/session-exports/{id}/revocation in packages/ellmgate-engine/crates/ellmgate-engine/src/session_export/routes.rs). Engine steps are GET only and the engine turn sends one prompt, so no case can drive those routes; harness need: an engine POST step for the session export routes."
+        }
+      ],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-export/routes.postgres.test.ts",
+          "name": "rejects invalid uploads with the right status and stores nothing"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-export/routes.postgres.test.ts",
+          "name": "PATCH updates the audience and refuses expiry beyond policy or a non-owner"
+        }
+      ]
+    },
+    {
+      "id": "console.session-export.audience",
+      "title": "Share audiences limited to the enabled kinds (users, roles, departments, sub-departments)",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/session-export-policy {audience}", "GET /api/v1/session-export-audience"],
+      "surfaces": ["webui", "engine", "console-api"],
+      "waivers": [
+        {
+          "surface": "webui",
+          "reason": "The WebUI creates a share through the gateway share API (POST /api/v1/sessions/{id}/shares, packages/gateway/src/routes/shared.rs), which registers the export on the console through /internal/v1/gateway/session-exports, where this policy is applied. The WebUI surface of the harness sends only chat turns and has no share step, so no case can create or revoke a share; harness need: a WebUI share step that posts the share request with the signed-in user's token and device proof."
+        }
+      ]
+    },
+    {
+      "id": "console.session-export.admin-content-access",
+      "title": "adminContentAccess support_and_hold_only limits admin reads of export content",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/session-export-policy {adminContentAccess, supportRoleIds}"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/session-export/session-export-view.test.ts",
+          "name": "offers both administrator content access levels and reads anything else as support and legal hold only"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/session-export/session-export-view.test.ts",
+          "name": "loads the transcript only when the server grants content access"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-export/access.test.ts",
+          "name": "reads only support or held content under support_and_hold_only"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-export/routes.postgres.test.ts",
+          "name": "shows the owner an access log that includes an admin content read"
+        }
+      ]
+    },
+    {
+      "id": "console.session-export.owner-delete",
+      "title": "ownerCanDelete decides whether an export's owner may revoke it",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "PATCH /api/v1/session-export-policy {ownerCanDelete}",
+        "POST /api/v1/session-exports/{id}/revocation"
+      ],
+      "surfaces": ["webui", "engine", "console-api"],
+      "waivers": [
+        {
+          "surface": "webui",
+          "reason": "The WebUI creates a share through the gateway share API (POST /api/v1/sessions/{id}/shares, packages/gateway/src/routes/shared.rs), which registers the export on the console through /internal/v1/gateway/session-exports, where this policy is applied. The WebUI surface of the harness sends only chat turns and has no share step, so no case can create or revoke a share; harness need: a WebUI share step that posts the share request with the signed-in user's token and device proof."
+        },
+        {
+          "surface": "engine",
+          "reason": "The engine applies this rule only when it builds, uploads or revokes an export (POST /api/v1/sessions/{id}/export-previews, POST /api/v1/sessions/{id}/exports and POST /api/v1/session-exports/{id}/revocation in packages/ellmgate-engine/crates/ellmgate-engine/src/session_export/routes.rs). Engine steps are GET only and the engine turn sends one prompt, so no case can drive those routes; harness need: an engine POST step for the session export routes."
+        }
+      ],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-export/access.test.ts",
+          "name": "can always delete while an owner needs ownerCanDelete"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-export/routes.postgres.test.ts",
+          "name": "delete is owner or admin only and cascades grants"
+        }
+      ]
+    },
+    {
+      "id": "console.session-export.legal-hold",
+      "title": "Legal hold keeps an export past its expiry and from deletion",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/session-exports/{id}/legal-hold"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/session-export/session-export-view.test.ts",
+          "name": "offers placing and releasing a legal hold only to callers the server lets hold"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/session-export/session-export-view.test.ts",
+          "name": "offers delete only when the server allows it, so a held export cannot be deleted from the page"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-export/routes.postgres.test.ts",
+          "name": "legal hold needs Enterprise, blocks deletion and survives the purge until released"
+        }
+      ]
+    },
+    {
+      "id": "console.session-export.list-all-needs-admin",
+      "title": "Only administrators list every session export",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["GET /api/v1/session-exports"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/session-export/session-export-view.test.ts",
+          "name": "lists every export under All only for an administrator"
+        }
+      ]
+    }
+  ]
+}

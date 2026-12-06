@@ -1,0 +1,21 @@
+{
+  "id": "bk_02",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 4,
+  "type": "tool_call",
+  "callId": "call_4",
+  "toolName": "bash",
+  "executor": "engine",
+  "progress": {
+    "status": "failed",
+    "input": {
+      "command": "rm -rf build"
+    },
+    "errorMessage": "The user rejected permission to use this specific tool call with the following feedback: keep the build folder",
+    "failure": "permission_rejected",
+    "feedback": "keep the build folder",
+    "startedAt": "2024-11-14T02:06:41.000Z",
+    "endedAt": "2024-11-14T02:06:41.010Z"
+  }
+}

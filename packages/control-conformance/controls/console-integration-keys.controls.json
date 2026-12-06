@@ -1,0 +1,44 @@
+{
+  "area": "console-integration-keys",
+  "controls": [
+    {
+      "id": "console.integration-keys.lifecycle",
+      "title": "Integration access keys are created, rotated and revoked by manage_ai; revoked keys cannot be updated",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["/api/v1/integration-access-keys*", "/integration-access-keys"],
+      "surfaces": ["integration", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/integration-access-keys/integration-keys-page-lifecycle.test.ts",
+          "name": "offers Create key only to manage_ai, not to an AI configuration reader"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/integration-access-keys/integration-keys-page-lifecycle.test.ts",
+          "name": "offers no update, rotation or revocation for a revoked key"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/integration-access-keys/integration-keys-page-lifecycle.test.ts",
+          "name": "offers no lifecycle action without manage_ai"
+        }
+      ]
+    },
+    {
+      "id": "console.integration-keys.self-rotation",
+      "title": "Self-rotation lets the key holder rotate its own key on the configured interval",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST/PATCH /api/v1/integration-access-keys {selfRotationEnabled, rotationIntervalHours}"],
+      "surfaces": ["integration", "console-api"],
+      "waivers": [
+        {
+          "surface": "integration",
+          "reason": "Self-rotation is the key holder calling the gateway's POST /api/v1/integration-access-keys/current/rotations (packages/gateway/src/routes/integration_rotation.rs) with the key itself and an Idempotency-Key. The integration surface of the harness sends only chat, Responses and embeddings requests, so no case can call it; harness need: an integration request kind for the gateway's key rotation and rotation-status routes."
+        }
+      ]
+    }
+  ]
+}

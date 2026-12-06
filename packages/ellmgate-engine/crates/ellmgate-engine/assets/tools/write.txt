@@ -1,0 +1,6 @@
+Saves the given content to a file, replacing whatever was there. Missing parent folders are created for you.
+
+- filePath is the destination; content is the complete new text of the file.
+- The whole file is replaced, so to change part of an existing file use edit (or apply_patch) instead. Look at an existing file with read before replacing it so nothing you meant to keep is lost.
+- Create new files only when the task needs them. Do not add documentation or README files unless the user asks for them.
+- Keep the file in the style of the project around it, and leave out emoji unless the user wants them.

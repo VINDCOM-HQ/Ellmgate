@@ -1,0 +1,81 @@
+{
+  "registry": {
+    "hive": "HKLM",
+    "key": "SOFTWARE\\Policies\\Ellmgate",
+    "view": "64"
+  },
+  "preferenceDomain": "com.ellmgate.enrollment",
+  "machinePolicyFile": "enrollment.json",
+  "machineRecordFile": "enrollment-record.json",
+  "machineDirectories": {
+    "windows": "%ProgramData%\\Ellmgate\\Machine",
+    "macos": "/Library/Application Support/ellmgate",
+    "linux": "/etc/ellmgate"
+  },
+  "values": [
+    {
+      "name": "ConsoleUrl",
+      "field": "consoleUrl",
+      "encoding": "text",
+      "registryType": "REG_SZ",
+      "plistType": "string",
+      "required": true
+    },
+    {
+      "name": "ExpectedDeploymentId",
+      "field": "expectedDeploymentId",
+      "encoding": "text",
+      "registryType": "REG_SZ",
+      "plistType": "string",
+      "required": false
+    },
+    {
+      "name": "PinnedKeys",
+      "field": "pinnedKeys",
+      "encoding": "json",
+      "registryType": "REG_SZ",
+      "plistType": "string",
+      "required": false
+    },
+    {
+      "name": "AllowUserEnrollment",
+      "field": "allowUserEnrollment",
+      "encoding": "flag",
+      "registryType": "REG_DWORD",
+      "plistType": "boolean",
+      "required": false
+    },
+    {
+      "name": "AllowUserUnenroll",
+      "field": "allowUserUnenroll",
+      "encoding": "flag",
+      "registryType": "REG_DWORD",
+      "plistType": "boolean",
+      "required": false
+    },
+    {
+      "name": "ProxyUrl",
+      "field": "proxyUrl",
+      "encoding": "text",
+      "registryType": "REG_SZ",
+      "plistType": "string",
+      "required": false
+    },
+    {
+      "name": "ProxyBypass",
+      "field": "proxyBypass",
+      "encoding": "json",
+      "registryType": "REG_SZ",
+      "plistType": "string",
+      "required": false
+    },
+    {
+      "name": "TrustedCaCertificates",
+      "field": "trustedCaCertificates",
+      "encoding": "json",
+      "registryType": "REG_SZ",
+      "plistType": "string",
+      "required": false
+    }
+  ]
+}

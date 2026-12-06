@@ -1,0 +1,84 @@
+{
+  "id": "community.usage.recorded-for-signed-in-user",
+  "title": "A completed WebUI or engine turn records the user's token usage in the usage ledger",
+  "control": "Usage: usage ledger",
+  "proves": ["gateway.usage.recorded"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui", "engine"],
+  "covers": [
+    "packages/gateway/src/integration_budget.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/quota.rs",
+    "packages/gateway/crates/core/src/admin/budget.rs",
+    "packages/admin-console/src/routes/api/v1/token-limits/**",
+    "packages/admin-console/src/routes/api/v1/gateway-budget-policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/token-limit-*.ts",
+    "packages/admin-console/src/lib/server/gateway-budget-*.ts",
+    "packages/admin-console/src/lib/server/budget-cost.ts",
+    "packages/platform-core/src/schemas/token-limit.ts",
+    "packages/admin-console/src/routes/api/v1/usage/**"
+  ],
+  "principals": {
+    "member": {
+      "department": {
+        "name": "Conformance usage department"
+      }
+    }
+  },
+  "teardown": [
+    {
+      "method": "GET",
+      "path": "/api/v1/usage?from=2026-06-01&to=2027-05-31&groupBy=model&departmentId={{principal:member.departmentId}}",
+      "until": {
+        "timeoutMs": 30000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data.rows",
+          "contains": {
+            "model": "{{model:primary.modelId}}"
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready.",
+      "usage": {
+        "input": 1234,
+        "output": 56
+      }
+    }
+  ],
+  "request": {
+    "as": "member",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["Conformance reply ready."]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {}
+    }
+  }
+}

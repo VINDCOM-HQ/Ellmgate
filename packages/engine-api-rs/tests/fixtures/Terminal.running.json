@@ -1,0 +1,11 @@
+{
+  "id": "tm_01",
+  "title": "bash",
+  "command": "bash",
+  "args": [
+    "-l"
+  ],
+  "workingDirectory": "/w",
+  "status": "running",
+  "pid": 1234
+}

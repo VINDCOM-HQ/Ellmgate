@@ -1,0 +1,8 @@
+{
+  "event": "turn.tool.finished",
+  "data": {
+    "id": "call_2",
+    "toolName": "web_search",
+    "status": "done"
+  }
+}

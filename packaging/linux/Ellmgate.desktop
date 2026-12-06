@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Ellmgate
+Comment=Enterprise AI agent desktop client
+Exec=ellmgate %u
+Icon=ellmgate
+Terminal=false
+Categories=Development;
+MimeType=x-scheme-handler/ellmgate;
+StartupWMClass=Ellmgate

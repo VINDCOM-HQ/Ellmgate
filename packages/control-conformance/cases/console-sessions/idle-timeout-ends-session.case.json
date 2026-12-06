@@ -1,0 +1,154 @@
+{
+  "id": "community.console-sessions.idle-timeout-ends-session",
+  "title": "A console session stays alive while it is used within the tenant idle timeout and ends once it sits idle longer, and PCI mode caps that timeout at 15 minutes",
+  "control": "Sessions: console idle timeout, capped at 15 minutes in PCI mode",
+  "proves": ["console.session.console-idle-timeout", "console.signin.pci-idle-cap"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/lib/server/session-store.ts",
+    "packages/admin-console/src/lib/server/session-cookies.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/hooks.server.ts",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/platform-core/src/schemas/tenant.ts",
+    "packages/admin-console-core/src/clock.ts"
+  ],
+  "principals": {
+    "reader": {
+      "roles": [
+        {
+          "name": "Conformance idle reader",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    },
+    "pcireader": {
+      "roles": [
+        {
+          "name": "Conformance PCI reader",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "consoleIdleTimeoutMinutes": 5
+      },
+      "expectStatus": [200]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/tenant",
+      "expectStatus": [200]
+    },
+    {
+      "clock": {
+        "advance": "PT4M"
+      },
+      "reason": "stay inside the five minute idle timeout"
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/tenant",
+      "expectStatus": [200]
+    },
+    {
+      "clock": {
+        "advance": "PT6M"
+      },
+      "reason": "sit idle past the five minute timeout"
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/tenant",
+      "expectStatus": [401]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "consoleIdleTimeoutMinutes": 60
+      },
+      "expectStatus": [200]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "pciMode": true
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.pciMode",
+          "equals": true
+        },
+        {
+          "path": "data.consoleIdleTimeoutMinutes",
+          "equals": 15
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "consoleIdleTimeoutMinutes": 30
+      },
+      "expectStatus": [400]
+    },
+    {
+      "as": "pcireader",
+      "method": "GET",
+      "path": "/api/v1/tenant",
+      "expectStatus": [200]
+    },
+    {
+      "clock": {
+        "advance": "PT16M"
+      },
+      "reason": "sit idle past the PCI fifteen minute cap, well inside the sixty minutes stored before PCI mode"
+    },
+    {
+      "as": "pcireader",
+      "method": "GET",
+      "path": "/api/v1/tenant",
+      "expectStatus": [401]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "pciMode": false
+      },
+      "expectStatus": [200]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "consoleIdleTimeoutMinutes": 30
+      },
+      "expectStatus": [200]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "operationId": "createWorktree",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas",
+      "idempotency-key": "0192f1c2-7a4e-7b1d-9c3a-000000000008"
+    },
+    "body": {
+      "name": "fix-login"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "location": "/api/v1/workspaces/current/worktrees/fix-login"
+    },
+    "body": {
+      "data": {
+        "name": "fix-login",
+        "branch": "fix/login",
+        "path": "/home/dev/projects/atlas-fix-login"
+      }
+    }
+  }
+}

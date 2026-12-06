@@ -1,0 +1,133 @@
+{
+  "id": "community.engine-enrolment.machine-scope-user-key-revoked",
+  "title": "An engine running at machine scope under real root-owned machine policy registers a user key after sign-in; once an administrator revokes that key with a block, it refuses its next provisioning refresh with session_expired, cannot register a new key and reports the key blocked",
+  "control": "Enrolment: revoked user keys",
+  "proves": ["engine.enrollment.user-key-revoked"],
+  "enforcedBy": "engine",
+  "needs": ["machine-scope"],
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/**",
+    "packages/local-storage-rs/src/machine_trust.rs",
+    "packages/admin-console/src/routes/api/v1/user-key-revocations/**",
+    "packages/admin-console/src/routes/api/v1/device/user-keys/**",
+    "packages/admin-console/src/lib/server/enrollment/user-key-*.ts",
+    "packages/control-conformance/machine-lane/**",
+    "packages/control-conformance/src/engine/machine-lane.ts",
+    "packages/control-conformance/src/engine/machine-session.ts"
+  ],
+  "steps": [
+    {
+      "engine": "GET",
+      "path": "/api/v1/device-enrollment",
+      "until": {
+        "timeoutMs": 120000,
+        "intervalMs": 2000
+      },
+      "expectBody": [
+        {
+          "path": "data.state",
+          "equals": "enrolled"
+        },
+        {
+          "path": "data.source",
+          "equals": "mdm"
+        },
+        {
+          "path": "data.userKey.state",
+          "equals": "active"
+        }
+      ],
+      "capture": [
+        {
+          "as": "activationId",
+          "from": "data.enrollmentId"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/enrollment-activations/{{capture:activationId}}/user-keys",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "userId": "{{capture:ownerUserId}}",
+            "status": "active"
+          }
+        }
+      ],
+      "capture": [
+        {
+          "as": "userKeyId",
+          "from": "id",
+          "where": {
+            "in": "data",
+            "matches": {
+              "userId": "{{capture:ownerUserId}}",
+              "status": "active"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/user-keys/{{capture:userKeyId}}/revocation",
+      "body": {
+        "block": true
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.revoked",
+          "equals": true
+        },
+        {
+          "path": "data.blocked",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/refreshes",
+      "expectStatus": [401],
+      "expectErrorCode": "session_expired"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/device-enrollment",
+      "until": {
+        "timeoutMs": 120000,
+        "intervalMs": 2000
+      },
+      "expectBody": [
+        {
+          "path": "data.state",
+          "equals": "enrolled"
+        },
+        {
+          "path": "data.userKey.state",
+          "equals": "blocked"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/enrollment-activations/{{capture:activationId}}/user-keys",
+      "expectBody": [
+        {
+          "path": "data",
+          "lacks": {
+            "userId": "{{capture:ownerUserId}}",
+            "status": "active"
+          }
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

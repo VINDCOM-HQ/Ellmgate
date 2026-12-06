@@ -1,0 +1,15 @@
+{
+  "rule": "banned-ts",
+  "entries": [
+    {
+      "path": "packages/util/src/enterprise-module-absence.test.ts",
+      "match": {
+        "literal": "new Function(UNAVAILABLE_ENTERPRISE_MODULE_CODE)()"
+      },
+      "reason": "test evaluates the generated absent-module stub exactly as the bundler emits it, to prove it throws the Enterprise-required error",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-13",
+      "expires": "2027-05-13"
+    }
+  ]
+}

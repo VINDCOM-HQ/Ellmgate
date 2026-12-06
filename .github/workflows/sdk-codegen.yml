@@ -1,0 +1,54 @@
+name: sdk-codegen
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: sdk drift check
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare toolchain
+        uses: ./.github/actions/prepare-toolchain
+
+      - name: SDK tests and v1 contract checks against the Rust engine source
+        run: bun test --isolate
+        working-directory: packages/sdk/js
+
+      - name: SDK typecheck
+        run: bun run typecheck
+        working-directory: packages/sdk/js
+
+      - name: Regenerate SDK from packages/sdk/openapi.v1.json
+        run: bun run codegen
+        working-directory: packages/sdk/js
+
+      - name: Fail if the committed SDK is out of date
+        run: |
+          if [ -n "$(git status --porcelain -- packages/sdk/js/src/generated)" ]; then
+            echo "::error::The generated SDK is out of date with packages/sdk/openapi.v1.json."
+            echo "Run 'bun run codegen' in packages/sdk/js and commit the result."
+            git status --porcelain -- packages/sdk/js/src/generated
+            git --no-pager diff -- packages/sdk/js/src/generated
+            exit 1
+          fi
+          echo "SDK is in sync with packages/sdk/openapi.v1.json."

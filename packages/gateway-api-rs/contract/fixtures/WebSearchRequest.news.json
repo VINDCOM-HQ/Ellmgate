@@ -1,0 +1,9 @@
+{
+  "query": "rust release",
+  "numResults": 5,
+  "category": "news",
+  "timeRange": "week",
+  "language": "en-AU",
+  "page": 1,
+  "includeContent": false
+}

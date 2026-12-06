@@ -1,0 +1,19 @@
+{
+  "rule": "banned-ts",
+  "reason": "Legacy debt recorded when the rule was introduced; counts may only go down (ratchet). New code is checked line by line.",
+  "counts": {
+    "packages/admin-console/scripts/backfill-usage-departments.ts": 1,
+    "packages/admin-console/scripts/generate-favicon-mark.ts": 1,
+    "packages/admin-console/scripts/mcp-stdio-preflight.ts": 2,
+    "packages/admin-console/scripts/migrate-hivemind.ts": 1,
+    "packages/admin-console/scripts/migrate.ts": 1,
+    "packages/admin-console/scripts/provision.ts": 1,
+    "packages/admin-console/scripts/sync-branding-assets.ts": 1,
+    "packages/admin-console/src/lib/server/server-logger.ts": 1,
+    "packages/admin-console/test/integration.test.ts": 10,
+    "packages/ellmgate-tui/scripts/predev.ts": 1,
+    "packages/platform-core/src/plugins/declarative/execute.test.ts": 1,
+    "packages/util/src/structured-logger-core.ts": 1,
+    "packages/util/src/vite-optional-enterprise.test.ts": 1
+  }
+}

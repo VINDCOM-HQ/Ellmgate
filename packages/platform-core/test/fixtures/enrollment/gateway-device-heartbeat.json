@@ -1,0 +1,161 @@
+{
+  "reportingVersion": 2,
+  "maxCounter": 1000000000,
+  "maxInstanceIdLength": 128,
+  "maxGatewayVersionLength": 64,
+  "valid": [
+    {
+      "name": "a report-mode window with would-refuse records and a failed delivery",
+      "heartbeat": {
+        "instanceId": "gw:gateway-7f9c:0a1b2c3d4e5f",
+        "gatewayVersion": "0.1.0",
+        "reportingVersion": 2,
+        "windowStart": "2027-01-15T08:00:00.000Z",
+        "windowEnd": "2027-01-15T08:10:00.000Z",
+        "evaluated": { "enforce": 0, "report": 1520 },
+        "refused": 3,
+        "wouldRefuse": 41,
+        "dropped": { "queueFull": 0, "windowCap": 0, "deliveryFailed": 2 },
+        "droppedRequests": 7
+      }
+    },
+    {
+      "name": "a quiet window",
+      "heartbeat": {
+        "instanceId": "gw:gateway:000000000000",
+        "gatewayVersion": "1.2.3-rc.1+build.5",
+        "reportingVersion": 2,
+        "windowStart": "2027-01-15T08:10:00.000Z",
+        "windowEnd": "2027-01-15T08:10:00.000Z",
+        "evaluated": { "enforce": 0, "report": 0 },
+        "refused": 0,
+        "wouldRefuse": 0,
+        "dropped": { "queueFull": 0, "windowCap": 0, "deliveryFailed": 0 },
+        "droppedRequests": 0
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "a window that ends before it starts",
+      "heartbeat": {
+        "instanceId": "gw:gateway:000000000000",
+        "gatewayVersion": "0.1.0",
+        "reportingVersion": 2,
+        "windowStart": "2027-01-15T08:10:00.000Z",
+        "windowEnd": "2027-01-15T08:00:00.000Z",
+        "evaluated": { "enforce": 0, "report": 0 },
+        "refused": 0,
+        "wouldRefuse": 0,
+        "dropped": { "queueFull": 0, "windowCap": 0, "deliveryFailed": 0 },
+        "droppedRequests": 0
+      }
+    },
+    {
+      "name": "a negative counter",
+      "heartbeat": {
+        "instanceId": "gw:gateway:000000000000",
+        "gatewayVersion": "0.1.0",
+        "reportingVersion": 2,
+        "windowStart": "2027-01-15T08:00:00.000Z",
+        "windowEnd": "2027-01-15T08:10:00.000Z",
+        "evaluated": { "enforce": 0, "report": -1 },
+        "refused": 0,
+        "wouldRefuse": 0,
+        "dropped": { "queueFull": 0, "windowCap": 0, "deliveryFailed": 0 },
+        "droppedRequests": 0
+      }
+    },
+    {
+      "name": "a counter above the cap",
+      "heartbeat": {
+        "instanceId": "gw:gateway:000000000000",
+        "gatewayVersion": "0.1.0",
+        "reportingVersion": 2,
+        "windowStart": "2027-01-15T08:00:00.000Z",
+        "windowEnd": "2027-01-15T08:10:00.000Z",
+        "evaluated": { "enforce": 0, "report": 1000000001 },
+        "refused": 0,
+        "wouldRefuse": 0,
+        "dropped": { "queueFull": 0, "windowCap": 0, "deliveryFailed": 0 },
+        "droppedRequests": 0
+      }
+    },
+    {
+      "name": "an instance id with a space",
+      "heartbeat": {
+        "instanceId": "gw gateway",
+        "gatewayVersion": "0.1.0",
+        "reportingVersion": 2,
+        "windowStart": "2027-01-15T08:00:00.000Z",
+        "windowEnd": "2027-01-15T08:10:00.000Z",
+        "evaluated": { "enforce": 0, "report": 0 },
+        "refused": 0,
+        "wouldRefuse": 0,
+        "dropped": { "queueFull": 0, "windowCap": 0, "deliveryFailed": 0 },
+        "droppedRequests": 0
+      }
+    },
+    {
+      "name": "a gateway version with markup",
+      "heartbeat": {
+        "instanceId": "gw:gateway:000000000000",
+        "gatewayVersion": "<script>",
+        "reportingVersion": 2,
+        "windowStart": "2027-01-15T08:00:00.000Z",
+        "windowEnd": "2027-01-15T08:10:00.000Z",
+        "evaluated": { "enforce": 0, "report": 0 },
+        "refused": 0,
+        "wouldRefuse": 0,
+        "dropped": { "queueFull": 0, "windowCap": 0, "deliveryFailed": 0 },
+        "droppedRequests": 0
+      }
+    },
+    {
+      "name": "a reporting version of zero",
+      "heartbeat": {
+        "instanceId": "gw:gateway:000000000000",
+        "gatewayVersion": "0.1.0",
+        "reportingVersion": 0,
+        "windowStart": "2027-01-15T08:00:00.000Z",
+        "windowEnd": "2027-01-15T08:10:00.000Z",
+        "evaluated": { "enforce": 0, "report": 0 },
+        "refused": 0,
+        "wouldRefuse": 0,
+        "dropped": { "queueFull": 0, "windowCap": 0, "deliveryFailed": 0 },
+        "droppedRequests": 0
+      }
+    },
+    {
+      "name": "an unknown member",
+      "heartbeat": {
+        "instanceId": "gw:gateway:000000000000",
+        "gatewayVersion": "0.1.0",
+        "reportingVersion": 2,
+        "windowStart": "2027-01-15T08:00:00.000Z",
+        "windowEnd": "2027-01-15T08:10:00.000Z",
+        "evaluated": { "enforce": 0, "report": 0 },
+        "refused": 0,
+        "wouldRefuse": 0,
+        "dropped": { "queueFull": 0, "windowCap": 0, "deliveryFailed": 0 },
+        "droppedRequests": 0,
+        "tenantId": "a1b2c3d4-0000-4000-8000-00000000a001"
+      }
+    },
+    {
+      "name": "an unknown drop cause",
+      "heartbeat": {
+        "instanceId": "gw:gateway:000000000000",
+        "gatewayVersion": "0.1.0",
+        "reportingVersion": 2,
+        "windowStart": "2027-01-15T08:00:00.000Z",
+        "windowEnd": "2027-01-15T08:10:00.000Z",
+        "evaluated": { "enforce": 0, "report": 0 },
+        "refused": 0,
+        "wouldRefuse": 0,
+        "dropped": { "queueFull": 0, "windowCap": 0, "deliveryFailed": 0, "other": 1 },
+        "droppedRequests": 0
+      }
+    }
+  ]
+}

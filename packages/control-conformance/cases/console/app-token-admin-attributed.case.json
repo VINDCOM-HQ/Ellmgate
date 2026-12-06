@@ -1,0 +1,61 @@
+{
+  "id": "community.console-audit.app-token-admin-attributed",
+  "title": "An administrator calling the console with an app token is resolved to their console account, so a key they create records them as its creator and in the audit trail",
+  "control": "Audit: actor attribution for app token callers",
+  "proves": ["console.audit.app-token-actor-attribution"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/lib/server/actor-user.ts",
+    "packages/admin-console/src/lib/server/agent-caller.ts",
+    "packages/admin-console/src/lib/server/enrollment/admin-actor.ts",
+    "packages/admin-console/src/lib/server/audit*.ts",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console-core/src/system-audit-actor.ts"
+  ],
+  "principals": {
+    "keyadmin": {
+      "roles": [
+        {
+          "name": "Conformance key administrator",
+          "permissions": { "console_access": true, "manage_ai": true, "view_configuration": true }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "keyadmin",
+      "auth": "bearer",
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance app token attribution",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1
+      },
+      "expectStatus": [201],
+      "expectBody": [{ "path": "data.createdBy", "equals": "{{principal:keyadmin.id}}" }],
+      "capture": [{ "as": "keyId", "from": "data.id" }],
+      "expectAudit": [{ "action": "create", "resource": "integration-access-keys", "actor": "keyadmin" }]
+    },
+    {
+      "as": "keyadmin",
+      "auth": "bearer",
+      "method": "GET",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.createdBy", "equals": "{{principal:keyadmin.id}}" }]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

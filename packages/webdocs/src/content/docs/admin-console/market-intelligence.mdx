@@ -1,0 +1,61 @@
+---
+title: "Market Intelligence"
+description: "Compare public LLM list prices, host prices and benchmark rankings from the Price Per Token MCP server while you choose models."
+---
+
+Market Intelligence shows public LLM prices and benchmark rankings next to your model catalogue, so you can compare options before you add a model. The data comes from the Price Per Token MCP server. It is for comparison only: the prices Ellmgate records for usage and budgets come from the model catalogue or your own override on the [Models](/admin-console/models) page.
+
+Open it as the **LLM Market** tab on **Configuration → AI → Models**. The same panel is also available on its own page at `/market-intelligence`, which has no sidebar entry.
+
+---
+
+## Who Can Open and Change It
+
+| Action                                   | Permission needed                                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------ |
+| View stored market data                  | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Fetch or refresh market data             | **Manage AI configuration** (`manage_ai`)                                                  |
+| Add or enable the Price Per Token server | **Manage AI configuration** (`manage_ai`)                                                  |
+
+---
+
+## How to Set It Up
+
+Market Intelligence needs the Price Per Token MCP server. Until it is configured and enabled, the tab shows **Configure the Price Per Token MCP** or **Enable the Price Per Token MCP** instead of data.
+
+1. On the **LLM Market** tab, click **Open Price Per Token setup**. This opens **MCP Servers** with the **Price Per Token** preset.
+2. Keep the server name `pricepertoken` and the URL `https://api.pricepertoken.com/mcp/mcp`. No API key is needed.
+3. Make sure the server is enabled and save it.
+4. Return to the **LLM Market** tab and click **Check again**.
+
+Only one server named `pricepertoken` may exist. With two, the panel shows "More than one Price Per Token MCP server is configured. Keep only one." The URL must use HTTPS on `api.pricepertoken.com` with a path starting `/mcp`.
+
+---
+
+## What the Panel Shows
+
+| Tab                 | Contents                                                                                                                                                                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pricing catalog** | Direct provider list prices. Search by model, provider or slug and filter by provider. Columns: model, provider, context, input and output price per million tokens, vision, reasoning, time to first token and tokens per second.                            |
+| **API endpoints**   | Prices on hosting platforms such as Amazon Bedrock, Azure OpenAI, Groq, OpenRouter, Together AI and others. Pick an **API endpoint**, then search its models. **Compare hosts for a model** lists every host for one model slug, for example `openai-gpt-4o`. |
+| **Benchmarks**      | Rankings for one benchmark at a time: Intelligence, Coding, Math, Aider, LiveCodeBench, MMLU Pro, GPQA or Math Hard.                                                                                                                                          |
+
+---
+
+## How Data Is Fetched
+
+Ellmgate stores market data and never fetches it while a page loads. It is fetched only on request:
+
+- Click **Refresh** to fetch the data set on screen again.
+- When you open a view that has never been loaded, such as a new endpoint or a host comparison, the panel fetches it for you if you have **Manage AI configuration**. Anyone else sees a message that an administrator needs to refresh it.
+- Stored data shows when it was fetched (**Updated …**) and stays until someone refreshes it.
+
+Each refresh is recorded in the [Audit Trail](/admin-console/audit-trail) as `market_intelligence.refresh` with the data set that was fetched.
+
+---
+
+## See Also
+
+- [Models](/admin-console/models) -- Add models and set the prices Ellmgate records
+- [MCP Servers](/admin-console/mcp-servers) -- Manage the Price Per Token server
+- [Usage & Limits](/admin-console/usage-and-limits) -- Costs and budgets

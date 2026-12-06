@@ -1,0 +1,137 @@
+{
+  "id": "community.attachments.engine-disabled-refuses-image",
+  "title": "With the attachment policy switched off, an image attached to an engine turn is refused with attachment_refused and nothing reaches the provider",
+  "control": "Attachments: allow attachments",
+  "proves": [
+    "gateway.attachments.disabled"
+  ],
+  "enforcedBy": "gateway",
+  "surfaces": [
+    "engine"
+  ],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_attachments.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/agent_cycle.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway_failure.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/map/input.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/turn_request.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/attachment-policy/**",
+    "packages/admin-console/src/lib/server/attachment-policy-rules.ts",
+    "packages/admin-console/src/lib/attachment-policy.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance attachment policy",
+        "type": "attachment",
+        "enabled": true,
+        "rules": [
+          {
+            "allowAttachments": false
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [
+        200,
+        201
+      ],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Describe the attached image (engine-attachments-off-marker)."
+          },
+          {
+            "type": "attachment",
+            "mediaType": "image/png",
+            "fileName": "square.png",
+            "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGPQyr+tlX+bAUIBACX6BdEduci0AAAAAElFTkSuQmCC"
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [
+        202
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "error": {
+              "code": "attachment_refused",
+              "message": "Your organisation does not allow attachments. Remove the attachment and try again."
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "match": "data:image/png;base64,iVBORw0KGgo",
+      "repeat": true,
+      "text": "conformance-engine-image-reached-the-provider"
+    },
+    {
+      "repeat": true,
+      "text": "conformance-engine-no-image-reached-the-provider"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

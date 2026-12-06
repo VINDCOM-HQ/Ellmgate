@@ -1,0 +1,63 @@
+{
+  "area": "engine-device-lifecycle",
+  "controls": [
+    {
+      "id": "engine.device.registration-revoked",
+      "title": "Revoking a device registration blocks its turns",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/agents/[id]/revocation", "page /agents"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/usage_block.rs",
+          "name": "each_reason_shows_the_client_text"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/utils/engine-account-status.test.ts",
+          "name": "blocks the device with the engine's revoked registration and suspended account reasons"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/enterprise/engine-status.test.ts",
+          "name": "blocks the device with the engine's revoked registration and suspended account reasons"
+        }
+      ]
+    },
+    {
+      "id": "engine.device.user-suspended",
+      "title": "Suspending a user blocks their devices",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/users/[id]/suspension", "page /users"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_6.rs",
+          "name": "account_suspended_session_error_toasts_and_notifies"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/session-notices.test.ts",
+          "name": "surfaces the engine's suspension turn error"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/webview/store.test.ts",
+          "name": "session.turn.failed renders an account suspension"
+        }
+      ]
+    },
+    {
+      "id": "engine.device.offline-cleanup",
+      "title": "Offline device cleanup removes stale registrations without blocking the device",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/agent-offline-cleanups", "page /agents"],
+      "surfaces": ["engine"]
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "id": "community.models.role-restricted-model-needs-assigned-user-role",
+  "title": "A model restricted to a role is refused to an integration key that holds the role when the user it acts for does not, and served when the user holds it too",
+  "control": "Models: restrict a model to roles",
+  "proves": ["gateway.models.role-restricted"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/*/models/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/policy-evaluations/**",
+    "packages/admin-console/src/lib/server/gateway-roles.ts",
+    "packages/admin-console/src/lib/server/caller-role-sets.ts",
+    "packages/admin-console/src/lib/server/integration-key-budget-roles.ts",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/gateway/src/routes/models*.rs",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/admin-console/src/lib/server/model-*.ts"
+  ],
+  "principals": {
+    "holder": {
+      "roles": [
+        {
+          "name": "Advisor model users"
+        }
+      ]
+    },
+    "outsider": {}
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "allowedRoleIds": ["{{principal:holder.role0}}"]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance key for the role holder",
+        "roleIds": ["{{principal:holder.role0}}"],
+        "allowedModelIds": ["{{model:advisor}}"],
+        "assignedUserId": "{{principal:holder.id}}",
+        "expiresInHours": 1,
+        "rateLimitRpm": 10000
+      },
+      "capture": [
+        {
+          "as": "holderKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "holderKeyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance key for a user without the role",
+        "roleIds": ["{{principal:holder.role0}}"],
+        "allowedModelIds": ["{{model:advisor}}"],
+        "assignedUserId": "{{principal:outsider.id}}",
+        "expiresInHours": 1,
+        "rateLimitRpm": 10000
+      },
+      "capture": [
+        {
+          "as": "outsiderKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "outsiderKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:holderKeyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:outsiderKeyId}}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "allowedRoleIds": []
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "advisor",
+      "repeat": true,
+      "text": "Advisor reply ready."
+    }
+  ],
+  "request": {
+    "key": "outsiderKey",
+    "model": "advisor",
+    "before": [
+      {
+        "key": "holderKey",
+        "model": "advisor",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word ready."
+          }
+        ],
+        "expectStatus": [200]
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [400],
+      "errorCode": "model_not_available",
+      "upstreamRequests": 1
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [400],
+        "errorCode": "model_not_available",
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

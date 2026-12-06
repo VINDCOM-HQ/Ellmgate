@@ -1,0 +1,34 @@
+{
+  "operationId": "getSignInSettings",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "consoleUrl": "https://console.example.internal",
+        "edition": "enterprise",
+        "provider": "google",
+        "issuer": "https://accounts.google.com",
+        "clientIds": {
+          "desktop": "agent-app.apps.example.internal",
+          "tui": "agent-app.apps.example.internal",
+          "vscode": "agent-app.apps.example.internal"
+        },
+        "scopes": [
+          "openid",
+          "profile",
+          "email"
+        ],
+        "apiAudience": "ellmgate-gateway",
+        "tokenExchange": {
+          "tokenEndpoint": "https://console.example.internal/api/oidc/token",
+          "subjectTokenType": "urn:ietf:params:oauth:token-type:id_token"
+        }
+      }
+    }
+  }
+}

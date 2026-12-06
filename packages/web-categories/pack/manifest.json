@@ -1,0 +1,153 @@
+{
+  "format": 1,
+  "version": "2026.09.28-1",
+  "createdAt": "2026-09-28T00:00:00.000Z",
+  "sha256": "8c2df78f9be137d2e9477b519ac0f54c604cece033e21bb984942c13ddc96c4d",
+  "entryCount": 308700,
+  "categories": [
+    {
+      "id": "adult",
+      "label": "Adult content",
+      "count": 245205,
+      "limited": false
+    },
+    {
+      "id": "gambling",
+      "label": "Gambling",
+      "count": 10956,
+      "limited": false
+    },
+    {
+      "id": "social-media",
+      "label": "Social media",
+      "count": 312,
+      "limited": false
+    },
+    {
+      "id": "professional-networking",
+      "label": "Professional networking",
+      "count": 14,
+      "limited": false
+    },
+    {
+      "id": "malware",
+      "label": "Malware and phishing (baseline)",
+      "count": 52155,
+      "limited": false
+    },
+    {
+      "id": "piracy",
+      "label": "Piracy and torrents",
+      "count": 77,
+      "limited": true
+    },
+    {
+      "id": "extremism",
+      "label": "Extremist and hate sites (limited)",
+      "count": 13,
+      "limited": true
+    },
+    {
+      "id": "drugs",
+      "label": "Illegal drug marketplaces (limited)",
+      "count": 14,
+      "limited": true
+    },
+    {
+      "id": "weapons",
+      "label": "Firearms retail (limited)",
+      "count": 30,
+      "limited": true
+    }
+  ],
+  "sources": [
+    {
+      "name": "ShadowWhisperer BlockLists: RAW/Adult",
+      "licence": "Unlicense",
+      "url": "https://raw.githubusercontent.com/ShadowWhisperer/BlockLists/82a0fbae525730f094efe8b9e128efbdd4fbd18e/RAW/Adult",
+      "commit": "82a0fbae525730f094efe8b9e128efbdd4fbd18e",
+      "sha256": "aba364e10d90a0b845de93c04805d4c0a53750e36d8bb32d5c7baa2abf07ca9b",
+      "entries": 222617
+    },
+    {
+      "name": "ShadowWhisperer BlockLists: RAW/Gambling",
+      "licence": "Unlicense",
+      "url": "https://raw.githubusercontent.com/ShadowWhisperer/BlockLists/82a0fbae525730f094efe8b9e128efbdd4fbd18e/RAW/Gambling",
+      "commit": "82a0fbae525730f094efe8b9e128efbdd4fbd18e",
+      "sha256": "865e15e40ede470db2d348cc467d249f26700a254c191265d3a3f6e86e59a15a",
+      "entries": 9647
+    },
+    {
+      "name": "ShadowWhisperer BlockLists: RAW/Malware",
+      "licence": "Unlicense",
+      "url": "https://raw.githubusercontent.com/ShadowWhisperer/BlockLists/82a0fbae525730f094efe8b9e128efbdd4fbd18e/RAW/Malware",
+      "commit": "82a0fbae525730f094efe8b9e128efbdd4fbd18e",
+      "sha256": "cdca44d70f911f763559a3347f6652e5b1d427f4ae32202ce81ecb6ee62ebf46",
+      "entries": 46042
+    },
+    {
+      "name": "ShadowWhisperer BlockLists: RAW/Scam",
+      "licence": "Unlicense",
+      "url": "https://raw.githubusercontent.com/ShadowWhisperer/BlockLists/82a0fbae525730f094efe8b9e128efbdd4fbd18e/RAW/Scam",
+      "commit": "82a0fbae525730f094efe8b9e128efbdd4fbd18e",
+      "sha256": "9483c8631b1bfdd469d7bf30b5611ebed26e1bcd1b940d5f705228edb8cc7c72",
+      "entries": 7430
+    },
+    {
+      "name": "Sinfonietta hostfiles: pornography-hosts",
+      "licence": "MIT",
+      "url": "https://raw.githubusercontent.com/Sinfonietta/hostfiles/46f3097d7bcfc9eea323fe365074dfd771d0d17c/pornography-hosts",
+      "commit": "46f3097d7bcfc9eea323fe365074dfd771d0d17c",
+      "sha256": "d5c31a7ee9f1920df47044270449ad42a1b09ad4f3b608410383abaabb27fa1d",
+      "entries": 61188
+    },
+    {
+      "name": "Sinfonietta hostfiles: gambling-hosts",
+      "licence": "MIT",
+      "url": "https://raw.githubusercontent.com/Sinfonietta/hostfiles/46f3097d7bcfc9eea323fe365074dfd771d0d17c/gambling-hosts",
+      "commit": "46f3097d7bcfc9eea323fe365074dfd771d0d17c",
+      "sha256": "55748e7fe622eb7552191f8d50e16b8a96d5a6c54b987f8696de369ecd9c3af0",
+      "entries": 2694
+    },
+    {
+      "name": "Wikidata social networking services (curation seed)",
+      "licence": "CC0-1.0",
+      "url": "https://query.wikidata.org/sparql",
+      "commit": null,
+      "sha256": "f2b86e84af4a75785551e87e3d2671dd8ab79d2ecec45ba1addd23b39ba3dffb",
+      "entries": 99
+    },
+    {
+      "name": "Ellmgate curation: curated/social-media.txt",
+      "licence": "Ellmgate",
+      "url": "packages/web-categories/curated/social-media.txt",
+      "commit": null,
+      "sha256": "98eee4b4d5ed318ac1ea5010784e7301493c23ad5290bc37704d76826264e1fa",
+      "entries": 312
+    },
+    {
+      "name": "Ellmgate curation: curated/professional-networking.txt",
+      "licence": "Ellmgate",
+      "url": "packages/web-categories/curated/professional-networking.txt",
+      "commit": null,
+      "sha256": "1647a920d28fb28418257b0fa7346ce5b0d9b56a22af00e059cdc1080d993e38",
+      "entries": 14
+    },
+    {
+      "name": "Ellmgate TLD rules",
+      "licence": "Ellmgate",
+      "url": "packages/web-categories/curated/tld-rules.json",
+      "commit": null,
+      "sha256": "ac9003b3db90bb85cc1190de418894b9500e035f1cccc3bd6a2a60fe12f05135",
+      "entries": 7
+    },
+    {
+      "name": "Ellmgate curation: hashed entries",
+      "licence": "Ellmgate",
+      "url": "packages/web-categories/curated/hashed",
+      "commit": null,
+      "sha256": "adfd069236964f4b72595e11093829b6736ecaafb6b30c5abed2c9ef6bdb91bc",
+      "entries": 148
+    }
+  ]
+}

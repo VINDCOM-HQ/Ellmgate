@@ -1,0 +1,26 @@
+{
+  "model": "gpt-5",
+  "providerId": "openai",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Describe the image",
+      "attachments": [
+        {
+          "filename": "square.png",
+          "mimeType": "image/png",
+          "dataBase64": "iVBORw0KGgo="
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": "A blue square."
+    },
+    {
+      "role": "user",
+      "content": "What colour was it?"
+    }
+  ],
+  "omittedAttachments": 2
+}

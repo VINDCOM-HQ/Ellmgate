@@ -1,0 +1,7 @@
+{
+  "event": "worktree.creation.failed",
+  "workspace": "/home/dev/projects/atlas",
+  "data": {
+    "reason": "populate_failed"
+  }
+}

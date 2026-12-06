@@ -1,0 +1,144 @@
+{
+  "id": "community.console-enrolment.enrolment-token-classes",
+  "title": "Enrolment tokens are single-use ten minute links or bulk tokens with an expiry, an activation limit and an hourly cap; unlimited, non-expiring and unknown tokens are refused",
+  "control": "Devices: enrolment token classes",
+  "proves": ["console.devices.enrolment-token-classes"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/enrollments/**",
+    "packages/admin-console/src/lib/server/enrollment/**",
+    "packages/platform-core/src/schemas/enrollment-token.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "devices": {
+      "roles": [
+        {
+          "name": "Conformance device administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_devices": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "devices",
+      "method": "POST",
+      "path": "/api/v1/enrollments",
+      "body": {
+        "tokenClass": "link",
+        "label": "Conformance one device"
+      },
+      "expectStatus": [201],
+      "expectBody": [
+        {
+          "path": "data.tokenClass",
+          "equals": "link"
+        },
+        {
+          "path": "data.maxActivations",
+          "equals": 1
+        }
+      ],
+      "capture": [
+        {
+          "as": "linkId",
+          "from": "data.id"
+        }
+      ],
+      "expectAudit": [
+        {
+          "actor": "devices",
+          "action": "enrollment_token_create",
+          "detailsInclude": {
+            "tokenClass": "link"
+          }
+        }
+      ]
+    },
+    {
+      "as": "devices",
+      "method": "POST",
+      "path": "/api/v1/enrollments",
+      "body": {
+        "tokenClass": "bulk",
+        "label": "Conformance MDM",
+        "maxActivations": 5,
+        "expiresInHours": 24,
+        "hourlyCap": 2
+      },
+      "expectStatus": [201],
+      "expectBody": [
+        {
+          "path": "data.tokenClass",
+          "equals": "bulk"
+        },
+        {
+          "path": "data.maxActivations",
+          "equals": 5
+        },
+        {
+          "path": "data.hourlyCap",
+          "equals": 2
+        }
+      ],
+      "capture": [
+        {
+          "as": "bulkId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "as": "devices",
+      "method": "POST",
+      "path": "/api/v1/enrollments",
+      "body": {
+        "tokenClass": "link",
+        "label": "Conformance link with a limit",
+        "maxActivations": 5
+      },
+      "expectStatus": [400]
+    },
+    {
+      "as": "devices",
+      "method": "POST",
+      "path": "/api/v1/enrollments",
+      "body": {
+        "tokenClass": "bulk",
+        "label": "Conformance unlimited",
+        "hourlyCap": 2
+      },
+      "expectStatus": [400]
+    },
+    {
+      "as": "devices",
+      "method": "POST",
+      "path": "/api/v1/enrollments",
+      "body": {
+        "tokenClass": "unlimited",
+        "label": "Conformance unknown class"
+      },
+      "expectStatus": [400]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollments/{{capture:linkId}}/revocation",
+      "expectStatus": [200, 404]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollments/{{capture:bulkId}}/revocation",
+      "expectStatus": [200, 404]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

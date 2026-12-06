@@ -1,0 +1,122 @@
+{
+  "id": "community.attachments.remote-image-follows-allowlist",
+  "title": "A remote image URL on the integration surface is fetched by the gateway, checked against the allowed image types and inlined for the provider",
+  "control": "Policies: attachments (allowed file types, remote images)",
+  "proves": ["gateway.attachments.mime-allowlist"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/openai_media.rs",
+    "packages/gateway/src/routes/compat/chat_request.rs",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/attachment-policy/**",
+    "packages/admin-console/src/lib/server/attachment-policy-rules.ts",
+    "packages/admin-console/src/lib/attachment-policy.ts",
+    "packages/gateway/src/web/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance attachment policy",
+        "type": "attachment",
+        "enabled": true,
+        "rules": [
+          {
+            "allowedMimeTypes": ["image/png"]
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "web": {
+    "pages": [
+      {
+        "url": "http://images.fixture.invalid/conformance.png",
+        "fixture": {
+          "type": "png",
+          "width": 2,
+          "height": 2,
+          "colour": "#c0ffee"
+        }
+      }
+    ]
+  },
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "A small image."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Describe this image.",
+        "attachments": [
+          {
+            "url": "http://images.fixture.invalid/conformance.png"
+          }
+        ]
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "replyIncludes": ["A small image."],
+      "upstreamRequests": 1,
+      "upstreamIncludes": ["data:image/png;base64,iVBORw0KGgo"],
+      "webRequests": [
+        {
+          "host": "images.fixture.invalid",
+          "kind": "page",
+          "path": "/conformance.png",
+          "times": 1
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 2,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamRequests": 1,
+        "webRequests": [
+          {
+            "host": "images.fixture.invalid",
+            "kind": "page",
+            "times": 1
+          }
+        ]
+      }
+    }
+  }
+}

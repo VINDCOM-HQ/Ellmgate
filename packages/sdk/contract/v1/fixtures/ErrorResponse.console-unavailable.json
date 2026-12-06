@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "console_unavailable",
+    "message": "The admin console could not be reached",
+    "status": 503,
+    "retryAfterSeconds": 30
+  }
+}

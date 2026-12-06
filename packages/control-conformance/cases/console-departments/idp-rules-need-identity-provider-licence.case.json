@@ -1,0 +1,87 @@
+{
+  "id": "community.console-departments.idp-rules-need-identity-provider-licence",
+  "title": "Creating, changing or deleting an IdP department rule needs the Enterprise identity provider licence, while reading the rules stays allowed in every edition",
+  "control": "Departments: IdP group rules need the identity provider licence to change",
+  "proves": ["console.departments.idp-rules-need-identity-provider-licence"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/department-idp-rules/**",
+    "packages/admin-console/src/lib/server/identity-provider-licence.ts",
+    "packages/admin-console/src/lib/server/department-utils.ts",
+    "packages/admin-console/src/lib/department-idp-rules.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "body": { "name": "Conformance IdP rule department", "code": "{{synthetic:canary#idp}}", "costCentre": "CC-IDP" },
+      "expectStatus": [201],
+      "capture": [{ "as": "departmentId", "from": "data.id" }]
+    }
+  ],
+  "steps": [
+    {
+      "as": "anonymous",
+      "method": "POST",
+      "path": "/api/v1/department-idp-rules",
+      "body": { "departmentId": "{{capture:departmentId}}", "idpGroupId": "conformance-idp-group", "priority": 5 },
+      "expectStatus": [401]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/department-idp-rules",
+      "expectStatus": [200]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/department-idp-rules",
+      "cells": ["community", "enterprise-community-licence"],
+      "body": { "departmentId": "{{capture:departmentId}}", "idpGroupId": "conformance-idp-group", "priority": 5 },
+      "expectStatus": [403],
+      "expectErrorCode": "license_required",
+      "expectBody": [{ "path": "error.details.feature", "equals": "oidcSso" }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/department-idp-rules",
+      "cells": ["community", "enterprise-community-licence"],
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data", "length": 0 }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/department-idp-rules",
+      "cells": ["enterprise"],
+      "body": { "departmentId": "{{capture:departmentId}}", "idpGroupId": "conformance-idp-group", "priority": 5 },
+      "expectStatus": [201],
+      "capture": [{ "as": "ruleId", "from": "data.id" }],
+      "expectAudit": [{ "actor": "owner", "detailsInclude": { "resource": "department_idp_rule", "action": "create" } }]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/department-idp-rules/{{capture:ruleId}}",
+      "cells": ["enterprise"],
+      "body": { "enabled": false },
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.enabled", "equals": false }]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/department-idp-rules/{{capture:ruleId}}",
+      "cells": ["enterprise"],
+      "expectStatus": [204]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "POST",
+      "path": "/api/v1/departments/{{capture:departmentId}}/archival",
+      "body": {},
+      "expectStatus": [200, 201, 204, 404, 409]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

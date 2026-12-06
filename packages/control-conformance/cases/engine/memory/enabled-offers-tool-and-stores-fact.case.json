@@ -1,0 +1,174 @@
+{
+  "id": "community.engine-memory.enabled-offers-tool-and-stores-fact",
+  "title": "With workspace memory switched on the engine offers the memory tools and stores a fact the model remembers",
+  "control": "Workspace memory: enabled",
+  "proves": ["engine.memory.disabled"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/memory.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/memory/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/memory_tool.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/memory_policy.rs",
+    "packages/engine-config-rs/src/policy_sections.rs",
+    "packages/admin-console/src/routes/api/v1/memory-policy/**",
+    "packages/admin-console/src/lib/server/memory-policy-store.ts",
+    "packages/platform-core/src/schemas/memory-policy.ts"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": "conformance-memory-enabled-offers-tool-and-stores-fact/marker.txt",
+        "content": "fresh engine profile for memory-enabled-offers-tool-and-stores-fact"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory-policy",
+      "body": {
+        "enabled": true,
+        "retentionDays": 0,
+        "maxFactsPerWorkspace": 0,
+        "disallowedHalls": [],
+        "digestTokens": 200
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory-policy",
+      "body": {
+        "enabled": false,
+        "retentionDays": 0,
+        "maxFactsPerWorkspace": 0,
+        "disallowedHalls": [],
+        "digestTokens": 200
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/memory-status",
+      "expectBody": [
+        {
+          "path": "data.enabled",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/tools",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "id": "remember"
+          }
+        },
+        {
+          "path": "data",
+          "contains": {
+            "id": "recall"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Use your memory tools (memory-enabled-marker): call the remember tool with hall \"decisions\" and text \"conformance enabled fact\". Then reply with the word done."
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/memories",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "hall": "decisions",
+            "text": "conformance enabled fact"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "DELETE",
+      "path": "/api/v1/memories/mem_0123456789abcdef",
+      "expectStatus": [404],
+      "expectErrorCode": "not_found"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "memory-enabled-marker",
+      "toolCalls": [
+        {
+          "name": "remember",
+          "arguments": {
+            "hall": "decisions",
+            "text": "conformance enabled fact"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance memory done."
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

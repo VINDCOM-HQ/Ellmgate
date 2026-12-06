@@ -1,0 +1,53 @@
+{
+  "area": "gateway-agent-tools",
+  "controls": [
+    {
+      "id": "gateway.agent-tools.policy-withholds-web-tools",
+      "title": "A tool policy or persona permission that denies websearch/webfetch stops the gateway offering or running them",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST|PATCH /api/v1/policies (type tool|tool_permission, permission websearch|webfetch, action deny)",
+        "PATCH /api/v1/personas/{id} (permission)",
+        "/policies",
+        "/personas"
+      ],
+      "surfaces": ["webui"]
+    },
+    {
+      "id": "gateway.agent-tools.policy-pattern-rules",
+      "title": "A tool policy's pattern rules for the gateway's own tools are matched against each call as on the engine (the URL for webfetch, the query for websearch, the sub-agent for task): the console offers the tool when any call could be allowed, the gateway runs the calls the policy allows and refuses the rest with the organisation's policy refusal before anything leaves it, and a tool the policy denies on every call is still withheld",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST|PATCH /api/v1/policies (type tool, permission webfetch|websearch|task, pattern)",
+        "/policies"
+      ],
+      "surfaces": ["webui", "integration"]
+    },
+    {
+      "id": "gateway.agent-tools.persona-permission-rules",
+      "title": "A persona's permission rules govern declarative plugin tools and the gateway's own tools (webfetch, websearch, task) as they govern MCP tools, on every surface: a deny refuses the call before it runs, an ask asks the person on the WebUI (a session approval is offered only for the gateway's own tools, never for a plugin tool without trusted risk) and refuses the call with 403 approval_required where no person can be asked, and a pattern matches the same target as on the engine (the URL for webfetch, the query for websearch, the sub-agent for task, the argument key for a plugin tool)",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/personas", "PATCH /api/v1/personas/[id]", "persona permission", "/personas"],
+      "surfaces": ["webui", "integration", "engine"]
+    },
+    {
+      "id": "gateway.declarative-plugins.allowed-hosts",
+      "title": "A declarative plugin can only call hosts on its allowedHosts list",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST|PATCH /api/v1/declarative-plugins (allowedHosts)", "/declarative-plugins"],
+      "surfaces": ["webui", "engine"]
+    },
+    {
+      "id": "gateway.declarative-plugins.disabled",
+      "title": "A disabled declarative plugin is not resolved or executable",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/declarative-plugins/{id} (enabled false)", "/declarative-plugins"],
+      "surfaces": ["webui", "engine"]
+    }
+  ]
+}

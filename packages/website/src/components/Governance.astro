@@ -1,0 +1,115 @@
+---
+import { cloudProviders, directProviders, type ProviderEntry } from "@/data/providers"
+
+const controls = [
+  {
+    title: "Approved per role",
+    body: "Allow the exact models each role can reach. You keep your own provider keys, and nothing is resold.",
+  },
+  {
+    title: "Routing rules",
+    body: "Optionally give a persona routing rules, by complexity, message length, file count, keywords or agent mode, to send each request to the model you choose.",
+  },
+  {
+    title: "Quotas and budgets enforced",
+    body: "Daily and monthly limits per user and role, and gateway budgets, are enforced on every request.",
+  },
+  {
+    title: "Per-person attribution",
+    body: "Everyone signs in as themselves, so every request and every cost is attributed to a person.",
+  },
+]
+
+const groups: ReadonlyArray<{ title: string; items: readonly ProviderEntry[] }> = [
+  { title: "Direct providers", items: directProviders },
+  { title: "Through your own cloud", items: cloudProviders },
+]
+
+const initialOf = (name: string) => name.slice(0, 1)
+---
+
+<section id="governance" class="site-section">
+  <div class="section-container">
+    <div class="section-head reveal">
+      <p class="eyebrow">Models</p>
+      <h2 class="section-title">Bring your own models, govern every call</h2>
+      <p class="section-lede">
+        Connect the providers you already pay for. Every request goes through your gateway, where role, quota and
+        budget rules apply before a provider ever sees it.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-start">
+      <div class="card card-pad reveal">
+        {groups.map((group) => (
+          <div class="mb-6 last:mb-0">
+            <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.title}</p>
+            <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
+              {group.items.map((provider) => (
+                <li class="provider-chip">
+                  {provider.logo ? (
+                    <img src={provider.logo} alt="" class="h-4 w-4" width="16" height="16" loading="lazy" aria-hidden="true" />
+                  ) : provider.sprite ? (
+                    <svg viewBox="0 0 40 40" class="h-4 w-4" aria-hidden="true">
+                      <use href={`/sprites/provider-icons.svg#${provider.sprite}`}></use>
+                    </svg>
+                  ) : (
+                    <span class="provider-initial" aria-hidden="true">{initialOf(provider.name)}</span>
+                  )}
+                  <span>{provider.name}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <ul class="m-0 grid list-none gap-3 p-0">
+        {controls.map((control, index) => (
+          <li class="card card-pad flex gap-3 reveal" style={`--reveal-i:${index}`}>
+            <svg class="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <div>
+              <p class="font-medium text-foreground">{control.title}</p>
+              <p class="mt-1 text-sm leading-relaxed text-muted-foreground">{control.body}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+  .provider-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--inset);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--foreground);
+  }
+
+  .provider-chip svg {
+    fill: currentColor;
+  }
+
+  .provider-initial {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 0.25rem;
+    font-size: 0.625rem;
+    font-weight: 600;
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 14%, transparent);
+  }
+</style>

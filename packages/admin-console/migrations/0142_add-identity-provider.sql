@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS "identity_provider" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"singleton" boolean DEFAULT true NOT NULL,
+	"provider" varchar(32) NOT NULL,
+	"admin_client_id" text NOT NULL,
+	"admin_client_secret_enc" text,
+	"agent_client_ids" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"additional_audiences" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"tenant_directory_id" text,
+	"domain" text,
+	"discovery_url" text,
+	"scopes" text,
+	"claim_user_id" text,
+	"claim_email" text,
+	"claim_groups" text,
+	"enabled" boolean DEFAULT false NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "identity_provider_singleton_unique" UNIQUE("singleton")
+);

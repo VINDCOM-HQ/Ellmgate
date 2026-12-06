@@ -1,0 +1,13 @@
+{
+  "area": "console-usage",
+  "controls": [
+    {
+      "id": "console.usage.adjustments",
+      "title": "Usage adjustments are created and read only by manage_departments",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["GET/POST /api/v1/usage/adjustments", "GET /api/v1/usage/adjustments/{id}"],
+      "surfaces": ["console-api"]
+    }
+  ]
+}

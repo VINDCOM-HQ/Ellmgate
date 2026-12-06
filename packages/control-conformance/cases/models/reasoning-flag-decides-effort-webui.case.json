@@ -1,0 +1,192 @@
+{
+  "id": "community.models.reasoning-flag-decides-effort-webui",
+  "title": "A model the admin marks as a reasoning model gets the turn's reasoning effort though its id is not a reasoning id, and a model marked as not a reasoning model never gets it though its id ends in -thinking (WebUI)",
+  "control": "Models: reasoning flag",
+  "proves": [
+    "gateway.models.reasoning-flag"
+  ],
+  "enforcedBy": "gateway",
+  "surfaces": [
+    "webui"
+  ],
+  "covers": [
+    "packages/gateway/src/routes/chat/model_reasoning.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/providers/openai.rs",
+    "packages/gateway/crates/core/src/admin/model_inputs.rs",
+    "packages/gateway/src/admin/admin_client_1.rs",
+    "packages/admin-console/src/lib/server/model-input-modalities.ts",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/platform-core/src/internal-api/gateway-catalogue.ts",
+    "packages/gateway/src/routes/chat/turn_request.rs"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:primaryModelConfigId}}",
+      "body": {
+        "modelOptions": {
+          "reasoning": true
+        }
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:thinkingModelConfigId}}",
+      "body": {
+        "modelOptions": {
+          "reasoning": false
+        }
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:primaryModelConfigId}}",
+      "body": {
+        "modelOptions": {}
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:thinkingModelConfigId}}",
+      "body": {
+        "modelOptions": {}
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions",
+      "body": {
+        "modelId": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}"
+      },
+      "expectStatus": [
+        200,
+        201
+      ],
+      "capture": [
+        {
+          "as": "onSessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions/{{capture:onSessionId}}/turns",
+      "body": {
+        "model": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}",
+        "maxTokens": 64,
+        "reasoningEffort": "low",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the word ready (reasoning-flag-on-marker)."
+          }
+        ]
+      },
+      "expectStatus": [
+        200
+      ]
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions/{{capture:onSessionId}}/messages",
+      "until": {
+        "timeoutMs": 30000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "content": "conformance-effort-low-reached-the-provider"
+          }
+        }
+      ]
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions",
+      "body": {
+        "modelId": "{{model:thinking.modelId}}",
+        "providerId": "{{model:thinking.providerId}}"
+      },
+      "expectStatus": [
+        200,
+        201
+      ],
+      "capture": [
+        {
+          "as": "offSessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions/{{capture:offSessionId}}/turns",
+      "body": {
+        "model": "{{model:thinking.modelId}}",
+        "providerId": "{{model:thinking.providerId}}",
+        "maxTokens": 64,
+        "reasoningEffort": "high",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the word ready (reasoning-flag-off-marker)."
+          }
+        ]
+      },
+      "expectStatus": [
+        200
+      ]
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions/{{capture:offSessionId}}/messages",
+      "until": {
+        "timeoutMs": 30000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "content": "conformance-no-effort-reached-the-provider"
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "match": "\"reasoning_effort\":\"low\"",
+      "repeat": true,
+      "text": "conformance-effort-low-reached-the-provider"
+    },
+    {
+      "match": "\"reasoning_effort\"",
+      "repeat": true,
+      "text": "conformance-another-effort-reached-the-provider"
+    },
+    {
+      "repeat": true,
+      "text": "conformance-no-effort-reached-the-provider"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "$comment": [
+    "The engine's refusal vocabulary for POST /api/v1/mcp-servers/{serverName}/authorizations, which is the begin leg of",
+    "per-user MCP authorisation. Ellmgate is a single-tenant deployment: every code here is a",
+    "refusal within the one configured enterprise tenant.",
+    "",
+    "The engine is the source of truth. packages/ellmgate-engine/.../src/mcp_authorization.rs",
+    "defines AuthorizationFailure, whose code() and status() are exhaustive matches, so adding a",
+    "variant there is a compile error until it is given both. This file republishes that set so",
+    "the four clients can assert they still cover it.",
+    "",
+    "Why it exists: every client maps these codes to its OWN text and falls back to a generic",
+    "'refused in a way this version does not recognise' for anything else. That fallback is",
+    "deliberate and correct at runtime, but it means a fourteenth code would ship as vague text in",
+    "every surface with nothing failing. The guards turn that into a test failure at build time.",
+    "",
+    "Clients must never render the engine's own message text; they key on the code and author",
+    "their own wording. The meanings below are for the human reading this file, not for display.",
+    "",
+    "Guarded by: mcp_authorization.rs (set equality against the enum), and one coverage test in",
+    "each client listed under consumers."
+  ],
+  "version": 1,
+  "endpoint": "POST /api/v1/mcp-servers/{serverName}/authorizations",
+  "codeHeader": "x-ellmgate-error-code",
+  "body": ["error", "code"],
+  "consumers": [
+    "packages/desktop/ui/src/components/mcp/authorisation.ts",
+    "packages/ellmgate-tui/crates/ellmgate-app-core/src/mcp/authorisation.rs",
+    "sdks/vscode/src/mcp/authorisation.ts"
+  ],
+  "notConsumers": {
+    "packages/webui": [
+      "The WebUI does not start MCP sign-in. Per-user MCP accounts are signed in from Desktop, the TUI or VS Code,",
+      "so the WebUI never sees this set. Do not add a coverage guard for it against this file."
+    ]
+  },
+  "codes": [
+    {
+      "code": "mcp_policy_stale",
+      "httpStatus": 503,
+      "meaning": "the MCP policy could not be refreshed, so what still needs sign-in is unknown"
+    },
+    {
+      "code": "mcp_server_unknown",
+      "httpStatus": 404,
+      "meaning": "no MCP server of that name is offered to this principal"
+    },
+    {
+      "code": "mcp_server_not_pending",
+      "httpStatus": 409,
+      "meaning": "the server is not awaiting this user's authorisation"
+    },
+    {
+      "code": "mcp_gateway_unreachable",
+      "httpStatus": 503,
+      "meaning": "the engine could not reach the gateway to mint a transaction"
+    },
+    {
+      "code": "mcp_gateway_unauthenticated",
+      "httpStatus": 401,
+      "meaning": "the caller's gateway session is no longer valid"
+    },
+    {
+      "code": "mcp_authorization_unconfigured",
+      "httpStatus": 404,
+      "meaning": "the server has no per-user OAuth client configured"
+    },
+    {
+      "code": "mcp_authorization_denied",
+      "httpStatus": 403,
+      "meaning": "this principal may not authorise this server"
+    },
+    {
+      "code": "mcp_authorization_rate_limited",
+      "httpStatus": 429,
+      "meaning": "the gateway's begin-transaction budget for this principal is exhausted"
+    },
+    {
+      "code": "mcp_authorization_provider_unavailable",
+      "httpStatus": 502,
+      "meaning": "the upstream provider could not be reached to begin consent"
+    },
+    {
+      "code": "mcp_authorization_unavailable",
+      "httpStatus": 503,
+      "meaning": "the broker cannot start a transaction right now"
+    },
+    {
+      "code": "mcp_authorization_rejected",
+      "httpStatus": 502,
+      "meaning": "the gateway refused the request the engine considered valid; the planes disagree"
+    },
+    {
+      "code": "mcp_authorization_unusable",
+      "httpStatus": 502,
+      "meaning": "the gateway returned a launch the engine would not hand to a browser"
+    },
+    {
+      "code": "mcp_authorization_expired",
+      "httpStatus": 502,
+      "meaning": "the returned grant had already lapsed when it was issued"
+    }
+  ]
+}

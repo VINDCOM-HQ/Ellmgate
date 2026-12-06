@@ -1,0 +1,26 @@
+{
+  "operationId": "getCurrentWorkspace",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "4f1c9a7e2b6d8c0e3a5f7b9d1c3e5a7b9d1f3c5e",
+        "worktreePath": "/home/dev/projects/atlas",
+        "vcs": "git",
+        "name": "atlas",
+        "icon": {
+          "color": "green"
+        },
+        "createdAt": "2024-11-13T02:06:40.000Z",
+        "updatedAt": "2024-11-14T02:06:40.000Z",
+        "sandboxPaths": []
+      }
+    }
+  }
+}

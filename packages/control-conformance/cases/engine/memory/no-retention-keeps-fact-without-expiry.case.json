@@ -1,0 +1,145 @@
+{
+  "id": "community.engine-memory.no-retention-keeps-fact-without-expiry",
+  "title": "With no retention period the engine stores a remembered fact without an expiry",
+  "control": "Workspace memory: retention days",
+  "proves": ["engine.memory.retention-days"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/memory.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/memory/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/memory_tool.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/memory_policy.rs",
+    "packages/engine-config-rs/src/policy_sections.rs",
+    "packages/admin-console/src/routes/api/v1/memory-policy/**",
+    "packages/admin-console/src/lib/server/memory-policy-store.ts",
+    "packages/platform-core/src/schemas/memory-policy.ts"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": "conformance-memory-no-retention-keeps-fact-without-expiry/marker.txt",
+        "content": "fresh engine profile for memory-no-retention-keeps-fact-without-expiry"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory-policy",
+      "body": {
+        "enabled": true,
+        "retentionDays": 0,
+        "maxFactsPerWorkspace": 0,
+        "disallowedHalls": [],
+        "digestTokens": 200
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory-policy",
+      "body": {
+        "enabled": false,
+        "retentionDays": 0,
+        "maxFactsPerWorkspace": 0,
+        "disallowedHalls": [],
+        "digestTokens": 200
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Use your memory tools (memory-forever-marker): call the remember tool with hall \"decisions\" and text \"conformance kept fact\". Then reply with the word done."
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/memories",
+      "expectBody": [
+        {
+          "path": "data",
+          "length": 1
+        },
+        {
+          "path": "data.0.text",
+          "equals": "conformance kept fact"
+        },
+        {
+          "path": "data.0.expiresAt",
+          "exists": false
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "memory-forever-marker",
+      "toolCalls": [
+        {
+          "name": "remember",
+          "arguments": {
+            "hall": "decisions",
+            "text": "conformance kept fact"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance memory done."
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

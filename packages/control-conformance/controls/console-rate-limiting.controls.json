@@ -1,0 +1,45 @@
+{
+  "area": "console-rate-limiting",
+  "controls": [
+    {
+      "id": "console.setup.rate-limited",
+      "title": "Setup attempts are limited to 10 per 15 minutes per address",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/setup"],
+      "surfaces": ["console-api"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/setup/server.test.ts",
+          "name": "repeated guesses hit the per-address rate limit and are audited"
+        }
+      ]
+    },
+    {
+      "id": "console.ratelimit.api-class-limits",
+      "title": "Console API calls are rate limited per caller and per address by request class",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["built-in defaults (no admin setting)"],
+      "surfaces": ["integration", "engine", "console-api"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/rate-limiters.test.ts",
+          "name": "keeps addresses independent and gives each class its own address bucket"
+        }
+      ],
+      "waivers": [
+        {
+          "surface": "integration",
+          "reason": "Integration requests reach the gateway only, and the gateway calls the console's internal service routes under /internal/v1, not the console API classes this control limits, so integration traffic never meets these limits. Proved on console-api by packages/admin-console/src/lib/server/rate-limiters.test.ts and src/hooks.server.test.ts."
+        },
+        {
+          "surface": "engine",
+          "reason": "The engine calls the console's device and provisioning routes a few times per turn, far below the built-in per-caller limits, and no harness step can send the engine's own credential in bulk; harness need: an engine step that repeats a device call. Proved on console-api by packages/admin-console/src/lib/server/rate-limiters.test.ts and src/hooks.server.handle.test.ts."
+        }
+      ]
+    }
+  ]
+}

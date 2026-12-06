@@ -1,0 +1,6 @@
+{
+  "store": "sessions",
+  "reason": "incompatible_data",
+  "recoveredAt": "2026-11-23T04:12:09.000Z",
+  "message": "Local data on this device could not be opened and was set aside; sign in or enrol again."
+}

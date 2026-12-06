@@ -1,0 +1,83 @@
+{
+  "id": "community.console-rbac.department-usage-scoped-to-subtree",
+  "title": "A department usage viewer reads usage for their scoped department and its children and is refused any other department",
+  "control": "Roles: view_department_usage is scoped to the role's department subtree",
+  "proves": ["console.rbac.department-usage-scoped-to-subtree"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/usage/**",
+    "packages/admin-console/src/routes/api/v1/chargeback-exports/**",
+    "packages/admin-console/src/lib/server/department-auth.ts",
+    "packages/admin-console/src/lib/server/department-logic.ts",
+    "packages/admin-console/src/lib/server/role-write.ts"
+  ],
+  "principals": {
+    "viewer": {
+      "roles": [
+        {
+          "name": "Conformance department usage viewer",
+          "permissions": { "console_access": true, "view_department_usage": true }
+        }
+      ]
+    },
+    "inside": { "department": { "name": "Conformance scoped department" } },
+    "outside": { "department": { "name": "Conformance other department" } }
+  },
+  "steps": [
+    {
+      "as": "viewer",
+      "method": "GET",
+      "path": "/api/v1/usage?from=2026-01-01&to=2026-01-31&departmentId={{principal:inside.departmentId}}",
+      "expectStatus": [403]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{principal:viewer.role0}}",
+      "body": { "departmentScopeId": "{{principal:inside.departmentId}}" },
+      "expectStatus": [200]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "body": {
+        "name": "Conformance scoped child",
+        "code": "{{synthetic:canary#child}}",
+        "costCentre": "CC-CHILD",
+        "parentDepartmentId": "{{principal:inside.departmentId}}"
+      },
+      "expectStatus": [201],
+      "capture": [{ "as": "childId", "from": "data.id" }]
+    },
+    {
+      "as": "viewer",
+      "method": "GET",
+      "path": "/api/v1/usage?from=2026-01-01&to=2026-01-31&departmentId={{principal:inside.departmentId}}",
+      "expectStatus": [200]
+    },
+    {
+      "as": "viewer",
+      "method": "GET",
+      "path": "/api/v1/usage?from=2026-01-01&to=2026-01-31&departmentId={{capture:childId}}",
+      "expectStatus": [200]
+    },
+    {
+      "as": "viewer",
+      "method": "GET",
+      "path": "/api/v1/usage?from=2026-01-01&to=2026-01-31&departmentId={{principal:outside.departmentId}}",
+      "expectStatus": [404]
+    },
+    {
+      "as": "viewer",
+      "method": "GET",
+      "path": "/api/v1/usage/governance?from=2026-01-01&to=2026-01-31",
+      "expectStatus": [200]
+    }
+  ],
+  "teardown": [
+    { "method": "POST", "path": "/api/v1/departments/{{capture:childId}}/archival", "expectStatus": [200, 404, 409] }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

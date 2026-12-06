@@ -1,0 +1,223 @@
+.pd-web-composer-wrap {
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 12px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pd-web-main-home .pd-web-composer-wrap {
+  padding: 0 4px;
+}
+.pd-web-flow-error {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+.pd-web-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  padding: 16px 20px;
+  box-shadow: var(--depth-input);
+}
+.pd-web-composer-textarea {
+  min-height: 52px;
+  padding: 6px 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.pd-web-placeholder {
+  color: var(--subtle-foreground);
+}
+.pd-caret-web {
+  color: var(--foreground);
+}
+.pd-web-composer-staged {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pd-web-staged {
+  position: relative;
+  display: inline-flex;
+}
+.pd-web-staged-box {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+.pd-web-staged-kind {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--subtle-foreground);
+}
+.pd-web-staged-remove {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--subtle-foreground);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.pd-web-composer-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pd-web-composer-leading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pd-web-composer-toolbar {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.pd-web-iconbtn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+}
+.pd-web-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(100%, 240px);
+  min-height: 36px;
+  padding: 6px 28px 6px 10px;
+  border-radius: 999px;
+  background: var(--pressed);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.pd-web-pill-icon,
+.pd-web-pill-chevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.pd-web-pill-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-web-pill-chevron {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.pd-web-send-btn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 8px;
+  transition: background-color 150ms var(--pd-ease);
+}
+.pd-web-send-btn.active {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.pd-web-send-btn.idle {
+  background: var(--pressed);
+  color: var(--subtle-foreground);
+  opacity: 0.5;
+}
+.pd-web-pill.open {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.pd-web-tools-anchor {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+.pd-web-tools {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 5;
+  width: 248px;
+  padding: 6px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--depth-float);
+}
+.pd-web-tools-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  font-size: 0.8125rem;
+  opacity: 0.5;
+}
+.pd-web-tools-hint {
+  margin: 4px 4px 2px;
+  padding: 6px 8px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--popover-foreground);
+  background: var(--inset);
+  border-radius: var(--radius-sm);
+}
+@media (max-width: 640px) {
+  .pd-web-composer-wrap {
+    padding: 10px 12px 14px;
+  }
+  .pd-web-composer {
+    padding: 14px 16px;
+  }
+  .pd-web-composer-toolbar {
+    display: none;
+  }
+  .pd-web-composer-footer {
+    position: relative;
+  }
+  .pd-web-composer-leading {
+    display: contents;
+  }
+  .pd-web-composer-footer > .pd-web-iconbtn {
+    margin-left: auto;
+  }
+  .pd-web-tools-anchor {
+    position: static;
+  }
+  .pd-web-tools {
+    width: auto;
+    right: 0;
+    max-width: 248px;
+  }
+}

@@ -1,0 +1,60 @@
+[data-component="tip-anchor"] {
+  display: flex;
+}
+
+[data-component="tip"] {
+  z-index: 1000;
+  max-width: 320px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--inverse);
+  color: var(--inverse-foreground);
+  box-shadow: var(--elevation-2);
+  font-family: var(--type-sans);
+  font-size: var(--type-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-normal);
+  pointer-events: none !important;
+  transform-origin: var(--kb-tooltip-content-transform-origin);
+  animation: ellm-pop-in 120ms ease-out;
+
+  &[data-closed]:not([data-pinned="true"]) {
+    animation: ellm-pop-out 80ms ease-in forwards;
+  }
+
+  [data-slot="tip-shortcut"] {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  [data-slot="tip-shortcut-key"] {
+    font-family: var(--type-mono);
+    font-size: var(--type-xs);
+    opacity: 0.7;
+  }
+}
+
+@keyframes ellm-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes ellm-pop-out {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+
+  to {
+    opacity: 0;
+    scale: 0.97;
+  }
+}

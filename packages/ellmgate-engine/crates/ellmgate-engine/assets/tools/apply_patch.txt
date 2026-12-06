@@ -1,0 +1,39 @@
+Changes one or more files in a single step. Pass the whole patch as patchText. A patch can create, delete, modify and rename files, and every change in it is checked before anything is written.
+
+Structure:
+- The patch opens with the line `*** Begin Patch` and closes with the line `*** End Patch`.
+- Between them come file sections. Each section starts with exactly one of these headers, followed by a path relative to the working directory:
+  - `*** Add File: <path>` creates a file. Every content line that follows starts with `+`, including blank lines (a lone `+`).
+  - `*** Delete File: <path>` removes a file. Nothing follows the header.
+  - `*** Update File: <path>` modifies a file. It may be followed straight away by `*** Move to: <new path>` to rename the file as part of the same change.
+- An update is made of one or more hunks. A hunk starts with a line beginning `@@`. You can put a line from the file after the `@@`, such as a function or class signature, to say which part of the file the hunk belongs to; a bare `@@` is fine when the surrounding lines are already unique.
+- Inside a hunk every line starts with one character:
+  - a space for a line that stays the same (context),
+  - `-` for a line to remove,
+  - `+` for a line to add.
+- Include about three unchanged lines before and after each change so the location is unambiguous. Copy context lines exactly as they appear in the file.
+- When a hunk has to match at the very end of the file, finish it with the line `*** End of File`.
+
+Example that adds a file, renames and edits another, and deletes a third:
+
+```
+*** Begin Patch
+*** Add File: docs/CHANGELOG.md
++# Changelog
++
++- Added retry support to the HTTP client.
+*** Update File: lib/http.ts
+*** Move to: lib/http-client.ts
+@@ export function request(url: string) {
+   const options = defaultOptions()
+-  return send(url, options)
++  return withRetry(() => send(url, options), 3)
+ }
+*** Delete File: lib/legacy-request.ts
+*** End Patch
+```
+
+Reminders:
+- Every section needs its header; there is no implicit file.
+- Added lines need the `+` prefix even when the whole file is new.
+- If a hunk cannot be located, nothing is changed and the error names the file; read the file again and resend the patch with accurate context.

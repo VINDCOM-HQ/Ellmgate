@@ -1,0 +1,132 @@
+{
+  "id": "community.token-limits.role-limit-spares-non-holders",
+  "title": "A role-targeted token limit does not refuse a caller without the role, whatever their usage",
+  "control": "Usage and limits: token limit for a role",
+  "proves": ["gateway.token-limits.role-target"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/integration_budget.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/quota.rs",
+    "packages/gateway/crates/core/src/admin/budget.rs",
+    "packages/admin-console/src/routes/api/v1/token-limits/**",
+    "packages/admin-console/src/routes/api/v1/gateway-budget-policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/token-limit-*.ts",
+    "packages/admin-console/src/lib/server/gateway-budget-*.ts",
+    "packages/admin-console/src/lib/server/budget-cost.ts",
+    "packages/platform-core/src/schemas/token-limit.ts"
+  ],
+  "principals": {
+    "holder": {
+      "roles": [
+        {
+          "name": "Limited callers"
+        }
+      ]
+    },
+    "other": {}
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/token-limits",
+      "body": {
+        "name": "conformance role tokens",
+        "target": "role",
+        "period": "daily",
+        "limitType": "tokens",
+        "maxTokens": 200000,
+        "startsAt": "2026-01-01T00:00:00.000Z",
+        "roleId": "{{principal:holder.role0}}"
+      },
+      "capture": [
+        {
+          "as": "conformanceroletokensId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/token-limits/{{capture:conformanceroletokensId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Quota reply ready.",
+      "usage": {
+        "input": 300000,
+        "output": 1
+      }
+    }
+  ],
+  "request": {
+    "as": "other",
+    "model": "primary",
+    "before": [
+      {
+        "model": "primary",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word ready."
+          }
+        ],
+        "expectStatus": [200, 202]
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "priorStatuses": [200],
+      "upstreamRequests": 2
+    },
+    "*@webui": {
+      "priorStatuses": [200],
+      "replyIncludes": ["Quota reply ready."]
+    },
+    "*@engine": {
+      "priorStatuses": [202],
+      "replyIncludes": ["Quota reply ready."]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "priorStatuses": [200]
+      },
+      "*@webui": {
+        "priorStatuses": [200]
+      },
+      "*@engine": {
+        "priorStatuses": [202]
+      }
+    }
+  }
+}

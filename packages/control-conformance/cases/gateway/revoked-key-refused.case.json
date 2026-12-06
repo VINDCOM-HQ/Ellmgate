@@ -1,0 +1,68 @@
+{
+  "id": "community.integration-key.revoked-key-refused",
+  "title": "A revoked integration key is refused before any provider call",
+  "control": "Integration access keys: revocation",
+  "proves": ["gateway.integration-key.revocation"],
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/auth_context.rs",
+    "packages/gateway/crates/core/src/auth_context.rs",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance revoked key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1
+      },
+      "capture": [
+        {
+          "as": "revokedKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "revokedKeyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:revokedKeyId}}"
+    }
+  ],
+  "request": {
+    "key": "revokedKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word pong."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [401],
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [401],
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

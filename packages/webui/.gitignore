@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+!.env.community
+
+# Playwright run output
+/e2e/test-results/
+/e2e/playwright-report/

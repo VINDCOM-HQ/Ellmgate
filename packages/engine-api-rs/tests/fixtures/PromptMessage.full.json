@@ -1,0 +1,38 @@
+{
+  "role": "user",
+  "id": "mg_01",
+  "sessionId": "sn_01",
+  "order": 1,
+  "createdAt": "2024-11-14T02:06:40.000Z",
+  "agent": "build",
+  "model": {
+    "providerId": "gateway",
+    "modelId": "m-1"
+  },
+  "systemPrompt": "Be brief",
+  "variant": "high",
+  "summary": {
+    "title": "T",
+    "body": "B",
+    "changes": [
+      {
+        "path": "a.rs",
+        "before": "",
+        "after": "x",
+        "additions": 1,
+        "deletions": 0,
+        "status": "added"
+      }
+    ]
+  },
+  "blocks": [
+    {
+      "id": "bk_01",
+      "sessionId": "sn_01",
+      "messageId": "mg_01",
+      "order": 3,
+      "type": "text",
+      "text": ""
+    }
+  ]
+}

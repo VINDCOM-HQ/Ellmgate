@@ -1,0 +1,99 @@
+{
+  "id": "community.console-assistant.persona-hidden-from-engine",
+  "title": "The persona set as the console assistant is not offered to the engine, so an app cannot run a turn as it",
+  "control": "Console assistant persona",
+  "proves": ["console.tenant.console-assistant-persona"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/lib/server/assistant-persona.ts",
+    "packages/admin-console/src/lib/server/agent-config/managed-config-builder.ts",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/agents.rs"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-assistant-{{synthetic:canary}}",
+        "description": "Console assistant persona for control conformance.",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Answer briefly.",
+        "modelStrategy": "fixed",
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        }
+      },
+      "capture": [{ "as": "personaId", "from": "data.id" }]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": { "consoleAssistantPersonaName": "conformance-assistant-{{synthetic:canary}}" },
+      "expectBody": [
+        { "path": "data.consoleAssistantPersonaName", "equals": "conformance-assistant-{{synthetic:canary}}" }
+      ]
+    }
+  ],
+  "steps": [
+    { "refresh": "engine" },
+    {
+      "engine": "GET",
+      "path": "/api/v1/agent-profiles",
+      "expectBody": [{ "path": "data", "contains": { "name": "build" } }]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": { "consoleAssistantPersonaName": null }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-assistant-persona-ran"
+    }
+  ],
+  "request": {
+    "agent": "conformance-assistant-{{synthetic:canary}}",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word pong."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [409],
+      "errorCode": "agent_not_available",
+      "upstreamRequests": 0,
+      "replyExcludes": ["conformance-assistant-persona-ran"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [409],
+        "errorCode": "agent_not_available",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

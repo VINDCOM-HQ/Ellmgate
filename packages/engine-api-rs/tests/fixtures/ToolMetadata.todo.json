@@ -1,0 +1,11 @@
+{
+  "kind": "todo",
+  "todos": [
+    {
+      "id": "1",
+      "content": "Write the test",
+      "status": "in_progress",
+      "priority": "high"
+    }
+  ]
+}

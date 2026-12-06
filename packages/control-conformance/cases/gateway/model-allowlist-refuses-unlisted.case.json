@@ -1,0 +1,73 @@
+{
+  "id": "community.model-allowlist.refuses-unlisted-model",
+  "title": "An integration key cannot call a model outside its allowlist",
+  "control": "Integration access keys: allowed models",
+  "proves": ["gateway.integration-key.model-allowlist"],
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/auth_context.rs",
+    "packages/gateway/crates/core/src/auth_context.rs",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/platform-core/src/schemas/integration-access-key.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance restricted key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["openai-compatible:conformance-advisor"],
+        "expiresInHours": 1
+      },
+      "capture": [
+        {
+          "as": "restrictedKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "restrictedKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:restrictedKeyId}}"
+    }
+  ],
+  "request": {
+    "key": "restrictedKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word pong."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [400],
+      "errorCode": "model_not_available",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [400],
+        "errorCode": "model_not_available",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

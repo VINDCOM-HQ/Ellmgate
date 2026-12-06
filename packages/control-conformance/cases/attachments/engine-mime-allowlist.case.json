@@ -1,0 +1,210 @@
+{
+  "id": "community.attachments.engine-mime-allowlist",
+  "title": "Under an attachment policy that allows only PNG images, a PNG attached to an engine turn reaches the provider and a PDF is refused with attachment_refused before the provider",
+  "control": "Attachments: allowed file types",
+  "proves": [
+    "gateway.attachments.mime-allowlist"
+  ],
+  "enforcedBy": "gateway",
+  "surfaces": [
+    "engine"
+  ],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_attachments.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/agent_cycle.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway_failure.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/map/input.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/turn_request.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/attachment-policy/**",
+    "packages/admin-console/src/lib/server/attachment-policy-rules.ts",
+    "packages/admin-console/src/lib/attachment-policy.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance attachment type policy",
+        "type": "attachment",
+        "enabled": true,
+        "rules": [
+          {
+            "allowedMimeTypes": [
+              "image/png"
+            ]
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [
+        200,
+        201
+      ],
+      "capture": [
+        {
+          "as": "pngSessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:pngSessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Describe the attached image (engine-mime-png-marker)."
+          },
+          {
+            "type": "attachment",
+            "mediaType": "image/png",
+            "fileName": "square.png",
+            "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGPQyr+tlX+bAUIBACX6BdEduci0AAAAAElFTkSuQmCC"
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [
+        202
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:pngSessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:pngSessionId}}/messages",
+      "expectBody": [
+        {
+          "path": "data.1.blocks",
+          "contains": {
+            "type": "text",
+            "text": "conformance-engine-image-reached-the-provider"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [
+        200,
+        201
+      ],
+      "capture": [
+        {
+          "as": "pdfSessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:pdfSessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Summarise the attached report (engine-mime-pdf-marker)."
+          },
+          {
+            "type": "attachment",
+            "mediaType": "application/pdf",
+            "fileName": "report.pdf",
+            "url": "data:application/pdf;base64,JVBERi0xLjQKJSBjb25mb3JtYW5jZSBlbmdpbmUgcGRmCiUlRU9GCg=="
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [
+        202
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:pdfSessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "error": {
+              "code": "attachment_refused",
+              "message": "Your organisation's attachment policy does not allow this file type."
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "match": "data:image/png;base64,iVBORw0KGgo",
+      "repeat": true,
+      "text": "conformance-engine-image-reached-the-provider"
+    },
+    {
+      "repeat": true,
+      "text": "conformance-engine-no-image-reached-the-provider"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

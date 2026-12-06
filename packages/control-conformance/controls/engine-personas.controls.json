@@ -1,0 +1,266 @@
+{
+  "area": "engine-personas",
+  "controls": [
+    {
+      "id": "engine.agents.persona-delivered",
+      "title": "An enabled persona becomes a managed agent on the device with its prompt, mode and description",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/personas",
+        "PATCH /api/v1/personas/[id]",
+        "page /personas",
+        "POST /api/v1/config-packs/imports",
+        "POST /api/v1/config-packs/previews",
+        "page /config-packs"
+      ],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_1.rs",
+          "name": "shift_tab_cycles_only_the_primary_agents_the_console_allows"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/turn-setup/turn-setup.test.tsx",
+          "name": "offers the engine's managed agents with their descriptions"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/agent-bridge.test.ts",
+          "name": "keeps primary and all-mode agents and puts the console default first"
+        }
+      ]
+    },
+    {
+      "id": "engine.agents.persona-disabled",
+      "title": "A disabled persona is withdrawn from devices",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/personas",
+        "PATCH /api/v1/personas/[id]",
+        "page /personas",
+        "persona field enabled"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.agents.persona-permission-floor",
+      "title": "Persona tool permissions merge with the organisation policy and can only tighten it",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/personas",
+        "PATCH /api/v1/personas/[id]",
+        "page /personas",
+        "persona permissions",
+        "POST /api/v1/policies",
+        "PATCH /api/v1/policies/[id]",
+        "page /policies"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.agents.persona-role-mode",
+      "title": "Persona role primary, subagent or any decides where it can be selected",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/personas", "PATCH /api/v1/personas/[id]", "page /personas", "persona role"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_1.rs",
+          "name": "shift_tab_cycles_only_the_primary_agents_the_console_allows"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/turn-setup/turn-setup.test.tsx",
+          "name": "does not offer a subagent-only agent as the main agent"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/turn-setup/turn-setup.test.tsx",
+          "name": "offers both primary and all-mode agents as the main agent"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/agent-bridge.test.ts",
+          "name": "excludes subagent-only and hidden entries"
+        }
+      ]
+    },
+    {
+      "id": "engine.agents.persona-hidden",
+      "title": "A hidden persona is not offered in agent pickers or as a default",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/personas", "PATCH /api/v1/personas/[id]", "page /personas", "persona hidden"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_1.rs",
+          "name": "shift_tab_cycles_only_the_primary_agents_the_console_allows"
+        },
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_1.rs",
+          "name": "at_popup_offers_matching_agents_above_files"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/turn-setup/turn-setup.test.tsx",
+          "name": "does not offer a hidden agent"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/agent-bridge.test.ts",
+          "name": "excludes subagent-only and hidden entries"
+        }
+      ]
+    },
+    {
+      "id": "engine.agents.persona-fixed-model",
+      "title": "Model strategy fixed pins the persona's model and ignores user overrides",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/personas",
+        "PATCH /api/v1/personas/[id]",
+        "page /personas",
+        "persona modelStrategy=fixed, model"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.agents.persona-user-choice-model",
+      "title": "Model strategy inherit or user_choice lets the user's chosen model and variant apply",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/personas",
+        "PATCH /api/v1/personas/[id]",
+        "page /personas",
+        "persona modelStrategy=inherit|user_choice"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.agents.default-agent-per-client",
+      "title": "Per-app default agents (desktop, tui, vscode, bots, fallback) choose the agent for new sessions",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/tenant", "field defaultAgents (page /personas AgentDefaultsCard.svelte)"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_1.rs",
+          "name": "the_engine_default_agent_is_used_for_a_new_session_without_a_choice"
+        },
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_1.rs",
+          "name": "choosing_the_engine_default_agent_in_the_picker_clears_the_choice_so_the_engine_applies_it"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/webview/store.test.ts",
+          "name": "agents prefers the console default agent"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/turn-setup/turn-setup.test.tsx",
+          "name": "a new session uses the engine's default agent and requests no agent until the user chooses one"
+        }
+      ]
+    },
+    {
+      "id": "engine.agents.organisation-default-persona",
+      "title": "The organisation default persona becomes the fallback default agent",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/tenant", "field defaultPersonaName (page /personas)"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.agents.disable-native-agent",
+      "title": "Switching off a built-in agent (for example plan) removes it from devices",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/tenant", "field disabledNativeAgents (page /personas)"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_1.rs",
+          "name": "shift_tab_cycles_only_the_primary_agents_the_console_allows"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/turn-setup/selection.test.ts",
+          "name": "a chosen agent the engine no longer offers falls back to the engine default"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/webview/store.test.ts",
+          "name": "agents falls back to the first entry when the current selection disappears"
+        }
+      ]
+    },
+    {
+      "id": "engine.agents.console-assistant-persona-excluded",
+      "title": "The persona chosen as console assistant is never delivered to devices",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/tenant", "field consoleAssistantPersonaName (page /console-assistant)"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.agents.effort-max",
+      "title": "A role effort policy caps the reasoning effort a turn can request",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/roles/[id] (permissions.effortPolicy.maxEffort)", "page /roles"],
+      "surfaces": ["engine", "desktop"],
+      "proofs": [
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/turn-setup/selection.test.ts",
+          "name": "caps at the policy ceiling and keeps unknown variants"
+        }
+      ]
+    },
+    {
+      "id": "engine.agents.effort-allow-auto",
+      "title": "A role effort policy with allowAuto false refuses the auto variant",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/roles/[id] (permissions.effortPolicy.allowAuto)", "page /roles"],
+      "surfaces": ["engine", "desktop"],
+      "proofs": [
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/turn-setup/selection.test.ts",
+          "name": "caps at the policy ceiling and keeps unknown variants"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/turn-setup/selection.test.ts",
+          "name": "adds auto and keeps everything without a policy"
+        }
+      ]
+    },
+    {
+      "id": "engine.agents.effort-default",
+      "title": "A role effort policy default effort is sent when the user picks none",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/roles/[id] (permissions.effortPolicy.defaultEffort)", "page /roles"],
+      "surfaces": ["engine"]
+    }
+  ]
+}

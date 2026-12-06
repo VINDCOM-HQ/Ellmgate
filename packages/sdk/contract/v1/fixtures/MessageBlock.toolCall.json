@@ -1,0 +1,20 @@
+{
+  "id": "bk_01jcz8k3m5n6p7q8r9s0t00004",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+  "order": 4,
+  "type": "tool_call",
+  "callId": "tc_01jcz8k3m5n6p7q8r9s0t00001",
+  "toolName": "read",
+  "executor": "engine",
+  "progress": {
+    "status": "succeeded",
+    "input": {
+      "filePath": "src/auth.ts"
+    },
+    "output": "export function login() {}",
+    "title": "src/auth.ts",
+    "startedAt": "2024-11-14T02:06:40.500Z",
+    "endedAt": "2024-11-14T02:06:40.520Z"
+  }
+}

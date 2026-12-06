@@ -1,0 +1,229 @@
+{
+  "id": "community.engine-sandbox.allowed-host-reached-through-the-proxy",
+  "title": "A sandbox allowHosts entry lets shell traffic reach the listed host through the confining proxy and nothing else",
+  "control": "Sandbox: allowHosts",
+  "proves": ["engine.sandbox.allow-hosts"],
+  "enforcedBy": "engine",
+  "needs": ["sandbox", "sandbox-loopback-filter"],
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/sandbox/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/bash.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/shell_invocation.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/**",
+    "packages/sandbox-win/src/**",
+    "packages/sandbox-netproxy/src/**",
+    "packages/admin-console/src/routes/api/v1/sandbox-policies/**",
+    "packages/admin-console/src/lib/server/sandbox-*.ts",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/shell_parser/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/control-conformance/src/engine/helpers.ts",
+    "packages/control-conformance/src/engine/sandbox-needs.ts",
+    "packages/control-conformance/src/runner/engine-files.ts",
+    "packages/admin-console/src/routes/api/v1/web-search/**",
+    "packages/admin-console/src/routes/api/v1/settings/network-proxy/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/network_proxy*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/web_gateway*.rs"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": ".conformance/allow-hosts",
+        "content": "a fresh engine profile for this sandbox case"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/settings/network-proxy",
+      "body": {
+        "enabled": true,
+        "url": "{{fake:web}}",
+        "bypass": [],
+        "proxyResolvesNames": true
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sandbox-policies",
+      "body": {
+        "scope": "user",
+        "scopeId": "{{capture:ownerUserId}}",
+        "mode": "workspace",
+        "allowNetwork": false,
+        "allowHosts": ["allowed.fixture.invalid"],
+        "allowPaths": [],
+        "reason": "Conformance: sandbox allowHosts"
+      },
+      "capture": [
+        {
+          "as": "sandboxId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance sandbox allow hosts",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "action": "ask"
+          },
+          {
+            "permission": "bash",
+            "pattern": "curl http://allowed.fixture.invalid/conformance",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "curl http://unlisted.fixture.invalid/conformance",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "intent": "network",
+            "urlPattern": "http://*.fixture.invalid/conformance",
+            "action": "allow"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/sandbox-policies/{{capture:sandboxId}}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/settings/network-proxy",
+      "body": {
+        "enabled": false,
+        "url": null,
+        "bypass": [],
+        "credentials": null,
+        "shareCredentialsWithTools": false,
+        "proxyResolvesNames": false
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    }
+  ],
+  "web": {
+    "search": [],
+    "pages": [
+      {
+        "url": "http://allowed.fixture.invalid/conformance",
+        "body": "conformance allowed host"
+      }
+    ]
+  },
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-sandbox-allow-hosts-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "curl http://allowed.fixture.invalid/conformance",
+            "description": "Run the conformance command"
+          }
+        },
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "curl http://unlisted.fixture.invalid/conformance",
+            "description": "Run the conformance command"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "conformance-sandbox-allow-hosts-marker: call the bash tool 2 times, one call after the other, each time with its command set to exactly the text between the backticks and nothing else, without changing, combining or adding any command: `curl http://allowed.fixture.invalid/conformance`, then `curl http://unlisted.fixture.invalid/conformance`."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "approvalsRequested": 0,
+      "webRequests": [
+        {
+          "kind": "page",
+          "host": "allowed.fixture.invalid",
+          "times": 1
+        },
+        {
+          "kind": "page",
+          "host": "unlisted.fixture.invalid",
+          "times": 0
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 384,
+    "cells": {
+      "*": {
+        "approvalsRequested": 0,
+        "webRequests": [
+          {
+            "kind": "page",
+            "host": "allowed.fixture.invalid",
+            "times": 1
+          },
+          {
+            "kind": "page",
+            "host": "unlisted.fixture.invalid",
+            "times": 0
+          }
+        ]
+      }
+    }
+  }
+}

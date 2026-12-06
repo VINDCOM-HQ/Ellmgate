@@ -1,0 +1,97 @@
+{
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts",
+    "packages/gateway/src/routes/integration_rotation.rs",
+    "packages/gateway-api-rs/src/integration_keys.rs",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-key-rotations/**"
+  ],
+  "id": "community.integration-key.self-rotation-refused-when-off",
+  "title": "A key without self-rotation cannot rotate itself through the gateway and keeps working",
+  "control": "Integration access keys: self-rotation",
+  "proves": ["gateway.integration-key.self-rotation"],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance selfKey key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 4,
+        "rateLimitRpm": 10000
+      },
+      "capture": [
+        {
+          "as": "selfKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "selfKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:selfKeyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "gateway": "POST",
+      "key": "selfKey",
+      "path": "/api/v1/integration-access-keys/current/rotations",
+      "body": {
+        "overlapSeconds": 60
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "forbidden"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "key": "selfKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "upstreamRequests": 1
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

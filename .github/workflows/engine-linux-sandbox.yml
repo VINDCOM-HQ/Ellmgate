@@ -1,0 +1,85 @@
+name: engine-linux-sandbox
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - packages/ellmgate-engine/crates/ellmgate-engine/src/sandbox/**
+      - packages/sandbox-netproxy/**
+      - packages/safe-remove-rs/**
+      - packages/process-self-rs/**
+      - .github/workflows/engine-linux-sandbox.yml
+  pull_request:
+    branches: [develop]
+    paths:
+      - packages/ellmgate-engine/crates/ellmgate-engine/src/sandbox/**
+      - packages/sandbox-netproxy/**
+      - packages/safe-remove-rs/**
+      - packages/process-self-rs/**
+      - .github/workflows/engine-linux-sandbox.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux-sandbox-confinement:
+    name: linux sandbox network confinement (bwrap, firejail)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install sandbox tools and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap firejail curl python3 libdbus-1-dev pkg-config
+
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Smoke test the sandbox tools
+        run: |
+          bwrap --unshare-net --ro-bind / / --dev /dev --proc /proc true
+          firejail --quiet --noprofile --net=none -- true
+
+      - name: Create runtime socket directories for the unix socket tests
+        run: |
+          sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0700 "/run/user/$(id -u)"
+          sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0700 /run/ellmgate-test-sockets
+          echo "ELLMGATE_TEST_RUNTIME_SOCKET_DIRS=/run/user/$(id -u):/run/ellmgate-test-sockets" >> "$GITHUB_ENV"
+
+      - name: Install Rust
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: |
+            packages/ellmgate-engine
+            packages/sandbox-netproxy
+
+      - name: Network proxy tests
+        working-directory: packages/sandbox-netproxy
+        run: |
+          cargo build --locked
+          cargo test --locked
+
+      - name: Engine sandbox tests (real bwrap and firejail)
+        working-directory: packages/ellmgate-engine
+        env:
+          ELLMGATE_REQUIRE_NETPROXY_TESTS: "1"
+          ELLMGATE_REQUIRE_LINUX_SANDBOX_TESTS: "1"
+          ELLMGATE_REQUIRE_FIREJAIL_TESTS: "1"
+        run: cargo test --locked --lib "sandbox::"

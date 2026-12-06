@@ -1,0 +1,418 @@
+{
+  "version": 1,
+  "textExtensions": [
+    ".ts",
+    ".tsx",
+    ".mts",
+    ".cts",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs",
+    ".svelte",
+    ".astro",
+    ".vue",
+    ".rs",
+    ".sql",
+    ".sh",
+    ".bash",
+    ".zsh",
+    ".ps1",
+    ".psm1",
+    ".bat",
+    ".cmd",
+    ".py",
+    ".go",
+    ".rb",
+    ".yml",
+    ".yaml",
+    ".toml",
+    ".json",
+    ".jsonc",
+    ".json5",
+    ".lock",
+    ".ini",
+    ".cfg",
+    ".conf",
+    ".properties",
+    ".md",
+    ".mdx",
+    ".txt",
+    ".rst",
+    ".csv",
+    ".tsv",
+    ".css",
+    ".scss",
+    ".html",
+    ".htm",
+    ".svg",
+    ".xml",
+    ".plist",
+    ".graphql",
+    ".proto",
+    ".example",
+    ".tmpl",
+    ".hbs",
+    ".ejs",
+    ".patch",
+    ".diff",
+    ".nix",
+    ".tf",
+    ".hcl"
+  ],
+  "textNames": [
+    "Dockerfile",
+    "Makefile",
+    "Justfile",
+    "Procfile",
+    "Caddyfile",
+    "LICENSE",
+    "CODEOWNERS",
+    ".gitignore",
+    ".gitattributes",
+    ".editorconfig",
+    ".prettierignore",
+    ".dockerignore",
+    ".npmrc",
+    ".nvmrc",
+    ".trufflehogignore",
+    ".community-exclude"
+  ],
+  "tests": [
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/*.e2e.*",
+    "**/*.e2e-spec.*",
+    "**/test/**",
+    "**/tests/**",
+    "**/e2e/**",
+    "**/__tests__/**",
+    "**/__mocks__/**",
+    "**/fixtures/**",
+    "**/testdata/**",
+    "**/testing/**",
+    "**/benches/**",
+    "**/*_tests.rs",
+    "**/*_test.rs",
+    "**/tests.rs"
+  ],
+  "generated": [
+    "packages/sdk/js/src/generated/**",
+    "packages/desktop/src/bindings.ts",
+    "packages/platform-core/src/gateway-api/schemas.gen.ts",
+    "**/vendor/**",
+    "**/*.min.js",
+    "**/*.min.css",
+    "bun.lock",
+    "**/bun.lock",
+    "**/Cargo.lock"
+  ],
+  "rules": {
+    "comments-ts": {
+      "enabled": true,
+      "tests": true
+    },
+    "comments-svelte": {
+      "enabled": true,
+      "tests": true
+    },
+    "comments-rust": {
+      "enabled": true,
+      "tests": true
+    },
+    "comments-sql": {
+      "enabled": true,
+      "tests": true,
+      "include": ["**/migrations/**/*.sql"]
+    },
+    "comments-yaml": {
+      "enabled": true,
+      "tests": true
+    },
+    "comments-shell": {
+      "enabled": true,
+      "tests": true
+    },
+    "comments-powershell": {
+      "enabled": true,
+      "tests": true
+    },
+    "comments-toml": {
+      "enabled": true,
+      "tests": true
+    },
+    "comments-dockerfile": {
+      "enabled": true,
+      "tests": true
+    },
+    "comments-rpm-spec": {
+      "enabled": true,
+      "tests": true
+    },
+    "suppressions": {
+      "enabled": true,
+      "tests": true
+    },
+    "banned-ts": {
+      "enabled": true,
+      "tests": true
+    },
+    "banned-svelte": {
+      "enabled": true,
+      "tests": true
+    },
+    "banned-rust": {
+      "enabled": true,
+      "tests": false
+    },
+    "banned-shell": {
+      "enabled": true,
+      "tests": true
+    },
+    "runtime-config": { "enabled": true, "tests": false },
+    "control-bytes": {
+      "enabled": true,
+      "tests": true
+    },
+    "pii": {
+      "enabled": true,
+      "tests": true,
+      "exclude": [
+        "bun.lock",
+        "**/bun.lock",
+        "**/Cargo.lock",
+        "**/*.lock",
+        "packages/web-categories/data/**",
+        "**/THIRD_PARTY_NOTICES.txt"
+      ]
+    },
+    "owned-domains": {
+      "enabled": true,
+      "tests": true,
+      "exclude": ["bun.lock", "**/bun.lock", "**/Cargo.lock"]
+    },
+    "open-source": {
+      "enabled": true,
+      "tests": true,
+      "exclude": ["bun.lock", "**/bun.lock", "**/Cargo.lock", "THIRD_PARTY_LICENSES"]
+    },
+    "editions": {
+      "enabled": true,
+      "tests": true,
+      "exclude": ["packages/repo-guard/baseline/**"]
+    },
+    "forbidden-files": {
+      "enabled": true,
+      "tests": true
+    },
+    "file-size": {
+      "enabled": true,
+      "tests": true
+    },
+    "file-lines": {
+      "enabled": true,
+      "tests": false
+    },
+    "brand-hex": {
+      "enabled": true,
+      "tests": true,
+      "include": [
+        "packages/ui/src/styles/**",
+        "packages/admin-console/src/**",
+        "packages/webui/src/**",
+        "packages/desktop/ui/src/**",
+        "packages/desktop/src/**",
+        "packages/website/src/**",
+        "packages/webdocs/src/**"
+      ],
+      "exclude": ["**/*.backup-*", "**/*.map", "**/*.png", "**/*.jpg", "**/*.ico", "**/*.woff2"]
+    },
+    "private-denylist": {
+      "enabled": true,
+      "tests": true
+    }
+  },
+  "pii": {
+    "safeEmailDomains": [
+      "example.com",
+      "example.org",
+      "example.net",
+      "example",
+      "test",
+      "invalid",
+      "localhost",
+      "local",
+      "internal"
+    ],
+    "safeEmails": ["support@vindcom.com.au", "contact@vindcom.com.au", "noreply@anthropic.com"],
+    "safeUsers": [
+      "runner",
+      "user",
+      "username",
+      "me",
+      "you",
+      "alice",
+      "bob",
+      "carol",
+      "test",
+      "tester",
+      "example",
+      "admin",
+      "ubuntu",
+      "node",
+      "bun",
+      "app",
+      "appuser",
+      "ellmgate",
+      "dev",
+      "developer",
+      "jane",
+      "john",
+      "someone",
+      "name",
+      "yourname",
+      "your-name",
+      "your_user",
+      "default",
+      "public",
+      "shared",
+      "linuxbrew",
+      "ci",
+      "build",
+      "builder",
+      "nobody",
+      "root"
+    ],
+    "testPans": [
+      "4111111111111111",
+      "4242424242424242",
+      "4012888888881881",
+      "4000056655665556",
+      "5555555555554444",
+      "5105105105105100",
+      "5200828282828210",
+      "378282246310005",
+      "371449635398431",
+      "6011111111111117",
+      "6011000990139424",
+      "3056930009020004",
+      "30569309025904",
+      "38520000023237",
+      "3566002020360505",
+      "4000000000000002",
+      "4000000000009995",
+      "2223003122003222",
+      "4111111111111",
+      "4222222222222",
+      "4000000000000077",
+      "4000000000000341",
+      "4000002500003155",
+      "4000000000003220",
+      "5454545454545454",
+      "6200000000000005",
+      "36227206271667",
+      "3530111333300000"
+    ],
+    "testIbans": ["GB82WEST12345698765432", "DE89370400440532013000", "GB33BUKB20201555555555"],
+    "fileExtensionTlds": [
+      "png",
+      "jpg",
+      "jpeg",
+      "gif",
+      "svg",
+      "webp",
+      "ico",
+      "js",
+      "mjs",
+      "cjs",
+      "ts",
+      "tsx",
+      "jsx",
+      "css",
+      "json",
+      "md",
+      "html",
+      "rs",
+      "toml",
+      "yml",
+      "yaml",
+      "lock",
+      "wasm",
+      "map",
+      "txt"
+    ]
+  },
+  "ownedDomains": {
+    "flaggedSha256": [
+      "56978555153400ea0949cd1a048b6b2b2a662049154fc861629417a5c236be5c",
+      "346ab96be256ac91650f2418f4655e80134aa592118c28e76ef5c6e1e0649cb7"
+    ]
+  },
+  "openSource": {
+    "allowContext": [
+      "third-party",
+      "third party",
+      "upstream",
+      "opencode",
+      "searxng",
+      "ollama",
+      "open-weight",
+      "open weight",
+      "open-source model",
+      "open source model",
+      "open-source llm",
+      "open source llm",
+      "open-source librar",
+      "open source librar",
+      "open-source dependenc",
+      "open source dependenc",
+      "open source initiative",
+      "osi-approved",
+      "spdx"
+    ]
+  },
+  "brandHex": {
+    "banned": ["#16a36a", "#8b3dd4", "#3df5a7", "#a855f7", "#2bc085", "#6af8be"]
+  },
+  "shell": {
+    "rawRunnerPaths": [".githooks/**", ".husky/**", ".github/workflows/**", ".github/actions/**"]
+  },
+  "files": {
+    "maxTextBytes": 1048576,
+    "maxBinaryBytes": 2097152,
+    "maxLines": 2000,
+    "lineCountExtensions": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".svelte", ".rs"],
+    "forbidden": [
+      "**/.env",
+      "**/.env.*",
+      "**/*.pem",
+      "**/*.key",
+      "**/*.p12",
+      "**/*.pfx",
+      "**/*.jks",
+      "**/*.keystore",
+      "**/id_rsa*",
+      "**/id_dsa*",
+      "**/id_ecdsa*",
+      "**/id_ed25519*",
+      "**/*.kdbx",
+      "**/*.har",
+      "**/*.dmp",
+      "**/*.log",
+      "**/*.sqlite",
+      "**/*.sqlite3",
+      "**/*.db",
+      "**/*.dump",
+      "**/*.tfstate",
+      "**/.npmrc.local"
+    ],
+    "forbiddenExceptions": ["**/*.example", "**/.env.example", "**/.env.*.example"]
+  },
+  "commitMsg": {
+    "types": ["feat", "fix", "refactor", "docs", "test", "chore", "perf", "ci"],
+    "maxSubjectLength": 100
+  },
+  "secrets": {
+    "gitleaksConfig": "packages/repo-guard/gitleaks.toml"
+  }
+}

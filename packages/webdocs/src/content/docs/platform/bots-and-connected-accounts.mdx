@@ -1,0 +1,64 @@
+---
+title: "Bots and Connected Accounts"
+description: "How the Ellmgate bots in Teams, Slack and Discord know who you are, and how to connect Discord."
+---
+
+:::note[Enterprise Edition]
+The bots need an Enterprise licence with **Bot hosts** (`botHosts`) and a [bot host](/admin-console/bot-hosts) your administrator has set up. In Community Edition there are no bots and **Connected Accounts** is not shown.
+:::
+
+This page is for staff who use the Ellmgate bot in Microsoft Teams, Slack or Discord. It explains how the bot knows who you are and how to connect Discord.
+
+---
+
+## The Bot Works as You
+
+When you message the Ellmgate bot, it runs your request **as you**: with your permissions, your memory and your organisation's policies, exactly as if you used Ellmgate yourself. Answers come back as a direct message or as a reply only you can see.
+
+---
+
+## Talking to the Bot
+
+| Platform        | Where you can use it                                                                                                                                |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Microsoft Teams | A one-to-one chat with the bot. In a team channel or group chat the bot only tells you to message it directly.                                      |
+| Slack           | A direct message to the bot, `/ellmgate <message>` anywhere, or an `@mention` in a channel. In a channel only you see the answer.                   |
+| Discord         | `/ellmgate prompt:<message>` in an allowed server (only you see the answer), or a direct message to the bot if you share an allowed server with it. |
+
+When the assistant wants to use a tool that needs your permission, it asks with **Allow once** and **Reject**. There is no "always allow" in a bot. If the assistant restarted while it was working, it asks you to send your last message again. A request that runs for more than 14 minutes in Discord is stopped and you are told so.
+
+---
+
+## How the Bot Recognises You
+
+| Platform        | What you do                                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Microsoft Teams | Nothing. Teams signs you in silently with your work account.                                                                          |
+| Slack           | Nothing. Your administrator confirms that your Slack workspace uses your organisation's sign-in, and the bot matches your work email. |
+| Discord         | Connect Discord once from the console (below).                                                                                        |
+
+There is no code to type into a chat.
+
+---
+
+## "Sign in to Ellmgate once to keep using the bot"
+
+The bot shows this message when it cannot act for you. The most common reason is that you have not signed in to Ellmgate yourself for a while (30 days by default). Sign in to the Ellmgate console, the desktop app or the terminal app once, then try the bot again. If the message stays, contact your administrator: your account may be suspended, or the bot may not be set up for your workspace.
+
+---
+
+## Connect Discord
+
+1. Sign in to the Ellmgate console with your organisation account (single sign-on). Local console accounts and guest accounts cannot connect Discord.
+2. Open **Configuration → Customization → Connected Accounts** (`/account/connections`). It appears only when your organisation's licence includes bots.
+3. Select **Connect Discord** and approve the request in Discord. Ellmgate asks only for your Discord account ID (the `identify` permission), not your email or servers. Ellmgate hands the Discord sign-in back to Discord as soon as it has read your account ID, so it holds no Discord access.
+4. You are returned to **Connected accounts**, which shows **Connected**.
+
+Select **Disconnect** to remove the connection at any time. Your administrator can also see and remove it. One Discord account can be connected to one person only.
+
+---
+
+## See Also
+
+- [Bot Hosts](/admin-console/bot-hosts): How administrators set up the bots
+- [Identity & Single Sign-On](/platform/identity-and-sso): How Ellmgate signs you in

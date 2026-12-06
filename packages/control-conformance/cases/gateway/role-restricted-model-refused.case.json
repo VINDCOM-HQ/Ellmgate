@@ -1,0 +1,104 @@
+{
+  "id": "community.models.role-restricted-model-refused",
+  "title": "A model restricted to a role is refused to a caller without that role before the provider",
+  "control": "Models: restrict a model to roles",
+  "proves": ["gateway.models.role-restricted"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/src/routes/models*.rs",
+    "packages/gateway/src/providers/**",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/models/**",
+    "packages/admin-console/src/lib/server/model-*.ts"
+  ],
+  "principals": {
+    "holder": {
+      "roles": [
+        {
+          "name": "Advisor model users"
+        }
+      ]
+    },
+    "other": {}
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "allowedRoleIds": ["{{principal:holder.role0}}"]
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "allowedRoleIds": []
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "advisor",
+      "repeat": true,
+      "text": "Advisor reply ready."
+    }
+  ],
+  "request": {
+    "as": "other",
+    "model": "advisor",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [400],
+      "errorCode": "model_not_available",
+      "upstreamRequests": 0
+    },
+    "*@webui": {
+      "errorCode": "model_not_available",
+      "upstreamRequests": 0
+    },
+    "*@engine": {
+      "errorCode": "model_not_available",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [400],
+        "errorCode": "model_not_available",
+        "upstreamRequests": 0
+      },
+      "*@webui": {
+        "errorCode": "model_not_available",
+        "upstreamRequests": 0
+      },
+      "*@engine": {
+        "errorCode": "model_not_available",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

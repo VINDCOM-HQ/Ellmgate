@@ -1,0 +1,71 @@
+@font-face {
+  font-family: "Ellmgate Sans";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../../../packages/ui/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+
+@font-face {
+  font-family: "Ellmgate Sans Metrics";
+  ascent-override: 97%;
+  descent-override: 25%;
+  line-gap-override: 1%;
+  src: local("Arial");
+}
+
+@font-face {
+  font-family: "Ellmgate Mono";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../../../packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Ellmgate Mono";
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../../../packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Ellmgate Mono";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../../../../packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-700-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Ellmgate Mono Metrics";
+  ascent-override: 97%;
+  descent-override: 25%;
+  line-gap-override: 1%;
+  src: local("Courier New");
+}
+
+@font-face {
+  font-family: "Ellmgate Display";
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../../../packages/ui/node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Ellmgate Display";
+  font-weight: 600;
+  font-display: swap;
+  src: url("../../../../packages/ui/node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-600-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Ellmgate Display";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../../../../packages/ui/node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2")
+    format("woff2");
+}

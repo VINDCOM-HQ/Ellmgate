@@ -1,0 +1,53 @@
+#!/bin/sh
+set -eu
+
+HELPER=/usr/lib/ellmgate/ellmgate-enrollment-policy
+CLI=/usr/bin/ellmgate-engine
+DIRECTORY=/etc/ellmgate
+LOGS=/var/log/ellmgate
+LOG_FOLDER=/usr/lib/ellmgate/ellmgate-log-folder
+TMPFILES=/usr/lib/tmpfiles.d/ellmgate.conf
+APPARMOR_SOURCE=/usr/lib/ellmgate/ellmgate.apparmor
+APPARMOR_PROFILE=/etc/apparmor.d/ellmgate
+
+prepare_log_directory() {
+  "$LOG_FOLDER" "$LOGS" 0 0
+  if command -v systemd-tmpfiles >/dev/null 2>&1; then
+    systemd-tmpfiles --create "$TMPFILES" || printf 'ellmgate: systemd-tmpfiles could not apply %s\n' "$TMPFILES" >&2
+  fi
+}
+
+apparmor_active() {
+  command -v aa-enabled >/dev/null 2>&1 && command -v apparmor_parser >/dev/null 2>&1 && aa-enabled --quiet 2>/dev/null
+}
+
+install_apparmor_profile() {
+  [ -f /etc/apparmor.d/abi/4.0 ] || return 0
+  install -m 0644 -o root -g root "$APPARMOR_SOURCE" "$APPARMOR_PROFILE"
+  if apparmor_active; then
+    apparmor_parser -r -T -W "$APPARMOR_PROFILE" ||
+      printf 'ellmgate: could not load %s; the engine and Desktop sandboxes need it where AppArmor restricts user namespaces\n' "$APPARMOR_PROFILE" >&2
+  fi
+}
+
+case "${1:-}" in
+  configure)
+    prepare_log_directory
+    install_apparmor_profile
+    if [ -n "${ELLMGATE_CONSOLE_URL:-}" ]; then
+      "$HELPER" install "$DIRECTORY" root
+    else
+      "$HELPER" prepare "$DIRECTORY" root
+    fi
+    if [ -n "${ELLMGATE_TOKEN_FILE:-}" ]; then
+      "$HELPER" redeem "$CLI" "$ELLMGATE_TOKEN_FILE"
+    fi
+    ;;
+  abort-upgrade | abort-remove | abort-deconfigure) ;;
+  *)
+    printf 'postinst called with unknown argument: %s\n' "${1:-}" >&2
+    exit 1
+    ;;
+esac
+
+exit 0

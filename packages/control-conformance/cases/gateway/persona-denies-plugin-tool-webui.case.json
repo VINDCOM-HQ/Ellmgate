@@ -1,0 +1,148 @@
+{
+  "id": "community.agent-tools.persona-denies-plugin-tool-webui",
+  "title": "A persona rule that denies a declarative plugin tool refuses the WebUI call before the plugin runs, as the engine does",
+  "control": "Agent tools: persona permission rules",
+  "proves": ["gateway.agent-tools.persona-permission-rules"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/declarative/**",
+    "packages/gateway/src/routes/declarative_plugins.rs",
+    "packages/admin-console/src/routes/api/v1/declarative-plugins/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/declarative-plugins/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/agent_tools_persona.rs",
+    "packages/gateway/src/persona_tool_rules*.rs",
+    "packages/engine-config-rs/src/tool_argument_key.rs",
+    "packages/engine-config-rs/fixtures/tool-argument-key.parity.json",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/lib/server/persona-permission.ts",
+    "packages/gateway/src/tool_approval.rs",
+    "packages/gateway/src/tool_approval/**",
+    "packages/gateway/src/routes/tool_approvals.rs",
+    "packages/gateway-api-rs/src/approvals.rs"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/declarative-plugins",
+      "body": {
+        "name": "conformance-plugin",
+        "description": "Conformance plugin",
+        "manifest": {
+          "apiVersion": "ellmgate.plugin/v1",
+          "name": "conformance-plugin",
+          "description": "Conformance plugin",
+          "tools": [
+            {
+              "name": "current",
+              "description": "Read the current conformance record",
+              "request": {
+                "method": "GET",
+                "url": "https://denied.fixture.invalid/current"
+              }
+            }
+          ]
+        },
+        "allowedHosts": ["allowed.fixture.invalid"],
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "pluginId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-plugin-deny-persona",
+        "description": "Conformance persona whose permissions deny the plugin tool",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use tools when asked.",
+        "permission": {
+          "conformance-plugin_*": "deny"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/declarative-plugins/{{capture:pluginId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "egress allowlist",
+      "repeat": true,
+      "text": "The plugin ran."
+    },
+    {
+      "model": "primary",
+      "match": "denied by this agent",
+      "repeat": true,
+      "text": "The plugin tool was refused."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-plugin-marker",
+      "toolCalls": [
+        {
+          "name": "conformance-plugin_current",
+          "arguments": {}
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "No plugin call was made."
+    }
+  ],
+  "request": {
+    "personaName": "conformance-plugin-deny-persona",
+    "declarativePluginNames": ["conformance-plugin"],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Read the current record with the conformance plugin (conformance-plugin-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["The plugin tool was refused."],
+      "approvalsRequested": 0,
+      "upstreamIncludes": ["The conformance-plugin_current tool is denied by this agent's permissions."],
+      "upstreamExcludes": ["is not on the egress allowlist"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "approvalsRequested": 0,
+        "upstreamExcludes": ["is not on the egress allowlist"]
+      }
+    }
+  }
+}

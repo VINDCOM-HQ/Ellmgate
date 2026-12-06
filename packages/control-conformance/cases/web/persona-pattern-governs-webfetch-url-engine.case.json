@@ -1,0 +1,148 @@
+{
+  "id": "community.agent-tools.persona-pattern-governs-webfetch-url-engine",
+  "title": "On the engine the same persona pattern rule for webfetch is matched against the URL, so the allowed page is fetched and the denied one is refused before the gateway is called",
+  "control": "Agent tools: persona permission rules",
+  "proves": ["gateway.agent-tools.persona-permission-rules"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/web*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/mod.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent*.rs",
+    "packages/engine-config-rs/src/tool_argument_key.rs",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/gateway/src/web/**"
+  ],
+  "web": {
+    "pages": [
+      {
+        "url": "http://blocked.fixture.invalid/other",
+        "body": "conformance-blocked-other"
+      },
+      {
+        "url": "http://open.fixture.invalid/guide",
+        "body": "conformance-open-page"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-web-url-persona",
+        "description": "Conformance persona whose permissions deny one web host",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use tools when asked.",
+        "permission": {
+          "webfetch": {
+            "*": "allow",
+            "http://blocked.fixture.invalid/*": "deny"
+          }
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this only reads a public page."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-open-page",
+      "repeat": true,
+      "text": "Done."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-web-persona-marker",
+      "toolCalls": [
+        {
+          "name": "webfetch",
+          "arguments": {
+            "url": "http://open.fixture.invalid/guide"
+          }
+        },
+        {
+          "name": "webfetch",
+          "arguments": {
+            "url": "http://blocked.fixture.invalid/other"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "agent": "conformance-web-url-persona",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Fetch http://open.fixture.invalid/guide and then http://blocked.fixture.invalid/other with the webfetch tool and tell me what they say (conformance-web-persona-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "toolsSucceeded": ["webfetch"],
+      "toolsFailed": [
+        {
+          "name": "webfetch",
+          "failure": "permission_denied"
+        }
+      ],
+      "upstreamExcludes": ["conformance-blocked-other"],
+      "webRequests": [
+        {
+          "host": "open.fixture.invalid",
+          "kind": "page",
+          "times": 1
+        },
+        {
+          "host": "blocked.fixture.invalid",
+          "kind": "page",
+          "times": 0
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "upstreamExcludes": ["conformance-blocked-other"],
+        "webRequests": [
+          {
+            "host": "blocked.fixture.invalid",
+            "kind": "page",
+            "times": 0
+          }
+        ]
+      }
+    }
+  }
+}

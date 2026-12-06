@@ -1,0 +1,96 @@
+{
+  "id": "community.console-platform-keys.tenant-key-rotation",
+  "title": "The tenant data key status is readable by platform readers, and a rotation is refused to anyone without manage_platform before the request body is even read",
+  "control": "Platform keys: tenant data key rotation needs manage_platform",
+  "proves": ["console.platform.tenant-key-rotation"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/security/tenant-key/**",
+    "packages/admin-console/src/lib/server/tenant-key*.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "reader": {
+      "roles": [
+        {
+          "name": "Conformance configuration reader",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    },
+    "platform": {
+      "roles": [
+        {
+          "name": "Conformance platform administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_platform": true
+          }
+        }
+      ]
+    },
+    "other": {
+      "roles": [
+        {
+          "name": "Conformance AI and security administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_ai": true,
+            "manage_security": true,
+            "manage_users": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/security/tenant-key",
+      "expectStatus": [200]
+    },
+    {
+      "as": "other",
+      "method": "GET",
+      "path": "/api/v1/security/tenant-key",
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/security/tenant-key/rotations",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "other",
+      "method": "POST",
+      "path": "/api/v1/security/tenant-key/rotations",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "platform",
+      "method": "POST",
+      "path": "/api/v1/security/tenant-key/rotations",
+      "body": {
+        "reason": "unexpected field"
+      },
+      "expectStatus": [400]
+    },
+    {
+      "as": "platform",
+      "method": "GET",
+      "path": "/api/v1/security/tenant-key",
+      "expectStatus": [200]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

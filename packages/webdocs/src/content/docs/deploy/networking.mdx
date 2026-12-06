@@ -1,0 +1,131 @@
+---
+title: "Networking"
+description: "Every network flow into, inside and out of an Ellmgate deployment, the outbound connections you can switch off, and example firewall rules."
+---
+
+This page lists who talks to whom in a deployment. Port numbers are those of the bundled Compose file; [Ports and Endpoints](/reference/ports-and-endpoints) has the full port table.
+
+---
+
+## Inbound
+
+| From                                    | To                        | Port | Purpose                                                                           |
+| --------------------------------------- | ------------------------- | ---- | --------------------------------------------------------------------------------- |
+| Administrators' browsers                | Admin Console (via proxy) | 443  | Console UI and sign-in                                                            |
+| Devices (TUI, Desktop, VS Code)         | Admin Console (via proxy) | 443  | Sign-in, enrolment, signed configuration, heartbeats, device events, audit upload |
+| Devices, WebUI, bots, integration tools | Gateway (via proxy)       | 443  | Model calls, sessions, web search, MCP tool calls                                 |
+| People's browsers                       | Gateway (via proxy)       | 443  | `/mcp/oauth/launch/…` and `/mcp/oauth/callback` during MCP per-user OAuth         |
+| People's browsers                       | WebUI (via proxy)         | 443  | The WebUI app (optional)                                                          |
+| Monitoring system                       | Gateway metrics           | 9464 | Prometheus scrape, internal network only                                          |
+
+MCP OAuth providers never call the gateway. They redirect the person's browser to it, so the gateway's `/mcp/oauth/*` paths must be reachable from where people browse, not from the provider.
+
+---
+
+## Inside the Stack
+
+These flows stay on the Compose `backend` network.
+
+| From          | To            | Port | Protocol | Purpose                                                                                                                                               |
+| ------------- | ------------- | ---- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Admin Console | PostgreSQL    | 5432 | TCP      | `admin_console` database                                                                                                                              |
+| Admin Console | Redis         | 6380 | TLS      | Sign-in sessions, caches, rate limits                                                                                                                 |
+| Gateway       | PostgreSQL    | 5432 | TCP      | `ellmgate_gateway` database                                                                                                                           |
+| Gateway       | Redis         | 6379 | TCP      | Rate limits, replay protection, caches (database 3)                                                                                                   |
+| Gateway       | Admin Console | 3000 | HTTP     | `/internal/v1/gateway/*` with `GATEWAY_TO_CONSOLE_TOKEN`: token trust, licence status, user status, provider credentials, usage records, audit events |
+| Admin Console | Gateway       | 8787 | HTTP     | `/internal/v1/console/*` with `CONSOLE_TO_GATEWAY_TOKEN`                                                                                              |
+| Gateway       | SearXNG       | 8080 | HTTP     | AI web search                                                                                                                                         |
+
+The bundled stack reaches the console over plain HTTP on the private network, which the gateway allows only because `GATEWAY_ALLOW_PLAINTEXT_CONSOLE_URL=true` and only for internal host names and private addresses. It logs a warning while that exception is in use. If the services run on separate hosts, use an `https://` console URL and set the flag to `false`.
+
+---
+
+## Outbound
+
+### Required
+
+| From          | To                                                         | Port | Purpose                                                                      |
+| ------------- | ---------------------------------------------------------- | ---- | ---------------------------------------------------------------------------- |
+| Gateway       | Each model provider you configure                          | 443  | Model calls and embeddings                                                   |
+| Admin Console | The VINDCOM activation service at `activation.ellmgate.ai` | 443  | Licence activation, a status check at start-up, and a heartbeat every 3 days |
+
+The admin console needs outbound HTTPS (TCP 443) to `activation.ellmgate.ai`. The address is built into release images and cannot be changed. The service is served through Cloudflare, so allow the host name rather than fixed IP addresses. Without this connection Community activation, licence status checks and the heartbeat fail. The console is the only component that calls the activation service; the gateway and clients get their entitlements through the console.
+
+The licence check is the only outbound connection Ellmgate needs to work. The heartbeat carries the deployment ID, the licence key, the active seat count and the console version. It never carries prompts, replies or configuration. If the activation service cannot be reached, the console keeps its stored licence state and tries again at the next heartbeat.
+
+### Needed for Particular Features
+
+| From          | To                                                                                         | Port | When                                           |
+| ------------- | ------------------------------------------------------------------------------------------ | ---- | ---------------------------------------------- |
+| SearXNG       | Public search engines listed in `docker/searxng/settings.yml`                              | 443  | AI web search                                  |
+| Gateway       | Web pages people's agents fetch                                                            | 443  | Web fetch, within your web access policy       |
+| Gateway       | Remote MCP servers                                                                         | 443  | MCP tool calls and OAuth metadata              |
+| Gateway       | MCP OAuth authorisation servers                                                            | 443  | Token exchange and refresh                     |
+| Admin Console | Remote MCP servers and their authorisation servers                                         | 443  | Tool discovery and dynamic client registration |
+| Admin Console | Your external key provider (Vault, AWS KMS, Azure Key Vault, 1Password Connect, Bitwarden) | 443  | When `KEY_PROVIDER` is not `builtin`           |
+| Admin Console | Your identity provider                                                                     | 443  | Enterprise SSO                                 |
+
+The gateway refuses MCP and web egress to loopback, private and cloud metadata addresses.
+
+### Optional, On by Default
+
+| From          | To               | Interval | Purpose                                | Turn off with                      |
+| ------------- | ---------------- | -------- | -------------------------------------- | ---------------------------------- |
+| Admin Console | `models.dev`     | 6 hours  | Model catalogue: names, limits, prices | `MODELS_DEV_REFRESH_ENABLED=false` |
+| Admin Console | `api.github.com` | 12 hours | Checks for a newer Ellmgate release    | `UPDATE_CHECK_ENABLED=false`       |
+
+### Optional, Off by Default
+
+| From          | To                       | Turn on with                  | Purpose                                                                                     |
+| ------------- | ------------------------ | ----------------------------- | ------------------------------------------------------------------------------------------- |
+| Admin Console | `api.pwnedpasswords.com` | `PASSWORD_BREACH_LOOKUP=hibp` | Breached password check. Only the first 5 characters of the password's SHA-1 hash are sent. |
+
+For an air-gapped site, turn off the two default checks and allow only your providers and `activation.ellmgate.ai`.
+
+---
+
+## Outbound Proxies and Private CAs
+
+| Service       | Proxy setting                                                                                  | Extra CA                                        |
+| ------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Gateway       | `GATEWAY_OUTBOUND_PROXY`, `GATEWAY_OUTBOUND_NO_PROXY`, `GATEWAY_OUTBOUND_PROXY_RESOLVES_NAMES` | `GATEWAY_EXTRA_CA_FILE` (PEM certificates only) |
+| Admin Console | `HTTPS_PROXY` and `NO_PROXY` for the activation service and the breached password lookup       | `NODE_EXTRA_CA_CERTS`                           |
+| SearXNG       | `outgoing.proxies` in an operator copy of its settings file                                    | None                                            |
+
+The gateway ignores `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY` and logs a warning if they are set. Loopback never goes through its proxy, but internal service names do unless `GATEWAY_OUTBOUND_NO_PROXY` lists them (for example `admin-console,searxng`). The proxy itself must refuse loopback, private, link-local and cloud metadata destinations.
+
+Device proxy settings come from the console and MDM policy, not from these variables. See [Network](/getting-started/network).
+
+---
+
+## Firewall Rules
+
+```text
+# Inbound to the reverse proxy
+ALLOW tcp any            -> proxy:443
+
+# Reverse proxy to the services
+ALLOW tcp proxy          -> admin-console:3000
+ALLOW tcp proxy          -> gateway:8787
+ALLOW tcp proxy          -> webui:8080
+
+# Monitoring
+ALLOW tcp monitoring     -> gateway:9464
+
+# Outbound
+ALLOW tcp gateway        -> <each model provider>:443
+ALLOW tcp admin-console  -> activation.ellmgate.ai:443
+ALLOW tcp searxng        -> <search engines>:443
+
+# Everything else to the database and Redis
+DENY  tcp any            -> postgres:5432
+DENY  tcp any            -> redis:6379,6380
+```
+
+---
+
+## See Also
+
+- [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls) -- Headers and timeouts at the proxy
+- [Ports and Endpoints](/reference/ports-and-endpoints) -- Every port and probe
+- [Editions and Data Handling](/enterprise) -- Where data is kept

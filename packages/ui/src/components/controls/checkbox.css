@@ -1,0 +1,89 @@
+[data-component="tickbox"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+
+  [data-slot="tickbox-input"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-slot="tickbox-box"] {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xs);
+    background: var(--card);
+    color: var(--primary-foreground);
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
+  }
+
+  [data-slot="tickbox-mark"] {
+    display: grid;
+    place-items: center;
+
+    [data-component="glyph"] {
+      --icon-box: 12px;
+      color: inherit;
+    }
+  }
+
+  [data-slot="tickbox-text"] {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  [data-slot="tickbox-label"] {
+    color: var(--foreground);
+    font-size: var(--type-md);
+  }
+
+  [data-slot="tickbox-hint"] {
+    color: var(--muted-foreground);
+    font-size: var(--type-sm);
+  }
+
+  [data-slot="tickbox-error"] {
+    color: var(--destructive);
+    font-size: var(--type-sm);
+  }
+
+  &:hover:not([data-disabled]) [data-slot="tickbox-box"] {
+    border-color: var(--primary);
+  }
+
+  &[data-checked] [data-slot="tickbox-box"],
+  &[data-indeterminate] [data-slot="tickbox-box"] {
+    border-color: var(--primary);
+    background: var(--primary);
+  }
+
+  [data-slot="tickbox-input"]:focus-visible + [data-slot="tickbox-box"] {
+    box-shadow: var(--focus-ring);
+  }
+
+  &[data-invalid] [data-slot="tickbox-box"] {
+    border-color: var(--destructive);
+  }
+
+  &[data-disabled] {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}

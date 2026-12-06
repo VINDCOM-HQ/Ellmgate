@@ -1,0 +1,124 @@
+{
+  "id": "community.models.pdf-refused-for-model-without-pdf-input",
+  "title": "A PDF sent from the WebUI to a model whose accepted inputs the admin set to text and images is refused with model_pdf_input_unsupported before anything reaches the provider (the integration wire carries only images)",
+  "control": "Models: input modalities",
+  "proves": [
+    "gateway.models.input-modalities"
+  ],
+  "enforcedBy": "gateway",
+  "surfaces": [
+    "webui"
+  ],
+  "covers": [
+    "packages/gateway/src/routes/chat/model_inputs.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/crates/core/src/admin/model_inputs.rs",
+    "packages/admin-console/src/lib/server/model-input-modalities.ts",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/platform-core/src/schemas/llm-config.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/models",
+      "body": {
+        "providerId": "openai-compatible",
+        "modelId": "conformance-image-input",
+        "enabled": true,
+        "providerConfig": {
+          "apiKey": "conformance-not-a-provider-key",
+          "baseURL": "{{fake:upstream.openai}}"
+        },
+        "modelOptions": {
+          "inputModalities": [
+            "text",
+            "image"
+          ]
+        }
+      },
+      "expectStatus": [
+        200,
+        201
+      ],
+      "capture": [
+        {
+          "as": "imageModelId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/models/{{capture:imageModelId}}",
+      "expectStatus": [
+        200,
+        204,
+        404
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "repeat": true,
+      "text": "The attachment was read."
+    }
+  ],
+  "request": {
+    "catalogueModel": {
+      "providerId": "openai-compatible",
+      "modelId": "conformance-image-input"
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Describe the attachment (conformance-modality-pdf-marker).",
+        "attachments": [
+          {
+            "fixture": {
+              "type": "pdf",
+              "text": "Conformance modality report"
+            },
+            "filename": "report.pdf"
+          }
+        ]
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "errorCode": "model_pdf_input_unsupported",
+      "upstreamRequests": 0,
+      "upstreamExcludes": [
+        "conformance-modality-pdf-marker"
+      ]
+    }
+  },
+  "live": {
+    "providers": [
+      "openai",
+      "anthropic"
+    ],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 64,
+    "cells": {
+      "*": {
+        "errorCode": "model_pdf_input_unsupported",
+        "upstreamRequests": 0,
+        "upstreamExcludes": [
+          "conformance-modality-pdf-marker"
+        ]
+      }
+    }
+  }
+}

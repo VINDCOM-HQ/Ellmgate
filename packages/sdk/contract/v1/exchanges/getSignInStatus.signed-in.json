@@ -1,0 +1,21 @@
+{
+  "operationId": "getSignInStatus",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "signedIn": true,
+        "sessionAssurance": "idp_auth_time",
+        "policyVerified": true,
+        "idleTimeoutMinutes": 30,
+        "absoluteTimeoutHours": 12,
+        "deploymentSessionAssurance": "idp_auth_time"
+      }
+    }
+  }
+}

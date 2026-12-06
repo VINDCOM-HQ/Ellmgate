@@ -1,0 +1,73 @@
+{
+  "id": "community.licence.unlicensed-deployment-refused",
+  "title": "With the deployment licence deactivated, the gateway refuses model traffic on every surface before the provider",
+  "control": "Licence: activation required",
+  "proves": ["gateway.licence.activation-required"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/entitlement.rs",
+    "packages/gateway/src/deployment_tenant.rs",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/license/**",
+    "packages/admin-console/src/lib/server/license*.ts",
+    "packages/admin-console/src/lib/server/entitlement-*.ts"
+  ],
+  "steps": [
+    {
+      "licence": "deactivate",
+      "reason": "prove an unactivated deployment refuses gated routes"
+    },
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [403],
+      "upstreamRequests": 0
+    },
+    "*@webui": {
+      "upstreamRequests": 0
+    },
+    "*@engine": {
+      "errorCode": ["model_not_available", "license_required"],
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [403],
+        "upstreamRequests": 0
+      },
+      "*@webui": {
+        "upstreamRequests": 0
+      },
+      "*@engine": {
+        "errorCode": ["model_not_available", "license_required"],
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

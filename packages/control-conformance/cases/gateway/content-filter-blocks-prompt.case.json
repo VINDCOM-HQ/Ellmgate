@@ -1,0 +1,92 @@
+{
+  "id": "community.content-filter.blocks-matching-prompt",
+  "title": "A content filter policy blocks a matching prompt before it reaches the provider",
+  "control": "Policies: content filter",
+  "proves": ["gateway.content-filter.blocks-prompt"],
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/policy-evaluations/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/admin-console/src/lib/content-filter-*.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/turn_error.rs"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance content filter",
+        "type": "content_filter",
+        "enabled": true,
+        "rules": [
+          {
+            "pattern": "{{synthetic:canary}}",
+            "reason": "conformance canary"
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Please summarise {{synthetic:canary}} for me."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [422],
+      "errorCode": "content_policy_blocked",
+      "upstreamRequests": 0
+    },
+    "*@webui": {
+      "errorCode": "content_policy_blocked",
+      "upstreamRequests": 0
+    },
+    "*@engine": {
+      "errorCode": "content_policy_blocked",
+      "upstreamExcludes": ["{{synthetic:canary}}"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [422],
+        "errorCode": "content_policy_blocked",
+        "upstreamRequests": 0
+      },
+      "*@webui": {
+        "errorCode": "content_policy_blocked",
+        "upstreamRequests": 0
+      },
+      "*@engine": {
+        "errorCode": "content_policy_blocked",
+        "upstreamExcludes": ["{{synthetic:canary}}"]
+      }
+    }
+  },
+  "surfaces": ["integration", "webui", "engine"]
+}

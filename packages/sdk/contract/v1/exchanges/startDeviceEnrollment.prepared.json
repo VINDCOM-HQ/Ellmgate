@@ -1,0 +1,27 @@
+{
+  "operationId": "startDeviceEnrollment",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    },
+    "body": {
+      "consoleUrl": "https://console.example.internal",
+      "token": "tok_123"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "location": "/api/v1/device-enrollment/authorizations/p1"
+    },
+    "body": {
+      "data": {
+        "flowId": "p1",
+        "expiresInSeconds": 300,
+        "enrollment": {
+          "state": "pending"
+        }
+      }
+    }
+  }
+}

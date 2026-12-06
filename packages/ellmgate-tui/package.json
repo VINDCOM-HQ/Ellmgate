@@ -1,0 +1,17 @@
+{
+  "name": "@ellmgate-ai/ellmgate-tui",
+  "version": "0.0.0",
+  "private": true,
+  "license": "SEE LICENSE IN ../../licence.md",
+  "scripts": {
+    "predev": "bun run scripts/predev.ts",
+    "dev": "sh scripts/tui-edition.sh run --",
+    "dev:community": "bun run scripts/predev.ts && cargo run -p ellmgate-tui --",
+    "dev:signed": "bun run scripts/predev.ts && sh scripts/dev-signed.sh",
+    "prebuild": "bun run scripts/predev.ts --release",
+    "build": "sh scripts/tui-edition.sh build --release",
+    "build:community": "bun run scripts/predev.ts --release && cargo build --release -p ellmgate-tui",
+    "bundle-engine": "bun run scripts/predev.ts",
+    "test": "bun test ./scripts"
+  }
+}

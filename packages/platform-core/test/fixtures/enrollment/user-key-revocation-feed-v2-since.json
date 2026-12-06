@@ -1,0 +1,63 @@
+{
+  "description": "Revocation feed `since` queries evaluated at nowSeconds. `since` is an RFC 3339 UTC instant within the last maxAgeSeconds, never in the future and never together with a cursor. The feed has no version parameter. The gateway resyncs from nowSeconds - resyncSeconds.",
+  "nowSeconds": 1800000000,
+  "maxAgeSeconds": 93600,
+  "resyncSeconds": 90000,
+  "resyncSince": "2027-01-14T07:00:00.000Z",
+  "valid": [
+    {
+      "name": "gateway resync window",
+      "query": "since=2027-01-14T07%3A00%3A00.000Z&limit=500"
+    },
+    {
+      "name": "oldest accepted instant",
+      "query": "since=2027-01-14T06%3A00%3A00.000Z"
+    },
+    {
+      "name": "now",
+      "query": "since=2027-01-15T08%3A00%3A00.000Z"
+    },
+    {
+      "name": "whole seconds",
+      "query": "since=2027-01-15T06%3A00%3A00Z"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "older than the maximum age",
+      "query": "since=2027-01-14T05%3A59%3A59.000Z"
+    },
+    {
+      "name": "in the future",
+      "query": "since=2027-01-15T08%3A00%3A01.000Z"
+    },
+    {
+      "name": "together with a cursor",
+      "query": "since=2027-01-14T07%3A00%3A00.000Z&cursor=eyJ0IjoiMjAyNy0wMS0xNVQwNzowNTowMC4wMDBaIn0"
+    },
+    {
+      "name": "with a version parameter",
+      "query": "v=2&since=2027-01-14T07%3A00%3A00.000Z"
+    },
+    {
+      "name": "not a timestamp",
+      "query": "since=yesterday"
+    },
+    {
+      "name": "unix seconds",
+      "query": "since=1799910000"
+    },
+    {
+      "name": "offset instead of Z",
+      "query": "since=2027-01-15T16%3A00%3A00%2B10%3A00"
+    },
+    {
+      "name": "empty",
+      "query": "since="
+    },
+    {
+      "name": "impossible date",
+      "query": "since=2027-02-30T06%3A00%3A00Z"
+    }
+  ]
+}

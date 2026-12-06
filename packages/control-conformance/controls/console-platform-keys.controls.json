@@ -1,0 +1,61 @@
+{
+  "area": "console-platform-keys",
+  "controls": [
+    {
+      "id": "console.platform.tenant-key-rotation",
+      "title": "manage_platform rotates the tenant data-encryption key",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["GET /api/v1/security/tenant-key", "POST /api/v1/security/tenant-key/rotations"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/tenant-key-status.test.ts",
+          "name": "offers rotation only to manage_platform, not to a configuration viewer"
+        }
+      ]
+    },
+    {
+      "id": "console.platform.tenant-key-rotation-keeps-secrets-readable",
+      "title": "A tenant data key rotation never leaves a sealed secret unreadable: config signing, engine enrolment and encrypted settings keep working",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "POST /api/v1/security/tenant-key/rotations",
+        "GET /api/v1/security/tenant-key/rotations/{jobId}"
+      ],
+      "surfaces": ["console-api", "engine"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/data-key-rotation/rotation.postgres.test.ts",
+          "name": "seals every registered family, rotates, survives an interrupted job and a restart, then opens every field"
+        }
+      ]
+    },
+    {
+      "id": "console.platform.recovery-key-owner-step-up",
+      "title": "Generating or rotating the recovery key needs the console owner with a password step-up",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/settings/recovery-key", "POST /api/v1/settings/recovery-key/rotations"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/recovery-key-panel.test.ts",
+          "name": "offers generate or rotate only to the owner"
+        }
+      ]
+    },
+    {
+      "id": "console.platform.rls-break-glass",
+      "title": "RLS break-glass is owner-only, needs an interactive session and a password step-up",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["GET/POST/DELETE /api/v1/admin/rls-bypass"],
+      "surfaces": ["console-api"]
+    }
+  ]
+}

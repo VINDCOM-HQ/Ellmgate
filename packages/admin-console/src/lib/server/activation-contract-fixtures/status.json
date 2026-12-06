@@ -1,0 +1,35 @@
+{
+  "data": {
+    "tier": "enterprise",
+    "status": "active",
+    "maxSeats": 999999,
+    "activatedSeats": 0,
+    "features": {
+      "consoleAssistant": true,
+      "basicSecretScanning": true,
+      "oidcSso": true,
+      "ssoEntra": true,
+      "siemExport": true,
+      "auditExport": true,
+      "sessionObservability": true,
+      "observabilityExplore": true,
+      "observabilityLogs": true,
+      "observabilityAlerts": true,
+      "auditTrail": true,
+      "advisor": true,
+      "dataProtection": true,
+      "shadowAi": true,
+      "prioritySupport": true,
+      "customModels": true,
+      "hiveMind": true,
+      "webThreatFeeds": true,
+      "botHosts": true,
+      "evaluations": true,
+      "gatewayRequestLog": true
+    },
+    "expiresAt": "2099-01-01T00:00:00.000Z",
+    "gracePeriodUntil": null,
+    "activatedAt": "2026-06-01T00:00:00.000Z",
+    "lastHeartbeatAt": null
+  }
+}

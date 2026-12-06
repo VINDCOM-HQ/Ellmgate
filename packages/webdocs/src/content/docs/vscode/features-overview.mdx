@@ -1,0 +1,107 @@
+---
+title: "Editor, Terminal and Sharing"
+description: "How the Ellmgate extension works with the VS Code editor and terminal: selection commands, the TUI in a terminal, sharing a session, the status bar and notifications."
+---
+
+Beyond the [chat panel](/vscode/chat-panel), the extension connects Ellmgate to the rest of VS Code: your editor selections, the integrated terminal, the status bar and VS Code's notifications.
+
+---
+
+## Editor Commands
+
+| Command                                                              | Where                                                   | Effect                                                                                                                       |
+| -------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Ellmgate: Add Selection to Chat** (**Ctrl+Alt+K** / **Cmd+Alt+K**) | Right-click menu with text selected, or Command Palette | Adds the file and line range to your next message as a pill                                                                  |
+| **Ellmgate: Explain Selection**                                      | Right-click menu with text selected, or Command Palette | Sends the selection with `Explain the selected code and how it works.`                                                       |
+| **Ellmgate: Fix Selection**                                          | Right-click menu with text selected, or Command Palette | Sends the selection with `Review the selected code for bugs and propose a fix.` and up to 20 problems VS Code reports for it |
+
+From the Command Palette with nothing selected, the three commands use the whole active file. [Adding context](/vscode/chat-panel#adding-context) explains what the agent receives.
+
+Edits the agent proposes open in VS Code's diff view for your approval. See [Approving tools and edits](/vscode/chat-panel#approving-tools-and-edits).
+
+---
+
+## The TUI in a Terminal
+
+The chat panel covers everyday work, attachments included. The terminal client, `ellmgate-tui`, has everything else: model choice, pasting images from the clipboard, the full set of slash commands, session rename, fork, undo and export, and the `/mcp` panel. The extension can open it inside VS Code, attached to the chat's own engine, so both see the same sessions and configuration.
+
+| Command                                    | Effect                                                                                                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Ellmgate: Open TUI in Terminal**         | Opens the TUI in a terminal tab named `ellmgate` beside your editor, or focuses the one already open                                                                                       |
+| **Ellmgate: Open TUI in New Terminal**     | Always opens another one                                                                                                                                                                   |
+| **Ellmgate: Insert At-Mention (Terminal)** | With a TUI terminal focused, types a mention of the active editor's file into the TUI's prompt box, with the selected lines when there is a selection, for example `@src/server.rs#L37-42` |
+
+While a TUI terminal has focus, VS Code passes **Ctrl+P** (the TUI's command palette), **Shift+Enter** and **Ctrl+J** (new line) to the TUI instead of using them itself. The TUI's keys are listed on [TUI Keyboard Shortcuts](/tui/keybindings), and its commands on [Slash Commands and Skills](/tui/slash-commands-and-skills).
+
+The terminal connects to the engine through a private socket on macOS and Linux, or with a one-time password file on Windows that the TUI deletes after reading, so no password appears in the command line or the environment.
+
+The extension closes its TUI terminals when your sign-in ends, when you sign in as someone else, and when the licence check blocks use. Until you are signed in on an enrolled device, **Open TUI in Terminal** shows `Ellmgate is not configured...` instead. When the licence blocks use, it shows the licence reason with **Open Admin Console**.
+
+---
+
+## Sharing a Session
+
+When your administrator allows session sharing, the Chat view's title bar has a **Share Session** button, and **Ellmgate: Share Session** works from the Command Palette. A shared session is a sealed, read-only snapshot that colleagues open in the admin console. See [Session Sharing](/platform/session-sharing).
+
+1. Run **Share Session**. It shares the session open in the chat; with no session open, choose one from the list.
+2. A dialog, **Share "_title_"?**, previews the snapshot: how many messages, tool calls and diffs it holds, its size, how many secrets were redacted, and whether reasoning and tool output are included. Choose **Continue**.
+3. Choose why you are sharing it, when your administrator allows more than one purpose:
+
+   | Purpose       | Shares with                           |
+   | ------------- | ------------------------------------- |
+   | **Colleague** | Named people, roles or departments    |
+   | **Support**   | Your support team only                |
+   | **Archive**   | Kept as a sealed record for retention |
+
+4. For **Colleague**, search for people, roles and departments, tick each one, then press **Enter**.
+5. Enter the expiry in days, within your administrator's limit.
+6. Check the summary in **Share "_title_" now?** and choose **Share**.
+
+A notification confirms `Session shared. Export id ..., expires ...` with **Copy Export Id**. Recipients can only view it. A shared session cannot be imported back into VS Code.
+
+| Message                                                                                         | Meaning                                                                 |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `Session exports are disabled by your administrator`                                            | Sharing is off for your deployment                                      |
+| `Session exports need a signed-in Admin Console connection. Sign in to Ellmgate and try again.` | Sign in, then try again                                                 |
+| `This session is larger than your administrator allows for sharing.`                            | Share a shorter session, or ask your administrator                      |
+| `Your administrator's secret policy blocked this share.`                                        | The session holds something your organisation's policy will not let out |
+| `The preview expired. Run Share Session again.`                                                 | Too long passed between the preview and **Share**                       |
+| `There are no sessions to share yet.`                                                           | Send a message first                                                    |
+
+---
+
+## Status Bar and Notifications
+
+After you sign in, four items appear at the left of the status bar.
+
+| Item                      | Shows                                                                                                                                                                  | Click                                |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Lock and the product name | The extension is managed by your organisation                                                                                                                          | Opens the admin console              |
+| Person and your email     | Who you are signed in as                                                                                                                                               |                                      |
+| Licence                   | Your edition with a tick when the licence is valid, a warning in the grace period, or **Not activated**, **Expired**, **Suspended** or **Revoked** on a red background | Opens the admin console when blocked |
+| Sync                      | **Synced**, **Syncing** or **Sync Failed**                                                                                                                             |                                      |
+
+Configuration changes from the admin console take effect without reloading VS Code.
+
+VS Code notifications you may see:
+
+| Notification                                                                                                         | Meaning                                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Enterprise config sync failed. Retrying...`                                                                         | The engine could not refresh its configuration; it keeps the last good one and retries. `Enterprise config sync restored.` follows when it succeeds |
+| A licence grace period warning                                                                                       | The licence ends soon; everything still works                                                                                                       |
+| `Enterprise license expired. Contact your administrator.`                                                            | Use is blocked until your administrator renews it. **Open Admin Console** opens the console                                                         |
+| `Enterprise license suspended. Contact your administrator.`                                                          | Use is blocked until your administrator resolves it                                                                                                 |
+| `Enterprise authentication expired. Please re-authenticate.`                                                         | Your sign-in ended. **Re-authenticate** shows the sign-in screen                                                                                    |
+| `No AI providers or models are configured. An administrator must configure at least one model in the Admin Console.` | Your administrator has not enabled a model yet                                                                                                      |
+| `Your organisation revoked this device's enrolment. Ask IT for a new enrolment link, then enrol again.`              | Enrol again with a new link from IT                                                                                                                 |
+
+These messages read the same on Community Edition. When the licence check blocks use, the chat shows the reason in a banner, new prompts and TUI terminals are refused, and open TUI terminals are closed. A renewal is picked up without restarting VS Code.
+
+---
+
+## See Also
+
+- [Chat Panel](/vscode/chat-panel)
+- [MCP Servers](/vscode/mcp-servers)
+- [Session Sharing](/platform/session-sharing)
+- [Keyboard Shortcuts](/vscode/keybindings)

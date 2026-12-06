@@ -1,0 +1,10 @@
+{
+  "kind": "read",
+  "preview": "fn main() {}",
+  "truncated": false,
+  "lines": {
+    "first": 1,
+    "last": 40,
+    "total": 120
+  }
+}

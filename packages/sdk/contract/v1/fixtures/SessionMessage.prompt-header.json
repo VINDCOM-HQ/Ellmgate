@@ -1,0 +1,12 @@
+{
+  "id": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "role": "user",
+  "order": 1,
+  "createdAt": "2024-11-14T02:06:40.000Z",
+  "agent": "build",
+  "model": {
+    "providerId": "anthropic",
+    "modelId": "claude-sonnet"
+  }
+}

@@ -1,0 +1,20 @@
+[data-component="file-glyph"] {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+
+  &:is([data-glyph="folder"], [data-glyph="folder-open"]) {
+    color: var(--primary);
+  }
+
+  &[data-glyph="file-code"] {
+    color: var(--info);
+  }
+
+  &[data-glyph="file-data"] {
+    color: var(--warning);
+  }
+
+  &[data-glyph="file-image"] {
+    color: var(--accent);
+  }
+}

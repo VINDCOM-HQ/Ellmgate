@@ -1,0 +1,60 @@
+{
+  "id": "community.guardrail-essentials.refuses-attachment-request",
+  "title": "With guardrail essentials on, a non-streamed chat with an attachment is refused before the provider",
+  "control": "Gateway guardrail essentials (GATEWAY_CE_GUARDRAIL_ESSENTIALS_ENABLED)",
+  "proves": ["gateway.guardrail-essentials.refuses-high-risk-shape"],
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/routes/chat/ce_guardrails.rs",
+    "packages/gateway/src/routes/chat/pre_dispatch_gates.rs",
+    "packages/gateway/src/routes/chat/mod.rs"
+  ],
+  "gatewayEnv": {
+    "GATEWAY_CE_GUARDRAIL_ESSENTIALS_ENABLED": "true"
+  },
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Describe this image.",
+        "attachments": [
+          {
+            "fixture": {
+              "type": "png",
+              "width": 8,
+              "height": 8,
+              "colour": "#ff0000"
+            },
+            "filename": "dot.png"
+          }
+        ]
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [400],
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [400],
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

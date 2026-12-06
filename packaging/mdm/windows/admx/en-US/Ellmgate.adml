@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>Ellmgate device enrolment</displayName>
+  <description>Machine policy that binds Ellmgate clients on this device to one Ellmgate deployment. It carries public values only and never an enrolment token.</description>
+  <resources>
+    <stringTable>
+      <string id="SUPPORTED_EllmgateMachinePolicy">Ellmgate engine with machine enrolment policy support</string>
+      <string id="Ellmgate">Ellmgate</string>
+      <string id="EllmgateEnrollment">Device enrolment</string>
+      <string id="ConsoleUrl">Admin console URL</string>
+      <string id="ConsoleUrl_Help">Sets the Ellmgate admin console that Ellmgate clients on this device are enrolled to. Use the HTTPS URL of your admin console, for example https://ellmgate.example.com. Clients compare it with their configured console after canonicalisation; a policy for a different console is treated as restrictive, so user enrolment records and first-use trust are refused.
+
+This value is required whenever any other Ellmgate enrolment policy is set. A policy without it is malformed and is treated as restrictive.
+
+Never put an enrolment token in any Ellmgate policy. A policy that carries a token or an unknown value is rejected.
+
+Written as REG_SZ ConsoleUrl under HKLM\SOFTWARE\Policies\Ellmgate.</string>
+      <string id="ExpectedDeploymentId">Expected deployment ID</string>
+      <string id="ExpectedDeploymentId_Help">Sets the deployment ID (a lowercase UUID shown in the admin console) that this device must be bound to. Clients refuse configuration signed for any other deployment and report a deployment mismatch.
+
+Written as REG_SZ ExpectedDeploymentId under HKLM\SOFTWARE\Policies\Ellmgate.</string>
+      <string id="PinnedKeys">Pinned configuration-signing keys</string>
+      <string id="PinnedKeys_Help">Pins between one and four configuration-signing public keys of your admin console, as JSON text, for example [{"kid":"k1_xxxxxxxxxxxxxxxx","publicKey":"&lt;43 base64url characters&gt;"}]. Key IDs must be unique. Combined with the expected deployment ID, the pin is used before the device has any stored trust anchor.
+
+Written as REG_SZ PinnedKeys under HKLM\SOFTWARE\Policies\Ellmgate.</string>
+      <string id="AllowUserEnrollment">Allow user enrolment</string>
+      <string id="AllowUserEnrollment_Help">When disabled, Ellmgate clients ignore enrolment records created by users and only the machine enrolment record is trusted. When enabled or not configured, users may enrol the device themselves.
+
+Written as REG_DWORD AllowUserEnrollment (1 enabled, 0 disabled) under HKLM\SOFTWARE\Policies\Ellmgate.</string>
+      <string id="AllowUserUnenroll">Allow user unenrolment</string>
+      <string id="AllowUserUnenroll_Help">When disabled, users cannot unenrol Ellmgate on this device; unenrolment then requires an administrator running the machine-scope unenrol command. When enabled or not configured, users may unenrol their own user-scope enrolment.
+
+Written as REG_DWORD AllowUserUnenroll (1 enabled, 0 disabled) under HKLM\SOFTWARE\Policies\Ellmgate.</string>
+      <string id="ProxyUrl">Network proxy URL</string>
+      <string id="ProxyUrl_Help">Sets the network proxy that Ellmgate uses on this device for enrolment and its first configuration download, before the admin console delivers its own Network Proxy setting. Use http:// or https:// with a host and an optional port, for example http://proxy.example.com:8080. Credentials, paths (such as a PAC file), queries and SOCKS proxies are refused. Once the device has its managed configuration, the admin console setting wins.
+
+Proxy credentials are never taken from machine policy. For an authenticating proxy, run a local authenticating helper on the device and set its loopback address here.
+
+Written as REG_SZ ProxyUrl under HKLM\SOFTWARE\Policies\Ellmgate.</string>
+      <string id="ProxyBypass">Network proxy bypass list</string>
+      <string id="ProxyBypass_Help">Hosts that Ellmgate reaches without the network proxy, as JSON text, for example ["corp.example.com","10.0.0.0/8","&lt;local&gt;"]. A domain also covers its subdomains; addresses, ranges and &lt;local&gt; (host names without a dot) are accepted. Ports and * are refused. Traffic to the device itself never uses the proxy.
+
+Written as REG_SZ ProxyBypass under HKLM\SOFTWARE\Policies\Ellmgate.</string>
+      <string id="TrustedCaCertificates">Trusted certificate authorities</string>
+      <string id="TrustedCaCertificates_Help">Certificate authorities that Ellmgate trusts in addition to its built-in roots, for example the authority of a TLS-inspecting proxy. JSON text holding one to ten PEM certificates, with each line break written as \n, for example ["-----BEGIN CERTIFICATE-----\nMIIB...\n-----END CERTIFICATE-----"]. Each must be a current certificate authority (CA:true); others are ignored. Long lists are easier to deliver through the enrolment policy MSI or an Intune registry setting than through this text box.
+
+Written as REG_SZ TrustedCaCertificates under HKLM\SOFTWARE\Policies\Ellmgate.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="ConsoleUrl">
+        <textBox refId="ConsoleUrlText">
+          <label>Admin console URL:</label>
+        </textBox>
+      </presentation>
+      <presentation id="ExpectedDeploymentId">
+        <textBox refId="ExpectedDeploymentIdText">
+          <label>Deployment ID:</label>
+        </textBox>
+      </presentation>
+      <presentation id="PinnedKeys">
+        <textBox refId="PinnedKeysText">
+          <label>Pinned keys (JSON):</label>
+        </textBox>
+      </presentation>
+      <presentation id="ProxyUrl">
+        <textBox refId="ProxyUrlText">
+          <label>Proxy URL:</label>
+        </textBox>
+      </presentation>
+      <presentation id="ProxyBypass">
+        <textBox refId="ProxyBypassText">
+          <label>Bypass list (JSON):</label>
+        </textBox>
+      </presentation>
+      <presentation id="TrustedCaCertificates">
+        <textBox refId="TrustedCaCertificatesText">
+          <label>Certificate authorities (JSON):</label>
+        </textBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

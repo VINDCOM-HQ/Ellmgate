@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>ai.vindcom.ellmgate</id>
+  <name>Ellmgate</name>
+  <summary>Enterprise AI agent desktop client</summary>
+  <developer id="ai.vindcom">
+    <name>VINDCOM</name>
+  </developer>
+  <launchable type="desktop-id">Ellmgate.desktop</launchable>
+  <icon type="stock">ellmgate</icon>
+  <url type="homepage">https://ellmgate.ai</url>
+  <url type="vcs-browser">https://github.com/VINDCOM-HQ/ellmgate</url>
+  <url type="bugtracker">https://github.com/VINDCOM-HQ/ellmgate/issues</url>
+  <url type="help">https://docs.ellmgate.ai</url>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-Ellmgate-Fair-Code</project_license>
+  <content_rating type="oars-1.1"/>
+  <description>
+    <p>
+      Ellmgate puts your organisation's AI agents on the desktop. It connects to the Ellmgate deployment your organisation hosts, signs you in to it, and works only with the models, tools and policies your administrators have approved.
+    </p>
+    <p>
+      Model requests go through the Ellmgate gateway, so usage, budgets and audit records stay under your organisation's control.
+    </p>
+  </description>
+</component>

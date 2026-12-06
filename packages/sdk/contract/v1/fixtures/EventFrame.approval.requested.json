@@ -1,0 +1,26 @@
+{
+  "event": "approval.requested",
+  "workspace": "/home/dev/projects/atlas",
+  "data": {
+    "approval": {
+      "id": "ap_01jcz8k3m5n6p7q8r9s0t00001",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "permission": "bash",
+      "patterns": [
+        "git push"
+      ],
+      "metadata": {
+        "mcp": false,
+        "severity": "normal",
+        "sessionApproval": true
+      },
+      "alwaysPatterns": [
+        "git push *"
+      ],
+      "toolCall": {
+        "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+        "callId": "tc_01jcz8k3m5n6p7q8r9s0t00001"
+      }
+    }
+  }
+}

@@ -1,0 +1,173 @@
+{
+  "id": "community.config-packs.import-permission-and-strategy",
+  "title": "Config pack export needs view_configuration while preview and import need manage_platform, and an import with skip keeps an existing item while overwrite replaces it",
+  "control": "Config packs: import permission and conflict strategy",
+  "proves": ["console.config-packs.import-needs-manage-platform", "console.config-packs.conflict-strategy"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/config-pack-exports/**",
+    "packages/admin-console/src/routes/api/v1/config-packs/**",
+    "packages/admin-console/src/lib/server/config-pack.ts",
+    "packages/admin-console/src/lib/server/config-pack-apply.ts",
+    "packages/admin-console/src/lib/server/config-pack-tables.ts",
+    "packages/admin-console/src/routes/api/v1/commands/**",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/server/audit.ts"
+  ],
+  "principals": {
+    "reader": {
+      "roles": [
+        { "name": "Conformance pack reader", "permissions": { "console_access": true, "view_configuration": true } }
+      ]
+    },
+    "member": {
+      "roles": [{ "name": "Conformance pack member", "permissions": { "console_access": true } }]
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/commands",
+      "body": { "name": "conformance-pack-command", "template": "original template" },
+      "capture": [{ "as": "commandId", "from": "data.id" }]
+    }
+  ],
+  "steps": [
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/config-pack-exports?sections=commands&name=conformance",
+      "expectStatus": [200],
+      "expectHeaders": [
+        { "name": "content-type", "includes": "application/yaml" },
+        { "name": "content-disposition", "includes": "config-pack-" }
+      ],
+      "expectAudit": [{ "actor": "reader" }]
+    },
+    {
+      "as": "member",
+      "method": "GET",
+      "path": "/api/v1/config-pack-exports?sections=commands",
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/config-packs/previews",
+      "body": {
+        "yaml": "version: 1\nmeta:\n  name: conformance\ncommands:\n  - name: conformance-pack-command\n    template: replaced template\n"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/config-packs/imports",
+      "body": {
+        "yaml": "version: 1\nmeta:\n  name: conformance\ncommands:\n  - name: conformance-pack-command\n    template: replaced template\n",
+        "sections": ["commands"],
+        "strategy": "overwrite"
+      },
+      "expectStatus": [403],
+      "expectAudit": [{ "actor": "reader", "detailsInclude": { "strategy": "overwrite" }, "absent": true }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/commands/{{capture:commandId}}",
+      "expectBody": [{ "path": "data.template", "equals": "original template" }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/previews",
+      "body": {
+        "yaml": "version: 1\nmeta:\n  name: conformance\ncommands:\n  - name: conformance-pack-command\n    template: replaced template\n"
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.sections.commands.count", "equals": 1 },
+        { "path": "data.sections.commands.valid", "equals": true }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/imports",
+      "body": {
+        "yaml": "version: 1\nmeta:\n  name: conformance\ncommands:\n  - name: conformance-pack-command\n    template: replaced template\n",
+        "sections": ["commands"]
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.results.commands.skipped", "equals": 1 },
+        { "path": "data.results.commands.created", "equals": 0 }
+      ],
+      "expectAudit": [{ "actor": "owner", "detailsInclude": { "strategy": "skip" } }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/commands/{{capture:commandId}}",
+      "expectBody": [{ "path": "data.template", "equals": "original template" }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/imports",
+      "body": {
+        "yaml": "version: 1\nmeta:\n  name: conformance\ncommands:\n  - name: conformance-pack-command\n    template: replaced template\n",
+        "sections": ["commands"],
+        "strategy": "overwrite"
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.results.commands.created", "equals": 1 },
+        { "path": "data.results.commands.skipped", "equals": 0 }
+      ],
+      "expectAudit": [{ "actor": "owner", "detailsInclude": { "strategy": "overwrite" } }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/commands/{{capture:commandId}}",
+      "expectStatus": [404]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/commands",
+      "expectBody": [
+        { "path": "data", "length": 1 },
+        { "path": "data", "contains": { "name": "conformance-pack-command", "template": "replaced template" } }
+      ],
+      "capture": [{ "as": "importedCommandId", "from": "data.0.id" }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/imports",
+      "body": {
+        "yaml": "version: 1\nmeta:\n  name: conformance\ncommands:\n  - name: conformance-pack-command\n    template: replaced template\n",
+        "sections": ["commands"],
+        "strategy": "merge"
+      },
+      "expectStatus": [400]
+    },
+    {
+      "as": "anonymous",
+      "method": "POST",
+      "path": "/api/v1/config-packs/imports",
+      "body": { "yaml": "version: 1\n", "sections": ["commands"] },
+      "expectStatus": [401]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/commands/{{capture:importedCommandId}}",
+      "expectStatus": [200, 204, 404]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/commands/{{capture:commandId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

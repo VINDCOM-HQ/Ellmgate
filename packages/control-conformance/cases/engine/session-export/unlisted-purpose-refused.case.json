@@ -1,0 +1,187 @@
+{
+  "id": "community.engine-session-export.unlisted-purpose-refused",
+  "title": "The engine refuses an export for a purpose the console policy does not allow and accepts the allowed one",
+  "control": "Session exports: allowed purposes",
+  "proves": ["engine.session-export.allowed-purposes"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/session_export/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/sections.rs",
+    "packages/engine-config-rs/src/runtime_sections.rs",
+    "packages/admin-console/src/routes/api/v1/session-export-policy/**",
+    "packages/admin-console/src/routes/api/v1/session-exports/**",
+    "packages/admin-console/src/lib/server/session-export/**",
+    "packages/platform-core/src/schemas/session-export.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/session_export/share.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_errors/codes.rs"
+  ],
+  "principals": {
+    "colleague": {}
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": true,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague"],
+        "audience": {
+          "users": true,
+          "roles": true,
+          "departments": true,
+          "includeSubDepartments": true
+        },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": true,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": {
+          "users": true,
+          "roles": true,
+          "departments": true,
+          "includeSubDepartments": true
+        },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/session-export-policy",
+      "expectBody": [
+        {
+          "path": "data.policy.allowedPurposes",
+          "equals": ["colleague"]
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Reply with the word ready (export-purpose-marker)."
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/export-previews",
+      "body": {
+        "surface": "tui"
+      },
+      "expectStatus": [200],
+      "capture": [
+        {
+          "as": "previewId",
+          "from": "data.previewId"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/exports",
+      "body": {
+        "previewId": "{{capture:previewId}}",
+        "purpose": "support"
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "purpose_not_allowed",
+      "expectBody": [
+        {
+          "path": "error.message",
+          "equals": "Your administrator does not allow that purpose"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/exports",
+      "body": {
+        "previewId": "{{capture:previewId}}",
+        "purpose": "colleague",
+        "audience": {
+          "users": ["{{principal:colleague.id}}"],
+          "access": "view"
+        }
+      },
+      "expectStatus": [201]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

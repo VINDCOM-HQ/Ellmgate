@@ -1,0 +1,107 @@
+[package]
+name = "ellmgate-engine"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[lib]
+name = "ellmgate_engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ellmgate-engine"
+path = "src/main.rs"
+
+[features]
+default = ["os-keystore"]
+os-keystore = ["ellmgate-local-storage/os-keystore"]
+testing = ["ellmgate-local-storage/test-support"]
+insecure-test-storage = ["ellmgate-local-storage/insecure-test-storage"]
+test-clock = []
+
+[dependencies]
+tokio.workspace = true
+anyhow.workspace = true
+async-trait = "0.1"
+futures-util.workspace = true
+serde = { version = "1", features = ["derive"] }
+uuid = { version = "1", default-features = false, features = ["std"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+walkdir = "2"
+dunce = "1"
+gray_matter = "0.2"
+pathdiff = "0.2"
+which = "6"
+getrandom = "0.2"
+zeroize = "1"
+secrecy = "0.10"
+regex = "1"
+similar = { version = "2", default-features = false }
+unicode-normalization = "0.1"
+base64 = "0.22"
+axum = { version = "0.7", features = ["ws"] }
+reqwest = { version = "0.12", default-features = false, features = ["stream", "rustls-tls"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
+webpki-roots = "1"
+webpki-root-certs = "1"
+x509-parser = { version = "0.18.1", default-features = false }
+url = "2"
+tokio-tungstenite = "0.23"
+bytes = "1"
+http = "1"
+tokio-util = "0.7"
+hmac = "0.12"
+ed25519-dalek = "3"
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
+sha1 = "0.10"
+sha2 = "0.10"
+hex = "0.4"
+ignore = "0.4"
+notify = "6"
+hyper = { version = "1", features = ["server", "client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }
+portable-pty = "0.9"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+lopdf = "0.44"
+ellmgate-platform-log = { path = "../../../platform-log-rs" }
+ellmgate-product-version = { path = "../../../product-version-rs" }
+ellmgate-process-self = { path = "../../../process-self-rs", features = ["arguments"] }
+tracing = "0.1"
+gethostname = "1"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+tree-sitter = "0.25"
+tree-sitter-bash = "0.25"
+ellmgate-local-storage = { path = "../../../local-storage-rs", default-features = false }
+ellmgate-safe-remove = { path = "../../../safe-remove-rs" }
+ellmgate-web-category-pack = { path = "../../../web-category-pack" }
+ellmgate-engine-api = { path = "../../../engine-api-rs" }
+ellmgate-gateway-api = { path = "../../../gateway-api-rs" }
+ellmgate-sse = { path = "../../../sse-rs", features = ["stream"] }
+ellmgate-declarative = { path = "../../../declarative-rs" }
+ellmgate-eid = { path = "../../../eid-rs", features = ["serde"] }
+ellmgate-engine-store = { path = "../../../engine-store-rs" }
+ellmgate-engine-config = { path = "../../../engine-config-rs" }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["fs"] }
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ring = "0.17"
+landlock = "=0.4.7"
+seccompiler = "=0.5.0"
+
+[build-dependencies]
+ellmgate-windows-resource = { path = "../../../windows-resource-rs" }
+
+[dev-dependencies]
+rusqlite = { version = "=0.41.1", features = ["bundled"] }
+rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
+tokio = { version = "1", features = ["test-util"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
+ellmgate-engine = { path = ".", default-features = false, features = ["testing"] }
+ellmgate-local-storage = { path = "../../../local-storage-rs", default-features = false, features = ["deny-real-data"] }

@@ -1,0 +1,86 @@
+{
+  "area": "gateway-models",
+  "controls": [
+    {
+      "id": "gateway.models.disabled-model-refused",
+      "title": "A disabled model is refused on every model route and dropped from the model list",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/models/{id} (enabled false)", "DELETE /api/v1/models/{id}", "/models"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.models.role-restricted",
+      "title": "A model restricted to roles is refused to callers without one of those roles",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST|PATCH /api/v1/models (allowedRoleIds)", "/models", "/roles"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.models.input-modalities",
+      "title": "An image or PDF sent to a model whose accepted inputs (the admin's override, or the models.dev catalogue value) leave it out is refused before the provider",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/models and PATCH /api/v1/models/{id} (modelOptions.inputModalities override; without it the models.dev catalogue value)",
+        "POST /api/v1/model-catalog/refreshes",
+        "/models (Set the accepted inputs)"
+      ],
+      "surfaces": ["integration", "webui", "engine", "console-api", "console-ui", "vscode"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/models/[id]/server.test.ts",
+          "name": "stores the override and the reasoning flag and audits the change"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/internal/v1/gateway/users/[userId]/models/server.test.ts",
+          "name": "serves the admin's input modalities override in place of the catalogue value, whatever the licence"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/models/models-form-utils.test.ts",
+          "name": "writes the input modalities override in the fixed order, always keeping text"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/webview/store.test.ts",
+          "name": "shows the engine's refusal when the model does not accept the attachment"
+        }
+      ]
+    },
+    {
+      "id": "gateway.models.reasoning-flag",
+      "title": "A model's reasoning flag decides whether the gateway sends a turn's reasoning effort to the provider; without the flag the model id rule decides",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/models and PATCH /api/v1/models/{id} (modelOptions.reasoning)",
+        "/models (Reasoning effort)"
+      ],
+      "surfaces": ["integration", "webui", "engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/internal/v1/gateway/users/[userId]/models/server.test.ts",
+          "name": "serves the reasoning flag whatever the licence and leaves it off when the admin has not set it"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/models/models-form-utils.test.ts",
+          "name": "writes the reasoning flag only when the admin decides it"
+        }
+      ]
+    },
+    {
+      "id": "gateway.models.pricing-drives-cost",
+      "title": "Model pricing set in the console is what the gateway's usage records and cost limits are charged at",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST|PATCH /api/v1/models (pricing)", "POST /api/v1/model-pricing/resolutions", "/pricing"],
+      "surfaces": ["integration", "webui", "engine"]
+    }
+  ]
+}

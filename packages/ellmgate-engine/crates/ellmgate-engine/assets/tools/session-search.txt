@@ -1,0 +1,3 @@
+Search through past session transcripts to find technical details, previous decisions, or code snippets discussed in earlier conversations. 
+This is useful for maintaining continuity across sessions without loading the entire history into the active context.
+Returns snippets of matching messages along with their session and message IDs.

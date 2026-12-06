@@ -1,0 +1,13 @@
+{
+  "valid": [
+    { "name": "every event new", "value": { "data": { "accepted": 2, "duplicate": 0 } } },
+    { "name": "a replayed batch", "value": { "data": { "accepted": 0, "duplicate": 200 } } }
+  ],
+  "invalid": [
+    { "name": "a bare body", "value": { "accepted": 1, "duplicate": 0 } },
+    { "name": "a missing duplicate count", "value": { "data": { "accepted": 1 } } },
+    { "name": "a negative count", "value": { "data": { "accepted": -1, "duplicate": 2 } } },
+    { "name": "a count as a string", "value": { "data": { "accepted": "1", "duplicate": 0 } } },
+    { "name": "an unknown field", "value": { "data": { "accepted": 1, "duplicate": 0, "rejected": 0 } } }
+  ]
+}

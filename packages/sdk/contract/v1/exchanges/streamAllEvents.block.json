@@ -1,0 +1,28 @@
+{
+  "operationId": "streamAllEvents",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "event": "message.block.changed",
+      "workspace": "/home/dev/projects/atlas",
+      "data": {
+        "block": {
+          "id": "bk_01jcz8k3m5n6p7q8r9s0t00001",
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+          "order": 1,
+          "type": "text",
+          "text": "Fix the login redirect",
+          "startedAt": "2024-11-14T02:06:40.000Z",
+          "endedAt": "2024-11-14T02:06:40.010Z"
+        },
+        "textDelta": "redirect"
+      }
+    }
+  }
+}

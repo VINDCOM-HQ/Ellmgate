@@ -1,0 +1,15 @@
+{
+  "operationId": "attachTerminal",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "terminalId": "tm_01jcz8k3m5n6p7q8r9s0t00001"
+    }
+  },
+  "response": {
+    "status": 101
+  }
+}

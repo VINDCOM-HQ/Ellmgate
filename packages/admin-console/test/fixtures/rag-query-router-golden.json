@@ -1,0 +1,76 @@
+[
+  {
+    "query": "how is redis related to postgres in our stack",
+    "detected": "relational",
+    "retrievalIntent": "relational",
+    "legs": ["graph", "chunk"]
+  },
+  {
+    "query": "organization-wide themes about security compliance",
+    "detected": "global",
+    "retrievalIntent": "global",
+    "legs": ["community", "chunk"]
+  },
+  {
+    "query": "what failed when deploying to production last night",
+    "detected": "experience",
+    "retrievalIntent": "experience",
+    "legs": ["experience", "chunk"]
+  },
+  {
+    "query": "official approved runbook for incident response",
+    "detected": "canonical",
+    "retrievalIntent": "canonical",
+    "legs": ["canonical", "chunk"]
+  },
+  {
+    "query": "redis connection pool configuration tuning",
+    "detected": "local",
+    "retrievalIntent": "local",
+    "legs": ["chunk"]
+  },
+  {
+    "query": "hi",
+    "detected": "vague",
+    "retrievalIntent": "local",
+    "legs": ["chunk"]
+  },
+  {
+    "query": "path between authentication service and billing API",
+    "detected": "relational",
+    "retrievalIntent": "relational",
+    "legs": ["graph", "chunk"]
+  },
+  {
+    "query": "landscape of communities discussing kubernetes",
+    "detected": "global",
+    "retrievalIntent": "global",
+    "legs": ["community", "chunk"]
+  },
+  {
+    "query": "lessons learned from failed database migration attempt",
+    "detected": "experience",
+    "retrievalIntent": "experience",
+    "legs": ["experience", "chunk"]
+  },
+  {
+    "query": "verified standard policy for data retention",
+    "detected": "canonical",
+    "retrievalIntent": "canonical",
+    "legs": ["canonical", "chunk"]
+  },
+  {
+    "query": "override experience",
+    "intentOverride": "experience",
+    "detected": "experience",
+    "retrievalIntent": "experience",
+    "legs": ["experience", "chunk"]
+  },
+  {
+    "query": "anything",
+    "intentOverride": "canonical",
+    "detected": "canonical",
+    "retrievalIntent": "canonical",
+    "legs": ["canonical", "chunk"]
+  }
+]

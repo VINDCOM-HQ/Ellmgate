@@ -1,0 +1,79 @@
+title = "Ellmgate repo guard"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "ellmgate-enrollment-token"
+description = "Ellmgate device enrollment token (egt_ id and secret)"
+regex = '''\b(egt_[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{16,})'''
+secretGroup = 1
+entropy = 3.0
+keywords = ["egt_"]
+
+[[rules]]
+id = "ellmgate-integration-key"
+description = "Ellmgate integration access key (igk_)"
+regex = '''\b(igk_[A-Za-z0-9_-]{40,})'''
+secretGroup = 1
+entropy = 3.5
+keywords = ["igk_"]
+
+[[rules]]
+id = "ellmgate-licence-key"
+description = "Ellmgate licence key (ELLM- or legacy IRB- prefix, edition, payload and signature)"
+regex = '''\b((?:ELLM|IRB)-[A-Z]+-[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,})'''
+secretGroup = 1
+entropy = 3.0
+keywords = ["ellm-", "irb-"]
+
+[[rules]]
+id = "postgres-url-with-credentials"
+description = "PostgreSQL connection URL with an embedded password"
+regex = '''\bpostgres(?:ql)?://[^:\s/@'"`]+:([^@\s/'"`]+)@[A-Za-z0-9._-]+'''
+secretGroup = 1
+keywords = ["postgres://", "postgresql://"]
+
+[[rules.allowlists]]
+description = "Throwaway credentials of the local and CI test databases (test users or postgres on localhost, 127.0.0.1 or a compose service name); never valid outside a disposable container"
+regexTarget = "match"
+regexes = [
+  '''postgres(?:ql)?://(?:[a-z_]*test[a-z_]*|postgres|ellmgate|community|app):(?:[a-z_]*test[a-z_]*|postgres|password|ellmgate|secret|changeme|change-me|pass)@(?:localhost|127\.0\.0\.1|postgres|db|database|host\.docker\.internal)\b''',
+]
+
+[[rules.allowlists]]
+description = "Placeholders and environment references in documentation and examples, not real passwords"
+regexTarget = "secret"
+regexes = [
+  '''^\$\{?[A-Z_][A-Z0-9_]*\}?$''',
+  '''^<[^>]+>$''',
+  '''^(?:\*+|x+|X+|\.\.\.|PASSWORD|password|changeme|change-me|REDACTED|redacted)$''',
+]
+
+[[rules]]
+id = "ellmgate-env-secret"
+description = "ELLMGATE_*_SECRET or ELLMGATE_*_KEY assigned a high-entropy value"
+regex = '''\bELLMGATE_[A-Z0-9_]*(?:SECRET|KEY)["']?\s*[:=]\s*["']?([A-Za-z0-9+/=_.-]{16,})'''
+secretGroup = 1
+entropy = 3.5
+keywords = ["ellmgate_"]
+
+[[rules.allowlists]]
+description = "Documented placeholder values for Ellmgate secret settings"
+regexTarget = "secret"
+regexes = [
+  '''^(?:change[-_]?me|replace[-_]?me|your[-_].*|example.*|placeholder.*|generate[-_].*)$''',
+]
+
+[[allowlists]]
+description = "The guard's own scanner configuration describes token formats as regular expressions, not secrets"
+paths = ['''^packages/repo-guard/gitleaks\.toml$''']
+
+[[allowlists]]
+description = "Synthetic proxy credentials in the sandbox-netproxy unit tests (user:pass and alice:s3cret against host proxy) that exercise credential parsing and redaction; they authenticate nowhere"
+paths = ['''^packages/sandbox-netproxy/src/upstream_proxy\.rs$''']
+regexTarget = "match"
+regexes = [
+  '''https?://(?:user:pass|alice:s3cret|us%40er:p%3Ass)@[Pp]roxy''',
+  '''dXNlcjpwYXNz|dXNAZXI6cDpzcw==''',
+]

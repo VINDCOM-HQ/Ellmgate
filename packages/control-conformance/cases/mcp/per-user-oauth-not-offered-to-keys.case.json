@@ -1,0 +1,117 @@
+{
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/mcp*.rs",
+    "packages/gateway/src/mcp/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/mcp.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/mcp-servers/**",
+    "packages/admin-console/src/routes/api/v1/mcp-grants/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/mcp-*/**",
+    "packages/admin-console/src/lib/server/mcp-*.ts",
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts"
+  ],
+  "id": "community.mcp.per-user-oauth-server-not-named-on-keys",
+  "title": "An integration key cannot name a per-user OAuth MCP server, so its tools never reach key traffic without a user's own authorisation",
+  "control": "MCP servers: per-user OAuth",
+  "proves": ["gateway.mcp.per-user-oauth"],
+  "surfaces": ["integration"],
+  "mcp": {
+    "servers": {
+      "lookup": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "find",
+            "description": "Find a conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": ["q"]
+            },
+            "result": "conformance-mcp-result {{synthetic:canary}}"
+          }
+        ]
+      }
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-oauth-clients",
+      "body": {
+        "label": "conformance oauth client",
+        "issuer": "https://auth.fixture.invalid",
+        "registrationMode": "pre_registered",
+        "clientId": "conformance-client",
+        "tokenEndpointAuthMethod": "none"
+      },
+      "capture": [
+        {
+          "as": "oauthClientId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "lookup",
+        "slug": "lookup",
+        "type": "remote",
+        "url": "{{fake:mcp.lookup}}",
+        "credentialMode": "per_user_oauth",
+        "headers": {},
+        "oauthClientId": "{{capture:oauthClientId}}"
+      },
+      "capture": [
+        {
+          "as": "serverId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-oauth-clients/{{capture:oauthClientId}}"
+    }
+  ],
+  "steps": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance MCP key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1,
+        "rateLimitRpm": 10000,
+        "mcpServerNames": ["lookup"]
+      },
+      "capture": [],
+      "expectStatus": [400, 409, 422]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

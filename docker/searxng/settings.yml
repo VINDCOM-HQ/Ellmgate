@@ -1,0 +1,163 @@
+use_default_settings:
+  engines:
+    keep_only:
+      - google
+      - brave
+      - mojeek
+      - yahoo
+      - wikipedia
+      - google news
+      - bing news
+      - duckduckgo news
+      - brave.news
+      - reuters
+      - wikinews
+      - github
+      - stackoverflow
+      - askubuntu
+      - superuser
+      - mdn
+      - npm
+      - crates.io
+      - lib.rs
+      - pkg.go.dev
+      - docker hub
+      - microsoft learn
+      - hackernews
+      - mankier
+      - arxiv
+      - pubmed
+      - semantic scholar
+      - crossref
+      - openalex
+      - google scholar
+
+general:
+  debug: false
+  instance_name: "Ellmgate Search"
+  enable_metrics: true
+
+search:
+  safe_search: 1
+  autocomplete: ""
+  default_lang: "auto"
+  ban_time_on_fail: 5
+  max_ban_time_on_fail: 120
+  suspended_times:
+    SearxEngineAccessDenied: 180
+    SearxEngineCaptcha: 1800
+    SearxEngineTooManyRequests: 180
+    cf_SearxEngineCaptcha: 86400
+    cf_SearxEngineAccessDenied: 86400
+    recaptcha_SearxEngineCaptcha: 86400
+  formats:
+    - html
+    - json
+
+server:
+  limiter: false
+  public_instance: false
+  image_proxy: false
+  method: "GET"
+
+valkey:
+  url: false
+
+outgoing:
+  request_timeout: 5.0
+  max_request_timeout: 10.0
+  pool_connections: 100
+  pool_maxsize: 20
+  enable_http2: true
+  retries: 1
+
+engines:
+  - name: google
+    disabled: false
+    weight: 1.3
+    categories: [general, web, it]
+  - name: brave
+    disabled: false
+    weight: 1.2
+    categories: [general, web, it]
+  - name: mojeek
+    disabled: false
+    inactive: false
+    weight: 0.8
+  - name: yahoo
+    disabled: false
+    weight: 1.1
+    categories: [general, web, it]
+  - name: wikipedia
+    disabled: false
+    weight: 1.1
+  - name: google news
+    disabled: false
+    weight: 1.2
+  - name: bing news
+    disabled: false
+    weight: 1.1
+    enable_http2: false
+  - name: duckduckgo news
+    disabled: false
+  - name: brave.news
+    disabled: false
+  - name: reuters
+    disabled: false
+  - name: wikinews
+    disabled: false
+    weight: 0.5
+  - name: github
+    disabled: false
+    weight: 1.1
+  - name: stackoverflow
+    disabled: false
+    weight: 1.0
+  - name: askubuntu
+    disabled: false
+    weight: 0.8
+  - name: superuser
+    disabled: false
+    weight: 0.8
+  - name: mdn
+    disabled: false
+    weight: 0.8
+  - name: npm
+    disabled: false
+  - name: crates.io
+    disabled: false
+  - name: lib.rs
+    disabled: false
+    weight: 0.4
+  - name: pkg.go.dev
+    disabled: false
+  - name: docker hub
+    disabled: false
+    weight: 0.5
+  - name: microsoft learn
+    disabled: false
+    weight: 0.5
+  - name: hackernews
+    disabled: false
+    weight: 0.7
+  - name: mankier
+    disabled: false
+    weight: 0.6
+  - name: arxiv
+    disabled: false
+    weight: 0.9
+  - name: pubmed
+    disabled: false
+    weight: 0.8
+  - name: semantic scholar
+    disabled: false
+    weight: 1.2
+  - name: crossref
+    disabled: false
+    timeout: 8.0
+  - name: openalex
+    disabled: false
+    weight: 1.1
+  - name: google scholar
+    disabled: false
+    weight: 1.3

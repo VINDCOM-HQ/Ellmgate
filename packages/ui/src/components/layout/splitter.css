@@ -1,0 +1,65 @@
+[data-component="splitter"] {
+  --handle-hit: 8px;
+
+  position: absolute;
+  z-index: 10;
+  touch-action: none;
+
+  &::after {
+    position: absolute;
+    border-radius: var(--radius-pill);
+    background: var(--primary);
+    content: "";
+    opacity: 0;
+    transition: opacity 150ms ease;
+  }
+
+  &:hover::after,
+  &:active::after {
+    opacity: 0.8;
+  }
+
+  &[data-direction="horizontal"] {
+    top: 0;
+    bottom: 0;
+    width: var(--handle-hit);
+    cursor: col-resize;
+
+    &[data-edge="end"] {
+      right: calc(var(--handle-hit) / -2);
+    }
+
+    &[data-edge="start"] {
+      left: calc(var(--handle-hit) / -2);
+    }
+
+    &::after {
+      top: 0;
+      bottom: 0;
+      left: calc(50% - 1.5px);
+      width: 3px;
+    }
+  }
+
+  &[data-direction="vertical"] {
+    right: 0;
+    left: 0;
+    height: var(--handle-hit);
+    cursor: row-resize;
+
+    &[data-edge="start"] {
+      top: calc(var(--handle-hit) / -2);
+    }
+
+    &[data-edge="end"] {
+      bottom: calc(var(--handle-hit) / -2);
+    }
+
+    &::after {
+      top: calc(50% - 1.5px);
+      right: 0;
+      left: 0;
+      height: 3px;
+    }
+  }
+}

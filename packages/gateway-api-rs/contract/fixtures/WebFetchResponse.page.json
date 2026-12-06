@@ -1,0 +1,7 @@
+{
+  "url": "https://example.com/",
+  "contentType": "text/html",
+  "title": "Example Domain",
+  "content": "<<<web_content source=\"https://example.com/\">>>\nExample\n<<<end_web_content>>>",
+  "truncated": false
+}

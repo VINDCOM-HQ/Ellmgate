@@ -1,0 +1,216 @@
+{
+  "id": "community.models.declared-modalities-reach-the-provider",
+  "title": "An image sent to a model whose accepted inputs the admin set to include images reaches the provider, while the same image to a model the admin set to text and PDF files is refused before the provider",
+  "control": "Models: input modalities",
+  "proves": [
+    "gateway.models.input-modalities"
+  ],
+  "enforcedBy": "gateway",
+  "surfaces": [
+    "integration"
+  ],
+  "covers": [
+    "packages/gateway/src/routes/chat/model_inputs.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/crates/core/src/admin/model_inputs.rs",
+    "packages/admin-console/src/lib/server/model-input-modalities.ts",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/platform-core/src/schemas/llm-config.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/models",
+      "body": {
+        "providerId": "openai-compatible",
+        "modelId": "conformance-vision-input",
+        "enabled": true,
+        "providerConfig": {
+          "apiKey": "conformance-not-a-provider-key",
+          "baseURL": "{{fake:upstream.openai}}"
+        },
+        "modelOptions": {
+          "inputModalities": [
+            "text",
+            "image"
+          ]
+        }
+      },
+      "expectStatus": [
+        200,
+        201
+      ],
+      "capture": [
+        {
+          "as": "visionModelId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/models",
+      "body": {
+        "providerId": "openai-compatible",
+        "modelId": "conformance-pdf-input",
+        "enabled": true,
+        "providerConfig": {
+          "apiKey": "conformance-not-a-provider-key",
+          "baseURL": "{{fake:upstream.openai}}"
+        },
+        "modelOptions": {
+          "inputModalities": [
+            "text",
+            "pdf"
+          ]
+        }
+      },
+      "expectStatus": [
+        200,
+        201
+      ],
+      "capture": [
+        {
+          "as": "pdfModelId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance modality key",
+        "roleIds": [
+          "{{capture:userRoleId}}"
+        ],
+        "allowedModelIds": [
+          "openai-compatible:conformance-vision-input",
+          "openai-compatible:conformance-pdf-input"
+        ],
+        "expiresInHours": 1,
+        "rateLimitRpm": 10000
+      },
+      "capture": [
+        {
+          "as": "modalityKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "modalityKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:modalityKeyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/models/{{capture:visionModelId}}",
+      "expectStatus": [
+        200,
+        204,
+        404
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/models/{{capture:pdfModelId}}",
+      "expectStatus": [
+        200,
+        204,
+        404
+      ]
+    }
+  ],
+  "script": [
+    {
+      "match": "data:image/png;base64,iVBORw0KGgo",
+      "repeat": true,
+      "text": "conformance-modality-accepted"
+    },
+    {
+      "repeat": true,
+      "text": "conformance-modality-no-image-reached-the-provider"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "gateway": "POST",
+      "key": "modalityKey",
+      "path": "/v1/chat/completions",
+      "body": {
+        "model": "conformance-vision-input",
+        "max_tokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Describe the attachment (conformance-modality-vision-marker)."
+              },
+              {
+                "type": "image_url",
+                "image_url": {
+                  "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGPQyr+tlX+bAUIBACX6BdEduci0AAAAAElFTkSuQmCC"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expectStatus": [
+        200
+      ],
+      "expectBody": [
+        {
+          "path": "choices.0.message.content",
+          "equals": "conformance-modality-accepted"
+        }
+      ]
+    },
+    {
+      "gateway": "POST",
+      "key": "modalityKey",
+      "path": "/v1/chat/completions",
+      "body": {
+        "model": "conformance-pdf-input",
+        "max_tokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Describe the attachment (conformance-modality-pdf-model-image-marker)."
+              },
+              {
+                "type": "image_url",
+                "image_url": {
+                  "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGPQyr+tlX+bAUIBACX6BdEduci0AAAAAElFTkSuQmCC"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expectStatus": [
+        422
+      ],
+      "expectErrorCode": "model_image_input_unsupported"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "sn_01",
+  "workspaceId": "ws_1",
+  "workspacePath": "/abs/path",
+  "slug": "brave-otter",
+  "title": "Fix tests",
+  "engineVersion": "0.1.0",
+  "createdAt": "2024-11-14T02:06:40.000Z",
+  "updatedAt": "2024-11-14T02:06:40.000Z"
+}

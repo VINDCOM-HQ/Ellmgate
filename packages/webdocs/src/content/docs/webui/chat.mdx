@@ -1,0 +1,236 @@
+---
+title: "Chat"
+description: "The WebUI chat screen: the composer, attachments, models and personas, tools, commands and skills, voice, and what you can do with each message."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import webuiChatReplyLight from "../../../assets/screenshots/webui/chat-reply-light.webp"
+import webuiChatReplyDark from "../../../assets/screenshots/webui/chat-reply-dark.webp"
+import webuiAttachmentsLight from "../../../assets/screenshots/webui/attachments-light.webp"
+import webuiAttachmentsDark from "../../../assets/screenshots/webui/attachments-dark.webp"
+import webuiModelPickerLight from "../../../assets/screenshots/webui/model-picker-light.webp"
+import webuiModelPickerDark from "../../../assets/screenshots/webui/model-picker-dark.webp"
+import webuiPersonaPickerLight from "../../../assets/screenshots/webui/persona-picker-light.webp"
+import webuiPersonaPickerDark from "../../../assets/screenshots/webui/persona-picker-dark.webp"
+
+This page covers everything on the WebUI chat screen. To sign in and send a first message, start with [Getting Started](/webui/getting-started).
+
+---
+
+## The Chat Screen
+
+| Area         | What it holds                                                                                                                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sidebar      | **New chat**, the **Projects** list, your chats under **Sessions**, and your name, which opens the profile menu (theme and **Sign out**). See [Chats and Sharing](/webui/sessions). |
+| Context line | Above the conversation: the model the next message uses and whether web search is on.                                                                                                    |
+| Conversation | Your messages and the replies, with actions under each one.                                                                                                                              |
+| Composer     | The message box and the buttons around it. It sits in the middle of an empty chat and at the bottom once the chat has messages.                                                          |
+
+<Screenshot
+  light={webuiChatReplyLight}
+  dark={webuiChatReplyDark}
+  alt="A WebUI chat with a reply that includes a table and an attached PDF."
+/>
+
+Drag the handle at the top of the composer (**Drag to resize composer**) to make it taller.
+
+---
+
+## The Composer
+
+| Control                 | What it does                                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------- |
+| **+** (**Add to chat**) | **Add files or photos**, **Add to project** and **Use style**                                     |
+| **Agent**               | Choose the persona for your next message                                                          |
+| **Tools**               | Turn **Web search** on or off                                                                     |
+| Context usage           | How much of the model's context window the chat uses, with **Summarize** to free space            |
+| **Model**               | Choose the model for your next message                                                            |
+| Microphone buttons      | Dictation, voice notes and live voice chat, when your browser supports them. See [Voice](#voice). |
+| **Send message**        | Send. While a reply is being written this becomes **Stop generating**.                            |
+
+Press **Enter** to send and **Shift+Enter** for a new line. While a reply is being written the composer is disabled; select **Stop generating** to end the reply and type again.
+
+The placeholder text in the message box changes with the persona you choose, as a hint of what that persona is for.
+
+---
+
+## Attachments
+
+Attach a file in any of these ways:
+
+<Screenshot
+  light={webuiAttachmentsLight}
+  dark={webuiAttachmentsDark}
+  alt="An image and a PDF attached in the WebUI composer, ready to send."
+/>
+
+- Select **+**, then **Add files or photos**.
+- Drag files onto the composer.
+- Paste an image or file into the message box.
+
+Attached files show above the composer's buttons. Select the cross on a file to remove it before you send.
+
+| Limit             | Value                                                      |
+| ----------------- | ---------------------------------------------------------- |
+| File types        | Plain text (`.txt`), images (PNG, JPEG, GIF, WebP) and PDF |
+| Files per message | 8                                                          |
+| Size per file     | 12 MB                                                      |
+
+SVG images are not accepted. A plain text file is added to your message as text, headed with its file name. Images and PDF files are sent as files. In the sent message, images are shown in place and a PDF appears as a file you can select to download again.
+
+Some models cannot read images or PDF files. When the selected model cannot, the WebUI does not attach the file and says so:
+
+- "This model does not accept images. Choose a model that does, or remove the image."
+- "This model does not accept PDF files. Choose a model that does, or remove the PDF."
+
+Choose another model with **Model**, or remove the file. Your typed message stays in place.
+
+---
+
+## Models and Personas
+
+Select **Model** to choose from the models your role may use. Your administrator chooses which models these are on the admin console [Models](/admin-console/models) page; provider keys never reach your browser. Your choice is remembered in this browser for your account. The first time, the WebUI picks your organisation's default model.
+
+<Screenshot
+  light={webuiModelPickerLight}
+  dark={webuiModelPickerDark}
+  alt="The WebUI model menu listing the models your organisation allows."
+/>
+
+Select **Agent** to choose a persona. A persona is a set of instructions and tool permissions your administrator publishes, such as `build`, `plan` or `code-review`; see [Personas](/admin-console/personas). When your organisation sets a default persona, each visit starts with it; otherwise the WebUI remembers your last choice.
+
+The model and persona lists refresh when you come back to the tab, so changes your administrator makes appear without signing in again.
+
+### Reply style
+
+Select **+**, then **Use style**, to change how replies are written: **Normal**, **Learning**, **Concise**, **Explanatory** or **Formal**. The style applies to every message you send until you change it, and is remembered in this browser.
+
+<Screenshot
+  light={webuiPersonaPickerLight}
+  dark={webuiPersonaPickerDark}
+  alt="The WebUI persona menu with Code Reviewer and other personas."
+/>
+
+---
+
+## Tools
+
+The WebUI's tools run on your organisation's gateway, never on your computer, so there are no permission prompts. What a persona may use is set by your administrator: a tool the persona is not allowed to use is never called, whatever you choose in the composer.
+
+### Web search
+
+Select **Tools**, then **Web search**, to let the assistant search the web. A tick shows it is on, and the context line above the conversation shows it too. Your choice is remembered in this browser. When your administrator has turned web search off, the option is greyed out. See [Web Search Policy](/admin-console/web-search-policy).
+
+### Commands, skills and plugin tools
+
+Type `/` at the start of the message box to list the commands, skills and plugin tools your administrator assigned to you. Use **Up** and **Down** to move through the list and **Enter** or **Tab** to insert one; **Esc** closes the list.
+
+| Item        | What happens when you send it                                                                                                            |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Command     | The command's template is filled in with whatever you type after its name, and the result is sent. A command can choose its own persona. |
+| Skill       | The skill's instructions are given to the assistant for this message, followed by the rest of your text.                                 |
+| Plugin tool | The assistant is given that plugin's tools for this message.                                                                             |
+
+You cannot add your own commands or skills. See [Commands](/configure/commands) and [Skills](/configure/skills).
+
+### MCP servers
+
+Your administrator can connect MCP servers, which give the assistant tools such as an issue tracker or a document store. To use one, mention the server's name in your message, for example `Find the open tickets in jira that mention billing`. When two or more servers are available, the composer lists their names.
+
+A server that needs your own account can be used only after you have authorised it once from Desktop, VS Code or the TUI. When your organisation requires an enrolled device, MCP servers are not available in the WebUI; use them from Desktop, VS Code or the TUI on an enrolled device. See [MCP servers](/configure/mcp-servers).
+
+### HiveMind (coming soon)
+
+HiveMind Wiki, an Enterprise Edition knowledge base, is coming soon.
+
+---
+
+## While a Reply Is Written
+
+A status line under the conversation shows what the assistant is doing:
+
+| Status                          | Meaning                                                    |
+| ------------------------------- | ---------------------------------------------------------- |
+| **Thinking…** or **Reasoning…** | The model is working out its answer                        |
+| **Writing…**                    | The reply is being written                                 |
+| **Using** _tool_**…**           | The assistant is running a tool, such as web search        |
+| **Calling** _agent_**…**        | The assistant has handed part of the work to another agent |
+
+When the assistant hands work to other agents, a badge above the composer shows each task. Select a badge to see its details.
+
+---
+
+## Working with Messages
+
+Hover over a message to see its actions.
+
+### Your messages
+
+| Action             | What it does                                                         |
+| ------------------ | -------------------------------------------------------------------- |
+| **Copy message**   | Copy the text                                                        |
+| **Edit & resend**  | Change the message and get a new reply. The earlier version is kept. |
+| **Resend message** | Send the same message again                                          |
+| **Delete message** | Select twice to confirm. This also deletes the replies below it.     |
+
+Long messages are folded; select **Show more** to expand one.
+
+### Replies
+
+| Action                              | What it does                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| **Copy response**                   | Copy the reply                                                                             |
+| **Good response**, **Bad response** | Mark the reply for yourself. The mark is not sent anywhere and is cleared when you reload. |
+| **Share response**                  | Open your system's share sheet, or copy the reply when your browser has no share sheet     |
+| **Try again**                       | Get a new reply to the same message. The earlier reply is kept.                            |
+
+### Versions
+
+When you edit a message or try again, the earlier version is kept. Arrows under the message (**Previous version** and **Next version**) move between versions, and the conversation below follows the version you choose.
+
+### HTML and SVG previews
+
+When a reply contains an HTML or SVG code block, a **Show HTML preview** or **Show SVG preview** bar appears under it. Select it to view the result in a sandboxed frame, cut off from the WebUI and your sign-in.
+
+---
+
+## Context Usage and Summarize
+
+Next to **Model**, a ring shows how full the model's context window is, and hovering over it shows the exact token counts. It turns to a warning at 75%.
+
+Select **Summarize** to replace the earlier part of the chat with a summary, so the conversation can continue. The gateway may also do this on its own when a chat gets long; the composer then shows a notice. If a chat is too long for the model, the WebUI says "This conversation is too long for the selected model. Compact it or start a new session."
+
+---
+
+## Voice
+
+The microphone buttons appear only when your browser provides the speech features they need. Your browser asks for permission to use the microphone the first time.
+
+| Button                    | What it does                                                                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Start dictation**       | Turns speech into text in the message box. Press **Ctrl+M** (**⌘+M** on macOS) in the message box to start or stop.                            |
+| **Record a voice note**   | Records while you speak and shows the text. Select **Send** to send the text as a message. Only the text is sent, not the recording.           |
+| **Start live voice chat** | A spoken conversation: the WebUI listens, sends what you say, and reads the reply aloud. Use **Mute** to pause and **End voice chat** to stop. |
+
+Speech recognition and reading aloud are done by your browser, so your browser decides where the audio is processed.
+
+---
+
+## Content Policy and Limits
+
+Your organisation's policies apply to every message:
+
+- A prompt the content policy blocks shows "Your organisation's content policy blocked this prompt. Change the prompt and try again."
+- With Enterprise Edition data protection, a notice such as "1 sensitive value was redacted before this reached the model." tells you when part of your message was hidden from the model.
+- When you reach a usage limit, the WebUI shows "Usage limit reached:" followed by the limit and when it resets. See [Troubleshooting](/webui/troubleshooting#chat-errors).
+- A rate limit, a used up budget, a model or tool your organisation does not allow, and a web address its web access policy blocks each have their own message naming the control and what to do next. The WebUI never shows the gateway's own text for these refusals. A refusal it does not recognise gets a general message such as "The turn failed. Please try again."
+
+---
+
+## See Also
+
+- [Getting Started](/webui/getting-started)
+- [Chats and Sharing](/webui/sessions)
+- [Keyboard Shortcuts](/webui/keyboard-shortcuts)
+- [Troubleshooting](/webui/troubleshooting)
+- [Personas](/admin-console/personas) and [Models](/admin-console/models): what administrators configure

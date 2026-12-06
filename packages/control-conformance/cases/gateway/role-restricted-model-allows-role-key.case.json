@@ -1,0 +1,119 @@
+{
+  "id": "community.models.role-restricted-model-allows-role-key",
+  "title": "A model restricted to a role is served to an integration key that holds that role",
+  "control": "Models: restrict a model to roles",
+  "proves": ["gateway.models.role-restricted"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/src/routes/models*.rs",
+    "packages/gateway/src/providers/**",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/models/**",
+    "packages/admin-console/src/lib/server/model-*.ts",
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts"
+  ],
+  "principals": {
+    "holder": {
+      "roles": [
+        {
+          "name": "Advisor model users"
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "allowedRoleIds": ["{{principal:holder.role0}}"]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance role-restricted model key",
+        "roleIds": ["{{principal:holder.role0}}"],
+        "allowedModelIds": ["{{model:advisor}}"],
+        "expiresInHours": 1,
+        "rateLimitRpm": 10000
+      },
+      "capture": [
+        {
+          "as": "roleKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "roleKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:roleKeyId}}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "allowedRoleIds": []
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "advisor",
+      "repeat": true,
+      "text": "Advisor reply ready."
+    }
+  ],
+  "request": {
+    "key": "roleKey",
+    "model": "advisor",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "upstreamRequests": 1,
+      "replyIncludes": ["Advisor reply ready."]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

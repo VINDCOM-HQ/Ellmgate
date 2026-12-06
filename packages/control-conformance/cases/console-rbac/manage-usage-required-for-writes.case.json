@@ -1,0 +1,108 @@
+{
+  "id": "community.console-rbac.manage-usage-required-for-writes",
+  "title": "Usage limit writes need manage_usage: a holder of every other console permission is refused, while the holder creates and deletes a budget",
+  "control": "Roles: manage_usage for token limits and budgets",
+  "proves": ["console.rbac.manage-usage-required-for-writes"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/token-limits/**",
+    "packages/admin-console/src/routes/api/v1/gateway-budget-policies/**",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/access-permissions.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "areaadmin": {
+      "roles": [
+        {
+          "name": "Conformance manage_usage holder",
+          "permissions": {
+            "console_access": true,
+            "manage_usage": true
+          }
+        }
+      ]
+    },
+    "otheradmin": {
+      "roles": [
+        {
+          "name": "Conformance holder of all but manage_usage",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true,
+            "view_all_usage": true,
+            "manage_platform": true,
+            "manage_security": true,
+            "manage_devices": true,
+            "manage_ai": true,
+            "manage_departments": true,
+            "manage_users": true,
+            "manage_knowledge": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/token-limits",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/gateway-budget-policies",
+      "body": {
+        "periodType": "daily",
+        "hardLimitEnabled": true,
+        "tokenLimit": 1000,
+        "scopeType": "user",
+        "userId": "{{principal:otheradmin.id}}"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "areaadmin",
+      "method": "POST",
+      "path": "/api/v1/gateway-budget-policies",
+      "body": {
+        "periodType": "daily",
+        "hardLimitEnabled": true,
+        "tokenLimit": 1000,
+        "scopeType": "user",
+        "userId": "{{principal:otheradmin.id}}"
+      },
+      "expectStatus": [201],
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ],
+      "expectAudit": [
+        {
+          "actor": "areaadmin"
+        }
+      ]
+    },
+    {
+      "as": "otheradmin",
+      "method": "DELETE",
+      "path": "/api/v1/gateway-budget-policies/{{capture:policyId}}",
+      "expectStatus": [403]
+    },
+    {
+      "as": "areaadmin",
+      "method": "DELETE",
+      "path": "/api/v1/gateway-budget-policies/{{capture:policyId}}",
+      "expectStatus": [200, 204]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

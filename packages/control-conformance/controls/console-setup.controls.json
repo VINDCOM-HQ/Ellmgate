@@ -1,0 +1,90 @@
+{
+  "area": "console-setup",
+  "controls": [
+    {
+      "id": "console.setup.first-run-closes-after-owner",
+      "title": "First-run setup is available only until the owner account exists",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["GET/POST /api/v1/setup", "/setup"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/setup/page.server.test.ts",
+          "name": "sends the browser to /login once the deployment is initialised"
+        }
+      ]
+    },
+    {
+      "id": "console.setup.setup-code-required",
+      "title": "First-run setup needs the one-time setup code",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/setup"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/setup/setup-page.test.ts",
+          "name": "asks for the one-time setup code before the owner account can be created"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/setup/server.test.ts",
+          "name": "a wrong setup code is refused with 401, audited, and nothing is created"
+        }
+      ]
+    },
+    {
+      "id": "console.setup.recovery-key-issued",
+      "title": "Setup generates the deployment recovery key once",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/setup"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/setup/setup-page.test.ts",
+          "name": "shows the recovery key sheet once, with the private key and a stored-offline confirmation"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/setup/server.test.ts",
+          "name": "setup returns the recovery key once, without caching"
+        }
+      ]
+    },
+    {
+      "id": "console.setup.owner-password-length",
+      "title": "The owner password at first-run setup must be 12 to 128 characters, checked in the browser and refused by the server",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/setup", "/setup"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/setup-form.test.ts",
+          "name": "refuses a password longer than 128 characters before it is sent"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/setup-form.test.ts",
+          "name": "counts characters the way the server does, so the client and server agree at both limits"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/setup/setup-page.test.ts",
+          "name": "states the 12 to 128 character rule on the owner password"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/setup/server.test.ts",
+          "name": "an owner password longer than 128 characters is refused before anything is created"
+        }
+      ]
+    }
+  ]
+}

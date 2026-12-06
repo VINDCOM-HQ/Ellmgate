@@ -1,0 +1,29 @@
+{
+  "id": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c10",
+  "parentId": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0f",
+  "role": "assistant",
+  "content": "Here is the summary.",
+  "modelId": "gpt-5",
+  "providerId": "openai",
+  "tokensPrompt": 120,
+  "tokensCompletion": 48,
+  "createdAt": "2026-11-01T09:30:00Z",
+  "attachments": [
+    {
+      "id": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c11",
+      "filename": "notes.txt",
+      "mime": "text/plain",
+      "sizeBytes": 5
+    }
+  ],
+  "toolEvents": [
+    {
+      "id": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c12",
+      "toolCallId": "call_2",
+      "toolName": "web_search",
+      "content": "3 results",
+      "status": "done",
+      "createdAt": "2026-11-01T09:29:59Z"
+    }
+  ]
+}

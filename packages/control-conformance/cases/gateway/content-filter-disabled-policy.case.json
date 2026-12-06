@@ -1,0 +1,112 @@
+{
+  "id": "community.content-filter.disabled-policy-does-not-block",
+  "title": "A disabled content filter policy lets a matching prompt reach the provider",
+  "control": "Policies: disabled content filter",
+  "proves": ["gateway.content-filter.disabled-policy"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/policy-evaluations/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/admin-console/src/lib/content-filter-*.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance content filter ",
+        "type": "content_filter",
+        "enabled": true,
+        "rules": [
+          {
+            "pattern": "{{synthetic:canary}}",
+            "reason": "conformance scope"
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/policies/{{capture:policyId}}",
+      "body": {
+        "enabled": false
+      },
+      "expectBody": [
+        {
+          "path": "data.enabled",
+          "equals": false
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Please summarise {{synthetic:canary}} for me."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "replyIncludes": ["Conformance reply ready."],
+      "upstreamIncludes": ["{{synthetic:canary}}"]
+    },
+    "*@webui": {
+      "replyIncludes": ["Conformance reply ready."],
+      "upstreamIncludes": ["{{synthetic:canary}}"]
+    },
+    "*@engine": {
+      "replyIncludes": ["Conformance reply ready."],
+      "upstreamIncludes": ["{{synthetic:canary}}"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamIncludes": ["{{synthetic:canary}}"]
+      },
+      "*@webui": {
+        "upstreamIncludes": ["{{synthetic:canary}}"]
+      },
+      "*@engine": {
+        "upstreamIncludes": ["{{synthetic:canary}}"]
+      }
+    }
+  }
+}

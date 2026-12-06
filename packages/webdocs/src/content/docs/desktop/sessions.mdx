@@ -1,0 +1,138 @@
+---
+title: "Sessions and Projects"
+description: "Start, find, rename, archive and delete sessions in the Ellmgate Desktop App, undo and redo prompts, compact and fork sessions, follow sub-agents, view memory and use Git workspaces."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import desktopSessionListLight from "../../../assets/screenshots/desktop/session-list-light.webp"
+import desktopSessionListDark from "../../../assets/screenshots/desktop/session-list-dark.webp"
+
+A session is one conversation with the agent, in one project folder. The engine keeps every session on your device, encrypted, until you delete it. [Sessions](/configure/sessions) explains what a session holds for every client; this page shows how to manage them in the Desktop App.
+
+---
+
+## Starting a Session
+
+| Way                                            | Where the session starts     |
+| ---------------------------------------------- | ---------------------------- |
+| **New chat** at the top of **Chats**           | The project you used last    |
+| **Ctrl+Shift+S** (**Cmd+Shift+S**) or `/new`   | The current project          |
+| **Start a Session** in the macOS **File** menu | The current project          |
+| **Ctrl+O** (**Cmd+O**), then pick a folder     | A new session in that folder |
+
+A new session shows **What are we working on?** with the prompt box in the middle. Ellmgate gives the session a title once you send the first prompt.
+
+---
+
+## Finding and Resuming a Session
+
+- **Chats** in the sidebar lists every session, most recent first. Type in **Filter chats…** to narrow it by title.
+- **Alt+Up** and **Alt+Down** move to the previous and next session. **Shift+Alt+Up** and **Shift+Alt+Down** skip to sessions with activity you have not seen.
+- The command palette (**Ctrl+Shift+P**) finds sessions by title as well as commands.
+
+<Screenshot
+  light={desktopSessionListLight}
+  dark={desktopSessionListDark}
+  alt="The Desktop sidebar listing recent chats for the project."
+/>
+
+Choose a session to open it. The conversation reloads from the engine, and you carry on from where it stopped.
+
+### Open a session alongside
+
+Run **Open a session alongside** from the command palette to show another session, read-only, next to the current one. The side pane follows it as it updates. Choose **Switch to this session** to make it the main one, or **Close** to hide it. The side pane needs a wide window.
+
+---
+
+## Renaming, Archiving and Deleting
+
+| Action  | How                                                                                                             |
+| ------- | --------------------------------------------------------------------------------------------------------------- |
+| Rename  | Double-click the session title, or choose **More actions**, then **Rename**. Press **Enter** to save.           |
+| Archive | **Ctrl+Shift+Backspace**, the archive button on a session in the sidebar, or **More actions**, then **Archive** |
+| Delete  | **More actions**, then **Delete**. The app asks "Delete this session?" first.                                   |
+
+Archiving hides a session from the sidebar. Deleting removes it and its history from the device; it cannot be undone.
+
+---
+
+## Undo and Redo
+
+| Command | What it does                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `/undo` | Takes back your last prompt, the agent's reply and the file changes the reply made. The prompt returns to the prompt box. |
+| `/redo` | Brings back what `/undo` took back                                                                                        |
+
+Run `/undo` more than once to go further back.
+
+---
+
+## Compacting
+
+A long session fills the model's context window. The context meter under the prompt box shows how full it is.
+
+Run `/compact`, or **Compact this session** in the command palette, to summarise earlier messages and free up room. The reply shows "Earlier messages were summarised to make room." where the summary starts. Unless your organisation has turned it off, the engine also compacts a session by itself when it nears the limit. When it cannot, the reply says "This conversation is too long for the selected model. Compact it or start a new session."
+
+Compacting needs a model. If none is picked, the app says **No model picked**.
+
+---
+
+## Forking
+
+Forking starts a new session from an earlier point, leaving the original as it was.
+
+1. Run `/fork`, or **Branch from a message** in the command palette.
+2. Pick one of your earlier prompts from the list. Type to filter it.
+3. A new session opens with the conversation up to that point, and the prompt you picked in the prompt box.
+4. Change the prompt if you like, and send it.
+
+---
+
+## Sub-agents
+
+Agents can hand work to sub-agents, which run in child sessions. See [Agents](/configure/agents).
+
+| Command  | Palette entry           | What it shows                                                                              |
+| -------- | ----------------------- | ------------------------------------------------------------------------------------------ |
+| `/tasks` | **Sub-agent work**      | **Sub-agent tasks**: what each sub-agent is doing (**Running**) or has done (**Finished**) |
+| `/kill`  | **Stop running agents** | **Agents at work**: stop one sub-agent with **Stop**, or every one with **Stop all**       |
+
+---
+
+## Memory
+
+When your organisation turns memory on, the agent can remember facts about you and your projects between sessions.
+
+1. Press **Ctrl+Shift+M**, or run `/memory`.
+2. **Memory** lists what has been remembered. Filter by text with **Filter memories…**, or by category.
+3. Choose **Forget** on a fact to remove it.
+
+The dialog says **Memory is turned off** when your organisation has not enabled it.
+
+---
+
+## Workspaces
+
+In a Git project you can give each piece of work its own Git worktree, so changes in one do not touch another.
+
+1. Run `/workspace` (**Show or hide workspaces**). The sidebar now lists every worktree of the project as its own workspace.
+2. Press **Ctrl+Shift+W** (**Add a workspace**) to create a new worktree. A project's **Setup script**, set with **Edit** on the project, runs in each new worktree; for example `bun install`.
+3. Start sessions in the workspace as usual. A prompt sent before the worktree is ready waits for it, for up to five minutes.
+
+Run `/workspace` again to list only the main worktree. Workspaces are not offered in folders that are not Git repositories.
+
+---
+
+## Sharing and Exporting
+
+To let colleagues read a session, share a redacted, read-only snapshot. See [Sharing Sessions](/desktop/sharing-sessions).
+
+The Desktop App has no export to a file.
+
+---
+
+## See Also
+
+- [Sessions](/configure/sessions): what a session holds, for every client
+- [Sharing Sessions](/desktop/sharing-sessions): share a snapshot with named people
+- [The Main Window](/desktop/features-overview): the sidebar and conversation

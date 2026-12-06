@@ -1,0 +1,81 @@
+{
+  "area": "gateway-integration-keys",
+  "controls": [
+    {
+      "id": "gateway.integration-key.expiry",
+      "title": "An expired integration key is refused",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST|PATCH /api/v1/integration-access-keys (expiresInHours)", "/integration-access-keys"],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.integration-key.models-list-filtered",
+      "title": "GET /v1/models lists only the models the key may use",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST|PATCH /api/v1/integration-access-keys (allowedModelIds)", "/integration-access-keys"],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.integration-key.rate-limit-rpm",
+      "title": "An integration key's requests-per-minute limit refuses the request over the limit",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST|PATCH /api/v1/integration-access-keys (rateLimitRpm 1-10000; null means the gateway default of 120)",
+        "/integration-access-keys"
+      ],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.integration-key.ip-allowlist",
+      "title": "An integration key with an IP allowlist refuses callers outside it",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST|PATCH /api/v1/integration-access-keys (ipAllowlist, CIDR)", "/integration-access-keys"],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.integration-key.rotation-overlap",
+      "title": "After an admin rotation the old token works only until the overlap window ends",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/integration-access-keys/{id}/rotations (overlapSeconds 0-86400)",
+        "/integration-access-keys"
+      ],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.integration-key.self-rotation",
+      "title": "A key may rotate itself through the gateway only when self-rotation is enabled",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST|PATCH /api/v1/integration-access-keys (selfRotationEnabled, rotationIntervalHours)",
+        "/integration-access-keys"
+      ],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.integration-key.mcp-servers-offered",
+      "title": "Gateway tools are offered only from the MCP servers named on the key; a key with none gets plain chat",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST|PATCH /api/v1/integration-access-keys (mcpServerNames)", "/integration-access-keys"],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.integration-key.client-declared-tools-allowed",
+      "title": "With allowClientDeclaredTools on and no gateway tools, client-declared tools pass to the provider without an allowlist",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST|PATCH /api/v1/integration-access-keys (allowClientDeclaredTools true)",
+        "/integration-access-keys"
+      ],
+      "surfaces": ["integration"]
+    }
+  ]
+}

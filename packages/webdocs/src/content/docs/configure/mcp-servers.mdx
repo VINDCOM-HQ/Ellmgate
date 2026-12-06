@@ -1,0 +1,62 @@
+---
+title: MCP servers
+description: How MCP tools reach the agent, how you authorise a server that acts as you, and where each client shows your servers.
+---
+
+MCP (Model Context Protocol) servers give the agent tools for external systems such as issue trackers, wikis and databases. In Ellmgate, MCP servers are approved and configured by your administrator in the admin console ([MCP servers](/admin-console/mcp-servers)), and every MCP call goes through your deployment's gateway. The gateway applies your organisation's tool policy and records the call.
+
+Every MCP server is a remote server that the gateway reaches over streamable HTTP. You do not add MCP servers yourself: there is no local configuration file, and locally launched (stdio) servers are not supported.
+
+---
+
+## What Your Organisation Decides
+
+- **Which servers you get.** Your administrator offers servers to roles and personas. A server or a single tool can also be withheld, for example while a tool that changed on the server waits for review; withheld tools are not offered to the agent.
+- **How risky each tool is.** Each tool carries a rating such as read-only or destructive, and some tools need a person's approval on every call.
+- **Whether a server acts as you.** Some servers use one organisation account. Others need you to sign in to the service with your own account first; see [Authorisation](#authorisation).
+
+Each MCP tool's description is sent to the model with every request, so servers with many tools use up context. If a server you rarely need is crowding the context, ask your administrator whether it should be offered to everyone.
+
+---
+
+## Authorisation
+
+A server that acts as you shows as **needs authorisation** until you sign in to it once.
+
+1. Open your client's MCP list and choose the server.
+2. Start sign-in. Ellmgate opens the service's sign-in page in your default browser.
+3. Sign in with your own account and approve access.
+4. Refresh the list. The server shows as ready and its tools are offered to the agent.
+
+The sign-in link works once and lapses after a short time; start again for a fresh one. Your gateway holds the resulting credential for your Ellmgate account, not for one device, so every Ellmgate client you use can use it. Removing your sign-in (revoking) deletes that credential, so every client loses access to the server until you sign in again.
+
+If the agent tries to use a server you have not authorised yet, the call stops and the client tells you which server needs your sign-in.
+
+---
+
+## In Each Client
+
+| Client  | Where to see your servers and sign in                                                                                                                                                            |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| TUI     | `/mcp` opens the MCP panel. See [The MCP Panel](/tui/mcp-and-extensions#the-mcp-panel)                                                                                                      |
+| Desktop | **Settings → MCP**, `/mcp` or **Ctrl+;**. See [Desktop: MCP Servers](/desktop/mcp-servers)                                                                                                  |
+| VS Code | The **MCP Servers** view under **Chat** in the Ellmgate activity bar. See [VS Code: MCP Servers](/vscode/mcp-servers)                                                                       |
+| WebUI   | No MCP list. Mention a server by name in your message. A server that acts as you must first be authorised in Desktop, VS Code or the TUI. See [WebUI: MCP servers](/webui/chat#mcp-servers) |
+
+When your organisation requires an enrolled device, MCP servers are available only in Desktop, VS Code and the TUI on an enrolled device, not in the WebUI.
+
+---
+
+## Permissions
+
+MCP tools are checked against your [permissions](/configure/permissions) under their tool names, in addition to the gateway's tool policy. An **Always** approval for an MCP tool never becomes a blanket rule for every input; it only covers the exact pattern you approved.
+
+MCP tools run on remote servers, so the engine's [sandbox](/configure/sandbox) does not apply to them.
+
+---
+
+## See Also
+
+- [MCP servers](/admin-console/mcp-servers), for administrators
+- [MCP Per-User OAuth Setup](/admin-console/mcp-per-user-oauth), for administrators
+- [Tools](/configure/tools)

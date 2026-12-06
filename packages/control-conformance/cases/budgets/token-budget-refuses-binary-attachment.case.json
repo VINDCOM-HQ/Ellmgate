@@ -1,0 +1,105 @@
+{
+  "id": "community.budgets.token-budget-refuses-unboundable-attachment",
+  "title": "A hard token budget refuses a request with a binary attachment, because its tokens cannot be estimated",
+  "control": "Usage and limits: budget needs a bounded estimate",
+  "proves": ["gateway.budgets.insufficient-estimate-refused"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/integration_budget.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/quota.rs",
+    "packages/gateway/crates/core/src/admin/budget.rs",
+    "packages/admin-console/src/routes/api/v1/token-limits/**",
+    "packages/admin-console/src/routes/api/v1/gateway-budget-policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/token-limit-*.ts",
+    "packages/admin-console/src/lib/server/gateway-budget-*.ts",
+    "packages/admin-console/src/lib/server/budget-cost.ts",
+    "packages/platform-core/src/schemas/token-limit.ts",
+    "packages/gateway/src/openai_media.rs"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-budget-policies",
+      "body": {
+        "periodType": "daily",
+        "hardLimitEnabled": true,
+        "scopeType": "user",
+        "userId": "{{principal:member.id}}",
+        "tokenLimit": 100000000
+      },
+      "capture": [
+        {
+          "as": "budgetId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/gateway-budget-policies/{{capture:budgetId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Quota reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Describe this image.",
+        "attachments": [
+          {
+            "fixture": {
+              "type": "png",
+              "width": 8,
+              "height": 8,
+              "colour": "#ff0000"
+            },
+            "filename": "dot.png"
+          }
+        ]
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [400],
+      "errorCode": "invalid_request",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [400],
+        "errorCode": "invalid_request",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

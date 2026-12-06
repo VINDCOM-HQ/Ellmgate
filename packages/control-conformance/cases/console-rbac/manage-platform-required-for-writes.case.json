@@ -1,0 +1,172 @@
+{
+  "id": "community.console-rbac.manage-platform-required-for-writes",
+  "title": "Platform settings change only with manage_platform: a holder of every other console permission is refused each platform write, while the holder saves the tenant and it is audited",
+  "control": "Roles: manage_platform for platform writes",
+  "proves": ["console.rbac.manage-platform-required-for-writes", "console.tenant.settings-write-needs-manage-platform"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/routes/api/v1/identity-provider/**",
+    "packages/admin-console/src/routes/api/v1/config-packs/**",
+    "packages/admin-console/src/routes/api/v1/session-export-policy/**",
+    "packages/admin-console/src/routes/api/v1/settings/**",
+    "packages/admin-console/src/routes/api/v1/security/tenant-key/**",
+    "packages/admin-console/src/routes/api/v1/observability/**",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/access-permissions.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "areaadmin": {
+      "roles": [
+        {
+          "name": "Conformance manage_platform holder",
+          "permissions": {
+            "console_access": true,
+            "manage_platform": true
+          }
+        }
+      ]
+    },
+    "otheradmin": {
+      "roles": [
+        {
+          "name": "Conformance holder of all but manage_platform",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true,
+            "view_all_usage": true,
+            "manage_security": true,
+            "manage_devices": true,
+            "manage_ai": true,
+            "manage_usage": true,
+            "manage_departments": true,
+            "manage_users": true,
+            "manage_knowledge": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "areaadmin",
+      "method": "GET",
+      "path": "/api/v1/tenant",
+      "expectStatus": [200],
+      "capture": [
+        {
+          "as": "tenantName",
+          "from": "data.name"
+        }
+      ]
+    },
+    {
+      "as": "otheradmin",
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "name": "Conformance refused tenant name"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "PATCH",
+      "path": "/api/v1/identity-provider",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "DELETE",
+      "path": "/api/v1/identity-provider",
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/config-packs/imports",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/settings/config-signing-key/rotations",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "PATCH",
+      "path": "/api/v1/settings/network-proxy",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "PUT",
+      "path": "/api/v1/settings/trusted-certificates",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/security/tenant-key/rotations",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "PATCH",
+      "path": "/api/v1/observability/retention",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "areaadmin",
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "name": "{{capture:tenantName}}"
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.name",
+          "equals": "{{capture:tenantName}}"
+        }
+      ],
+      "expectAudit": [
+        {
+          "actor": "areaadmin",
+          "resource": "tenant"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tenant",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.name",
+          "equals": "{{capture:tenantName}}"
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

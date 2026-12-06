@@ -1,0 +1,45 @@
+{
+  "area": "engine-commands",
+  "controls": [
+    {
+      "id": "engine.commands.managed-delivered",
+      "title": "Console slash commands are delivered and local command files are ignored",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/commands",
+        "PATCH/DELETE /api/v1/commands/[id]",
+        "page /commands",
+        "POST /api/v1/config-packs/imports",
+        "POST /api/v1/config-packs/previews",
+        "page /config-packs"
+      ],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_6.rs",
+          "name": "a_server_command_surfaces_in_the_slash_menu_and_runs"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/components/composer/submit-rules.test.ts",
+          "name": "matchCustomCommand matches case-insensitively and keeps raw args"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/agent-bridge.test.ts",
+          "name": "runs a managed console command through runSlashCommand like the TUI and Desktop"
+        }
+      ]
+    },
+    {
+      "id": "engine.commands.agent-model-subtask",
+      "title": "A managed command's agent, model and run-as-subagent settings are applied",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST/PATCH /api/v1/commands (agent, model, runAsSubagent)", "page /commands"],
+      "surfaces": ["engine"]
+    }
+  ]
+}

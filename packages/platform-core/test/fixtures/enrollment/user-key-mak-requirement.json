@@ -1,0 +1,97 @@
+{
+  "cases": [
+    {
+      "name": "version 1 when a MAK is optional",
+      "request": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc"
+      },
+      "requirement": "optional",
+      "satisfied": true
+    },
+    {
+      "name": "version 1 fallback when a MAK is required",
+      "request": {
+        "v": 1,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "NiknGtBktuNplClKCdRB-4sjQQQj3zNqUcG_d4nr6cc"
+      },
+      "requirement": "required",
+      "satisfied": false
+    },
+    {
+      "name": "version 2 without a MAK when one is required",
+      "request": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "GwdgogQUUIBzkUosswsYFhc-2IPxOJg4q-JvtD_8_1Y",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      },
+      "requirement": "required",
+      "satisfied": false
+    },
+    {
+      "name": "version 2 without a MAK when optional",
+      "request": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "clientProof": "GwdgogQUUIBzkUosswsYFhc-2IPxOJg4q-JvtD_8_1Y",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      },
+      "requirement": "optional",
+      "satisfied": true
+    },
+    {
+      "name": "version 2 with a MAK when required",
+      "request": {
+        "v": 2,
+        "tokenId": "3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90",
+        "consoleUrl": "https://console.example.com",
+        "nonce": "YGFiY2RlZmdoaWprbG1ubw",
+        "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "A8_gLltxSJeRiqFQb_aCiglgsMvlgX71lcRO069Fop-Bt4Bh465imi2Zqf9vQoDx4BaHgi-osWJiN5rfi3g2EA"
+        },
+        "clientProof": "izaAGpjX1RlgiSYdVFGU1R0hLkzbfI8HJ9qtzpkxHxM",
+        "reported": {
+          "hostname": "build-agent-07",
+          "platform": "windows",
+          "arch": "x64",
+          "agentVersion": "1.5.0"
+        }
+      },
+      "requirement": "required",
+      "satisfied": true
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+---
+title: Commands
+description: Slash commands that expand into prompts, where they come from, and how command templates use arguments and shell output.
+---
+
+A command is a saved prompt you run by typing `/` and its name. `/review`, for example, asks the agent to review your current changes. When you run a command, its template is filled in with whatever you typed after the name and sent as your message.
+
+Each client also has built-in commands of its own, such as `/model` and `/undo`, that act on the client rather than send a prompt. Those are listed on the client's pages.
+
+| Client  | Running a command                                                                                                                                     |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TUI     | Type `/` to open the list. See [Slash Commands and Skills](/tui/slash-commands-and-skills)                                                       |
+| Desktop | Type `/` in the prompt box. See [The Main Window](/desktop/features-overview#commands-and-skills)                                                |
+| VS Code | The chat panel runs plugin commands only. Run other commands in the TUI terminal. See [Chat Panel](/vscode/chat-panel#slash-commands-and-skills) |
+| WebUI   | Type `/` at the start of the message box. See [Commands, skills and plugin tools](/webui/chat#commands-skills-and-plugin-tools)                  |
+
+---
+
+## Where Commands Come From
+
+| Source                | Notes                                                                                                                                                                                                          |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Built into the engine | `/review` reviews uncommitted changes, or a commit, branch or pull request you name, as a background subtask.                                                                                                  |
+| Your organisation     | Commands your administrator manages on **Configuration → AI → Commands** ([Skills and Commands](/admin-console/skills-and-commands)). An organisation command replaces a built-in one with the same name. |
+| Skills and plugins    | Every [skill](/configure/skills) runs as `/skill-name`. Every tool from a [declarative plugin](/admin-console/plugins) runs as a command named after the tool, marked `:plugin` in the `/` menu.     |
+
+---
+
+## No Local Command Files
+
+The engine reads commands only from its built-ins and from the configuration your Admin Console delivers. It never reads Markdown files from `~/.config/ellmgate/commands/`, `.ellmgate/commands/` or any other folder on your device. To add a command for your team, ask your administrator to add it on **Configuration → AI → Commands**.
+
+Organisation commands support these fields:
+
+| Field         | Effect                                                                             |
+| ------------- | ---------------------------------------------------------------------------------- |
+| `description` | Shown beside the command in the `/` menu.                                          |
+| `agent`       | Which agent runs the command. Without it, the agent you are using runs it.         |
+| `model`       | A `provider_id/model_id` from your deployment's catalogue to use for this command. |
+| `subtask`     | `true` runs the command in a child session instead of your conversation.           |
+
+---
+
+## Arguments
+
+| Placeholder   | Replaced with                                                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `$ARGUMENTS`  | Everything you typed after the command name                                                                                |
+| `$1`, `$2`, … | One argument each. Quote an argument that contains spaces. The highest-numbered placeholder takes all remaining arguments. |
+
+```md title="Command template: endpoint"
+Add a $1 endpoint at the path $2. Put the handler next to the existing handlers, add request validation, and write a test for the success case and one failure case.
+```
+
+```bash frame="none"
+/endpoint POST /v1/invoices
+```
+
+A template with no placeholders at all gets your text appended at the end.
+
+---
+
+## Shell Output in a Template
+
+Write `` !`command` `` to run a shell command when the template is filled in and put its output in the prompt:
+
+```md title="Command template: failing-tests"
+These tests are failing:
+
+!`npm test --silent 2>&1 | tail -n 60`
+
+Find the cause of each failure and fix it. Do not change the tests unless they are wrong.
+```
+
+Each block runs from the project root under your [bash permissions](/configure/permissions), is stopped after 120 seconds, and receives your arguments both as `$1`, `$2`, … and in the `ARGUMENTS` environment variable. On Windows `cmd.exe`, a block that mentions `%ARGUMENTS%` is refused, because `cmd.exe` would treat the text as commands.
+
+`@` file references in a template are left as plain text; they are not expanded.
+
+Shell blocks run only where the engine runs: in Desktop and the TUI, including the TUI terminal in VS Code. The WebUI has no engine on your machine, so it sends a shell block to the model as plain text without running it.
+
+---
+
+## See Also
+
+- [Skills](/configure/skills)
+- [Skills and Commands](/admin-console/skills-and-commands), for administrators

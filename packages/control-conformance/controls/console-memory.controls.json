@@ -1,0 +1,38 @@
+{
+  "area": "console-memory",
+  "controls": [
+    {
+      "id": "console.memory.personalisation",
+      "title": "Console assistant personal memory: on/off, auto-extract, per-user cap and retention",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "PATCH /api/v1/memory {personalisationEnabled, autoExtractMemories, maxMemoriesPerUser, memoryRetentionDays}",
+        "/api/v1/user-memory*"
+      ],
+      "surfaces": ["console-api"]
+    },
+    {
+      "id": "console.memory.session-retention-confirmation",
+      "title": "Tightening gateway session retention needs explicit confirmation",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "PATCH /api/v1/memory {gatewaySessionRetentionDays, localSessionRetentionDays, confirmGatewayRetention}"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/context-sessions/context-sessions-form.test.ts",
+          "name": "asks for confirmation when turning deletion on or shortening it"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/context-sessions/context-sessions-form.test.ts",
+          "name": "sends the confirmation flag only once confirmed"
+        }
+      ]
+    }
+  ]
+}

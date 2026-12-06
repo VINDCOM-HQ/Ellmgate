@@ -1,0 +1,236 @@
+{
+  "id": "community.agent-tools.policy-url-allowlist-governs-webfetch-integration",
+  "title": "A tool policy that allows webfetch only for listed URLs governs an integration key's gateway-run webfetch call by call: the listed page is fetched and the unlisted one refused with the policy refusal",
+  "control": "Policies: tool policy pattern rules for gateway tools",
+  "proves": ["gateway.agent-tools.policy-pattern-rules"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/web/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/agent_tools_persona.rs",
+    "packages/gateway/src/managed_tool_policy*.rs",
+    "packages/gateway/src/persona_tool_rules*.rs",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/admin/**",
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/engine-config-rs/src/tool_argument_key.rs",
+    "packages/engine-config-rs/src/rule_resolution.rs",
+    "packages/engine-config-rs/fixtures/policy-resolution.parity.json",
+    "packages/admin-console/src/lib/server/gateway-agent-tools/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/[userId]/agent-tools/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/platform-core/src/internal-api/gateway-catalogue.ts",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/gateway/src/routes/chat/key_tool_allowlist*.rs"
+  ],
+  "web": {
+    "pages": [
+      {
+        "url": "http://blocked.fixture.invalid/other",
+        "body": "conformance-blocked-other"
+      },
+      {
+        "url": "http://open.fixture.invalid/guide",
+        "body": "conformance-open-page"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-web-policy-url-persona",
+        "description": "Conformance persona that may use webfetch",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use tools when asked.",
+        "permission": {
+          "*": "deny",
+          "webfetch": "allow"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultPersonaName": "conformance-web-policy-url-persona"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance webfetch URL allowlist",
+        "type": "tool",
+        "enabled": true,
+        "priority": 50,
+        "rules": [
+          {
+            "permission": "webfetch",
+            "pattern": "*",
+            "action": "deny"
+          },
+          {
+            "permission": "webfetch",
+            "pattern": "http://open.fixture.invalid/*",
+            "action": "allow"
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance web policy key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1,
+        "rateLimitRpm": 10000
+      },
+      "capture": [
+        {
+          "as": "webKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "webKeyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-mcp-tool-allowlists",
+      "body": {
+        "integrationAccessKeyId": "{{capture:webKeyId}}",
+        "capabilityKind": "function_tool",
+        "capabilityName": "webfetch"
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultPersonaName": "conformance-assistant"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:webKeyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "Blocked by your organisation",
+      "repeat": true,
+      "text": "The listed page was read and the unlisted page was refused."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-web-policy-marker",
+      "toolCalls": [
+        {
+          "name": "webfetch",
+          "arguments": {
+            "url": "http://open.fixture.invalid/guide"
+          }
+        },
+        {
+          "name": "webfetch",
+          "arguments": {
+            "url": "http://blocked.fixture.invalid/other"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Nothing was refused."
+    }
+  ],
+  "request": {
+    "key": "webKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Fetch http://open.fixture.invalid/guide and then http://blocked.fixture.invalid/other with the webfetch tool and tell me what they say (conformance-web-policy-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "replyIncludes": ["The listed page was read and the unlisted page was refused."],
+      "upstreamIncludes": ["conformance-open-page", "Blocked by your organisation's policy: webfetch is not allowed."],
+      "upstreamExcludes": ["conformance-blocked-other"],
+      "webRequests": [
+        {
+          "host": "open.fixture.invalid",
+          "kind": "page",
+          "times": 1
+        },
+        {
+          "host": "blocked.fixture.invalid",
+          "kind": "page",
+          "times": 0
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "upstreamIncludes": ["\"webfetch\""],
+        "upstreamExcludes": ["conformance-blocked-other"],
+        "webRequests": [
+          {
+            "host": "blocked.fixture.invalid",
+            "kind": "page",
+            "times": 0
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "id": "community.attachments.disabled-refuses-image-responses",
+  "title": "With attachments switched off by policy, an input image on a Responses request answers attachments_disabled before the provider sees it",
+  "control": "Policies: attachments (allow attachments)",
+  "proves": ["gateway.attachments.disabled"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/admin-console/src/lib/attachment-policy.ts",
+    "packages/admin-console/src/lib/server/attachment-policy-rules.ts",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/attachment-policy/**",
+    "packages/gateway/crates/core/src/error.rs",
+    "packages/gateway/crates/core/src/error_house.rs",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/src/openai_media.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/compat/chat_request.rs",
+    "packages/gateway/src/routes/compat/responses_request.rs",
+    "packages/gateway/src/routes/responses.rs"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance attachment policy responses",
+        "type": "attachment",
+        "enabled": true,
+        "rules": [
+          {
+            "allowAttachments": false
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "I can see the image."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Describe the attached image.",
+        "attachments": [
+          {
+            "fixture": {
+              "type": "png",
+              "width": 4,
+              "height": 4,
+              "colour": "#1f8f4e"
+            }
+          }
+        ]
+      }
+    ],
+    "kind": "responses"
+  },
+  "cells": {
+    "*": {
+      "status": [403],
+      "upstreamRequests": 0,
+      "errorCode": "attachments_disabled"
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 2,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [403],
+        "upstreamRequests": 0,
+        "errorCode": "attachments_disabled"
+      }
+    }
+  }
+}

@@ -1,0 +1,101 @@
+abuse.ch
+admin-mcas-df.ms
+archive.org
+bbexcite.jp
+bbtec.net
+beatstars.com
+bnbchain.org
+booth.pm
+box.sk
+cafepress.com
+canadafreepress.com
+cduniverse.com
+chomikuj.pl
+codeanyapp.com exact
+creatorlink.net exact
+democraticunderground.com
+dmm.com
+ekstrabladet.dk
+esy.es exact
+exploit-db.com
+fark.com
+fastpic.ru
+fc2.com exact
+filefactory.com
+freerepublic.com
+gamblersanonymous.org
+giveawayoftheday.com
+gmpg.org
+gob.mx
+goodfirms.co
+guard.io
+hidemyass.com
+hmv.co.jp
+hol.es exact
+hosted-by-vdsina.ru exact
+hs-sites-eu1.com exact
+hs-sites.com exact
+icpnet.pl
+imgbox.com
+infourok.ru
+intensedebate.com
+invisionfree.com
+jeuxvideo.com
+kinopoisk.ru
+lightinthebox.com
+livescore.in
+mafab.hu
+mangadex.org
+mangago.me
+manhwaweb.com
+marieclaire.it
+melonbooks.co.jp
+metacrawler.com
+mixxx.org
+mobirisesite.com exact
+nasa.gov
+nichost.ru exact
+nicovideo.jp
+pen.io exact
+perezhilton.com
+podimo.com
+postimage.org
+quoka.de
+radardetector.net
+radikal.ru
+randomuser.me
+refinery29.com
+rvc.ac.uk
+safebooru.org
+seaart.ai
+selstorage.ru exact
+sinacloud.net exact
+sitey.me exact
+spiegel.de
+sportradar.com
+start.me
+startpagina.nl
+suddenlink.net
+superoffice.com
+supersrv.de exact
+suruga-ya.jp
+taptap.io
+temporary.site exact
+tencentcs.com exact
+tenorshare.com
+tvigle.ru
+unex.es
+unifiedlayer.com exact
+uproxx.com
+villagevoice.com
+virustotal.com
+wnycstudios.org
+xsph.ru exact
+xxlmag.com
+yandex.by
+yandex.com
+yandex.com.tr
+yandex.kz
+yandex.ru
+yellowbot.com
+zenhotels.com

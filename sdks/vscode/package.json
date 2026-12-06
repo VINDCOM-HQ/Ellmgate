@@ -1,0 +1,349 @@
+{
+  "publisher": "vindcom",
+  "name": "ellmgate",
+  "version": "1.0.0",
+  "displayName": "Ellmgate",
+  "description": "Chat with the Ellmgate agent in VS Code, governed by your organisation's Admin Console",
+  "categories": [
+    "AI",
+    "Chat"
+  ],
+  "license": "SEE LICENSE IN licence.md",
+  "author": {
+    "name": "VINDCOM",
+    "url": "https://vindcom.com"
+  },
+  "homepage": "https://ellmgate.ai",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/VINDCOM-HQ/ellmgate"
+  },
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "theme": "dark",
+    "color": "#07111F"
+  },
+  "engines": {
+    "vscode": "^1.94.0"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onUri"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "ellmgate.focusPanel",
+        "title": "Ellmgate: Focus Chat"
+      },
+      {
+        "command": "ellmgate.newSession",
+        "title": "Ellmgate: New Session",
+        "icon": "$(add)"
+      },
+      {
+        "command": "ellmgate.openInEditor",
+        "title": "Ellmgate: Open Chat in Editor",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "ellmgate.addSelectionToChat",
+        "title": "Ellmgate: Add Selection to Chat"
+      },
+      {
+        "command": "ellmgate.attachCurrentFile",
+        "title": "Ellmgate: Attach Current File to Chat"
+      },
+      {
+        "command": "ellmgate.attachSelection",
+        "title": "Ellmgate: Attach Selection to Chat"
+      },
+      {
+        "command": "ellmgate.explain",
+        "title": "Ellmgate: Explain Selection"
+      },
+      {
+        "command": "ellmgate.fix",
+        "title": "Ellmgate: Fix Selection"
+      },
+      {
+        "command": "ellmgate.openTerminal",
+        "title": "Ellmgate: Open TUI in Terminal"
+      },
+      {
+        "command": "ellmgate.openNewTerminal",
+        "title": "Ellmgate: Open TUI in New Terminal"
+      },
+      {
+        "command": "ellmgate.addFilepathToTerminal",
+        "title": "Ellmgate: Insert At-Mention (Terminal)"
+      },
+      {
+        "command": "ellmgate.shareSession",
+        "title": "Ellmgate: Share Session",
+        "icon": "$(live-share)"
+      },
+      {
+        "command": "ellmgate.mcp.refresh",
+        "title": "Ellmgate: Refresh MCP Servers",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "ellmgate.mcp.authorize",
+        "title": "Ellmgate: Authorise MCP Server",
+        "icon": "$(key)"
+      },
+      {
+        "command": "ellmgate.mcp.revokeCredential",
+        "title": "Ellmgate: Revoke My Sign-In for This MCP Server",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "ellmgate.enrollment.enrol",
+        "title": "Ellmgate: Enrol Device"
+      },
+      {
+        "command": "ellmgate.enrollment.unenrol",
+        "title": "Ellmgate: Unenrol Device"
+      },
+      {
+        "command": "ellmgate.enrollment.status",
+        "title": "Ellmgate: Enrolment Status"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ellmgate",
+          "title": "Ellmgate",
+          "icon": "images/logo-mark-eg.svg"
+        }
+      ]
+    },
+    "views": {
+      "ellmgate": [
+        {
+          "id": "ellmgate.chatView",
+          "type": "webview",
+          "name": "Chat",
+          "icon": "images/logo-mark-eg.svg"
+        },
+        {
+          "id": "ellmgate.mcpView",
+          "name": "MCP Servers",
+          "icon": "images/logo-mark-eg.svg",
+          "contextualTitle": "Ellmgate MCP Servers",
+          "visibility": "collapsed"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Ellmgate",
+      "properties": {
+        "ellmgate.cliPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Developer option, honoured only in a development build of the extension. Path to the `ellmgate-engine` binary the chat panel launches. A release build ignores it and only runs the engine bundled with the extension, never one found on `PATH`."
+        },
+        "ellmgate.tuiPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Developer option, honoured only in a development build of the extension. Path to the `ellmgate-tui` terminal client that **Ellmgate: Open TUI in Terminal** runs. A release build ignores it and only runs the terminal client bundled with the extension, never one found on `PATH`."
+        },
+        "ellmgate.signInFlow": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "loopback",
+            "device"
+          ],
+          "enumDescriptions": [
+            "Sign in through your browser, and show a one-time code instead when the browser cannot reach VS Code (a remote session whose port cannot be forwarded, busy ports, or no browser).",
+            "Always sign in through your browser. Never show a code.",
+            "Always sign in with a one-time code entered on another device."
+          ],
+          "default": "auto",
+          "scope": "machine",
+          "markdownDescription": "How the extension signs in to your organisation's identity provider. The browser flow is always preferred because a one-time code can be phished. Any other value blocks sign-in. This setting cannot be set by a workspace."
+        },
+        "ellmgate.devServerUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Developer option, honoured only in a development build of the extension. Attaches the chat panel to an already-running Rust `ellmgate-engine` (for example `http://127.0.0.1:4096` from `bun run serve:agent`) instead of spawning one. A release build ignores it."
+        }
+      }
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "ellmgate.newSession",
+          "when": "view == ellmgate.chatView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "ellmgate.openInEditor",
+          "when": "view == ellmgate.chatView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "ellmgate.shareSession",
+          "when": "view == ellmgate.chatView && ellmgate.sessionExportsEnabled",
+          "group": "sessionExport@1"
+        },
+        {
+          "command": "ellmgate.mcp.refresh",
+          "when": "view == ellmgate.mcpView",
+          "group": "navigation@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "ellmgate.mcp.authorize",
+          "when": "false"
+        },
+        {
+          "command": "ellmgate.mcp.revokeCredential",
+          "when": "false"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "ellmgate.mcp.authorize",
+          "when": "view == ellmgate.mcpView && viewItem == ellmgate.mcpServer.needsAuth",
+          "group": "inline@1"
+        },
+        {
+          "command": "ellmgate.mcp.revokeCredential",
+          "when": "view == ellmgate.mcpView && viewItem == ellmgate.mcpServer.ready",
+          "group": "inline@2"
+        },
+        {
+          "command": "ellmgate.mcp.revokeCredential",
+          "when": "view == ellmgate.mcpView && viewItem == ellmgate.mcpServer.unavailable",
+          "group": "inline@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "ellmgate.addSelectionToChat",
+          "when": "editorHasSelection",
+          "group": "ellmgate@1"
+        },
+        {
+          "command": "ellmgate.attachSelection",
+          "when": "editorHasSelection",
+          "group": "ellmgate@1"
+        },
+        {
+          "command": "ellmgate.attachCurrentFile",
+          "group": "ellmgate@1"
+        },
+        {
+          "command": "ellmgate.explain",
+          "when": "editorHasSelection",
+          "group": "ellmgate@2"
+        },
+        {
+          "command": "ellmgate.fix",
+          "when": "editorHasSelection",
+          "group": "ellmgate@3"
+        }
+      ]
+    },
+    "authentication": [
+      {
+        "id": "ellmgate-enterprise",
+        "label": "Ellmgate"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "ellmgate.focusPanel",
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "win": "ctrl+escape",
+        "linux": "ctrl+escape"
+      },
+      {
+        "command": "ellmgate.addSelectionToChat",
+        "key": "cmd+alt+k",
+        "mac": "cmd+alt+k",
+        "win": "ctrl+alt+k",
+        "linux": "ctrl+alt+k",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "workbench.action.terminal.sendSequence",
+        "key": "ctrl+p",
+        "args": {
+          "text": "\u0010"
+        },
+        "when": "terminalFocus && ellmgate.tuiTerminalFocused"
+      },
+      {
+        "command": "workbench.action.terminal.sendSequence",
+        "key": "shift+enter",
+        "args": {
+          "text": "\u001b[13;2u"
+        },
+        "when": "terminalFocus && ellmgate.tuiTerminalFocused"
+      },
+      {
+        "command": "workbench.action.terminal.sendSequence",
+        "key": "ctrl+j",
+        "args": {
+          "text": "\n"
+        },
+        "when": "terminalFocus && ellmgate.tuiTerminalFocused"
+      }
+    ]
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit && tsc --noEmit -p tsconfig.webview.json",
+    "lint": "eslint src --max-warnings 0",
+    "verify": "bun run check-types && bun run lint",
+    "build": "node esbuild.js",
+    "build:release": "node esbuild.js --production",
+    "build:tests": "tsc -p tsconfig.test.json && node esbuild.js --tests",
+    "dev": "bun run bundle-engine && bun run watch",
+    "watch": "node esbuild.js --watch",
+    "watch:types": "tsc --noEmit --watch -p tsconfig.json",
+    "bundle-engine": "bun run script/bundle-engine.ts",
+    "vscode:prepublish": "bun run verify && bun run build:release",
+    "package:vsix": "bun run script/package-vsix.ts",
+    "pretest": "bun run verify && bun run build:tests && bun run build",
+    "test:unit": "bun test script src/enterprise src/mcp src/panel src/session-export src/tui src/webview",
+    "test": "vscode-test"
+  },
+  "dependencies": {
+    "undici": "6.29.1"
+  },
+  "devDependencies": {
+    "@types/mocha": "10.0.10",
+    "@types/node": "20.19.9",
+    "@types/vscode": "1.94.0",
+    "@typescript-eslint/eslint-plugin": "8.72.1",
+    "@typescript-eslint/parser": "8.72.1",
+    "@vscode/test-cli": "0.0.15",
+    "@vscode/test-electron": "2.5.2",
+    "@vscode/vsce": "4.1.0",
+    "dompurify": "3.5.0",
+    "esbuild": "0.25.8",
+    "eslint": "9.31.0",
+    "eslint-plugin-security": "4.0.0",
+    "marked": "14.1.4",
+    "preact": "10.29.5",
+    "typescript": "5.8.3",
+    "zod": "4.6.7"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "diff": "8.0.3",
+    "glob": "14.0.6",
+    "serialize-javascript": "7.1.3"
+  },
+  "trustedDependencies": []
+}

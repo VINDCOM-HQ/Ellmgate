@@ -1,0 +1,33 @@
+{
+  "username": "ellmgate",
+  "env": {
+    "username": "ELLMGATE_SERVER_USERNAME",
+    "password": "ELLMGATE_SERVER_PASSWORD"
+  },
+  "password": {
+    "randomBytes": 24,
+    "encoding": "hex",
+    "length": 48
+  },
+  "tcpArguments": ["serve", "--hostname", "127.0.0.1", "--port", "0"],
+  "unixArguments": ["serve", "--socket", "<path>"],
+  "announce": {
+    "tcpPattern": "^ellmgate engine listening on http://127\\.0\\.0\\.1:([1-9][0-9]{0,4})$",
+    "unixPrefix": "ellmgate engine listening on unix:",
+    "valid": [
+      { "line": "ellmgate engine listening on http://127.0.0.1:4096", "port": 4096 },
+      { "line": "ellmgate engine listening on http://127.0.0.1:1", "port": 1 },
+      { "line": "ellmgate engine listening on http://127.0.0.1:65535", "port": 65535 }
+    ],
+    "invalid": [
+      "ellmgate engine listening on http://127.0.0.1:0",
+      "ellmgate engine listening on http://127.0.0.1:04096",
+      "ellmgate engine listening on http://127.0.0.1:65536",
+      "ellmgate engine listening on http://0.0.0.0:4096",
+      "ellmgate engine listening on https://127.0.0.1:4096",
+      "ellmgate engine listening on http://127.0.0.1:4096 extra",
+      "Ellmgate engine listening on http://127.0.0.1:4096",
+      "ellmgate engine listening on unix:/tmp/engine.sock"
+    ]
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "htu": [
+    {
+      "input": "https://gw.example.com:443/v1/chat",
+      "canonical": "https://gw.example.com/v1/chat"
+    },
+    {
+      "input": "http://gw.example.com:80/v1/chat",
+      "canonical": "http://gw.example.com/v1/chat"
+    },
+    {
+      "input": "https://gw.example.com/v1/chat",
+      "canonical": "https://gw.example.com/v1/chat"
+    },
+    {
+      "input": "https://gw.example.com:8443/v1/chat",
+      "canonical": "https://gw.example.com:8443/v1/chat"
+    },
+    {
+      "input": "https://[2001:db8::1]:443/v1/chat",
+      "canonical": "https://[2001:db8::1]/v1/chat"
+    },
+    {
+      "input": "https://[2001:db8::1]:8443/v1/chat",
+      "canonical": "https://[2001:db8::1]:8443/v1/chat"
+    },
+    {
+      "input": "https://[2001:db8::1]/v1/chat",
+      "canonical": "https://[2001:db8::1]/v1/chat"
+    },
+    {
+      "input": "https://gw.example.com:443",
+      "canonical": "https://gw.example.com"
+    },
+    {
+      "input": "https://gw.example.com:8443",
+      "canonical": "https://gw.example.com:8443"
+    },
+    {
+      "input": "https://gw.example.com/v1/chat?stream=true",
+      "canonical": "https://gw.example.com/v1/chat"
+    },
+    {
+      "input": "https://gw.example.com:443/v1/chat#frag",
+      "canonical": "https://gw.example.com/v1/chat"
+    }
+  ],
+  "headers": [
+    {
+      "name": "vector assertion",
+      "value": "1800000000.kJGSk5SVlpeYmZqbnJ2enw.dfKpL2I4Kme501zhO107Ub-OfJVCgbETo0HMuK8H5UPJAqvH5ABpQwM6dAa1gPnvLLwP8hJ2Hmq--oVijEavBQ",
+      "valid": true
+    },
+    {
+      "name": "leading-zero timestamp",
+      "value": "01800000000.kJGSk5SVlpeYmZqbnJ2enw.dfKpL2I4Kme501zhO107Ub-OfJVCgbETo0HMuK8H5UPJAqvH5ABpQwM6dAa1gPnvLLwP8hJ2Hmq--oVijEavBQ",
+      "valid": false
+    },
+    {
+      "name": "missing signature",
+      "value": "1800000000.kJGSk5SVlpeYmZqbnJ2enw",
+      "valid": false
+    },
+    {
+      "name": "extra part",
+      "value": "1800000000.kJGSk5SVlpeYmZqbnJ2enw.dfKpL2I4Kme501zhO107Ub-OfJVCgbETo0HMuK8H5UPJAqvH5ABpQwM6dAa1gPnvLLwP8hJ2Hmq--oVijEavBQ.x",
+      "valid": false
+    },
+    {
+      "name": "short nonce",
+      "value": "1800000000.kJGSk5SVlpeYmZqbnJ2e.dfKpL2I4Kme501zhO107Ub-OfJVCgbETo0HMuK8H5UPJAqvH5ABpQwM6dAa1gPnvLLwP8hJ2Hmq--oVijEavBQ",
+      "valid": false
+    },
+    {
+      "name": "signature of 63 bytes",
+      "value": "1800000000.kJGSk5SVlpeYmZqbnJ2enw.8qkvYjgqZ7nTXOE7XTtRv458lUKBsROjQcy4rwflQ8kCq8fkAGlDAzp0BrWA-e8svA_yEnYear76hWKMRq8F",
+      "valid": false
+    },
+    {
+      "name": "timestamp above 2^53 - 1",
+      "value": "9007199254740992.kJGSk5SVlpeYmZqbnJ2enw.dfKpL2I4Kme501zhO107Ub-OfJVCgbETo0HMuK8H5UPJAqvH5ABpQwM6dAa1gPnvLLwP8hJ2Hmq--oVijEavBQ",
+      "valid": false
+    },
+    {
+      "name": "empty",
+      "value": "",
+      "valid": false
+    }
+  ],
+  "verification": [
+    {
+      "name": "vector assertion",
+      "htm": "POST",
+      "htu": "https://gateway.example.com:443/v1/chat/completions",
+      "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "valid": true
+    },
+    {
+      "name": "portless htu",
+      "htm": "POST",
+      "htu": "https://gateway.example.com/v1/chat/completions",
+      "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "valid": true
+    },
+    {
+      "name": "another method",
+      "htm": "GET",
+      "htu": "https://gateway.example.com:443/v1/chat/completions",
+      "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "valid": false
+    },
+    {
+      "name": "another path",
+      "htm": "POST",
+      "htu": "https://gateway.example.com/v1/embeddings",
+      "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "valid": false
+    },
+    {
+      "name": "another bearer",
+      "htm": "POST",
+      "htu": "https://gateway.example.com:443/v1/chat/completions",
+      "ath": "BPWP-p2Ilvtc5D17C_7Rn8TXWMI0qhgA6CpLNSI90uA",
+      "valid": false
+    },
+    {
+      "name": "lowercase method",
+      "htm": "post",
+      "htu": "https://gateway.example.com:443/v1/chat/completions",
+      "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4",
+      "valid": false
+    }
+  ]
+}

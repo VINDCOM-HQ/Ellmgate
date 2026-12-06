@@ -1,0 +1,10 @@
+{
+  "id": "bk_01jcz8k3m5n6p7q8r9s0t00002",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+  "order": 2,
+  "type": "reasoning",
+  "text": "The redirect loses the return URL.",
+  "startedAt": "2024-11-14T02:06:40.100Z",
+  "endedAt": "2024-11-14T02:06:40.400Z"
+}

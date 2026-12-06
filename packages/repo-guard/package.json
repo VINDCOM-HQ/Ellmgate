@@ -1,0 +1,26 @@
+{
+  "name": "@ellmgate-ai/repo-guard",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN ../../licence.md",
+  "description": "Commit, push and CI guard for the Ellmgate repository: house rules, PII, edition boundary, forbidden files and secrets on staged content",
+  "bin": {
+    "ellmgate-repo-guard": "./src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsgo --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "svelte": "5.57.2",
+    "typescript": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript/native-preview": "catalog:",
+    "@vindcom/platform-core": "workspace:*"
+  }
+}

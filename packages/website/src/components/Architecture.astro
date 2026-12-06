@@ -1,0 +1,318 @@
+---
+const clients = [
+  { name: "Terminal", note: "Engine on the device" },
+  { name: "Desktop", note: "Engine on the device" },
+  { name: "VS Code", note: "Engine on the device" },
+  { name: "Web", note: "Through the gateway" },
+] as const
+
+const outbound = [
+  { name: "LLM providers", tone: "info", enterprise: false },
+  { name: "Remote MCP servers", tone: "accent", enterprise: false },
+  { name: "Your identity provider", tone: "primary", enterprise: true },
+] as const
+
+const providerLogos = [
+  { name: "Anthropic", src: "/logos/providers/anthropic.svg" },
+  { name: "OpenAI", src: "/logos/providers/openai.svg" },
+  { name: "Google Gemini", src: "/logos/providers/google.svg" },
+  { name: "AWS Bedrock", src: "/logos/providers/amazon-bedrock.svg" },
+  { name: "Google Vertex AI", src: "/logos/providers/google-vertex.svg" },
+] as const
+
+const steps = [
+  {
+    n: "1",
+    title: "Enrol and sign in",
+    body: "A revocable enrolment binds each device to your deployment. People sign in with a console account, or through your identity provider with Enterprise. No secrets are baked into installers.",
+  },
+  {
+    n: "2",
+    title: "Sync signed config",
+    body: "The engine pulls Ed25519-signed configuration, verifies it against the key pinned at enrolment, and keeps it current. Provider keys stay on the gateway and never reach the device.",
+  },
+  {
+    n: "3",
+    title: "Enforce and report",
+    body: "Policy is enforced in the engine before anything runs, and at the gateway on every model call. Usage and audit events flow back to the console.",
+  },
+]
+---
+
+<section id="architecture" class="site-section">
+  <div class="section-container">
+    <div class="section-head reveal">
+      <p class="eyebrow">How it works</p>
+      <h2 class="section-title">One console, one gateway, every client</h2>
+      <p class="section-lede">
+        Your deployment is self-hosted and single-tenant: one Ellmgate deployment serves one organisation. The console
+        defines policy, the gateway carries every model call, and the Ellmgate engine enforces policy on each device.
+      </p>
+    </div>
+
+    <div class="card card-pad mx-auto max-w-5xl reveal" role="group" aria-label="Ellmgate architecture">
+      <div class="arch-grid">
+        <div class="arch-node" style="--node: var(--primary)">
+          <p class="arch-label">Admin console</p>
+          <p class="mt-1 font-medium text-foreground">Policy, models, roles, devices and audit</p>
+          <p class="mt-1 text-sm text-muted-foreground">Signs people in and signs every configuration it sends</p>
+        </div>
+
+        <div class="arch-link" style="--from: var(--primary); --to: var(--accent)" aria-hidden="true">
+          <span>signed config</span>
+        </div>
+
+        <div class="arch-node" style="--node: var(--accent)">
+          <p class="arch-label">Clients</p>
+          <ul class="m-0 mt-3 grid list-none grid-cols-2 gap-2 p-0">
+            {clients.map((client) => (
+              <li class="rounded-lg border border-border bg-inset px-3 py-2">
+                <span class="block text-sm font-medium text-foreground">{client.name}</span>
+                <span class="mt-0.5 block text-xs text-muted-foreground">{client.note}</span>
+              </li>
+            ))}
+          </ul>
+          <p class="mt-3 text-xs text-muted-foreground">
+            With Enterprise, Ellmgate's Slack, Teams and Discord bots run the same engine for each person.
+          </p>
+        </div>
+
+        <div class="arch-link" style="--from: var(--accent); --to: var(--info)" aria-hidden="true">
+          <span>every model call</span>
+        </div>
+
+        <div class="arch-node" style="--node: var(--info)">
+          <p class="arch-label">Gateway</p>
+          <p class="mt-1 font-medium text-foreground">Quotas, budgets and usage on every request</p>
+          <p class="mt-1 text-sm text-muted-foreground">Holds the provider keys. Integration keys expose an OpenAI-compatible API.</p>
+          <ul class="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0" aria-label="Example model providers">
+            {providerLogos.map((logo) => (
+              <li class="arch-logo" title={logo.name}>
+                <img src={logo.src} alt={logo.name} width="16" height="16" loading="lazy" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div class="arch-return" aria-hidden="true">
+        <span>usage, cost and audit events flow back to the console</span>
+      </div>
+
+      <div class="mt-6 border-t border-border pt-5">
+        <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Connects out to</p>
+        <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
+          {outbound.map((target) => (
+            <li class="badge" style={`--badge: var(--${target.tone})`}>
+              {target.name}
+              {target.enterprise && <span class="text-muted-foreground">· Enterprise</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+
+    <ol class="mx-auto mt-6 grid max-w-5xl list-none grid-cols-1 gap-4 p-0 sm:grid-cols-3">
+      {steps.map((step, index) => (
+        <li class="card card-pad reveal" style={`--reveal-i:${index}`}>
+          <div class="flex items-center gap-3">
+            <span class="icon-tile h-8 w-8 text-sm font-semibold tabular-nums">{step.n}</span>
+            <h3 class="text-base font-semibold text-foreground">{step.title}</h3>
+          </div>
+          <p class="mt-3 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<style>
+  .arch-grid {
+    display: grid;
+    gap: 0.75rem;
+    align-items: stretch;
+  }
+
+  @media (min-width: 900px) {
+    .arch-grid {
+      grid-template-columns: 1fr minmax(6.5rem, auto) 1.25fr minmax(6.5rem, auto) 1fr;
+      align-items: center;
+    }
+  }
+
+  .arch-node {
+    padding: 1rem 1.125rem;
+    border: 1px solid color-mix(in srgb, var(--node) 35%, var(--border));
+    border-radius: 0.75rem;
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--node) 9%, transparent), transparent 55%),
+      color-mix(in srgb, var(--card) 60%, var(--background));
+  }
+
+  .arch-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--node) 75%, var(--foreground));
+  }
+
+  .arch-label::before {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: var(--node);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--node) 20%, transparent);
+  }
+
+  .arch-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--foreground);
+  }
+
+  .arch-link::before {
+    content: "";
+    position: absolute;
+    inset: calc(50% - 1px) 0 auto;
+    height: 2px;
+    border-radius: 9999px;
+    background-image: linear-gradient(90deg, var(--from), var(--to));
+  }
+
+  .arch-link::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 4px);
+    left: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--to);
+    box-shadow: 0 0 10px var(--to);
+    animation: arch-pulse 2.4s linear infinite;
+  }
+
+  .arch-link span {
+    position: relative;
+    z-index: 1;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--to) 35%, var(--border));
+    border-radius: 9999px;
+    background: var(--card);
+    white-space: nowrap;
+  }
+
+  @keyframes arch-pulse {
+    from {
+      left: 0;
+      opacity: 0;
+    }
+    15% {
+      opacity: 1;
+    }
+    85% {
+      opacity: 1;
+    }
+    to {
+      left: calc(100% - 8px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes arch-pulse-down {
+    from {
+      top: 0;
+      opacity: 0;
+    }
+    15% {
+      opacity: 1;
+    }
+    85% {
+      opacity: 1;
+    }
+    to {
+      top: calc(100% - 8px);
+      opacity: 0;
+    }
+  }
+
+  .arch-return {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    margin-top: 1rem;
+    padding-top: 0.875rem;
+    font-size: 0.75rem;
+  }
+
+  .arch-return::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 8%;
+    right: 8%;
+    height: 0.75rem;
+    border: 2px dashed color-mix(in srgb, var(--warning) 60%, transparent);
+    border-top: 0;
+    border-radius: 0 0 0.75rem 0.75rem;
+  }
+
+  .arch-return span {
+    position: relative;
+    padding: 0.125rem 0.625rem;
+    border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
+    border-radius: 9999px;
+    background: var(--card);
+    color: color-mix(in srgb, var(--warning) 75%, var(--foreground));
+  }
+
+  .arch-logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--inset);
+  }
+
+  @media (max-width: 899px) {
+    .arch-link {
+      min-height: 3rem;
+    }
+
+    .arch-link::before {
+      inset: 0 auto 0 calc(50% - 1px);
+      width: 2px;
+      height: auto;
+      background-image: linear-gradient(180deg, var(--from), var(--to));
+    }
+
+    .arch-link::after {
+      top: 0;
+      left: calc(50% - 4px);
+      animation-name: arch-pulse-down;
+    }
+
+    .arch-return::before {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .arch-link::after {
+      display: none;
+    }
+  }
+</style>

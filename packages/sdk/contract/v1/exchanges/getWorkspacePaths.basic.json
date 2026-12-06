@@ -1,0 +1,21 @@
+{
+  "operationId": "getWorkspacePaths",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "homePath": "/home/dev",
+        "statePath": "/home/dev/.local/state/ellmgate",
+        "configPath": "/home/dev/.config/ellmgate",
+        "worktreePath": "/home/dev/projects/atlas",
+        "workspacePath": "/home/dev/projects/atlas"
+      }
+    }
+  }
+}

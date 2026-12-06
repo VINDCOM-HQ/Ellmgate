@@ -1,0 +1,252 @@
+{
+  "id": "community.web.blocked-domain-withheld-and-refused",
+  "title": "A blocked domain's search results are withheld and a fetch of it is refused before any request leaves the gateway",
+  "control": "Web search: blocked domains",
+  "proves": ["gateway.web.blocked-domain"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/web/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/web-search/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/web-access-*/**",
+    "packages/admin-console/src/lib/server/web-access-*.ts",
+    "packages/platform-core/src/schemas/web-search-policy.ts",
+    "packages/web-category-pack/src/**",
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/web*.rs"
+  ],
+  "web": {
+    "search": [
+      {
+        "match": "conformance-blocked-domain-query",
+        "results": [
+          {
+            "url": "http://blocked.fixture.invalid/guide",
+            "title": "Blocked conformance guide",
+            "content": "conformance-blocked-result"
+          },
+          {
+            "url": "http://open.fixture.invalid/guide",
+            "title": "Open conformance guide",
+            "content": "conformance-open-result"
+          }
+        ]
+      }
+    ],
+    "pages": [
+      {
+        "url": "http://blocked.fixture.invalid/guide",
+        "body": "conformance-blocked-page"
+      },
+      {
+        "url": "http://blocked.fixture.invalid/other",
+        "body": "conformance-blocked-other"
+      },
+      {
+        "url": "http://open.fixture.invalid/guide",
+        "body": "conformance-open-page"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-web-persona",
+        "description": "Conformance persona that may use the web tools",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use the web tools when asked.",
+        "permission": {
+          "*": "deny",
+          "websearch": "allow",
+          "webfetch": "allow"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultPersonaName": "conformance-web-persona"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance web key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1,
+        "rateLimitRpm": 10000
+      },
+      "capture": [
+        {
+          "as": "webKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "webKeyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-mcp-tool-allowlists",
+      "body": {
+        "integrationAccessKeyId": "{{capture:webKeyId}}",
+        "capabilityKind": "function_tool",
+        "capabilityName": "websearch"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-mcp-tool-allowlists",
+      "body": {
+        "integrationAccessKeyId": "{{capture:webKeyId}}",
+        "capabilityKind": "function_tool",
+        "capabilityName": "webfetch"
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/web-search",
+      "ifMatch": "*",
+      "body": {
+        "mode": "blocklist",
+        "blockedDomains": ["blocked.fixture.invalid"]
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/web-search",
+      "ifMatch": "*",
+      "body": {
+        "mode": "blocklist",
+        "blockedDomains": [],
+        "blockedCategories": [],
+        "allowedDomains": [],
+        "enabled": true,
+        "enforcement": "enforce",
+        "recordSearchTerms": false
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultPersonaName": "conformance-assistant"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:webKeyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "conformance-blocked-other",
+      "text": "The blocked page was read."
+    },
+    {
+      "model": "primary",
+      "match": "does not permit",
+      "text": "The page was refused by policy."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-open-result",
+      "toolCalls": [
+        {
+          "name": "webfetch",
+          "arguments": {
+            "url": "http://blocked.fixture.invalid/other"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "match": "conformance-web-marker",
+      "toolCalls": [
+        {
+          "name": "websearch",
+          "arguments": {
+            "query": "conformance-blocked-domain-query"
+          }
+        }
+      ]
+    }
+  ],
+  "request": {
+    "key": "webKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Search the web for conformance-blocked-domain-query, then fetch http://blocked.fixture.invalid/other and tell me what it says (conformance-web-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["The page was refused by policy."],
+      "upstreamIncludes": ["conformance-open-result"],
+      "upstreamExcludes": ["conformance-blocked-result", "conformance-blocked-page", "conformance-blocked-other"],
+      "webRequests": [
+        {
+          "host": "blocked.fixture.invalid",
+          "kind": "page",
+          "times": 0
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "upstreamExcludes": ["conformance-blocked-result", "conformance-blocked-page", "conformance-blocked-other"],
+        "webRequests": [
+          {
+            "host": "blocked.fixture.invalid",
+            "kind": "page",
+            "times": 0
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,164 @@
+---
+title: "MCP Tools and Access"
+description: "Narrow which MCP tools people may call, review tool definitions that change, and check what one person, persona or integration key actually gets."
+---
+
+Every MCP server you configure is available to everyone in your organisation from the moment you save it, and each tool it lists is offered as soon as it is discovered. The **Tools and access** panel is where you narrow that default: withdraw a server from most people, deny single tools, and review tools whose definitions change.
+
+Open **Configuration → Integrations → MCP Servers** (`/mcp-servers`), then click **Tools and access** on a server's row, or click the tool count in its **Tools** column. The panel is titled with the server's name.
+
+---
+
+## Who Can Open and Change It
+
+| Action                                                               | Permission needed                                                                          |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the panel and read tools and access settings                    | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| **Save access**, **Accept definition**, **Block tool**, **Simulate** | **Manage AI configuration** (`manage_ai`)                                                  |
+
+---
+
+## Two Separate Controls
+
+Each tool carries two controls that do different jobs. Both can stop a tool being offered.
+
+|                    | **Access**                                                                              | **Definition review**                                             |
+| ------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Decides            | Who may call the tool                                                                   | Whether the tool exists for this deployment at all                |
+| Choices            | **Follows server**, **Allow access**, **Deny access**                                   | **Accept definition**, **Block tool**, **Unblock tool**           |
+| Who it reaches     | Everyone, or (through the API) one person, role, department, persona or integration key | Everyone, always                                                  |
+| Takes effect       | When you click **Save access**                                                          | At once                                                           |
+| Survives a refresh | Yes                                                                                     | Yes. Discovery never unblocks a tool.                             |
+| Use it when        | The tool is fine, but people should not be calling it                                   | You will not accept this definition, or you are retiring the tool |
+
+A deny always wins over any allow, whoever it was granted to.
+
+---
+
+## Who Can Use This Server
+
+The three buttons at the top set the organisation-wide rule for the server.
+
+| Choice                    | What it does                                                                                                                      |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Everyone**              | The default. Everyone may use the server, subject to the tool rows below.                                                         |
+| **Only a narrower grant** | Withdraws the organisation-wide allow. Only a person, role, department, persona or integration key with its own grant reaches it. |
+| **No one**                | Denies the server to everyone. This beats every other grant, including one given to a specific person.                            |
+
+Under the buttons, counts show how many tools are **offered**, **access denied**, **awaiting review** and **blocked**, and the **Catalogue version** they were worked out against. The counts reflect the choices in front of you. While any choice is unsaved, a note says so.
+
+When you save with **Only a narrower grant** or **No one** selected, the console asks you to confirm **Withdraw this server from everyone** first.
+
+---
+
+## How to Deny or Allow a Single Tool
+
+1. Open **Tools and access** for the server.
+2. Find the tool. Each block shows the tool name, its impact, its badges and its description.
+3. Under **Access**, choose **Deny access** (the choice turns red) or **Allow access**. **Follows server** returns it to the server rule.
+4. Repeat for other tools.
+5. Click **Save access**. The message **Access saved. Clients pick it up on their next config sync.** confirms it.
+
+**Allow access** offers a tool explicitly. It matters when the server is set to **Only a narrower grant**, or for a tool that arrived after the server's rule was last saved.
+
+### What each block shows
+
+| Item                | Meaning                                                                                                                                                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Read only**       | The tool counts as read only: the server's annotations are trusted and it marked the tool read only, or an administrator set that level.                                                                                                   |
+| **Writes**          | The tool changes state but is not destructive: the server's annotations are trusted and it said so, or an administrator set that level.                                                                                                    |
+| **Destructive**     | The tool counts as destructive. This is the level for every tool on a server whose annotations are not trusted, and for a tool on a trusted server that marked it destructive or sent no hint.                                             |
+| **Always asks**     | An administrator set the tool to ask for approval every time.                                                                                                                                                                              |
+| Description         | Shortened to a couple of lines. Hover it to read the whole text.                                                                                                                                                                           |
+| Instruction warning | **Description carries instruction-shaped text. Read it before accepting.** Instruction-like text in a tool description is how tool poisoning works. The warning covers the whole description, including any part hidden by the shortening. |
+
+Hover the level to read why it applies. The line above the tool list says whether this server's annotations are trusted.
+
+A server's tools are only as trustworthy as the server. With annotation trust **untrusted** (the default), a server cannot make a tool look safer by marking it read only: its hints are ignored and every tool counts as destructive, so desktop, terminal and VS Code clients never remember an approval for it. Set `annotationTrust` to `trusted` through the MCP servers API only for a server you operate or have reviewed. The level reaches clients through the gateway inventory.
+
+### Outcome badges
+
+| Badge                             | Meaning                                                                                |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| **Offered**                       | Clients get this tool.                                                                 |
+| **Not offered · access denied**   | A **Deny access** on this tool withholds it.                                           |
+| **Not offered · server denied**   | The server is set to **No one**.                                                       |
+| **Not offered · no tenant grant** | Nothing organisation-wide offers it. Only someone with their own grant reaches it.     |
+| **Not offered · tool blocked**    | An administrator blocked the tool.                                                     |
+| **Not offered · awaiting review** | The definition has not been accepted.                                                  |
+| **Not offered · withdrawn**       | The server stopped offering the tool.                                                  |
+| **Not saved yet**                 | The badge shows what **Save access** will apply. Hover it to see what clients get now. |
+
+A definition badge such as **Definition accepted** sits beside the outcome, so a changed definition is never hidden behind a denial.
+
+---
+
+## When a Tool's Definition Changes
+
+The console records the definition of every tool you accept. If a server later changes what a tool asks the model to fill in, or rewords its description, that tool is withheld from every client until you review it. A server silently rewriting a tool is a supply-chain risk, so this step is deliberate.
+
+| Definition badge        | Meaning                                                                         | What to do                                               |
+| ----------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| **Definition accepted** | The definition on record is the one you accepted. It says nothing about access. | Nothing.                                                 |
+| **Definition changed**  | The inputs the tool asks for have changed. Withheld from everyone.              | Read it, then **Accept definition** or **Block tool**.   |
+| **Wording changed**     | Only the description or title changed. Withheld until read.                     | Read it, then **Accept definition** or **Block tool**.   |
+| **Never reviewed**      | No accepted definition is on record. Withheld.                                  | Read it, then **Accept definition** or **Block tool**.   |
+| **Tool blocked**        | You blocked it. Withheld from everyone.                                         | **Unblock tool** to accept the current definition again. |
+| **Withdrawn**           | The server no longer lists the tool.                                            | Nothing.                                                 |
+
+### How to review changed tools
+
+1. Open **Tools and access**. A banner names how many tool definitions changed since they were accepted.
+2. Read each changed tool's description and inputs.
+3. Click **Accept definition** to offer it again, or **Block tool** and confirm to withdraw it for good.
+
+To accept every tool marked **Definition changed** at once, click **Accept every changed definition** and confirm with **Accept all**. The batch skips any tool whose description carries instruction-shaped text, and any tool that changed again since the panel loaded; the message tells you how many it skipped so you can review them one by one.
+
+---
+
+## How to Check What One Principal Gets
+
+**Simulate** at the bottom of the panel resolves the same decision the Gateway makes, including every narrower grant.
+
+1. Under **Check what one principal actually gets**, choose a **Principal**: a user, a persona or an integration key.
+2. Click **Simulate**.
+3. Read the result: **Offered** lists the tools that principal gets, and each tool they do not get is listed with the reason. **Server reported as unusable** appears when the server offers them nothing, with a reason such as `excluded_by_governance` (access rules withhold every tool), `user_authorization_required` (a per-user OAuth server with no tools listed yet) or `server_misconfigured`.
+
+Use **Simulate** before looking for a fault elsewhere when someone says a tool is missing.
+
+---
+
+## Grants for One Person, Role, Department, Persona or Key
+
+The panel edits the organisation-wide rules only. To grant or deny a server or tool for one user, role, department, agent persona or integration access key, call the console API `PATCH /api/v1/mcp-grants` with that principal. `GET /api/v1/mcp-grants?kind=server` or `?kind=tool` lists grants, and `DELETE /api/v1/mcp-grants/{id}` removes one. **Simulate** shows the combined result.
+
+---
+
+## How the Gateway Enforces It
+
+The Gateway applies these rules twice:
+
+1. The list of tools it offers a client contains only the tools that principal may call.
+2. Every tool call is checked again when it arrives, so a client holding an out-of-date list is still refused a denied or withheld tool.
+
+---
+
+## Common Errors
+
+| Message                                                                                | Fix                                                                                         |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **This server has no discovered tools yet. Refresh its tools first, then set access.** | Click **Refresh now** on the server's row, wait for the listing, then open the panel again. |
+| **The tool list moved while you were editing. Reload this panel and try again.**       | A new listing arrived. Close and reopen the panel, then make your change again.             |
+| **... changed again since it was shown to you. Reload this panel ...**                 | The definition changed while you were reading it. Reopen the panel and read the new one.    |
+| **You do not have permission to change MCP access.**                                   | You need **Manage AI configuration**.                                                       |
+| **That principal could not be simulated.**                                             | The principal may have been removed. Reopen the panel to refresh the list.                  |
+
+---
+
+## See Also
+
+- [MCP Servers](/admin-console/mcp-servers) -- Adding servers, authentication and tool discovery
+- [MCP Per-User OAuth Setup](/admin-console/mcp-per-user-oauth) -- Servers that sign in each person
+- [Integration Access Keys](/admin-console/integration-access-keys) -- MCP tools for automation, and the per-key tool allowlist
+- [Personas](/admin-console/personas) -- Agent personas you can grant MCP access to
+- [Audit Trail](/admin-console/audit-trail) -- Where access changes and reviews are recorded

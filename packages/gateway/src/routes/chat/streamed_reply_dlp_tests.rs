@@ -1,0 +1,527 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use async_trait::async_trait;
+use futures::future::BoxFuture;
+use gateway_core::content_dlp::{DlpScanContext, ScanOutcome};
+use gateway_core::reply_redactor::{ReplyScan, ReplySpan};
+
+use super::usage_idempotency_stream_tests::harness;
+use super::*;
+use crate::scripted_provider::{Script, ScriptedProvider, done, usage};
+
+const SECRET: &str = concat!("AKIA", "7QX2M9PL4RT8WZ3B");
+const PATTERN: &str = r"AKIA[0-9A-Z]{16}";
+
+fn reply() -> String {
+    format!("Here is the key you asked for: {SECRET} and nothing else.")
+}
+
+fn redacted() -> String {
+    String::from("Here is the key you asked for: [REDACTED] and nothing else.")
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Redact,
+    Block,
+    WholeReplyOnly,
+    Broken,
+}
+
+struct GuardScanner {
+    mode: Mode,
+    reported: Arc<AtomicBool>,
+}
+
+impl GuardScanner {
+    fn new(mode: Mode) -> Self {
+        Self {
+            mode,
+            reported: Arc::new(AtomicBool::new(false)),
+        }
+    }
+}
+
+fn pattern() -> regex::Regex {
+    regex::Regex::new(PATTERN).expect("pattern")
+}
+
+#[async_trait]
+impl crate::content_dlp::ContentScanner for GuardScanner {
+    async fn process(
+        &self,
+        _auth: &AuthContext,
+        _ctx: &DlpScanContext,
+        inbound: &str,
+    ) -> Result<ScanOutcome> {
+        if self.mode == Mode::Block && pattern().is_match(inbound) {
+            return Err(GatewayError::BadRequest("blocked".into()));
+        }
+        Ok(ScanOutcome::untouched(
+            pattern().replace_all(inbound, "[REDACTED]").into_owned(),
+        ))
+    }
+
+    async fn reply_detector(
+        &self,
+        _auth: &AuthContext,
+        ctx: &DlpScanContext,
+    ) -> Result<Option<Box<dyn crate::content_dlp::ReplyDetector>>> {
+        assert_eq!(
+            ctx.surface,
+            gateway_core::content_dlp::DLP_SURFACE_ASSISTANT_REPLY
+        );
+        assert!(ctx.request_id.is_some() && ctx.session_id.is_some());
+        match self.mode {
+            Mode::Redact | Mode::Block => Ok(Some(Box::new(KeyDetector {
+                block: self.mode == Mode::Block,
+                reported: Arc::clone(&self.reported),
+            }))),
+            Mode::WholeReplyOnly => Ok(None),
+            Mode::Broken => Err(GatewayError::BadRequest("policy unreadable".into())),
+        }
+    }
+}
+
+struct KeyDetector {
+    block: bool,
+    reported: Arc<AtomicBool>,
+}
+
+impl crate::content_dlp::ReplyDetector for KeyDetector {
+    fn holdback(&self) -> usize {
+        32
+    }
+
+    fn scan(&mut self, text: &str, _window_start: usize) -> ReplyScan {
+        let spans: Vec<ReplySpan> = pattern()
+            .find_iter(text)
+            .map(|found| ReplySpan {
+                start: found.start(),
+                end: found.end(),
+                replacement: Some(String::from("[REDACTED]")),
+                tag: 0,
+            })
+            .collect();
+        if self.block && !spans.is_empty() {
+            return ReplyScan::Block;
+        }
+        ReplyScan::Spans(spans)
+    }
+
+    fn commit(&mut self, _span: &ReplySpan) {}
+
+    fn report(self: Box<Self>) -> BoxFuture<'static, ()> {
+        let reported = Arc::clone(&self.reported);
+        Box::pin(async move {
+            reported.store(true, Ordering::SeqCst);
+        })
+    }
+}
+
+fn one_character_script() -> Script {
+    let text = reply();
+    let mut script: Script = text
+        .chars()
+        .map(|c| Ok(ChatEvent::Delta(c.to_string())))
+        .collect();
+    script.push(usage(12, 34));
+    script.push(done("stop"));
+    script
+}
+
+fn params_for(wire: WireMode, scanner: Option<Arc<GuardScanner>>) -> StartStreamParams {
+    let provider = Arc::new(ScriptedProvider::with_scripts(vec![one_character_script()]));
+    let h = harness(
+        vec![("openai", provider)],
+        Arc::new(crate::advisor::NoOpAdvisor),
+        false,
+        wire,
+    );
+    let mut params = h.params;
+    params.content_scanner =
+        scanner.map(|scanner| scanner as Arc<dyn crate::content_dlp::ContentScanner>);
+    params
+}
+
+const SETTLED: [&str; 2] = ["nothing else.", "dlp_reply_withheld"];
+
+fn settled(body: &str) -> bool {
+    SETTLED.iter().any(|marker| body.contains(marker))
+}
+
+async fn body_until(response: axum::response::Response, done: impl Fn(&str) -> bool) -> String {
+    let mut frames = response.into_body().into_data_stream();
+    let mut body = String::new();
+    let reading = async {
+        while let Some(frame) = frames.next().await {
+            let bytes = frame.expect("the stream body reads");
+            body.push_str(std::str::from_utf8(&bytes).expect("the stream body is UTF-8"));
+            if done(&body) {
+                break;
+            }
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(20), reading)
+        .await
+        .expect("the client sees the whole reply without waiting for storage");
+    body
+}
+
+async fn streamed_body_until(
+    wire: WireMode,
+    scanner: Option<Arc<GuardScanner>>,
+    done: impl Fn(&str) -> bool,
+) -> String {
+    let response = start_stream(params_for(wire, scanner), None)
+        .await
+        .expect("the stream opens");
+    body_until(response, done).await
+}
+
+async fn streamed_body(wire: WireMode, scanner: Option<Arc<GuardScanner>>) -> String {
+    streamed_body_until(wire, scanner, settled).await
+}
+
+async fn each_wire<F, Fut>(run: F)
+where
+    F: Fn(WireMode) -> Fut,
+    Fut: std::future::Future<Output = ()>,
+{
+    futures::future::join_all(WIRES.map(run)).await;
+}
+
+async fn step(
+    wire: WireMode,
+    scanner: Option<Arc<GuardScanner>>,
+) -> (BufferedChatOutcome, Vec<String>) {
+    let (tx, mut rx) = mpsc::channel(4096);
+    let outcome = start_step_stream(params_for(wire, scanner), Some(tx), true)
+        .await
+        .expect("the step runs");
+    let mut frames = Vec::new();
+    while let Ok(Ok(event)) = rx.try_recv() {
+        frames.push(format!("{event:?}"));
+    }
+    (outcome, frames)
+}
+
+fn assert_no_fragment(wire: WireMode, body: &str) {
+    for width in 4..=SECRET.len() {
+        for start in 0..=SECRET.len() - width {
+            let fragment = &SECRET[start..start + width];
+            assert!(
+                !body.contains(fragment),
+                "{wire:?}: the client received the fragment {fragment:?}: {body}"
+            );
+        }
+    }
+}
+
+const WIRES: [WireMode; 3] = [WireMode::Native, WireMode::OpenAi, WireMode::Responses];
+
+#[tokio::test]
+async fn a_secret_streamed_one_character_at_a_time_never_reaches_the_client() {
+    for wire in WIRES {
+        let scanner = Arc::new(GuardScanner::new(Mode::Redact));
+        let body = streamed_body(wire, Some(scanner)).await;
+        assert_no_fragment(wire, &body);
+        assert!(body.contains("[REDACTED]"), "{wire:?}: {body}");
+        assert!(body.contains("nothing else."), "{wire:?}: {body}");
+    }
+}
+
+#[tokio::test]
+async fn the_persisted_reply_holds_exactly_what_the_client_saw() {
+    each_wire(|wire| async move {
+        let scanner = Arc::new(GuardScanner::new(Mode::Redact));
+        let (outcome, frames) = step(wire, Some(Arc::clone(&scanner))).await;
+        assert!(matches!(outcome.outcome, AuditOutcome::Success));
+        assert_eq!(outcome.text, redacted(), "{wire:?}");
+        assert!(outcome.text_already_streamed, "{wire:?}");
+        assert_no_fragment(wire, &frames.concat());
+        for _ in 0..20 {
+            if scanner.reported.load(Ordering::SeqCst) {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        assert!(
+            scanner.reported.load(Ordering::SeqCst),
+            "{wire:?}: the redaction counts are reported once the stream ends"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn block_mode_ends_the_stream_with_the_data_protection_refusal() {
+    for wire in WIRES {
+        let scanner = Arc::new(GuardScanner::new(Mode::Block));
+        let body = streamed_body(wire, Some(scanner)).await;
+        assert_no_fragment(wire, &body);
+        assert!(body.contains("dlp_reply_withheld"), "{wire:?}: {body}");
+        assert!(
+            body.contains(crate::content_dlp::POLICY_WITHHELD_REPLY),
+            "{wire:?}: {body}"
+        );
+        assert!(!body.contains("nothing else."), "{wire:?}: {body}");
+        assert!(!body.contains("turn.finished"), "{wire:?}: {body}");
+        assert!(!body.contains("response.completed"), "{wire:?}: {body}");
+    }
+}
+
+#[tokio::test]
+async fn a_blocked_reply_is_stored_as_the_withheld_notice_and_audited_as_policy_denied() {
+    each_wire(|wire| async move {
+        let scanner = Arc::new(GuardScanner::new(Mode::Block));
+        let (outcome, frames) = step(wire, Some(scanner)).await;
+        assert!(
+            matches!(outcome.outcome, AuditOutcome::PolicyDenied),
+            "{wire:?}"
+        );
+        assert!(!outcome.errored, "{wire:?}");
+        assert_eq!(
+            outcome.text,
+            crate::content_dlp::POLICY_WITHHELD_REPLY,
+            "{wire:?}"
+        );
+        assert_no_fragment(wire, &frames.concat());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_scanner_without_a_stream_detector_holds_the_whole_reply_for_one_scan() {
+    for wire in WIRES {
+        let scanner = Arc::new(GuardScanner::new(Mode::WholeReplyOnly));
+        let body = streamed_body(wire, Some(scanner)).await;
+        assert_no_fragment(wire, &body);
+        assert!(body.contains("[REDACTED]"), "{wire:?}: {body}");
+    }
+}
+
+#[tokio::test]
+async fn a_detector_that_cannot_start_withholds_the_reply() {
+    for wire in WIRES {
+        let scanner = Arc::new(GuardScanner::new(Mode::Broken));
+        let body = streamed_body(wire, Some(scanner)).await;
+        assert_no_fragment(wire, &body);
+        assert!(body.contains("dlp_reply_withheld"), "{wire:?}: {body}");
+    }
+}
+
+#[tokio::test]
+async fn without_a_scanner_the_reply_streams_untouched() {
+    let expected = reply().chars().count();
+    for wire in WIRES {
+        let body =
+            streamed_body_until(wire, None, |body| body.matches("data:").count() >= expected).await;
+        assert!(
+            body.matches("data:").count() >= expected,
+            "{wire:?}: every delta streams as it arrives: {body}"
+        );
+        assert!(!body.contains("[REDACTED]"), "{wire:?}: {body}");
+    }
+}
+
+#[tokio::test]
+async fn an_agentic_stream_that_was_withheld_ends_with_the_refusal_not_the_text() {
+    for wire in [WireMode::Native, WireMode::OpenAi, WireMode::Responses] {
+        let params = params_for(wire, None);
+        let outcome = BufferedChatOutcome {
+            text: crate::content_dlp::POLICY_WITHHELD_REPLY.to_string(),
+            tool_calls: Vec::new(),
+            prompt_tokens: 1,
+            completion_tokens: 1,
+            cached_tokens: 0,
+            reasoning_tokens: 0,
+            outcome: AuditOutcome::PolicyDenied,
+            errored: false,
+            error_detail: None,
+            provider_error: None,
+            context_overflow: false,
+            wire_model: String::from("openai/gpt-primary"),
+            finish_reason: String::from("stop"),
+            text_already_streamed: false,
+        };
+        let (tx, mut rx) = mpsc::channel(64);
+        finish_agentic_sse(&tx, &params, &outcome, wire, false).await;
+        let mut frames = Vec::new();
+        while let Ok(Ok(event)) = rx.try_recv() {
+            frames.push(format!("{event:?}"));
+        }
+        let joined = frames.concat();
+        assert!(joined.contains("dlp_reply_withheld"), "{wire:?}: {joined}");
+        assert!(!joined.contains("turn.finished"), "{wire:?}: {joined}");
+        assert!(!joined.contains("[DONE]"), "{wire:?}: {joined}");
+    }
+}
+
+fn tool_arguments() -> String {
+    format!("{{\"command\":\"aws configure set aws_access_key_id {SECRET} --profile ci\"}}")
+}
+
+fn tool_call_script(streamed_deltas: bool) -> Script {
+    let arguments = tool_arguments();
+    let mut script: Script = Vec::new();
+    if streamed_deltas {
+        script.push(Ok(ChatEvent::ToolCallDelta {
+            index: 0,
+            id: Some(String::from("call_1")),
+            name: Some(String::from("bash")),
+            arguments_delta: None,
+        }));
+        for c in arguments.chars() {
+            script.push(Ok(ChatEvent::ToolCallDelta {
+                index: 0,
+                id: None,
+                name: None,
+                arguments_delta: Some(c.to_string()),
+            }));
+        }
+    }
+    script.push(Ok(ChatEvent::ToolCall {
+        id: String::from("call_1"),
+        name: String::from("bash"),
+        arguments,
+    }));
+    script.push(usage(12, 34));
+    script.push(done("tool_calls"));
+    script
+}
+
+fn reasoning_script() -> Script {
+    let mut script: Script =
+        format!("The user wants the key, which is {SECRET}, so I will refuse to print it.")
+            .chars()
+            .map(|c| {
+                Ok(ChatEvent::Reasoning {
+                    thinking: c.to_string(),
+                })
+            })
+            .collect();
+    script.push(Ok(ChatEvent::Delta(String::from(
+        "I cannot share that key.",
+    ))));
+    script.push(usage(12, 34));
+    script.push(done("stop"));
+    script
+}
+
+fn params_with(
+    wire: WireMode,
+    scanner: Option<Arc<GuardScanner>>,
+    script: Script,
+) -> StartStreamParams {
+    let provider = Arc::new(ScriptedProvider::with_scripts(vec![script]));
+    let h = harness(
+        vec![("openai", provider)],
+        Arc::new(crate::advisor::NoOpAdvisor),
+        false,
+        wire,
+    );
+    let mut params = h.params;
+    params.content_scanner =
+        scanner.map(|scanner| scanner as Arc<dyn crate::content_dlp::ContentScanner>);
+    params
+}
+
+async fn frames_of(params: StartStreamParams) -> (BufferedChatOutcome, String) {
+    let (tx, mut rx) = mpsc::channel(4096);
+    let outcome = start_step_stream(params, Some(tx), true)
+        .await
+        .expect("the step runs");
+    let mut frames = String::new();
+    while let Ok(Ok(event)) = rx.try_recv() {
+        frames.push_str(&format!("{event:?}"));
+    }
+    (outcome, frames)
+}
+
+#[tokio::test]
+async fn a_secret_in_streamed_tool_call_arguments_never_reaches_the_client_or_storage() {
+    each_wire(|wire| async move {
+        for streamed_deltas in [true, false] {
+            let scanner = Arc::new(GuardScanner::new(Mode::Redact));
+            let (outcome, frames) = frames_of(params_with(
+                wire,
+                Some(scanner),
+                tool_call_script(streamed_deltas),
+            ))
+            .await;
+            assert_no_fragment(wire, &frames);
+            assert!(frames.contains("[REDACTED]"), "{wire:?}: {frames}");
+            assert_eq!(outcome.tool_calls.len(), 1, "{wire:?}");
+            let stored = &outcome.tool_calls[0].function.arguments;
+            assert_no_fragment(wire, stored);
+            assert!(
+                serde_json::from_str::<serde_json::Value>(stored).is_ok(),
+                "{wire:?}: the redacted arguments stay valid JSON: {stored}"
+            );
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_blocked_tool_call_withholds_the_whole_reply() {
+    each_wire(|wire| async move {
+        let scanner = Arc::new(GuardScanner::new(Mode::Block));
+        let (outcome, frames) =
+            frames_of(params_with(wire, Some(scanner), tool_call_script(true))).await;
+        assert_no_fragment(wire, &frames);
+        assert!(frames.contains("dlp_reply_withheld"), "{wire:?}: {frames}");
+        assert!(outcome.tool_calls.is_empty(), "{wire:?}");
+        assert!(
+            matches!(outcome.outcome, AuditOutcome::PolicyDenied),
+            "{wire:?}"
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_secret_in_streamed_reasoning_never_reaches_the_client() {
+    each_wire(|wire| async move {
+        let scanner = Arc::new(GuardScanner::new(Mode::Redact));
+        let (_, frames) = frames_of(params_with(wire, Some(scanner), reasoning_script())).await;
+        assert_no_fragment(wire, &frames);
+        if wire != WireMode::Responses {
+            assert!(frames.contains("[REDACTED]"), "{wire:?}: {frames}");
+            assert!(frames.contains("refuse to print"), "{wire:?}: {frames}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_non_streamed_reply_redacts_tool_call_arguments_too() {
+    let scanner = Arc::new(GuardScanner::new(Mode::Redact));
+    let outcome = start_buffered_stream(params_with(
+        WireMode::OpenAi,
+        Some(scanner),
+        tool_call_script(false),
+    ))
+    .await
+    .expect("buffered");
+    assert_eq!(outcome.tool_calls.len(), 1);
+    let stored = &outcome.tool_calls[0].function.arguments;
+    assert_no_fragment(WireMode::OpenAi, stored);
+    assert!(stored.contains("[REDACTED]"), "{stored}");
+    assert!(serde_json::from_str::<serde_json::Value>(stored).is_ok());
+}
+
+#[tokio::test]
+async fn a_non_streamed_reply_with_a_blocked_tool_call_is_withheld() {
+    let scanner = Arc::new(GuardScanner::new(Mode::Block));
+    let outcome = start_buffered_stream(params_with(
+        WireMode::OpenAi,
+        Some(scanner),
+        tool_call_script(false),
+    ))
+    .await
+    .expect("buffered");
+    assert!(outcome.tool_calls.is_empty());
+    assert_eq!(outcome.text, crate::content_dlp::POLICY_WITHHELD_REPLY);
+}

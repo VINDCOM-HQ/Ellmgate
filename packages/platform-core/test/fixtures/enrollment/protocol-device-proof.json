@@ -1,0 +1,79 @@
+{
+  "valid": [
+    {
+      "name": "signed heartbeat proof",
+      "value": {
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "ts": 1800000000,
+        "nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "signature": "FRYUSDoIOW9OwKzPquNpVuTaz5DnfsaVKKchJPxteHJBlEGOp4hN9Ioaf4yMxftsizA6-82kLDj22RcSX931Cw"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unknown field",
+      "value": {
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "ts": 1800000000,
+        "nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "signature": "FRYUSDoIOW9OwKzPquNpVuTaz5DnfsaVKKchJPxteHJBlEGOp4hN9Ioaf4yMxftsizA6-82kLDj22RcSX931Cw",
+        "purpose": "heartbeat"
+      }
+    },
+    {
+      "name": "negative timestamp",
+      "value": {
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "ts": -1,
+        "nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "signature": "FRYUSDoIOW9OwKzPquNpVuTaz5DnfsaVKKchJPxteHJBlEGOp4hN9Ioaf4yMxftsizA6-82kLDj22RcSX931Cw"
+      }
+    },
+    {
+      "name": "fractional timestamp",
+      "value": {
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "ts": 1.5,
+        "nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "signature": "FRYUSDoIOW9OwKzPquNpVuTaz5DnfsaVKKchJPxteHJBlEGOp4hN9Ioaf4yMxftsizA6-82kLDj22RcSX931Cw"
+      }
+    },
+    {
+      "name": "string timestamp",
+      "value": {
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "ts": "1800000000",
+        "nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "signature": "FRYUSDoIOW9OwKzPquNpVuTaz5DnfsaVKKchJPxteHJBlEGOp4hN9Ioaf4yMxftsizA6-82kLDj22RcSX931Cw"
+      }
+    },
+    {
+      "name": "short signature",
+      "value": {
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "ts": 1800000000,
+        "nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "signature": "FRYUSDoIOW9OwKzPquNpVuTaz5DnfsaVKKchJPxteHJBlEGOp4hN9Ioaf4yMxftsizA6-82kLDj22RcSX931C"
+      }
+    },
+    {
+      "name": "nonce of 64 bits",
+      "value": {
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "ts": 1800000000,
+        "nonce": "AAECAwQFBgc",
+        "signature": "FRYUSDoIOW9OwKzPquNpVuTaz5DnfsaVKKchJPxteHJBlEGOp4hN9Ioaf4yMxftsizA6-82kLDj22RcSX931Cw"
+      }
+    },
+    {
+      "name": "non-uuid enrollment id",
+      "value": {
+        "enrollmentId": "not-a-uuid",
+        "ts": 1800000000,
+        "nonce": "cHFyc3R1dnd4eXp7fH1-fw",
+        "signature": "FRYUSDoIOW9OwKzPquNpVuTaz5DnfsaVKKchJPxteHJBlEGOp4hN9Ioaf4yMxftsizA6-82kLDj22RcSX931Cw"
+      }
+    }
+  ]
+}

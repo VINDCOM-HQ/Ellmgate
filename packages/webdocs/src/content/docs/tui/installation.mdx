@@ -1,0 +1,135 @@
+---
+title: "Installation"
+description: "Where the ellmgate-tui terminal client comes from on Windows, macOS and Linux, what it needs, how it is updated and how to remove it."
+---
+
+There is no separate download for the terminal client. It comes in the Ellmgate package your IT team gives you, together with the engine (and, on Windows and macOS, the Desktop app), and every install is enrolled with your organisation's admin console.
+
+---
+
+## System Requirements
+
+| Platform | Package                             | Architectures                       |
+| -------- | ----------------------------------- | ----------------------------------- |
+| Windows  | Ellmgate MSI (per machine)          | x64                                 |
+| macOS    | Ellmgate installer package (`.pkg`) | Apple silicon and Intel (universal) |
+| Linux    | `ellmgate` deb or rpm package       | x64                                 |
+
+You also need:
+
+- **A deployment.** The engine sends every model request to your deployment's gateway, which holds the provider credentials. Provider keys on your machine, such as `ANTHROPIC_API_KEY`, are not read.
+- **An enrolled device.** IT enrols the machine through device management, or sends you an enrolment link or token. See [Managed Deployment](/tui/enterprise-mode#enrolling-this-device).
+- **A terminal.** 80 columns or wider; the sidebar opens by itself from 120 columns. Terminals that support the Kitty keyboard protocol (Windows Terminal, WezTerm, Kitty, Ghostty, iTerm2) report key combinations most reliably. True colour gives the themes their intended colours.
+- **Git**, if you want `/undo` and checkpoints to take back file changes. See [Sessions](/tui/sessions-management#undo-revert-and-checkpoints).
+
+---
+
+## Installing
+
+Installing needs administrator rights, so IT usually does it for you through device management. The package can also enrol the machine as it installs; see [MDM Deployment](/admin-console/mdm-deployment).
+
+### Windows
+
+Run the Ellmgate MSI as an administrator. It installs for every user of the machine:
+
+| File                                         | What it is                          |
+| -------------------------------------------- | ----------------------------------- |
+| `C:\Program Files\Ellmgate\ellmgate-tui.exe` | The terminal client                 |
+| `C:\Program Files\Ellmgate\`                 | The Desktop app, engine and sandbox |
+
+The installer locks the folder so only administrators can change it, installs the sandbox's firewall component and creates the two hidden local accounts the sandbox runs Workspace commands as. The folder is not added to `PATH`. Run the client by its full path, or add the folder to your own `PATH`:
+
+```powershell
+& "$env:ProgramFiles\Ellmgate\ellmgate-tui.exe"
+```
+
+### macOS
+
+Open the Ellmgate `.pkg` and follow the installer. It puts **Ellmgate** in **Applications** and the command-line programs in `/Library/Application Support/ellmgate/bin`. That folder is not on `PATH`:
+
+```bash
+"/Library/Application Support/ellmgate/bin/ellmgate-tui"
+```
+
+To type `ellmgate-tui` instead, add the folder to `PATH` in your shell profile.
+
+### Linux
+
+The terminal client and the engine are in the `ellmgate` package, which needs no graphical libraries, so it also installs on servers without a desktop. The Desktop app is the separate `ellmgate-desktop` deb, for Debian and Ubuntu only; RHEL has no Desktop app, so use this terminal client or the VS Code extension there. Install with your package manager; it pulls in what it needs, including `bubblewrap` for the sandbox. The sandbox needs the host to allow user namespaces; on Ubuntu 24.04 the package installs an AppArmor profile that allows them for the engine, and on hosts that switch them off the engine falls back to a Landlock sandbox where the kernel has one, or refuses sandboxed commands (see [the Linux requirements](/desktop/installation#system-requirements)).
+
+```bash
+sudo apt install ./ellmgate_<version>_amd64.deb   # Debian 12, Ubuntu 22.04 and 24.04
+sudo dnf install ./ellmgate-<version>.x86_64.rpm  # RHEL 8, 9 and 10, AlmaLinux, Rocky Linux
+```
+
+The client is installed as `/usr/bin/ellmgate-tui`, which is on `PATH`.
+
+---
+
+## Why a Copy Elsewhere Does Not Run
+
+An installed client only starts the engine installed next to it, and refuses to start an engine from a folder that a non-administrator can change. Copying `ellmgate-tui` to another folder therefore fails with a message telling you to reinstall the package. The VS Code extension runs this same installed client when you choose **Ellmgate: Open TUI in Terminal**.
+
+---
+
+## First Start
+
+1. Open a terminal in your project folder and run `ellmgate-tui`.
+2. Enrol the device if the TUI says it is not enrolled. See [Managed Deployment](/tui/enterprise-mode#enrolling-this-device).
+3. Sign in. See [Signing In and Out](/tui/sign-in).
+4. Wait for **Applying your organisation's configuration...** to finish.
+5. Type a prompt and press **Enter**. [Your First Session](/tui/first-session) walks through the rest.
+
+---
+
+## Updates
+
+The TUI does not update itself. New versions arrive when IT deploys a newer package; installing it over the old one keeps your enrolment, sessions and settings. `ellmgate-tui --version` prints the installed version, and the engine reports it to the admin console, so your administrator can see which devices need an update.
+
+If the TUI shows "Update Ellmgate on this device", your installed version is older than your deployment supports. Ask IT for the current package.
+
+---
+
+## Removing It
+
+Unenrol first if you are allowed to, so the admin console knows the device has gone:
+
+```bash
+ellmgate-tui unenroll
+```
+
+Then remove the package, which needs administrator rights:
+
+| Platform | How                                                                                                                                                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Windows  | **Settings > Apps > Installed apps**, then **Ellmgate > Uninstall**. The sandbox accounts and firewall component are removed with it.                                                                                    |
+| Linux    | `sudo apt remove ellmgate` or `sudo dnf remove ellmgate` (this also removes `ellmgate-desktop`). Removing the package also unenrols the machine; `apt purge ellmgate` removes the machine policy in `/etc/ellmgate` too. |
+| macOS    | Ask IT. The package has no uninstaller of its own; IT removes **Ellmgate** from **Applications** and `/Library/Application Support/ellmgate`.                                                                            |
+
+Your sessions, history and drafts stay in your user folders after the package is removed. [Troubleshooting](/getting-started/troubleshooting#local-data) lists where they are.
+
+---
+
+## Building from Source
+
+Developers can build the client from the repository. From `packages/ellmgate-tui`, `bun run dev` builds the engine for the checked-out edition and starts the client against it. A development build accepts settings that installed builds ignore, such as `ELLMGATE_SSO_FLOW`.
+
+---
+
+## If It Does Not Start
+
+| Message or symptom                                                                                      | What to do                                                                                   |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| "the Ellmgate engine is not installed beside the terminal client"                                       | Reinstall the package from IT.                                                               |
+| "the Ellmgate engine installed for the terminal client is missing or not protected by an administrator" | The engine is missing or in a folder users can change. Reinstall the package from IT.        |
+| The TUI says the device is not enrolled                                                                 | Enrol it, or ask IT to.                                                                      |
+| macOS blocks the program                                                                                | Allow it under **System Settings > Privacy & Security**, or ask IT to reinstall the package. |
+| Sign-in fails                                                                                           | See [Troubleshooting: Sign-in](/tui/troubleshooting#sign-in).                                |
+
+---
+
+## See Also
+
+- [Managed Deployment](/tui/enterprise-mode)
+- [Signing In and Out](/tui/sign-in)
+- [CLI](/cli)

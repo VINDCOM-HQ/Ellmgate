@@ -1,0 +1,52 @@
+name: tools-pin-verify
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - tools.lock.json
+      - .github/actions/install-pinned-tool/**
+      - .github/workflows/tools-pin-verify.yml
+  push:
+    branches: [develop]
+    paths:
+      - tools.lock.json
+      - .github/actions/install-pinned-tool/**
+      - .github/workflows/tools-pin-verify.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Re-download and verify every pinned tool
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Verify SHA-256 of every asset in tools.lock.json
+        run: bun .github/actions/install-pinned-tool/verify-lock.ts tools.lock.json "${RUNNER_TEMP}/pinned-downloads"
+      - name: Verify GitHub build attestations where the publisher provides them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOWNLOADS: ${{ runner.temp }}/pinned-downloads
+        run: |
+          set -euo pipefail
+          verify() {
+            local file="$1" repo="$2"
+            if [ -f "${file}" ]; then
+              gh attestation verify "${file}" --repo "${repo}"
+            fi
+          }
+          verify "${DOWNLOADS}/actionlint-linux-x64" rhysd/actionlint
+          verify "${DOWNLOADS}/zizmor-linux-x64" zizmorcore/zizmor

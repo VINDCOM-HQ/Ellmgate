@@ -1,0 +1,66 @@
+{
+  "valid": [
+    {
+      "name": "signed vector body",
+      "value": {
+        "v": 1,
+        "code": "enrollment_revoked",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "unknown field",
+      "value": {
+        "v": 1,
+        "code": "enrollment_revoked",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "revokedAt": "2027-01-15T07:00:00.000Z",
+        "reason": "lost laptop"
+      }
+    },
+    {
+      "name": "wrong code",
+      "value": {
+        "v": 1,
+        "code": "revoked",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    },
+    {
+      "name": "enrollment state enrolled",
+      "value": {
+        "v": 1,
+        "code": "enrollment_revoked",
+        "enrollment": {
+          "state": "enrolled",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    },
+    {
+      "name": "missing revokedAt",
+      "value": {
+        "v": 1,
+        "code": "enrollment_revoked",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,280 @@
+---
+title: "Device Enrolment"
+description: "Create enrolment tokens, see which devices are enrolled, track fleet adoption, and revoke devices."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleDeviceEnrolmentLight from "../../../assets/screenshots/admin-console/device-enrolment-light.webp"
+import adminConsoleDeviceEnrolmentDark from "../../../assets/screenshots/admin-console/device-enrolment-dark.webp"
+import adminConsoleDeviceEnrolmentCreateLight from "../../../assets/screenshots/admin-console/device-enrolment-create-light.webp"
+import adminConsoleDeviceEnrolmentCreateDark from "../../../assets/screenshots/admin-console/device-enrolment-create-dark.webp"
+
+Device enrolment binds each device to this Ellmgate deployment. Every installed Ellmgate client is managed: the Desktop app, VS Code and the TUI must be enrolled before they can sign in and receive their configuration. Enrolment is part of Community Edition and works with or without single sign-on.
+
+Open **System → Device enrolment** in the Admin Console (`/device-enrollment`). From top to bottom the page shows:
+
+1. **This deployment**: the public values devices and MDM policy use to recognise this console.
+2. **Enrolment tokens**: short-lived or bounded credentials that let a device enrol once.
+3. **Enrolled devices**: every device that redeemed a token, with its status and a way to revoke it.
+4. **Fleet adoption** and **Would-refuse telemetry**: how ready the fleet is for **Require enrolled device**.
+
+---
+
+## Who Can Open and Change It
+
+| Action                                                                    | Permission needed                                                                                            |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Open the page, list tokens and devices, read the adoption panels          | **Manage devices** (`manage_devices`) or **View configuration** (`view_configuration`)                       |
+| Create, revoke or delete tokens; revoke devices; manage users on a device | **Manage devices** (`manage_devices`)                                                                        |
+| **Revoke every device**                                                   | **Manage devices** and being the **owner**, with a fresh sign-in (see [Revoking Devices](#revoking-devices)) |
+
+Revocations are rate-limited. If you send many in a short time, wait a moment and try again.
+
+---
+
+## This Deployment
+
+The **This deployment** card shows three public values, each with a **Copy** button. None of them is secret.
+
+| Value                         | Use                                                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Deployment fingerprint**    | Compare it with the fingerprint a device shows before it saves an enrolment. It changes when the configuration-signing key is rotated |
+| **Deployment ID**             | The MDM machine policy value `ExpectedDeploymentId`                                                                                   |
+| **Configuration-signing key** | The MDM machine policy `PinnedKeys` entry, as `kid:publicKey`. It changes when the key is rotated                                     |
+
+If the card says `ADMIN_CONSOLE_URL` is not set to a valid console address, devices cannot enrol and tokens cannot be created until the console's address is configured. See [MDM Deployment](/admin-console/mdm-deployment#where-to-copy-the-values) for how to use these values in policy.
+
+---
+
+## Enrolment Tokens
+
+### What Is an Enrolment Token?
+
+An enrolment token (`egt_…`) lets one device, or a bounded number of devices, enrol with your deployment. The device proves it holds the token without sending it to the console, creates its own device key and remembers this console's signing key. After enrolment the user signs in as usual and the token is no longer needed.
+
+The console never stores the token. It is shown once, when you create it.
+
+### How to Create a Token
+
+1. Open **Device enrolment** and click **Create token**.
+2. Choose the type:
+
+<Screenshot
+  light={adminConsoleDeviceEnrolmentCreateLight}
+  dark={adminConsoleDeviceEnrolmentCreateDark}
+  alt="The Create enrolment token dialog with the single device and bulk MDM options."
+/>
+
+| Type                   | Use for                      | Limits                                                                       |
+| ---------------------- | ---------------------------- | ---------------------------------------------------------------------------- |
+| **Single device**      | One laptop or workstation    | Enrols one device, expires 10 minutes after creation                         |
+| **Bulk (MDM rollout)** | Many managed devices at once | You set the number of devices, a per-hour cap and an expiry of up to 90 days |
+
+3. Give it a label (for example "Laptop for Sam" or "MDM wave 1") and, for bulk tokens, the limits. For a Windows MDM rollout you can tick **Require a machine attestation key**: machines must then create a non-exportable attestation key when they enrol, and macOS and Linux cannot use the token.
+4. Click **Create token**. Copy the token (and, for a single-device token, the enrolment link) now; neither can be shown again.
+
+| Field                                             | Default       | Rules                                                                                                          |
+| ------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Token type**                                    | Single device | Single device or Bulk (MDM rollout)                                                                            |
+| **Label**                                         | (none)        | Required, up to 255 characters                                                                                 |
+| **Devices** (bulk only)                           | 100           | 1 to 100,000                                                                                                   |
+| **Per hour** (bulk only)                          | 50            | 1 to 10,000 enrolments in any hour                                                                             |
+| **Expires** (bulk only)                           | 7 days        | 1 day, 7 days, 30 days or 90 days (the maximum)                                                                |
+| **Require a machine attestation key** (bulk only) | Off           | Windows machine enrolment must register a non-exportable attestation key; macOS and Linux cannot use the token |
+
+Creating a token is recorded in the audit trail as `enrollment_token_create`, with the type and limits but never the token.
+
+For a **Single device** token the dialog also shows the deployment fingerprint and how each client enrols:
+
+| Client         | How the device enrols                                                                                                                                                |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop app    | Open the enrolment link on the device (every installer includes the Desktop app, which opens `ellmgate://` links), or paste it under **Settings → Device enrolment** |
+| VS Code        | Run **Ellmgate: Enrol Device** and paste the enrolment link                                                                                                          |
+| Terminal (TUI) | Run the command for the device's system, then paste the token at the prompt; it is not shown. See the commands below                                                 |
+| WebUI          | Does not enrol: browser sign-ins are not device-bound                                                                                                                |
+
+The dialog fills in the console address and the fingerprint. `ellmgate-tui` is on the PATH only on Linux, so the Windows and macOS commands give its full, quoted install path:
+
+- Linux: `ellmgate-tui enroll <console> --token-stdin --fingerprint <fingerprint>`
+- Windows (PowerShell): `& "$env:ProgramFiles\Ellmgate\ellmgate-tui.exe" enroll <console> --token-stdin --fingerprint <fingerprint>`
+- macOS: `"/Library/Application Support/ellmgate/bin/ellmgate-tui" enroll <console> --token-stdin --fingerprint <fingerprint>`
+
+For a **Bulk (MDM rollout)** token the dialog shows only the MDM route and no enrolment link: the installer redeems the token as SYSTEM or root with `ellmgate-engine enroll --machine --token-file <path>` (see [MDM Deployment](/admin-console/mdm-deployment)), and each user who then signs in on the machine registers their own device key. Do not hand a bulk token to device owners: a bulk redemption is a machine enrolment, so under **Require enrolled device → Enforce** a person who used it from the Desktop app, VS Code or the TUI would be refused, and a token that requires a machine attestation key refuses them outright. Create a **Single device** token for one person's device instead.
+
+Every client shows the deployment fingerprint before it saves anything; it must match the dialog and the **This deployment** card. One enrolment covers the Desktop app, VS Code and the TUI for that user on the device. Send the token over a trusted channel, or put it in your MDM package as a protected file; never put it in a policy or on a command line.
+
+### The Token List
+
+| Column         | What it shows                                       |
+| -------------- | --------------------------------------------------- |
+| **Label**      | The label you gave the token                        |
+| **Type**       | Single device or bulk                               |
+| **Status**     | See [Token Statuses](#token-statuses)               |
+| **Devices**    | How many devices enrolled with it, out of its limit |
+| **Expires**    | When it expires                                     |
+| **Created by** | The administrator who created it                    |
+
+<Screenshot
+  light={adminConsoleDeviceEnrolmentLight}
+  dark={adminConsoleDeviceEnrolmentDark}
+  alt="The Device enrolment page with enrolment tokens and enrolled devices."
+/>
+
+Click **Devices** on a row to filter the device list to that token.
+
+### Token Statuses
+
+| Status       | Meaning                                                             |
+| ------------ | ------------------------------------------------------------------- |
+| **Active**   | The token can still enrol devices                                   |
+| **80% used** | A bulk token has enrolled 80% of its devices (an alert is recorded) |
+| **Used up**  | The token has enrolled as many devices as it allows                 |
+| **Expired**  | The token's expiry has passed                                       |
+| **Revoked**  | An administrator revoked it                                         |
+
+### How to Revoke a Token
+
+Click **Revoke token** and confirm. New enrolments with that token stop immediately. Devices that already enrolled stay enrolled; revoke them in the device list if they should lose access too.
+
+### Inactive Tokens
+
+The token list shows only active tokens. Click **Show inactive tokens** to see revoked, expired and used-up tokens as well; the button says how many are hidden.
+
+An inactive token that never enrolled a device has a **Delete** button. A token that enrolled devices cannot be deleted: it stays as the record of how those devices enrolled. To remove an active token, revoke it first.
+
+---
+
+## Enrolled Devices
+
+The device list shows every enrolment:
+
+| Column                  | Description                                                                                     |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| **Hostname (reported)** | The name the device reported. It is not verified.                                               |
+| **Platform (reported)** | Windows, macOS or Linux, and the architecture, as reported by the device                        |
+| **Status**              | Enrolled, Revoked or Unenrolled                                                                 |
+| **Device key**          | A short form of the device key fingerprint -- this is what binds the device                     |
+| **Attestation**         | The protection of the machine attestation key, as reported by the device: TPM, Software or None |
+| **Users**               | How many users have registered a key on this device, out of its limit                           |
+| **Token**               | The token it enrolled with                                                                      |
+| **Enrolled**            | When it enrolled                                                                                |
+| **Last heartbeat**      | The last time it checked in with a verified device signature                                    |
+
+The list opens filtered to **Enrolled** devices. Use the **Status** filter (Enrolled, Revoked, Unenrolled or All) and the **Token** filter, or click **Devices** on a token row.
+
+A **Possible clone** badge beside a hostname means agents on two or more different hostnames used that one enrolment in the last 24 hours. This usually happens when a machine was enrolled inside an image that was then copied. Nothing is revoked automatically: check the machines, revoke the enrolment, and enrol each machine at first boot ([MDM guide](/admin-console/mdm-deployment#golden-images-vdi-and-remote-sessions)).
+
+### Fleet Adoption
+
+The **Fleet adoption** card below the device list shows how ready the fleet is for **Require enrolled device**. Each active device is in one state:
+
+| State                             | Meaning and next step                                                                        |
+| --------------------------------- | -------------------------------------------------------------------------------------------- |
+| Attested, TPM (reported)          | Has a machine attestation key the device reports as TPM-backed                               |
+| Attested, software key (reported) | Has a machine attestation key without a TPM                                                  |
+| Single-device enrolment           | Enrolled with a single-device token; already counts as an enrolled device                    |
+| Windows, not attested             | Run `"C:\Program Files\Ellmgate\ellmgate-engine.exe" enrollment attest --machine` as SYSTEM  |
+| macOS and Linux                   | Asserted by design; under Require enrolled device these users need a single-device enrolment |
+
+Click **Show devices** to list the devices in a state. The card also shows user keys by type and platform, the agent versions that send no device proof, and **Show users who would be refused**: everyone who would be refused on at least one of their devices.
+
+The **Would-refuse telemetry** card below it counts gateway requests that Require enrolled device refused, or would refuse under Enforce while it runs in **Report only**, by reason over the last 24 hours, 7 days and 30 days. It lists the devices and client ids behind them (with possible clones and unenrolled devices flagged) and shows a **Safe to enforce** indicator computed from report-mode data. See [Use the dashboards before enforcing](/admin-console/enrolled-device-adoption#use-the-dashboards-before-enforcing).
+
+To take the fleet from here to **Require enrolled device** enforced (attest by ring, report mode, enforce, monitor, roll back), follow the [Enrolled Device Adoption Runbook](/admin-console/enrolled-device-adoption).
+
+### Users on a Machine-Enrolled Device
+
+On a device enrolled by MDM for the whole machine, each person who signs in gets their own device key, registered under the machine enrolment. Click the number in the **Users** column to see them:
+
+- **Machine-attested** means the key was co-signed by the machine attestation key. It stays fresh while the device keeps checking in (by default it must have checked in within 24 hours).
+- **Asserted** means the key only names the machine. It is useful for revocation and the fleet view, but it is **not proof of an enrolled device**. macOS, Linux and older Windows enrolments register asserted keys.
+- **Revoke for this user** removes that one person from that one device. The confirmation has a box, ticked by default, that also blocks them there until you click **Allow again** under **Blocked on this device**. Untick it to let their engine register again on its own.
+- **User limit** sets how many people can register on this device (1 to 1,000). Leave it empty to use the default of 25.
+
+Suspending or deleting a user revokes their keys on every device without blocking them. When their access is restored, their engine registers again by itself.
+
+### Revoking Devices
+
+- **Revoke** on a row revokes one device, after you confirm.
+- Tick devices and click **Revoke selected** to revoke up to 500 at once.
+- **Revoke every device** revokes the whole fleet. Only the owner can do this. Tick **I understand every device must be re-enrolled**; local owner accounts also enter their password, and owners who use single sign-on must have signed in within the last five minutes (sign out and back in first).
+
+A revoked device stops receiving configuration and is refused at sign-in and heartbeat, with a signed notice so it can tell the user why. Revoking a device also revokes every user key on it. It keeps its local trust and must be enrolled again with a new token to come back. The gateway refuses revoked devices within a minute once it uses the revocation feed.
+
+### Retention
+
+The network address a device enrolled from is cleared after 90 days. Revoked and unenrolled devices disappear from the list 90 days after they were revoked or unenrolled. The audit trail keeps every enrolment, unenrolment and revocation.
+
+---
+
+## Distribution Methods
+
+Distribute the Ellmgate installers through your usual channel, then enrol each device with a token:
+
+| Method                                                    | Best For                                 |
+| --------------------------------------------------------- | ---------------------------------------- |
+| **Single-device token sent to the user**                  | Individual laptops and contractors       |
+| **MDM / software distribution** (e.g. Intune, JAMF, SCCM) | Large organisations with managed devices |
+
+### MDM Considerations
+
+- Use a bulk token with a realistic device limit, hourly cap and expiry for each rollout wave.
+- Ensure managed devices have outbound HTTPS access to the Admin Console URL.
+- To bind managed devices to this console with machine policy (Intune, Group Policy, Jamf, Linux), see [MDM Deployment](/admin-console/mdm-deployment)
+
+Installed builds must be enrolled. Only development builds can be pointed at the console with `ELLMGATE_ADMIN_CONSOLE_URL` without enrolling.
+
+---
+
+## Token Security Best Practices
+
+- **Prefer single-device tokens.** They are useless ten minutes after you create them.
+- **Size bulk tokens tightly.** Set the device limit and hourly cap close to the real rollout, and the shortest expiry that works.
+- **Watch the 80% alert.** An unexpected jump means the token may have leaked; revoke it and the devices it enrolled.
+- **Revoke unused tokens.** Revoke a bulk token as soon as the rollout is finished.
+
+---
+
+## Audit Events
+
+These actions appear on the [Audit Trail](/admin-console/audit-trail) page:
+
+| Action                                                              | Recorded when                                                       |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `enrollment_token_create`                                           | A token is created (type and limits, never the token)               |
+| `enrollment_token_revoke`, `enrollment_token_delete`                | A token is revoked or deleted                                       |
+| `enrollment_token_usage_alert`                                      | A bulk token reaches 80% of its devices                             |
+| `enrollment_activate`, `enrollment_activate_failed`                 | A device enrols, or an enrolment attempt fails                      |
+| `enrollment_activation_revoke`, `enrollment_activation_bulk_revoke` | One device, or a selection or the whole fleet, is revoked           |
+| `enrollment_unenroll`                                               | A device unenrols itself                                            |
+| `enrollment_user_key_cap_change`, `enrollment_user_key_block_clear` | A device's user limit changes, or a blocked person is allowed again |
+| `enrollment_mak_duplicate_suspected`                                | A **Possible clone** is flagged                                     |
+
+The [runbook](/admin-console/enrolled-device-adoption#console-audit-events) lists the events for **Require enrolled device**.
+
+---
+
+## Troubleshooting
+
+| Problem                                                                                       | Cause and fix                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "ADMIN_CONSOLE_URL is not configured or is not a valid console address" when creating a token | The console's public address is not set. Set `ADMIN_CONSOLE_URL` for the console and restart it                                                                                    |
+| "your administrator account is not provisioned in this tenant"                                | Your sign-in has no user record in this deployment yet. Sign out and back in, or ask the owner to check your account on **Users**                                                  |
+| The device shows a different fingerprint                                                      | Do not continue. The device is talking to a different console, or the signing key was rotated after the token was made. Check the console address and the **This deployment** card |
+| A single-device token no longer works                                                         | It expired ten minutes after creation, or it was already used. Create a new one                                                                                                    |
+| A bulk token stops enrolling machines                                                         | It reached its device limit or hourly cap, expired, or was revoked. Check its status                                                                                               |
+| "Revoke this token before deleting it."                                                       | Only inactive tokens can be deleted. Revoke it first                                                                                                                               |
+| "This token enrolled devices, so it is kept as their record."                                 | Tokens that enrolled devices cannot be deleted                                                                                                                                     |
+| **Revoke every device** says to sign in again                                                 | Single sign-on owners must have signed in within five minutes. Sign out, sign in and retry                                                                                         |
+| A person on a shared machine cannot register                                                  | The device reached its user limit, or the person is blocked there. Raise the **User limit** or click **Allow again**                                                               |
+
+---
+
+## See Also
+
+- [MDM Deployment](/admin-console/mdm-deployment) -- Machine enrolment policy and decommissioning for managed fleets
+- [Enrolled Device Adoption Runbook](/admin-console/enrolled-device-adoption) -- From enrolled devices to Require enrolled device enforced
+- [Agents Monitoring](/admin-console/agents-monitoring) -- Monitor enrolled agents after distribution
+- [Settings](/admin-console/settings) -- Require enrolled device and configuration-signing keys
+- [Getting Started](/admin-console/getting-started) -- First steps in the Admin Console
+- [Audit Trail](/admin-console/audit-trail) -- Enrolment and revocation records

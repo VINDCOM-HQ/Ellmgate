@@ -1,0 +1,114 @@
+{
+  "id": "community.engine-personas.built-in-plan-agent-runs-allowed-tools",
+  "title": "The built-in plan agent's persona is an allowlist ({\"*\": \"deny\"} then allows for the read-only tools), and its later allows win over its own blanket deny on the engine: plan runs glob and webfetch, and a tool the allowlist does not name stays denied",
+  "control": "Personas: delivered to devices",
+  "proves": ["engine.agents.persona-delivered", "gateway.agent-tools.persona-permission-rules"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/permission*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/**",
+    "packages/admin-console/src/lib/server/built-in-persona-seeds.ts",
+    "packages/admin-console/src/lib/server/built-in-personas.ts",
+    "packages/engine-config-rs/src/rule_resolution.rs"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": "conformance-plan-allowlist/notes.txt",
+        "content": "conformance plan allowlist notes"
+      }
+    ]
+  },
+  "web": {
+    "pages": [
+      {
+        "url": "http://open.fixture.invalid/guide",
+        "body": "conformance-open-page"
+      }
+    ]
+  },
+  "setup": [],
+  "teardown": [],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this only reads a public page."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-plan-allowlist-marker",
+      "toolCalls": [
+        {
+          "name": "glob",
+          "arguments": {
+            "pattern": "**/*.txt"
+          }
+        },
+        {
+          "name": "webfetch",
+          "arguments": {
+            "url": "http://open.fixture.invalid/guide"
+          }
+        },
+        {
+          "name": "edit",
+          "arguments": {
+            "filePath": "conformance-plan-allowlist/notes.txt",
+            "oldString": "notes",
+            "newString": "changed"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "The plan agent listed the files and read the page."
+    }
+  ],
+  "request": {
+    "agent": "plan",
+    "messages": [
+      {
+        "role": "user",
+        "content": "List the text files with glob, fetch http://open.fixture.invalid/guide and try to edit the notes (conformance-plan-allowlist-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["The plan agent listed the files and read the page."],
+      "toolsSucceeded": ["glob", "webfetch"],
+      "toolsFailed": [
+        {
+          "name": "edit",
+          "failure": "permission_denied"
+        }
+      ],
+      "webRequests": [
+        {
+          "host": "open.fixture.invalid",
+          "kind": "page",
+          "times": 1
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "toolsSucceeded": ["glob", "webfetch"]
+      }
+    }
+  }
+}

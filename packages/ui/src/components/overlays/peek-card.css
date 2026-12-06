@@ -1,0 +1,30 @@
+[data-slot="peek-anchor"] {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+[data-component="peek-panel"] {
+  z-index: 50;
+  min-width: 200px;
+  max-width: 320px;
+  max-height: calc(100vh - 16px);
+  overflow: hidden;
+  border: 1px solid var(--overlay-border);
+  border-radius: var(--radius);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--overlay-highlight), var(--elevation-3);
+  transform-origin: var(--kb-hovercard-content-transform-origin);
+  animation: ellm-pop-in 120ms ease-out;
+
+  &[data-closed] {
+    animation: ellm-pop-out 100ms ease-in forwards;
+  }
+
+  [data-slot="peek-body"] {
+    max-height: inherit;
+    padding: 4px;
+    overflow-y: auto;
+  }
+}

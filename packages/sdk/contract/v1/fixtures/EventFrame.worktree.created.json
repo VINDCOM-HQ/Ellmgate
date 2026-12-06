@@ -1,0 +1,8 @@
+{
+  "event": "worktree.created",
+  "workspace": "/home/dev/projects/atlas",
+  "data": {
+    "name": "fix-login",
+    "branch": "fix/login"
+  }
+}

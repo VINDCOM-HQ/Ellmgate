@@ -1,0 +1,170 @@
+{
+  "valid": [
+    {
+      "name": "user key revoked automatically (re-register)",
+      "value": {
+        "v": 2,
+        "code": "enrollment_revoked",
+        "scope": "user_key",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "reregister": true,
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    },
+    {
+      "name": "user key revoked by an admin with a block",
+      "value": {
+        "v": 2,
+        "code": "enrollment_revoked",
+        "scope": "user_key",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "reregister": false,
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    },
+    {
+      "name": "machine enrolment revoked",
+      "value": {
+        "v": 2,
+        "code": "enrollment_revoked",
+        "scope": "machine",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "reregister": false,
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "version 1",
+      "value": {
+        "v": 1,
+        "code": "enrollment_revoked",
+        "scope": "user_key",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "reregister": true,
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    },
+    {
+      "name": "unknown scope",
+      "value": {
+        "v": 2,
+        "code": "enrollment_revoked",
+        "scope": "device",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "reregister": true,
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    },
+    {
+      "name": "state active",
+      "value": {
+        "v": 2,
+        "code": "enrollment_revoked",
+        "scope": "user_key",
+        "enrollment": {
+          "state": "active",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "reregister": true,
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    },
+    {
+      "name": "enrolment without an id",
+      "value": {
+        "v": 2,
+        "code": "enrollment_revoked",
+        "scope": "user_key",
+        "enrollment": {
+          "state": "revoked"
+        },
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "reregister": true,
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    },
+    {
+      "name": "missing userKeyId",
+      "value": {
+        "v": 2,
+        "code": "enrollment_revoked",
+        "scope": "user_key",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "reregister": true,
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    },
+    {
+      "name": "reregister as a string",
+      "value": {
+        "v": 2,
+        "code": "enrollment_revoked",
+        "scope": "user_key",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "reregister": "yes",
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    },
+    {
+      "name": "wrong code",
+      "value": {
+        "v": 2,
+        "code": "revoked",
+        "scope": "user_key",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "reregister": true,
+        "revokedAt": "2027-01-15T07:00:00.000Z"
+      }
+    },
+    {
+      "name": "unknown field",
+      "value": {
+        "v": 2,
+        "code": "enrollment_revoked",
+        "scope": "user_key",
+        "enrollment": {
+          "state": "revoked",
+          "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+        },
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "reregister": true,
+        "revokedAt": "2027-01-15T07:00:00.000Z",
+        "reason": "admin"
+      }
+    }
+  ]
+}

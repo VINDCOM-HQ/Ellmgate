@@ -1,0 +1,76 @@
+---
+import LucideIcon from "./LucideIcon.astro"
+import PageHeader from "./PageHeader.astro"
+
+const collections = [
+  { label: "Personas", desc: "Agent personas and model routing" },
+  { label: "Policies", desc: "Tool and model access policies" },
+  { label: "Skills", desc: "Managed skill documents" },
+  { label: "Commands", desc: "Slash command templates" },
+  { label: "AGENTS.md templates", desc: "AGENTS.md templates (assignments are not exported)" },
+  { label: "Plugins", desc: "Managed plugin code/packages" },
+]
+const settings = [
+  { label: "Security", desc: "Scanning and protection settings" },
+  { label: "Web Search", desc: "Domain allow/blocklists" },
+  { label: "Context and sessions", desc: "Compaction, context window and session retention settings" },
+  { label: "Workspace memory", desc: "Agent workspace memory on or off, retention, limits and blocked categories" },
+  { label: "Instructions", desc: "Instruction string arrays" },
+  { label: "Language & Style", desc: "Response language, spelling, tone and wording rules" },
+]
+const groups = [
+  { title: "Collections", items: collections },
+  { title: "Settings", items: settings },
+]
+---
+
+<PageHeader title="Configuration Packs" desc="Export and import reusable configuration templates." />
+
+<div class="cm-segmented mb-4">
+  <span class="cm-segmented-on">Export</span><span>Import</span>
+</div>
+
+<div class="cm-card mb-4 space-y-3 p-5">
+  <h4 class="text-sm font-medium cm-strong">Pack Metadata</h4>
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div>
+      <div class="mb-1 text-xs cm-muted">Name</div>
+      <div class="cm-field">Security baseline</div>
+    </div>
+    <div>
+      <div class="mb-1 text-xs cm-muted">Description</div>
+      <div class="cm-field cm-muted">Starting point for new deployments</div>
+    </div>
+  </div>
+</div>
+
+<div class="cm-card mb-4 p-5">
+  <h4 class="mb-3 text-sm font-medium cm-strong">Select Sections</h4>
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    {
+      groups.map((group) => (
+        <div>
+          <div class="mb-2 text-xs font-medium uppercase tracking-wider cm-muted">{group.title}</div>
+          {group.items.map((item) => (
+            <div class="flex items-start gap-2 rounded-lg p-2">
+              <span class="cm-badge-green mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded">
+                <LucideIcon name="check" class="h-3 w-3" strokeWidth={3} />
+              </span>
+              <div>
+                <div class="text-sm cm-strong">{item.label}</div>
+                <div class="text-xs cm-muted">{item.desc}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<div class="flex justify-end">
+  <span class="cm-btn-primary">
+    <LucideIcon name="download" class="h-4 w-4" />
+    Export YAML
+  </span>
+</div>

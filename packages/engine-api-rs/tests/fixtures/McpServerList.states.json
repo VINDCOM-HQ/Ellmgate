@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "serverName": "a",
+      "toolCount": 3,
+      "status": "connected"
+    },
+    {
+      "serverName": "b",
+      "status": "failed",
+      "code": "mcp_server_unavailable"
+    },
+    {
+      "serverName": "c",
+      "gateRequirement": "user_oauth",
+      "status": "needs_authorization"
+    }
+  ]
+}

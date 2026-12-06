@@ -1,0 +1,173 @@
+{
+  "id": "community.attachments.earlier-image-carried-engine",
+  "title": "An image attached on the first engine turn is sent again with the history the engine sends on a follow-up turn that attaches nothing, and reaches the provider on the user message it was attached to",
+  "control": "Attachments: carried across turns",
+  "proves": ["gateway.attachments.carried-across-turns"],
+  "enforcedBy": "gateway",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_attachments.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/messages.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/agent_cycle.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs",
+    "packages/gateway/src/routes/chat/turn_request.rs",
+    "packages/gateway-api-rs/src/turn.rs",
+    "packages/gateway/src/routes/chat/turn_files.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/src/routes/chat/model_inputs.rs",
+    "packages/gateway/src/routes/chat/turn_history.rs",
+    "packages/gateway/src/routes/chat/turn_replay.rs",
+    "packages/gateway/src/routes/chat/persist.rs",
+    "packages/gateway/src/providers/openai.rs",
+    "packages/gateway/src/providers/openai_body.rs",
+    "packages/gateway/src/providers/anthropic.rs",
+    "packages/gateway/crates/core/src/providers.rs"
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Describe the attached image (engine-carry-first-marker)."
+          },
+          {
+            "type": "attachment",
+            "mediaType": "image/png",
+            "fileName": "square.png",
+            "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGPQyr+tlX+bAUIBACX6BdEduci0AAAAAElFTkSuQmCC"
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data.1.role",
+          "equals": "assistant"
+        },
+        {
+          "path": "data.1.finishReason",
+          "equals": "stop"
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "expectBody": [
+        {
+          "path": "data.1.blocks",
+          "contains": {
+            "type": "text",
+            "text": "conformance-first-turn-answered"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "What colour was it (engine-carry-follow-up-marker)?"
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data.3.role",
+          "equals": "assistant"
+        },
+        {
+          "path": "data.3.finishReason",
+          "equals": "stop"
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "expectBody": [
+        {
+          "path": "data.3.blocks",
+          "contains": {
+            "type": "text",
+            "text": "conformance-earlier-image-reached-the-provider"
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "match": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAAC",
+      "model": "primary",
+      "repeat": false,
+      "text": "conformance-first-turn-answered"
+    },
+    {
+      "match": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAAC",
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-earlier-image-reached-the-provider"
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-no-attachment-reached-the-provider"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

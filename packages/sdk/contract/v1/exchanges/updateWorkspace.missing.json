@@ -1,0 +1,28 @@
+{
+  "operationId": "updateWorkspace",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "workspaceId": "global"
+    },
+    "body": {
+      "name": "x"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "not_found",
+        "message": "Workspace not found",
+        "status": 404,
+        "details": {
+          "resource": "workspace"
+        }
+      }
+    }
+  }
+}

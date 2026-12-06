@@ -1,0 +1,105 @@
+{
+  "area": "gateway-budgets",
+  "controls": [
+    {
+      "id": "gateway.budgets.request-limit-blocks",
+      "title": "A budget with a hard request limit refuses the request that would exceed it, for every caller",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/gateway-budget-policies (scopeType tenant|integration_key|user|role|department, requestLimit, periodType daily|monthly, hardLimitEnabled true)",
+        "DELETE /api/v1/gateway-budget-policies/{id}",
+        "/usage"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.budgets.token-limit-blocks",
+      "title": "A budget with a hard token limit refuses a request whose estimated tokens would exceed it, for every caller",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/gateway-budget-policies (tokenLimit, hardLimitEnabled true)", "/usage"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.budgets.cost-limit-blocks",
+      "title": "A budget with a hard estimated cost limit refuses a request whose estimated cost would exceed it, for every caller",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/gateway-budget-policies (estimatedCostLimitMicroCents, hardLimitEnabled true)",
+        "PATCH /api/v1/models/{id} (pricing)",
+        "/usage",
+        "/pricing"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.budgets.output-cap-applied",
+      "title": "When a token or cost budget applies and the client sends no max_tokens, the gateway caps the upstream output at 4096 tokens",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/gateway-budget-policies (tokenLimit or estimatedCostLimitMicroCents)", "/usage"],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.budgets.insufficient-estimate-refused",
+      "title": "A token or cost budget refuses a request it cannot bound (binary attachments, or no pricing for a cost limit)",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/gateway-budget-policies (tokenLimit or estimatedCostLimitMicroCents)",
+        "PATCH /api/v1/models/{id} (pricing removed)"
+      ],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.budgets.soft-limit-allows",
+      "title": "A budget with hardLimitEnabled false lets requests continue; the first request that reaches it each period carries the x-ellmgate-budget-warning header and the console records an audit event and marks the budget",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/gateway-budget-policies (hardLimitEnabled false)", "/usage"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.budgets.tenant-scope",
+      "title": "A tenant-scoped budget limits all traffic in aggregate: integration keys, WebUI users and engine users",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/gateway-budget-policies (scopeType tenant)", "/usage"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.budgets.provider-model-scope",
+      "title": "A budget policy scoped to a provider or model only counts and limits that provider or model",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/gateway-budget-policies (provider, model)", "/usage"],
+      "surfaces": ["integration"]
+    },
+    {
+      "id": "gateway.budgets.user-scope",
+      "title": "A user-scoped budget limits that user's requests on every surface, including integration keys that act as the user",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/gateway-budget-policies (scopeType user, userId)", "/usage"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.budgets.role-scope",
+      "title": "A role-scoped budget limits the requests of callers holding the role",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/gateway-budget-policies (scopeType role, roleId)", "/usage"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.budgets.department-scope",
+      "title": "A department-scoped budget limits the requests of members of the department and its sub-departments",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/gateway-budget-policies (scopeType department, departmentId)", "/usage"],
+      "surfaces": ["integration", "webui", "engine"]
+    }
+  ]
+}

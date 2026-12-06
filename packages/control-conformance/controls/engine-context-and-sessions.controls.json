@@ -1,0 +1,87 @@
+{
+  "area": "engine-context-and-sessions",
+  "controls": [
+    {
+      "id": "engine.compaction.auto-off",
+      "title": "Turning automatic compaction off stops the engine compacting and tells the user why on overflow",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "PATCH /api/v1/memory",
+        "page /memory (Context and sessions)",
+        "autoCompaction",
+        "POST /api/v1/config-packs/imports",
+        "POST /api/v1/config-packs/previews",
+        "page /config-packs"
+      ],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_3.rs",
+          "name": "an_overflow_error_from_the_engine_is_shown_verbatim"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/session-notices.test.ts",
+          "name": "returns the engine's message for a context_length_exceeded turn error"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/webview/store.test.ts",
+          "name": "session.turn.failed renders the engine's overflow message"
+        }
+      ]
+    },
+    {
+      "id": "engine.compaction.threshold",
+      "title": "The compaction threshold percent decides when the engine compacts",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/memory", "page /memory (Context and sessions)", "compactionThresholdPercent"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.compaction.model",
+      "title": "The admin-chosen compaction model writes the summaries",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/memory", "page /memory (Context and sessions)", "compactionModel"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.compaction.output-pruning",
+      "title": "Output pruning clears stale tool outputs from the context",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/memory", "page /memory (Context and sessions)", "outputPruning"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.retention.local-session-days",
+      "title": "Local session retention deletes sessions older than the set days",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/memory", "page /memory (Context and sessions)", "localSessionRetentionDays"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_5.rs",
+          "name": "session_deleted_over_sse_drops_it_from_the_list"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/context/workspace/store/event-reducer.test.ts",
+          "name": "drops a session the engine removed, such as one past the local retention period"
+        }
+      ],
+      "waivers": [
+        {
+          "surface": "vscode",
+          "reason": "The VS Code extension keeps no session store of its own: it shows the engine's session list each time it refreshes it (panel-controller.ts refreshSessions) and never handles a session removal event, and local retention deletes sessions inside the engine when it starts, before the extension first lists them, so the engine case covers what the extension shows."
+        }
+      ]
+    }
+  ]
+}

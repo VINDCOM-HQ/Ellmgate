@@ -1,0 +1,51 @@
+{
+  "area": "gateway-personas",
+  "controls": [
+    {
+      "id": "gateway.personas.fixed-model",
+      "title": "Model strategy fixed serves WebUI and integration turns on the persona's model, never the model the request names, and refuses the turn when the caller may not use the persona's model",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/personas",
+        "PATCH /api/v1/personas/[id]",
+        "PATCH /api/v1/tenant (defaultPersonaName, defaultAgents)",
+        "page /personas",
+        "persona modelStrategy=fixed, model"
+      ],
+      "surfaces": ["integration", "webui"]
+    },
+    {
+      "id": "gateway.personas.routed-model",
+      "title": "Model strategy routed picks the model for WebUI and integration turns from the persona's routing rules with the engine's fallback order, never a model the caller may not use",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/personas",
+        "PATCH /api/v1/personas/[id]",
+        "PATCH /api/v1/tenant (defaultPersonaName, defaultAgents)",
+        "page /personas",
+        "persona modelStrategy=routed, routingRules"
+      ],
+      "surfaces": ["integration", "webui"]
+    },
+    {
+      "id": "gateway.personas.engine-client-claim",
+      "title": "The gateway trusts an engine client header (TUI, Desktop or VS Code) only with a verified device assertion from an enrolled device; any other caller that declares one is treated as the WebUI, so it cannot skip persona model selection",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/personas",
+        "PATCH /api/v1/tenant (defaultPersonaName)",
+        "Device enrolment (POST /api/v1/enrollments)"
+      ],
+      "surfaces": ["webui", "engine"],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "An enrolled engine keeps its claim and applies the persona model itself, so an engine turn looks the same either way. Proved by packages/gateway/src/client_claim_tests.rs (an_enrolled_device_keeps_its_engine_client_claim_and_its_own_persona_model) and packages/gateway/src/device_assertion/observability_tests.rs (the_gate_admits_a_valid_device_through_the_reconstructed_request_url)"
+        }
+      ]
+    }
+  ]
+}

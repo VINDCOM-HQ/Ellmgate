@@ -1,0 +1,46 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro"
+import { CardGrid, LinkCard } from "@astrojs/starlight/components"
+import { errorPageTitle, type HttpErrorPage } from "@vindcom/platform-core/web/error-pages"
+import site from "../../config.mjs"
+
+interface Props {
+  page: HttpErrorPage
+}
+
+const { page } = Astro.props
+const title = errorPageTitle(page)
+
+const popular = [
+  { title: "Install Ellmgate", href: `${site.base}/platform/getting-started/` },
+  { title: "How Ellmgate works", href: `${site.base}/platform/platform-overview/` },
+  { title: "Enrol and sign in", href: `${site.base}/getting-started/enrol-and-sign-in/` },
+  { title: "Troubleshooting", href: `${site.base}/getting-started/troubleshooting/` },
+]
+---
+
+<StarlightPage
+  hasSidebar={false}
+  frontmatter={{
+    title,
+    description: page.message,
+    template: "splash",
+    pagefind: false,
+    editUrl: false,
+    lastUpdated: false,
+    prev: false,
+    next: false,
+    tableOfContents: false,
+    head: [{ tag: "meta", attrs: { name: "robots", content: "noindex" } }],
+    hero: {
+      title,
+      tagline: page.message,
+      actions: [{ text: "Documentation home", link: `${site.base}/`, variant: "primary" }],
+    },
+  }}
+>
+  <p>Use the search at the top of the page, or start with one of these pages.</p>
+  <CardGrid>
+    {popular.map((link) => <LinkCard title={link.title} href={link.href} />)}
+  </CardGrid>
+</StarlightPage>

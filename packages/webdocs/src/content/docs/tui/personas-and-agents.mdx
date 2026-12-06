@@ -1,0 +1,72 @@
+---
+title: "Personas & Agents"
+description: "Switching agents and organisation personas in ellmgate-tui: Shift+Tab, /mode, /agents, /plan, @ mentions and moving between subagent sessions."
+---
+
+An agent decides how the model is instructed for a turn: its instructions, which tools it may use and, optionally, a fixed model. Your administrator's agents are called **personas** and appear in the TUI alongside the built-in agents. [Agents](/configure/agents) describes the built-in agents and what a persona can set; this page shows how to use them in the TUI.
+
+---
+
+## Seeing the Current Agent
+
+The header at the top of the screen shows the current agent next to the model. `/statusline` can add the agent name to the status line too.
+
+---
+
+## Switching
+
+| How                           | Effect                                                             |
+| ----------------------------- | ------------------------------------------------------------------ |
+| **Shift+Tab** or `/mode`      | Next primary agent your organisation allows; your draft is kept    |
+| `/agents`                     | Pick from the full list, with descriptions                         |
+| `/plan`                       | Turn plan mode on or off; the TUI says "plan mode" or "build mode" |
+| `ellmgate-tui --agent <name>` | Start with that agent                                              |
+
+**Shift+Tab** cycles only primary agents, skipping subagents and hidden ones. It works while a reply is running; the new agent applies to your next message. When your organisation allows only one, the TUI says "no other modes are available".
+
+When an agent has a fixed model, switching to it selects that model.
+
+---
+
+## Plan, Then Build
+
+1. Type `/plan` and describe what you want. The `plan` agent reads and plans but does not change your files.
+2. Read the plan and ask for changes.
+3. Type `/plan` again to go back, and tell the agent to carry out the plan.
+
+When the agent thinks another mode, such as `plan`, `spec` or `harness`, suits the task better, it asks you before switching, and you can say no. If you say yes, the header moves to that agent, and back again when the agent leaves the mode.
+
+---
+
+## Mentioning a Subagent
+
+Start a prompt with `@` and an agent's name to hand the work to that subagent:
+
+```text
+@explore list every place that reads the BILLING_REGION setting
+```
+
+The `@` list shows agents as well as files; pick one with **Enter**.
+
+---
+
+## Following Subagents
+
+A subagent works in a child session of the session that started it. The sidebar's **AGENTS** section lists them, with ▸ marking the running ones.
+
+| Command          | Effect                                     |
+| ---------------- | ------------------------------------------ |
+| `/tasks`         | List this session's subagents and open one |
+| `/next-subagent` | Go to the next child session               |
+| `/prev-subagent` | Go to the previous child session           |
+| `/parent`        | Go back to the parent session              |
+| `/branches`      | Show the whole session tree                |
+| `/kill`          | Choose running subagents to stop           |
+
+---
+
+## See Also
+
+- [Agents](/configure/agents)
+- [Personas](/admin-console/personas)
+- [Tools and Permissions](/tui/tools-and-permissions)

@@ -1,0 +1,14 @@
+---
+import PageHeader from "./PageHeader.astro"
+import MockTable from "./MockTable.astro"
+import type { TablePage } from "./pages"
+
+interface Props {
+  page: TablePage
+}
+
+const { page } = Astro.props as Props
+---
+
+<PageHeader title={page.title} desc={page.desc} action={page.action} />
+<MockTable headers={page.headers} rows={page.rows} />

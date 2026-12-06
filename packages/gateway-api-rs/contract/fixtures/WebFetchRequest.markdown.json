@@ -1,0 +1,6 @@
+{
+  "url": "https://example.com/",
+  "format": "markdown",
+  "timeoutSeconds": 30,
+  "maxChars": 100000
+}

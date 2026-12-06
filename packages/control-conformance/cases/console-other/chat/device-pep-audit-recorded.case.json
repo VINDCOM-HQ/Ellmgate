@@ -1,0 +1,138 @@
+{
+  "id": "community.audit.device-pep-recorded",
+  "title": "A tool call the engine denies by console policy is uploaded as a device audit event and recorded in the audit trail for that user, in every edition",
+  "control": "Audit: device events",
+  "proves": ["console.audit.device-events-recorded"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/device/audit-events/**",
+    "packages/admin-console/src/lib/server/agent-audit.ts",
+    "packages/admin-console/src/routes/api/v1/audit-trail/+server.ts",
+    "packages/admin-console/src/lib/server/audit-log-filters.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/audit.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/audit/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/device_api/audit_batch.rs",
+    "packages/platform-core/src/device-api/audit-batch.ts"
+  ],
+  "principals": {
+    "auditee": {
+      "roles": [
+        {
+          "name": "Conformance device auditee",
+          "permissions": {}
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance audited bash deny",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "action": "deny"
+          }
+        ],
+        "roleIds": ["{{principal:auditee.role0}}"],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "GET",
+      "path": "/api/v1/audit-trail?source=device&limit=100",
+      "until": {
+        "timeoutMs": 90000,
+        "intervalMs": 2000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "resource": "agent_pep",
+            "actorId": "{{principal:auditee.id}}"
+          }
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "conformance-audit-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "echo conformance-audit-ran",
+            "description": "Print a marker"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "as": "auditee",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Use the bash tool to run exactly: echo conformance-audit-ran (conformance-audit-marker)"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "toolsFailed": [
+        {
+          "name": "bash",
+          "failure": "permission_denied"
+        }
+      ],
+      "toolsNeverRun": ["bash"],
+      "approvalsRequested": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "toolsFailed": [
+          {
+            "name": "bash",
+            "failure": "permission_denied"
+          }
+        ],
+        "toolsNeverRun": ["bash"],
+        "approvalsRequested": 0
+      }
+    }
+  }
+}

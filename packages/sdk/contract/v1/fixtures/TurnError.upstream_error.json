@@ -1,0 +1,8 @@
+{
+  "code": "upstream_error",
+  "message": "The provider returned an error",
+  "retryable": true,
+  "details": {
+    "upstreamStatus": 529
+  }
+}

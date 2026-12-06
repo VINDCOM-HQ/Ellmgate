@@ -1,0 +1,55 @@
+{
+  "area": "engine-sign-in",
+  "controls": [
+    {
+      "id": "engine.session.idle-timeout",
+      "title": "The agent idle timeout signs the device user out after inactivity",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/tenant", "agentIdleTimeoutMinutes (page /settings)"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/session_expiry_tests.rs",
+          "name": "an_idle_expiry_explains_the_idle_timeout_and_starts_the_sign_in"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/utils/session-expiry.test.ts",
+          "name": "announces an engine 401 session_expired answer and still returns it unchanged"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/session-expiry.test.ts",
+          "name": "forces a fresh interactive sign-in after an expiry"
+        }
+      ]
+    },
+    {
+      "id": "engine.session.absolute-timeout",
+      "title": "The agent absolute timeout forces sign-in again after the set hours",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/tenant", "agentAbsoluteTimeoutHours (page /settings)"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/session_expiry_tests.rs",
+          "name": "an_absolute_expiry_explains_the_maximum_session_length"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/utils/session-expiry.test.ts",
+          "name": "recognises the engine sign_in.expired event"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/session-expiry.test.ts",
+          "name": "recognises the engine event and the 401 session_expired answer only"
+        }
+      ]
+    }
+  ]
+}

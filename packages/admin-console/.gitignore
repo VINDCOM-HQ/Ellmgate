@@ -1,0 +1,12 @@
+node_modules/
+.svelte-kit/
+build/
+
+# Environment variables (secrets)
+.env
+.env.*
+.env.local
+
+# Playwright run output
+/e2e/test-results/
+/playwright-report/

@@ -1,0 +1,20 @@
+---
+import LucideIcon from "./LucideIcon.astro"
+---
+
+<div class="mx-auto flex max-w-lg flex-col items-center py-16">
+  <div class="cm-card w-full space-y-5 p-8 text-center">
+    <div class="cm-gate-icon mx-auto">
+      <LucideIcon name="lock" class="h-6 w-6" />
+    </div>
+    <div class="space-y-2">
+      <h4 class="text-lg font-semibold cm-strong" data-gate-label>Feature</h4>
+      <p class="text-sm cm-muted">This feature requires an Enterprise license.</p>
+      <p class="text-sm cm-muted">Activate your license on the License page to unlock this feature.</p>
+    </div>
+    <span class="cm-btn-primary">
+      <LucideIcon name="building" class="h-4 w-4" />
+      Activate Enterprise
+    </span>
+  </div>
+</div>

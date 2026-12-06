@@ -1,0 +1,48 @@
+{
+  "id": "community.pipeline.clean-prompt-reaches-provider",
+  "title": "A clean prompt passes every control and reaches the provider once",
+  "control": "Pipeline baseline (negative control for every blocking case)",
+  "proves": ["gateway.pipeline.baseline"],
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/providers/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/**"
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "text": "pong from the conformance provider"
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word pong."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "replyIncludes": ["pong from the conformance provider"],
+      "upstreamRequests": 1
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 5,
+    "preCommitRuns": 2,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamRequests": 1
+      }
+    }
+  },
+  "surfaces": ["integration", "webui"]
+}

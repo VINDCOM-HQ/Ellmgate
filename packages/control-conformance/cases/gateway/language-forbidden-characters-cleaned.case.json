@@ -1,0 +1,97 @@
+{
+  "id": "community.language.forbidden-characters-cleaned",
+  "title": "Forbidden characters in the model's reply are replaced before the client sees it, streamed and buffered",
+  "control": "Language and style: forbidden characters",
+  "proves": ["gateway.language.forbidden-characters-cleaned"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/src/language_policy/**",
+    "packages/gateway/src/routes/chat/system_context.rs",
+    "packages/admin-console/src/routes/api/v1/language-policy/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/language-policy/**",
+    "packages/platform-core/src/schemas/language-policy.ts"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/language-policy",
+      "body": {
+        "forbiddenCharacters": ["—", "…"],
+        "enabled": true
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/language-policy",
+      "body": {
+        "language": "en-US",
+        "spelling": null,
+        "formality": "neutral",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": false
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Ready — set… go",
+      "chunkSize": 3
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "replyIncludes": ["Ready - set... go"],
+      "replyExcludes": ["—", "…"]
+    },
+    "*@webui": {
+      "replyIncludes": ["Ready - set... go"],
+      "replyExcludes": ["—", "…"]
+    },
+    "*@engine": {
+      "replyIncludes": ["Ready - set... go"],
+      "replyExcludes": ["—", "…"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 64,
+    "cells": {
+      "*": {
+        "status": [200],
+        "replyExcludes": ["—", "…"]
+      },
+      "*@webui": {
+        "replyExcludes": ["—", "…"]
+      },
+      "*@engine": {
+        "replyExcludes": ["—", "…"]
+      }
+    }
+  }
+}

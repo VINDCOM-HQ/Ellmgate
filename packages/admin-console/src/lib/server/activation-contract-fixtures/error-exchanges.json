@@ -1,0 +1,50 @@
+{
+  "heartbeat-signature-required": {
+    "status": 403,
+    "code": "heartbeat_signature_required",
+    "body": {
+      "error": "HMAC signature required"
+    }
+  },
+  "heartbeat-signature-invalid": {
+    "status": 403,
+    "code": "heartbeat_signature_invalid",
+    "body": {
+      "error": "HMAC signature verification failed"
+    }
+  },
+  "heartbeat-no-active-license": {
+    "status": 403,
+    "code": "no_active_license",
+    "body": {
+      "error": "No active license",
+      "data": {
+        "status": "suspended",
+        "expiresAt": null,
+        "warnings": [],
+        "gracePeriodUntil": null
+      }
+    }
+  },
+  "status-no-active-license": {
+    "status": 404,
+    "code": "no_active_license",
+    "body": {
+      "error": "No active license"
+    }
+  },
+  "status-license-key-query": {
+    "status": 400,
+    "code": "invalid_request",
+    "body": {
+      "error": "licenseKey must be sent in the request body"
+    }
+  },
+  "status-unknown-bearer": {
+    "status": 401,
+    "code": "unauthorized",
+    "body": {
+      "error": "Unauthorized"
+    }
+  }
+}

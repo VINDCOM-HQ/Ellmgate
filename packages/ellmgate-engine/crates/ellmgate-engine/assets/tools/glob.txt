@@ -1,0 +1,9 @@
+Finds files whose paths match a glob pattern, such as "**/*.rs" or "src/**/*.{ts,tsx}".
+
+- pattern: the glob to match, relative to the search folder.
+- path: the folder to search. Leave it out to search the session's working directory.
+- One path per line, newest modification first. Paths inside the working directory are relative to it, so you can pass them straight to read; others are absolute.
+- Up to 200 matches are listed, the newest across every match found. When there are more, a closing note gives the total; narrow the pattern or the folder to see the rest.
+- When nothing matches, the reply names the folder and the pattern.
+- Use it to locate files by name or extension. To look inside files, use grep. For broad, open-ended exploration, hand the job to a sub-agent with task.
+- Several independent searches can be sent together in one turn.

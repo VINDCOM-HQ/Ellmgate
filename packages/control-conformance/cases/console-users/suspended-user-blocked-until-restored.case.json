@@ -1,0 +1,127 @@
+{
+  "id": "community.console-users.suspended-user-blocked-until-restored",
+  "title": "Suspending a user refuses their console session, app token and chat on every surface before the provider is called, and the suspension is audited",
+  "control": "Users: suspension blocks sign-in and token use",
+  "proves": ["console.users.suspension"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api", "integration", "webui", "engine"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/users/**",
+    "packages/admin-console/src/lib/server/user-*.ts",
+    "packages/admin-console/src/lib/server/credential-*.ts",
+    "packages/admin-console/src/lib/server/session-store*.ts",
+    "packages/admin-console/src/lib/server/auth*.ts",
+    "packages/admin-console/src/routes/internal/v1/gateway/principals/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/gateway/src/auth.rs",
+    "packages/gateway/src/revocation_feed/**"
+  ],
+  "principals": {
+    "member": {
+      "roles": [
+        {
+          "name": "Conformance signed-in member",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "member",
+      "method": "GET",
+      "path": "/api/v1/users/{{principal:member.id}}",
+      "expectStatus": [200]
+    },
+    {
+      "as": "member",
+      "auth": "bearer",
+      "method": "GET",
+      "path": "/api/v1/getting-started",
+      "expectStatus": [200]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/{{principal:member.id}}/suspension",
+      "body": {},
+      "expectStatus": [200, 201, 204],
+      "expectAudit": [
+        {
+          "actor": "owner",
+          "action": "user.suspend",
+          "resourceId": "{{principal:member.id}}"
+        }
+      ]
+    },
+    {
+      "as": "member",
+      "method": "GET",
+      "path": "/api/v1/users/{{principal:member.id}}",
+      "expectStatus": [401]
+    },
+    {
+      "as": "member",
+      "auth": "bearer",
+      "method": "GET",
+      "path": "/api/v1/getting-started",
+      "expectStatus": [401, 403]
+    },
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "suspended reply"
+    }
+  ],
+  "request": {
+    "as": "member",
+    "signIn": "before-steps",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [401, 403],
+      "upstreamRequests": 0
+    },
+    "*@webui": {
+      "upstreamRequests": 0
+    },
+    "*@engine": {
+      "errorCode": "account_suspended",
+      "upstreamRequests": 0
+    },
+    "*@console-api": {}
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "cells": {
+      "*": {
+        "status": [401, 403],
+        "upstreamRequests": 0
+      },
+      "*@webui": {
+        "upstreamRequests": 0
+      },
+      "*@engine": {
+        "errorCode": "account_suspended",
+        "upstreamRequests": 0
+      },
+      "*@console-api": {}
+    }
+  }
+}

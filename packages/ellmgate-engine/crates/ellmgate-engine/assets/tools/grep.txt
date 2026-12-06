@@ -1,0 +1,8 @@
+Searches inside files for lines that match a regular expression.
+
+- pattern: the regular expression, for example "fn\s+main" or "TODO|FIXME".
+- path: the folder to search. Leave it out to search the session's working directory.
+- include: an optional file glob that limits which files are searched, for example "*.rs" or "*.{ts,tsx}".
+- Output groups hits by file, newest files first, and shows each hit as "Line N: text". Very long lines are shortened.
+- At most 100 matching lines are returned. Hitting the cap adds a note to the output. If you need more, make the search more specific (a stricter expression, a smaller folder or an include glob) and run it again.
+- Use glob to find files by name. For broad, open-ended exploration, hand the job to a sub-agent with task.

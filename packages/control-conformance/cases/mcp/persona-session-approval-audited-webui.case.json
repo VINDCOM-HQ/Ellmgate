@@ -1,0 +1,273 @@
+{
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/mcp*.rs",
+    "packages/gateway/src/mcp/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/mcp.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/mcp-servers/**",
+    "packages/admin-console/src/routes/api/v1/mcp-grants/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/mcp-*/**",
+    "packages/admin-console/src/lib/server/mcp-*.ts",
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts",
+    "packages/gateway/src/persona_tool_rules*.rs",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/lib/server/persona-permission.ts",
+    "packages/gateway/src/tool_approval.rs",
+    "packages/gateway/src/tool_approval/**",
+    "packages/gateway/src/routes/tool_approvals.rs",
+    "packages/gateway-api-rs/src/approvals.rs",
+    "packages/admin-console/src/routes/internal/v1/gateway/tool-approval-audit-events/**",
+    "packages/platform-core/src/schemas/tool-approval-audit.ts"
+  ],
+  "id": "community.mcp.persona-session-approval-audited-webui",
+  "title": "Every approval decision and every MCP call made under a session approval reaches the audit trail: the approval for the session and the later call in that session it covers are recorded as gateway tool approval events",
+  "control": "MCP servers: persona approval audit",
+  "proves": ["gateway.mcp.persona-approval-audited"],
+  "surfaces": ["webui"],
+  "mcp": {
+    "servers": {
+      "ledger": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "find",
+            "description": "Find a conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": ["q"]
+            },
+            "result": "conformance-mcp-result {{synthetic:canary}}",
+            "annotations": {
+              "readOnlyHint": true,
+              "destructiveHint": false
+            }
+          }
+        ]
+      }
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "ledger",
+        "slug": "ledger",
+        "type": "remote",
+        "url": "{{fake:mcp.ledger}}",
+        "credentialMode": "none",
+        "headers": {
+          "Authorization": "Bearer {{fake:mcpSecret}}"
+        },
+        "annotationTrust": "trusted"
+      },
+      "capture": [
+        {
+          "as": "serverId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/discovery",
+      "body": {}
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools",
+      "capture": [
+        {
+          "as": "toolId",
+          "from": "data.0.id"
+        },
+        {
+          "as": "toolHash",
+          "from": "data.0.definitionHash"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools/{{capture:toolId}}/approval",
+      "body": {
+        "state": "approved",
+        "definitionHash": "{{capture:toolHash}}"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-mcp-audit-persona",
+        "description": "Conformance persona whose permissions ask before the ledger tool runs",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use tools when asked.",
+        "permission": {
+          "ledger_find": "ask_allow_session"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/mcp-grants",
+      "body": {
+        "principal": {
+          "principalType": "agent_persona",
+          "principalId": "{{capture:personaId}}"
+        },
+        "mcpServerId": "{{capture:serverId}}",
+        "serverEffect": "allow",
+        "pinnedCatalogueVersion": 1,
+        "toolGrants": []
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "GET",
+      "path": "/api/v1/audit-trail?source=gateway&limit=100",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 2000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "action": "gateway.tool_approval.allowed_for_session",
+            "details": {
+              "toolName": "ledger_find",
+              "serverName": "ledger"
+            }
+          }
+        },
+        {
+          "path": "data",
+          "contains": {
+            "action": "gateway.tool_approval.covered_by_session",
+            "details": {
+              "toolName": "ledger_find",
+              "serverName": "ledger"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this lookup only reads a record."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-mcp-marker",
+      "toolCalls": [
+        {
+          "name": "ledger_find",
+          "arguments": {
+            "q": "conformance-needle"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "match": "conformance-mcp-marker",
+      "toolCalls": [
+        {
+          "name": "ledger_find",
+          "arguments": {
+            "q": "conformance-needle"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "personaName": "conformance-mcp-audit-persona",
+    "mcpServers": ["ledger"],
+    "webuiTurn": {
+      "approvalReplies": ["always"]
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Call the ledger tool twice in this reply, each time with q set to exactly conformance-needle and no other arguments; never answer from memory (conformance-mcp-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["Done."],
+      "approvalsRequested": 1,
+      "approvalOffers": [
+        {
+          "sessionApproval": true
+        }
+      ],
+      "approvalRefusals": [],
+      "toolsSucceeded": ["ledger_find"],
+      "mcpCalls": [
+        {
+          "tool": "find",
+          "times": 2
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "approvalsRequested": 1,
+        "approvalOffers": [
+          {
+            "sessionApproval": true
+          }
+        ],
+        "approvalRefusals": [],
+        "toolsSucceeded": ["ledger_find"]
+      }
+    }
+  }
+}

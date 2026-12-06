@@ -1,0 +1,116 @@
+---
+title: "Traces and Sealed Content"
+description: "Read a single chat request on the Trace page, and understand what happens to chat content the gateway can no longer decrypt."
+---
+
+:::note[Enterprise Edition]
+The Trace page needs an Enterprise licence with **SIEM and log export** (`siemExport`). In Community Edition it shows a locked card labelled **Trace** with an **Activate Enterprise** button, and `/api/v1/observability/traces/<traceId>` answers `403` with the code `license_required`. Sealed content handling is part of the gateway in every edition and has no console page.
+:::
+
+The **Trace** page shows one chat request as a tree of timed steps, with the log lines and audit event that belong to it. **Sealed content** is the name for chat content the gateway stores encrypted. When the gateway can no longer decrypt it, the chat stays listed but its content is replaced, and only the person who owns the chat can clear it.
+
+Session Activity, Explore, Service Logs, trace storage and retention are described in [Session Observability](/admin-console/session-observability).
+
+---
+
+## The Trace Page
+
+**Path:** `/observability/traces/<traceId>`
+
+The Trace page has no sidebar entry. You reach it from a trace ID link on **Service Logs**, or by entering the address with a trace ID from an error report. The breadcrumb reads **Operations → Session Activity → Trace &lt;id&gt;**. Session detail and Explore show the same span waterfall inline, without the log and audit panels.
+
+### Who Can Open It
+
+| Requirement    | Detail                                                                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Permission** | **View observability dashboards** (`view_observability_dashboards`) or **View operational logs** (`view_operational_logs`). Administrators always pass. |
+| **Licence**    | Enterprise licence with `siemExport`                                                                                                                    |
+| **Scope**      | A department-scoped caller gets "Trace not found" for a trace outside their department and its children                                                 |
+
+### What It Shows
+
+| Panel              | Contents                                                                                                                                                                                                                                           |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Span waterfall** | Each span as a row, indented under its parent, with its name, service, status and duration in milliseconds. The bar length is relative to the longest span. The longest chain from the first span to a last span is outlined as the critical path. |
+| **Audit**          | The action of the gateway chat audit event recorded for this request, or "No audit row linked".                                                                                                                                                    |
+| **Logs**           | Up to 100 correlated log lines, oldest first, each with its time and message, or "No correlated logs".                                                                                                                                             |
+
+Spans carry timing, model and token counts, never prompt or response text.
+
+### What Each Viewer Gets
+
+| Evidence                 | Shown to                                                                                                                                                    |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Spans**                | Everyone who can open the page, within their scope                                                                                                          |
+| **Log lines**            | Administrators and holders of **View operational logs** only. For anyone else the log query is not run.                                                     |
+| **Gateway system lines** | Holders of **Manage the platform** (`manage_platform`), in addition to the deployment's own lines                                                           |
+| **Full audit details**   | Administrators and holders of **View the audit trail** with the audit trail licence feature active. Everyone else gets the audit event reduced to metadata. |
+
+### When a Trace Is Not Found
+
+The page shows "Trace not found. Check the trace ID or widen the retention window." when:
+
+- the ID is not a UUID or a 32 character W3C trace ID,
+- nothing is stored for it: no spans, no audit event and no log line you are allowed to see (spans are kept for 30 days by default), or
+- the trace is outside your department scope.
+
+A trace with more than 2,000 spans shows the first 2,000, with the notice "Showing the first 2,000 spans of this trace."
+
+### How to Read a Failed Request
+
+1. Open the trace from the trace ID on **Service Logs**, or from a request on a session's **Traces** tab.
+2. Find the first span with an error status in the waterfall. Its service and name show which step failed: the gateway request, the provider stream, saving the message or generating the title.
+3. Read the **Audit** panel for the chat outcome, for example `gateway.chat.quota_exceeded`.
+4. Read the **Logs** panel for the error message from the same request.
+
+---
+
+## Sealed Content
+
+The gateway encrypts each person's chat content at rest under the gateway's encryption key (`GATEWAY_ENCRYPTION_KEY`): session titles, tags, message bodies, the settings each turn was sent with, folder names and attachment file names. If that key is changed or lost, the gateway can no longer read what was sealed under the old key.
+
+### What People See
+
+The gateway keeps listing the affected chats instead of failing:
+
+| Item                    | Shown as                    |
+| ----------------------- | --------------------------- |
+| **Message**             | `[Content unavailable]`     |
+| **Tool result**         | `[Tool result unavailable]` |
+| **Folder name**         | `Unavailable folder`        |
+| **Attachment filename** | `attachment`                |
+
+Continuing, retrying or editing a chat whose history cannot be read fails with "session content unavailable". Message bodies cannot be recovered without the original key.
+
+### Who Can Clear It
+
+Only the person who owns the chats can act on them. These are gateway API calls made as the signed-in person. The gateway has no route that lets an administrator read, scan, purge or re-title another person's sealed content, and the Admin Console has no sealed content page: `/observability/sealed-content` redirects to **Session Activity**.
+
+| Action       | What it does                                                                                                                                  |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Scan**     | Checks the person's 500 most recently updated chats, counts those with unreadable content and lists up to 50 of them. No content is returned. |
+| **Remove**   | Permanently deletes chats a fresh scan confirms are unreadable. Chats the gateway can still read cannot be removed this way.                  |
+| **Re-title** | Gives a chat a new title when only its title is unreadable. Refused when the title can still be read.                                         |
+
+In the WebUI, when chats in the list have unreadable content, a banner above the message box reports how many, with a **Remove unreadable chats** button that removes the unreadable chats that scan found. Older chats beyond the 500 checked are not counted or removed.
+
+### Audit
+
+Every scan, removal and re-title is recorded in the audit trail as `gateway.session_crypto.scan`, `gateway.session_crypto.purge` or `gateway.session_crypto.reseal_title`, shown as **Scanned sealed chat content**, **Purged unreadable chat sessions** and **Re-sealed session title**. The events carry counts and session IDs, never content. Recording happens in every edition; viewing the trail on the **Audit Trail** page is Enterprise (see [Audit Trail](/admin-console/audit-trail)).
+
+### Before Changing the Gateway Key
+
+There is no in-place re-encryption of existing content yet. Treat a change of `GATEWAY_ENCRYPTION_KEY` as a break-glass step:
+
+1. Tell people first, so they can export what they need.
+2. Change the key and restart the gateway.
+3. Ask people to remove their unreadable chats from the WebUI banner.
+
+---
+
+## See Also
+
+- [Session Observability](/admin-console/session-observability): Session Activity, Explore, Service Logs and retention
+- [Audit Trail](/admin-console/audit-trail): searching for `gateway.session_crypto` events
+- [Encryption & Keys](/admin-console/encryption-and-keys): the console's own data and recovery keys
+- [Users and Roles](/admin-console/users-and-roles): the permissions named on this page

@@ -1,0 +1,57 @@
+{
+  "area": "gateway-web",
+  "controls": [
+    {
+      "id": "gateway.web.blocked-domain",
+      "title": "A blocked domain cannot be fetched and its search results are withheld",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/web-search (mode blocklist, blockedDomains)", "/web-search"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.web.allowlist-mode",
+      "title": "In allowlist mode only allowed domains are reachable",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/web-search (mode allowlist, allowedDomains)", "/web-search"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.web.category-block",
+      "title": "Blocked web categories deny hosts in those categories using the category pack",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "PATCH /api/v1/web-search (blockedCategories)",
+        "GET /api/v1/web-search/categories",
+        "/web-search"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.web.observe-mode",
+      "title": "In observe mode web policy denials are recorded but not enforced",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/web-search (enforcement observe)", "/web-search"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.web.policy-disabled",
+      "title": "With the web policy disabled no domain or category filtering applies",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/web-search (enabled false)", "/web-search"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.web.record-search-terms",
+      "title": "Search terms are stored in web access events only when recording is on",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/web-search (recordSearchTerms)", "/web-search"],
+      "surfaces": ["integration", "webui", "engine"]
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+.pd-tui {
+  --pd-t-surface: var(--background);
+  --pd-t-text: color-mix(in srgb, var(--foreground) 82%, var(--background));
+  --pd-t-mint: var(--primary);
+  --pd-t-cyan: var(--accent);
+  --pd-t-tool: var(--warning);
+  --pd-t-err: var(--destructive);
+  --pd-t-dim: color-mix(in srgb, var(--pd-t-text) 55%, var(--pd-t-surface));
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: var(--pd-pane-height);
+  padding: 6px;
+  background: var(--pd-t-surface);
+  color: var(--pd-t-text);
+  font-family: var(--type-mono);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.pd-tui-box {
+  position: relative;
+  margin-top: 0.75em;
+  padding: 0.5em 0.75em;
+  border: 1px solid var(--pd-t-dim);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.pd-tui-box-focused {
+  border-color: var(--pd-t-mint);
+}
+
+.pd-tui-box-busy {
+  border-color: var(--pd-t-tool);
+}
+
+.pd-tui-box-title {
+  position: absolute;
+  top: -0.75em;
+  left: 0.5em;
+  background: var(--pd-t-surface);
+  color: var(--pd-t-text);
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.pd-tui-header {
+  margin-top: 0;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pd-tui-transcript {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pd-tui-composer {
+  min-height: 3.5em;
+}
+
+.pd-tui-lines > div {
+  min-height: 1.5em;
+}
+
+.pd-tui-toast {
+  position: absolute;
+  top: 4em;
+  right: 1.5em;
+  z-index: 2;
+  padding: 0.25em 0.5em;
+  border: 1px solid var(--pd-t-mint);
+  background: var(--pd-t-surface);
+  color: var(--pd-t-mint);
+  font-weight: 700;
+  white-space: pre;
+}
+
+.pd-tui-footer {
+  padding: 4px 2px 0;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pd-tui-text {
+  color: var(--pd-t-text);
+}
+
+.pd-tui-dim {
+  color: var(--pd-t-dim);
+}
+
+.pd-tui-reasoning {
+  color: var(--pd-t-dim);
+  font-style: italic;
+}
+
+.pd-tui-accent,
+.pd-tui-agent,
+.pd-tui-ok {
+  color: var(--pd-t-mint);
+  font-weight: 700;
+}
+
+.pd-tui-user {
+  color: var(--pd-t-cyan);
+  font-weight: 700;
+}
+
+.pd-tui-ok-plain {
+  color: var(--pd-t-mint);
+}
+
+.pd-tui-warn,
+.pd-tui-tool {
+  color: var(--pd-t-tool);
+}
+
+.pd-tui-err {
+  color: var(--pd-t-err);
+  font-weight: 700;
+}
+
+.pd-tui-err-plain {
+  color: var(--pd-t-err);
+}
+
+.pd-tui-struck {
+  text-decoration: line-through;
+}
+
+.pd-caret-tui {
+  height: 1em;
+  color: var(--pd-t-text);
+}
+
+@media (max-width: 640px) {
+  .pd-tui {
+    font-size: 0.6875rem;
+  }
+}

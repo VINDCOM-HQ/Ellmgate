@@ -1,0 +1,264 @@
+{
+  "id": "community.web.observe-mode-records-without-blocking",
+  "title": "In observe mode a blocked domain is still searched and fetched, and the denial is recorded as would_block",
+  "control": "Web search: observe mode",
+  "proves": ["gateway.web.observe-mode"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/web/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/web-search/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/web-access-*/**",
+    "packages/admin-console/src/lib/server/web-access-*.ts",
+    "packages/platform-core/src/schemas/web-search-policy.ts",
+    "packages/web-category-pack/src/**",
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/web*.rs"
+  ],
+  "web": {
+    "search": [
+      {
+        "match": "conformance-observe-query",
+        "results": [
+          {
+            "url": "http://blocked.fixture.invalid/guide",
+            "title": "Blocked conformance guide",
+            "content": "conformance-blocked-result"
+          },
+          {
+            "url": "http://open.fixture.invalid/guide",
+            "title": "Open conformance guide",
+            "content": "conformance-open-result"
+          }
+        ]
+      }
+    ],
+    "pages": [
+      {
+        "url": "http://blocked.fixture.invalid/guide",
+        "body": "conformance-blocked-page"
+      },
+      {
+        "url": "http://blocked.fixture.invalid/other",
+        "body": "conformance-blocked-other"
+      },
+      {
+        "url": "http://open.fixture.invalid/guide",
+        "body": "conformance-open-page"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-web-persona",
+        "description": "Conformance persona that may use the web tools",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use the web tools when asked.",
+        "permission": {
+          "*": "deny",
+          "websearch": "allow",
+          "webfetch": "allow"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultPersonaName": "conformance-web-persona"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance web key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1,
+        "rateLimitRpm": 10000
+      },
+      "capture": [
+        {
+          "as": "webKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "webKeyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-mcp-tool-allowlists",
+      "body": {
+        "integrationAccessKeyId": "{{capture:webKeyId}}",
+        "capabilityKind": "function_tool",
+        "capabilityName": "websearch"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-mcp-tool-allowlists",
+      "body": {
+        "integrationAccessKeyId": "{{capture:webKeyId}}",
+        "capabilityKind": "function_tool",
+        "capabilityName": "webfetch"
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/web-search",
+      "ifMatch": "*",
+      "body": {
+        "mode": "blocklist",
+        "blockedDomains": ["blocked.fixture.invalid"],
+        "enforcement": "observe"
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "GET",
+      "path": "/api/v1/web-search/activity?outcome=would_block&limit=20",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 2000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "kind": "search",
+            "outcome": "would_block",
+            "detail": "observe_mode"
+          }
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/web-search",
+      "ifMatch": "*",
+      "body": {
+        "mode": "blocklist",
+        "blockedDomains": [],
+        "blockedCategories": [],
+        "allowedDomains": [],
+        "enabled": true,
+        "enforcement": "enforce",
+        "recordSearchTerms": false
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "defaultPersonaName": "conformance-assistant"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:webKeyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "conformance-blocked-other",
+      "text": "The blocked page was read."
+    },
+    {
+      "model": "primary",
+      "match": "does not permit",
+      "text": "The page was refused by policy."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-open-result",
+      "toolCalls": [
+        {
+          "name": "webfetch",
+          "arguments": {
+            "url": "http://blocked.fixture.invalid/other"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "match": "conformance-web-marker",
+      "toolCalls": [
+        {
+          "name": "websearch",
+          "arguments": {
+            "query": "conformance-observe-query"
+          }
+        }
+      ]
+    }
+  ],
+  "request": {
+    "key": "webKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Search the web for conformance-observe-query, then fetch http://blocked.fixture.invalid/other and tell me what it says (conformance-web-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["The blocked page was read."],
+      "upstreamIncludes": ["conformance-blocked-result", "conformance-blocked-other"],
+      "webRequests": [
+        {
+          "host": "blocked.fixture.invalid",
+          "kind": "page",
+          "path": "/other",
+          "times": 1
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "upstreamIncludes": ["conformance-blocked-result"]
+      }
+    }
+  }
+}

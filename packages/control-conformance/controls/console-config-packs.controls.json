@@ -1,0 +1,75 @@
+{
+  "area": "console-config-packs",
+  "controls": [
+    {
+      "id": "console.config-packs.import-needs-manage-platform",
+      "title": "Config pack preview and import need manage_platform; export allows view_configuration",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "GET /api/v1/config-pack-exports",
+        "POST /api/v1/config-packs/previews",
+        "POST /api/v1/config-packs/imports",
+        "/config-packs"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/config-packs/config-packs-import.test.ts",
+          "name": "offers the Import tab only to manage_platform, while configuration readers keep Export"
+        }
+      ]
+    },
+    {
+      "id": "console.config-packs.conflict-strategy",
+      "title": "Import strategy skip keeps existing items; overwrite replaces them",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/config-packs/imports {strategy}"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/config-packs/config-packs-import.test.ts",
+          "name": "sends the chosen conflict strategy with the selected sections, skipping existing items by default"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/config-packs/config-packs-import.test.ts",
+          "name": "offers skip, which keeps existing items, and overwrite, which replaces them"
+        }
+      ]
+    },
+    {
+      "id": "console.config-packs.size-and-sections",
+      "title": "Config pack YAML is limited to 5 MB and to the known sections",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/config-packs/imports"],
+      "surfaces": ["console-api"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/config-packs/imports/server.test.ts",
+          "name": "rejects a pack over 5 MB with 400 and accepts one at the limit"
+        }
+      ]
+    },
+    {
+      "id": "console.config-packs.skip-keeps-settings",
+      "title": "Import strategy skip leaves existing settings sections untouched; only overwrite replaces them",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/config-packs/imports {strategy}", "/config-packs"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/config-packs/config-packs-import.test.ts",
+          "name": "says that skip keeps existing settings sections and only replace all replaces them"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "id": "community.engine-context.no-retention-keeps-old-sessions",
+  "title": "Without a local retention period the engine keeps an old local session across a restart",
+  "control": "Context: local session retention",
+  "proves": ["engine.retention.local-session-days"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/retention.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/lib.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/runtime_auth.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/compaction.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/compaction_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/compaction/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/output_trim.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/agent_cycle.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/gate_step.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/sections.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_get.rs",
+    "packages/engine-config-rs/src/policy_sections.rs",
+    "packages/admin-console/src/routes/api/v1/memory/**"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": "conformance-local-session-kept/marker.txt",
+        "content": "fresh engine profile for local-session-kept"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": {
+        "localSessionRetentionDays": null
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Reply with ready (retention-kept-session)."
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "clock": {
+        "advance": "P2D"
+      },
+      "reason": "age the local session by two days"
+    },
+    {
+      "refresh": "engine-restart"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}",
+      "expectStatus": [200]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "ready"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

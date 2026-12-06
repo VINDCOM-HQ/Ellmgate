@@ -1,0 +1,21 @@
+---
+import PageHeader from "./PageHeader.astro"
+import MockTable from "./MockTable.astro"
+import type { MockCell } from "./pages"
+
+const system: MockCell = { badge: "System", tone: "cyan" }
+const custom: MockCell = { badge: "Custom", tone: "gray" }
+const rows: (readonly MockCell[])[] = [
+  ["Global Administrator", "1 user", "Sign in to the management console, Manage administrator roles +12", system, ""],
+  ["User", "Everyone", "No console permissions", system, ""],
+  ["Developer", "2 IdP groups", "No console permissions", system, ""],
+  ["Usage Reviewer", "3 users", "Sign in to the management console, View all usage", custom, { actions: [{ label: "Delete", danger: true }] }],
+]
+---
+
+<PageHeader
+  title="Role Builder"
+  desc="Decide who gets which console permissions and agent effort cap. People receive every role that applies to them."
+  action="Create Role"
+/>
+<MockTable headers={["Name", "Applies to", "Permissions", "Type", ""]} rows={rows} minWidth="720px" />

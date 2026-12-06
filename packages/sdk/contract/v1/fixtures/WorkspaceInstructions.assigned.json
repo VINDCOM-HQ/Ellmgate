@@ -1,0 +1,15 @@
+{
+  "managed": {
+    "state": "assigned",
+    "templateName": "default",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "repository": {
+    "worktreePath": "/home/dev/projects/atlas",
+    "repoKey": "r1",
+    "fileSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "inSync": true,
+    "state": null,
+    "backupDir": "/home/dev/.local/state/ellmgate/agents-md/r1"
+  }
+}

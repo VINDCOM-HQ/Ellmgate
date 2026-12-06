@@ -1,0 +1,50 @@
+{
+  "area": "engine-provisioning",
+  "controls": [
+    {
+      "id": "engine.config.ttl-offline-grace",
+      "title": "Config TTL bounds how long a device keeps working on cached config while the console is unreachable",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/tenant", "configTtlHours (page /settings)"],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_6.rs",
+          "name": "cached_config_unblocks_the_ui_offline"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/platform-core/src/enrollment/engine-provision.test.ts",
+          "name": "maps %j"
+        },
+        {
+          "surface": "vscode",
+          "test": "packages/platform-core/src/enrollment/engine-provision.test.ts",
+          "name": "maps %j"
+        }
+      ]
+    },
+    {
+      "id": "engine.config.signing-key-rotation",
+      "title": "Config signing key rotation and promotion are honoured by enrolled devices",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/settings/config-signing-key/rotations",
+        "POST /api/v1/settings/config-signing-key/promotions",
+        "page /settings (config-signing-card.svelte)"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.config.recovery-key",
+      "title": "The config recovery key lets devices re-anchor trust after a signing key loss",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/settings/recovery-key/rotations", "page /settings (RecoveryKeyPanel.svelte)"],
+      "surfaces": ["engine"]
+    }
+  ]
+}

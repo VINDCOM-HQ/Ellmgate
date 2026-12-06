@@ -1,0 +1,164 @@
+{
+  "id": "community.integration-keys.lifecycle-and-self-rotation",
+  "title": "Only manage_ai creates, updates, rotates and revokes integration access keys, each change is audited, a revoked key cannot be updated, and self-rotation saves only with an interval of at least 24 hours",
+  "control": "Integration access keys: lifecycle and self-rotation settings",
+  "proves": ["console.integration-keys.lifecycle", "console.integration-keys.self-rotation"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key.ts",
+    "packages/admin-console/src/lib/server/integration-key-roles.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/server/audit.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts"
+  ],
+  "principals": {
+    "reader": {
+      "roles": [
+        { "name": "Conformance key reader", "permissions": { "console_access": true, "view_configuration": true } }
+      ]
+    },
+    "ai": {
+      "roles": [{ "name": "Conformance key manager", "permissions": { "console_access": true, "manage_ai": true } }]
+    }
+  },
+  "steps": [
+    {
+      "as": "ai",
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance lifecycle key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 2,
+        "selfRotationEnabled": true,
+        "rotationIntervalHours": 24
+      },
+      "expectStatus": [201],
+      "expectHeaders": [{ "name": "cache-control", "equals": "no-store" }],
+      "expectBody": [
+        { "path": "data.plaintextToken", "exists": true },
+        { "path": "data.selfRotationEnabled", "equals": true },
+        { "path": "data.rotationIntervalHours", "equals": 24 },
+        { "path": "data.revoked", "equals": false }
+      ],
+      "capture": [{ "as": "keyId", "from": "data.id" }],
+      "expectAudit": [{ "actor": "ai" }]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.label", "equals": "conformance lifecycle key" },
+        { "path": "data.plaintextToken", "exists": false }
+      ]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": { "label": "conformance refused key", "roleIds": ["{{capture:userRoleId}}"] },
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "PATCH",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "body": { "label": "conformance renamed by reader" },
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}/rotations",
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "expectStatus": [403]
+    },
+    {
+      "as": "ai",
+      "method": "PATCH",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "body": { "rotationIntervalHours": 23 },
+      "expectStatus": [400]
+    },
+    {
+      "as": "ai",
+      "method": "PATCH",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "body": { "rotationIntervalHours": 8761 },
+      "expectStatus": [400]
+    },
+    {
+      "as": "ai",
+      "method": "PATCH",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "body": { "label": "conformance lifecycle key renamed", "rotationIntervalHours": 168 },
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.label", "equals": "conformance lifecycle key renamed" },
+        { "path": "data.rotationIntervalHours", "equals": 168 },
+        { "path": "data.selfRotationEnabled", "equals": true }
+      ],
+      "expectAudit": [{ "actor": "ai", "resourceId": "{{capture:keyId}}" }]
+    },
+    {
+      "as": "ai",
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}/rotations",
+      "body": { "overlapSeconds": 0 },
+      "expectStatus": [201],
+      "expectBody": [
+        { "path": "data.plaintextToken", "exists": true },
+        { "path": "data.rotatedAt", "exists": true }
+      ],
+      "expectAudit": [{ "actor": "ai" }]
+    },
+    {
+      "as": "ai",
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "expectStatus": [204],
+      "expectAudit": [{ "actor": "ai", "resourceId": "{{capture:keyId}}" }]
+    },
+    {
+      "as": "ai",
+      "method": "PATCH",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "body": { "label": "conformance revoked rename" },
+      "expectStatus": [409]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "expectBody": [
+        { "path": "data.revoked", "equals": true },
+        { "path": "data.label", "equals": "conformance lifecycle key renamed" }
+      ]
+    },
+    {
+      "as": "anonymous",
+      "method": "GET",
+      "path": "/api/v1/integration-access-keys",
+      "expectStatus": [401]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "expectStatus": [204, 404]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,257 @@
+name: guard
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guard-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  DO_NOT_TRACK: "1"
+  TRUFFLEHOG_IMAGE: ghcr.io/trufflesecurity/trufflehog:3.99.4@sha256:bf9238f5bdf26ac28230d4b0bae5162a752b151bf10bea612dad7a62da938731
+
+jobs:
+  guard-diff:
+    name: guard (every commit, base-branch rules)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the change
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve the commit range
+        id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          head="$(git rev-parse HEAD)"
+          case "$EVENT" in
+            pull_request) base="$PR_BASE"; head="$PR_HEAD" ;;
+            merge_group) base="$GROUP_BASE"; head="$GROUP_HEAD" ;;
+            push) base="$PUSH_BEFORE" ;;
+            *) base="" ;;
+          esac
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base="$(git rev-parse --verify --quiet "${head}~1" || true)"
+          fi
+          printf 'base=%s\nhead=%s\n' "$base" "$head" >> "$GITHUB_OUTPUT"
+
+      - name: Note a root commit
+        if: steps.range.outputs.base == ''
+        run: printf '%s\n' "The change is a root commit with no parent to diff against; the whole-tree ratchet and the tree secret scans cover it."
+
+      - name: Check out the base branch guard
+        if: steps.range.outputs.base != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.range.outputs.base }}
+          path: .guard-base
+          persist-credentials: false
+
+      - name: Set up Bun
+        if: steps.range.outputs.base != ''
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install the base branch dependencies
+        if: steps.range.outputs.base != ''
+        run: |
+          if [ -f .guard-base/packages/repo-guard/src/cli.ts ]; then
+            (cd .guard-base && bun install --frozen-lockfile --ignore-scripts)
+          else
+            bun install --frozen-lockfile --ignore-scripts
+          fi
+
+      - name: Check every commit with the base branch guard
+        if: steps.range.outputs.base != ''
+        env:
+          BASE: ${{ steps.range.outputs.base }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
+        run: |
+          guard=".guard-base/packages/repo-guard/src/cli.ts"
+          if [ ! -f "$guard" ]; then
+            printf '%s\n' "The base branch has no repo-guard yet; using the guard from this change."
+            guard="packages/repo-guard/src/cli.ts"
+          fi
+          if ! bun "$guard" ci-diff --base "$BASE" --head "$HEAD_SHA" --per-commit --root .; then
+            printf '%s\n' "A commit above would have been rejected by the local hooks. Was --no-verify used? Fix it and force-push the branch."
+            exit 1
+          fi
+
+  guard-repo:
+    name: guard (ratchet over the whole tree)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Bootstrap the pinned scanners
+        run: bun run guard:bootstrap
+
+      - name: Ratchet run
+        run: bun run guard:repo
+
+      - name: Guard tests
+        working-directory: packages/repo-guard
+        run: bun test
+
+  gitleaks:
+    name: gitleaks (range and hashed tree baseline)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Bootstrap gitleaks
+        run: bun run guard:bootstrap
+
+      - name: Scan the new commits
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            merge_group) base="$GROUP_BASE" ;;
+            push) base="$PUSH_BEFORE" ;;
+            *) base="" ;;
+          esac
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base="$(git rev-parse --verify --quiet HEAD~1 || true)"
+          fi
+          if [ -z "$base" ]; then
+            printf '%s\n' "HEAD is a root commit; the tree scan below covers it."
+            exit 0
+          fi
+          bun run guard secrets --range "${base}..HEAD" --ci
+
+      - name: Scan the tree against the hashed baseline
+        run: bun run guard secrets --tree HEAD --ci
+
+  trufflehog:
+    name: trufflehog (verified and unknown)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan the new commits
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            merge_group) base="$GROUP_BASE" ;;
+            push) base="$PUSH_BEFORE" ;;
+            *) base="" ;;
+          esac
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base="$(git rev-parse --verify --quiet HEAD~1 || true)"
+          fi
+          head="$(git rev-parse HEAD)"
+          since=()
+          if [ -n "$base" ]; then
+            since=(--since-commit "$base")
+          fi
+          docker run --rm -v "$PWD:/repo:ro" "$TRUFFLEHOG_IMAGE" \
+            git file:///repo "${since[@]}" --branch "$head" \
+            --results=verified,unknown --json --no-update > "$RUNNER_TEMP/trufflehog.jsonl"
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Apply the secret policy to the TruffleHog results
+        run: bun run guard trufflehog-report --input "$RUNNER_TEMP/trufflehog.jsonl" --label "TruffleHog, new commits"
+
+  community-static:
+    name: community export (static scan and secrets)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Bootstrap gitleaks
+        run: bun run guard:bootstrap
+
+      - name: Export the Community tree with the static edition scan
+        run: bun run export:community --out "$RUNNER_TEMP/community"
+
+      - name: Scan the exported tree for secrets
+        run: bun run guard secrets --tree :index --ci --root "$RUNNER_TEMP/community"
+
+  guard-required:
+    name: guard-required
+    if: always()
+    needs: [guard-diff, guard-repo, gitleaks, trufflehog, community-static]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every guard job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              printf 'A guard job finished with %s\n' "$result"
+              exit 1
+            fi
+          done

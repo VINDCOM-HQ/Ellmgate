@@ -1,0 +1,10 @@
+jsx = "react-jsx"
+jsxImportSource = "preact"
+
+[install]
+exact = true
+minimumReleaseAge = 1209600
+minimumReleaseAgeExcludes = ["cross-spawn", "dompurify"]
+
+[test]
+preload = ["../../packages/platform-core/src/testing/test-runtime-preload.ts"]

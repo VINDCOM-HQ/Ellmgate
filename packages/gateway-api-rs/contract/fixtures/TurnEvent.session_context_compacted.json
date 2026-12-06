@@ -1,0 +1,6 @@
+{
+  "event": "session.context.compacted",
+  "data": {
+    "message": "Earlier messages were summarised to fit the context window."
+  }
+}

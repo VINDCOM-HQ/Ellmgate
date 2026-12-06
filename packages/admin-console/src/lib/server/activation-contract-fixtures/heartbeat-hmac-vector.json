@@ -1,0 +1,15 @@
+{
+  "purpose": "Test-only heartbeat HMAC known-answer vector. Not used by any deployment.",
+  "source": {
+    "repository": "ellmgate-internal",
+    "file": "packages/platform-core/src/security/heartbeat-integrity.ts",
+    "function": "signHeartbeatPayload",
+    "commit": "70a1b3ba076e7d8aed0a49ff8b085aa091041d96"
+  },
+  "header": "X-Heartbeat-Signature",
+  "hkdfInfo": "ellmgate:license:heartbeat:11111111-2222-4333-8444-555555555555",
+  "tenantApiKey": "ellmgate_5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+  "tenantId": "11111111-2222-4333-8444-555555555555",
+  "body": "{\"licenseKey\":\"IRB-ENTERPRISE-VECTOR.SIGNATURE\",\"tenantId\":\"11111111-2222-4333-8444-555555555555\",\"currentSeatCount\":3,\"adminConsoleVersion\":\"2.4.0\",\"sentAt\":\"2026-06-01T00:00:00.000Z\"}",
+  "signature": "1950f028ee62d4f5ddcecbeb66dad6eec1f59938b531882e965e531919231d6a"
+}

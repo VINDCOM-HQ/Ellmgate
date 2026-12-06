@@ -1,0 +1,12 @@
+{
+  "id": "bk_01",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 3,
+  "type": "file_changes",
+  "snapshotRef": "abc123",
+  "paths": [
+    "src/a.rs",
+    "src/b.rs"
+  ]
+}

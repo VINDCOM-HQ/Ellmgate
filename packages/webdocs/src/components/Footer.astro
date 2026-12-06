@@ -1,0 +1,32 @@
+---
+import Default from "@astrojs/starlight/components/Footer.astro"
+import site from "../../config.mjs"
+
+const year = new Date().getUTCFullYear()
+
+const links = [
+  { label: "ellmgate.ai", href: `${site.homeUrl}/` },
+  { label: "Pricing", href: site.pricingUrl },
+  { label: "Privacy", href: site.privacyUrl },
+  { label: "Terms", href: site.termsUrl },
+  { label: "Report a security issue", href: site.securityPolicyUrl },
+  { label: site.email, href: `mailto:${site.email}` },
+]
+---
+
+<Default {...Astro.props}><slot /></Default>
+<div class="ellmgate-legal">
+  <span>
+    &copy; {year} <a href={site.companyUrl}>VINDCOM</a>. Ellmgate is fair-code software under the Ellmgate Fair-Code
+    License.
+  </span>
+  <nav aria-label="Ellmgate and VINDCOM">
+    <ul>
+      {links.map((link) => (
+        <li>
+          <a href={link.href}>{link.label}</a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+</div>

@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": [".", "../../src", "../../vite.ts", "../../script/vite-engine-proxy.ts", "../../package.json"],
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "emitDeclarationOnly": false,
+    "types": ["bun", "node", "vite/client"]
+  }
+}

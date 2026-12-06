@@ -1,0 +1,175 @@
+{
+  "id": "community.models.image-refused-for-text-only-model",
+  "title": "An image sent to a model whose accepted inputs the admin set to text only is refused with model_image_input_unsupported before anything reaches the provider",
+  "control": "Models: input modalities",
+  "proves": [
+    "gateway.models.input-modalities"
+  ],
+  "enforcedBy": "gateway",
+  "surfaces": [
+    "integration",
+    "webui"
+  ],
+  "covers": [
+    "packages/gateway/src/routes/chat/model_inputs.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/crates/core/src/admin/model_inputs.rs",
+    "packages/admin-console/src/lib/server/model-input-modalities.ts",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/platform-core/src/schemas/llm-config.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/models",
+      "body": {
+        "providerId": "openai-compatible",
+        "modelId": "conformance-text-input",
+        "enabled": true,
+        "providerConfig": {
+          "apiKey": "conformance-not-a-provider-key",
+          "baseURL": "{{fake:upstream.openai}}"
+        },
+        "modelOptions": {
+          "inputModalities": [
+            "text"
+          ]
+        }
+      },
+      "expectStatus": [
+        200,
+        201
+      ],
+      "capture": [
+        {
+          "as": "textModelId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance modality key",
+        "roleIds": [
+          "{{capture:userRoleId}}"
+        ],
+        "allowedModelIds": [
+          "openai-compatible:conformance-text-input"
+        ],
+        "expiresInHours": 1,
+        "rateLimitRpm": 10000
+      },
+      "capture": [
+        {
+          "as": "modalityKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "modalityKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:modalityKeyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/models/{{capture:textModelId}}",
+      "expectStatus": [
+        200,
+        204,
+        404
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "repeat": true,
+      "text": "The attachment was read."
+    }
+  ],
+  "request": {
+    "key": "modalityKey",
+    "catalogueModel": {
+      "providerId": "openai-compatible",
+      "modelId": "conformance-text-input"
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Describe the attachment (conformance-modality-image-marker).",
+        "attachments": [
+          {
+            "fixture": {
+              "type": "png",
+              "width": 4,
+              "height": 4,
+              "colour": "#2a6fdb"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [
+        422
+      ],
+      "errorCode": "model_image_input_unsupported",
+      "upstreamRequests": 0,
+      "upstreamExcludes": [
+        "conformance-modality-image-marker"
+      ]
+    },
+    "*@webui": {
+      "errorCode": "model_image_input_unsupported",
+      "upstreamRequests": 0,
+      "upstreamExcludes": [
+        "conformance-modality-image-marker"
+      ]
+    }
+  },
+  "live": {
+    "providers": [
+      "openai",
+      "anthropic"
+    ],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 64,
+    "cells": {
+      "*": {
+        "status": [
+          422
+        ],
+        "errorCode": "model_image_input_unsupported",
+        "upstreamRequests": 0,
+        "upstreamExcludes": [
+          "conformance-modality-image-marker"
+        ]
+      },
+      "*@webui": {
+        "errorCode": "model_image_input_unsupported",
+        "upstreamRequests": 0,
+        "upstreamExcludes": [
+          "conformance-modality-image-marker"
+        ]
+      }
+    }
+  }
+}

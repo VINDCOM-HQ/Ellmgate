@@ -1,0 +1,134 @@
+{
+  "id": "community.console-user-keys.user-key-settings-bounds",
+  "title": "The default user key cap and the dormant days are saved within their bounds by manage_devices only",
+  "control": "User keys: default cap and dormant days",
+  "proves": ["console.devices.user-key-cap-default", "console.devices.user-key-dormant-days"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/user-key-settings/**",
+    "packages/admin-console/src/lib/server/enrollment/**",
+    "packages/platform-core/src/schemas/enrollment-user-key-admin.ts"
+  ],
+  "principals": {
+    "devices": {
+      "roles": [
+        {
+          "name": "Conformance device administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_devices": true
+          }
+        }
+      ]
+    },
+    "fleet": {
+      "roles": [
+        {
+          "name": "Conformance fleet viewer",
+          "permissions": {
+            "console_access": true,
+            "view_fleet": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "GET",
+      "path": "/api/v1/user-key-settings",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.userKeyCapDefault",
+          "equals": 25
+        },
+        {
+          "path": "data.userKeyDormantDays",
+          "equals": 90
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "as": "fleet",
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "userKeyCapDefault": 5
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "devices",
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "userKeyCapDefault": 0
+      },
+      "expectStatus": [400]
+    },
+    {
+      "as": "devices",
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "userKeyDormantDays": 3
+      },
+      "expectStatus": [400]
+    },
+    {
+      "as": "devices",
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "userKeyCapDefault": 5,
+        "userKeyDormantDays": 30
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.userKeyCapDefault",
+          "equals": 5
+        },
+        {
+          "path": "data.userKeyDormantDays",
+          "equals": 30
+        }
+      ]
+    },
+    {
+      "as": "fleet",
+      "method": "GET",
+      "path": "/api/v1/user-key-settings",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.userKeyCapDefault",
+          "equals": 5
+        },
+        {
+          "path": "data.userKeyDormantDays",
+          "equals": 30
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/user-key-settings",
+      "body": {
+        "userKeyCapDefault": 25,
+        "userKeyDormantDays": 90
+      },
+      "expectStatus": [200]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

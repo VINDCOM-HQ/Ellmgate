@@ -1,0 +1,142 @@
+---
+title: "Web Threat Feeds"
+description: "Import live threat intelligence lists so the gateway and the Ellmgate apps block malware and phishing domains for web access, with review before each update takes effect."
+---
+
+:::note[Enterprise Edition]
+Web threat feeds need an Enterprise licence with **Web threat feeds** (`webThreatFeeds`). In Community Edition the **Threat feeds** card on the Web Search page shows a locked panel labelled **Web threat feeds** with an **Activate Enterprise** button, the threat feed APIs answer `403` with the code `license_required`, and no feed is fetched or applied. The built-in web categories on the same page are not affected.
+:::
+
+A threat feed is a list of malicious domains published by a threat intelligence source. Ellmgate downloads each feed on a schedule, checks it, and holds the result for your review. Once you activate it, the domains are blocked for web search and web fetch in the gateway and in the Ellmgate apps, between Ellmgate releases.
+
+Open **Configuration → Integrations → Web Search** (`/web-search`) and scroll to the **Threat feeds** card.
+
+---
+
+## Who Can Use It
+
+| Action                                      | Permission needed                                                                        |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| See the feeds and their status              | **Manage security** (`manage_security`) or **View configuration** (`view_configuration`) |
+| Add, edit, delete, fetch and activate feeds | **Manage security** (`manage_security`)                                                  |
+
+The Web Search page itself opens with **Manage AI configuration** or **View configuration**. Someone who can open the page but holds neither permission above sees "Threat feeds could not be loaded."
+
+---
+
+## Feed Settings
+
+Select **Add feed**, or **Edit** on a feed.
+
+| Field                              | Rules                                                                                                                               | Default     |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| **Name**                           | 1 to 120 characters                                                                                                                 | None        |
+| **Feed address (https only)**      | An `https://` URL, up to 2,048 characters, with no user name or password. It must not point to a private, local or metadata address | None        |
+| **Format**                         | **Domain list (one domain per line)** or **Hosts file (0.0.0.0 or 127.0.0.1 lines)**                                                | Domain list |
+| **Check for updates**              | **Every hour**, **Every 6 hours**, **Every 12 hours**, **Every day**, **Every week**                                                | Every day   |
+| **Activate updates automatically** | On or off. When on, each download is used straight away without review                                                              | Off         |
+| **Use this feed**                  | The toggle on each feed row. A disabled feed is left out of the active list                                                         | On          |
+
+### How Lines Are Read
+
+| Format          | A valid line                           | Blocks                        |
+| --------------- | -------------------------------------- | ----------------------------- |
+| **Domain list** | One domain name and nothing else       | The domain and its subdomains |
+| **Hosts file**  | `0.0.0.0 <host>` or `127.0.0.1 <host>` | That exact host name          |
+
+Anything after `#` is a comment. Blank lines are ignored. Any other line counts as unreadable and is skipped.
+
+### Download Limits
+
+| Limit                | Value                              |
+| -------------------- | ---------------------------------- |
+| Size                 | 20 MB per download                 |
+| Time                 | 30 seconds per download            |
+| Content type         | The server must return plain text  |
+| Entries per feed     | 1,000,000 domains                  |
+| Active list in total | 2,500,000 domains across all feeds |
+
+Downloads use `ETag` and `Last-Modified`, so an unchanged feed is not processed again.
+
+---
+
+## Lifecycle of an Update
+
+1. **Fetch.** The console downloads the feed on its schedule (it checks for due feeds every five minutes), or when you select **Fetch now**.
+2. **Check.** The console parses the lines, counts unreadable ones and compares the result with the active version. Domains on the built-in **safety net** of business services are ignored: a feed can never block them.
+3. **Hold.** The new version waits for review. The feed row shows, for example, "12,345 domains waiting for review, 120 added, 15 removed, 3 unreadable lines skipped". Domain names from feeds are never shown in the console, only counts.
+4. **Activate.** Select **Activate**. The console rebuilds the combined list from every enabled feed and publishes a configuration change. With **Activate updates automatically** on, this happens straight after the check.
+
+The line at the top of the card shows what is in force: "Blocking _n_ domains from _n_ feeds." with the first characters of the list's SHA-256, or "No threat feed is active. Fetch a feed, review the counts, then select Activate."
+
+### Feed Status
+
+| Badge                       | Meaning                                       |
+| --------------------------- | --------------------------------------------- |
+| **Not fetched yet**         | The feed was added but never downloaded       |
+| **Fetched**                 | The last download succeeded                   |
+| **No changes**              | The last download matched the active version  |
+| **Fetch failed**            | The last download failed; the reason is shown |
+| **Disabled**                | **Use this feed** is off                      |
+| **Activates automatically** | **Activate updates automatically** is on      |
+
+---
+
+## Where Blocking Applies
+
+The combined list is part of the web access policy, delivered alongside the built-in web categories:
+
+- **The Ellmgate apps** (TUI, Desktop and VS Code) download it with their signed configuration at the next refresh and refuse web search results and web fetches to listed domains.
+- **The gateway** applies it to the web requests it makes for the WebUI and other gateway clients.
+
+A blocked domain is refused in the same way as a domain in a blocked web category. See [Web Search Policy](/admin-console/web-search-policy) for how web access rules combine.
+
+---
+
+## Audit
+
+Every change made on the card is recorded in the audit trail with an `operation` of `web_threat_feed.create`, `web_threat_feed.update`, `web_threat_feed.delete`, `web_threat_feed.activate` or `web_threat_feed.fetch`, the feed's ID, name, format and switches. Scheduled downloads are recorded as `web_threat_feed.fetch` on the resource `web_threat_feed`, by the actor `web-threat-feed-scheduler`. Domain names are never recorded.
+
+---
+
+## How to Add a Threat Feed
+
+1. Open **Configuration → Integrations → Web Search** and find **Threat feeds**.
+2. Select **Add feed**.
+3. Enter a **Name** and the **Feed address (https only)**, and choose the **Format** that matches the file.
+4. Choose how often to **Check for updates**. Leave **Activate updates automatically** off for now.
+5. Select **Add feed** under the form. The toast reads "Feed added. Select Fetch now to download it."
+6. Select **Fetch now**. When it reads "Fetched. Review the counts, then select Activate.", check the counts on the row.
+7. Select **Activate**. The toast reads "_name_ is now active."
+8. Once you trust the source, edit the feed and turn on **Activate updates automatically** if you want later updates to apply without review.
+
+## How to Stop Using a Feed
+
+- Turn off **Use this feed** on its row to take its domains out of the active list but keep the feed.
+- Select **Delete**, then **Confirm delete**, to remove it altogether.
+
+---
+
+## Errors and Fixes
+
+| Message                                                                                                                          | Fix                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| "The feed address must be an https:// URL without a user name or password"                                                       | Use an `https://` address with no credentials in it     |
+| "The feed address, or a redirect it sent, points to a private, local or metadata address"                                        | Use a public address for the feed                       |
+| "The feed server did not return the feed"                                                                                        | The server answered with an error status; check the URL |
+| "The feed server did not return plain text"                                                                                      | Use the feed's plain text download, not an HTML page    |
+| "The feed is larger than 20 MB"                                                                                                  | Use a smaller list or a different edition of the feed   |
+| "The feed took longer than 30 seconds to download"                                                                               | Try again later, or use a closer mirror                 |
+| "The feed server could not be reached"                                                                                           | Check outbound access from the admin console            |
+| "The feed lists more than 1,000,000 domains"                                                                                     | Use a smaller list                                      |
+| "The feed contained no valid domains"                                                                                            | Check the **Format** matches the file                   |
+| "Fetched, but not activated: the combined threat feed list would be over its limit. Disable another feed or use a smaller list." | Turn off another feed, or use a smaller one             |
+| "The feed settings changed while it was downloading. Refresh it again."                                                          | Select **Fetch now** again                              |
+
+---
+
+## See Also
+
+- [Web Search Policy](/admin-console/web-search-policy): web categories, providers and access rules
+- [Security Scanning](/admin-console/security-scanning): content scanning on AI traffic
+- [Audit Trail](/admin-console/audit-trail): threat feed changes and scheduled fetches

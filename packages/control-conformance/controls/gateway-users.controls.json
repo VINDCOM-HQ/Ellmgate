@@ -1,0 +1,29 @@
+{
+  "area": "gateway-users",
+  "controls": [
+    {
+      "id": "gateway.users.suspension",
+      "title": "A suspended user is refused on every model route",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/users/{id}/suspension", "DELETE /api/v1/users/{id}/suspension", "/users"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.users.disabled",
+      "title": "A disabled user is refused and their tokens are invalidated",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/users/{id} (enabled false)", "/users"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.users.credential-revocation",
+      "title": "A password reset or change revokes the user's existing tokens at the gateway",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/users/{id}/password-reset", "PUT /api/v1/me/password", "/users"],
+      "surfaces": ["webui", "engine"]
+    }
+  ]
+}

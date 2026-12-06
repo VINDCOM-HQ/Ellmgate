@@ -1,0 +1,48 @@
+{
+  "area": "gateway-sessions",
+  "controls": [
+    {
+      "id": "gateway.context.auto-compaction",
+      "title": "Automatic compaction summarises a long session; with it off an overflowing turn is refused",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/memory (autoCompaction)", "/memory"],
+      "surfaces": ["webui"]
+    },
+    {
+      "id": "gateway.context.compaction-threshold-and-model",
+      "title": "The compaction threshold and compaction model set when and with which model the gateway compacts",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/memory (compactionThresholdPercent, compactionModel)", "/memory"],
+      "surfaces": ["webui"]
+    },
+    {
+      "id": "gateway.sessions.retention",
+      "title": "Gateway sessions older than the retention period are purged",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/memory (gatewaySessionRetentionDays; tightening needs confirmation)", "/memory"],
+      "surfaces": ["webui", "engine"]
+    },
+    {
+      "id": "gateway.sessions.absolute-timeout",
+      "title": "Signed-in sessions older than the absolute timeout are refused",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/tenant (agentAbsoluteTimeoutHours 0-720)", "/settings"],
+      "surfaces": ["webui", "engine"]
+    },
+    {
+      "id": "gateway.sessions.export-policy",
+      "title": "Session sharing follows the session export policy",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "PATCH /api/v1/session-export-policy (enabled, allowedPurposes, maxTtlDays; archive purpose and longer TTL are Enterprise)",
+        "/sessions"
+      ],
+      "surfaces": ["webui"]
+    }
+  ]
+}

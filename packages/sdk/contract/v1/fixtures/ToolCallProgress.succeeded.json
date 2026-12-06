@@ -1,0 +1,28 @@
+{
+  "status": "succeeded",
+  "input": {
+    "command": "git status"
+  },
+  "output": "nothing to commit",
+  "title": "git status",
+  "metadata": {
+    "kind": "shell",
+    "output": "ok",
+    "exitCode": 0,
+    "description": "Run the tests",
+    "cwd": "/work/app"
+  },
+  "startedAt": "2024-11-14T02:06:40.600Z",
+  "endedAt": "2024-11-14T02:06:40.700Z",
+  "attachments": [
+    {
+      "id": "bk_01jcz8k3m5n6p7q8r9s0t00016",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+      "order": 16,
+      "type": "attachment",
+      "mediaType": "image/png",
+      "url": "data:image/png;base64,iVBORw0KGgo="
+    }
+  ]
+}

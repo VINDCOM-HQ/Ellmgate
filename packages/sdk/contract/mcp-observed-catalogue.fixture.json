@@ -1,0 +1,32 @@
+{
+  "$comment": "Cross-language contract fixture for the gateway-observed MCP catalogue submission. The gateway builds this payload from a real tools/list performed with one principal's own credential (packages/gateway/src/mcp_observed_catalogue_tests.rs); the admin console ingests it through the same rules a console-fed discovery run uses (packages/admin-console/src/lib/server/mcp-observed-catalogue.test.ts). The payload is raw evidence: the console owns normalisation, description sanitisation, hashing, drift detection and approval, and the gateway computes none of them.",
+  "version": 1,
+  "method": "PUT",
+  "path": "/internal/v1/gateway/mcp-servers/{mcpServerId}/observed-catalogue",
+  "auth": "GATEWAY_TO_CONSOLE_TOKEN bearer, the same internal surface as every other gateway-to-console call",
+  "tenantId": "11110000-0000-4000-8000-000000000001",
+  "mcpServerId": "11110000-0000-4000-8000-0000000000b1",
+  "submission": {
+    "capabilities": { "tools": { "listChanged": true } },
+    "observedByUserId": "11110000-0000-4000-8000-0000000000c1",
+    "protocolVersion": "2025-11-25",
+    "serverInfo": { "name": "mock-mcp-server", "version": "0.1.0" },
+    "tools": [
+      {
+        "description": "issues description",
+        "inputSchema": { "properties": {}, "type": "object" },
+        "name": "issues"
+      }
+    ]
+  },
+  "expected": {
+    "status": "synced",
+    "toolNames": ["issues"],
+    "approvalState": "approved",
+    "approvedDefinitionHashEqualsDefinitionHash": true,
+    "discoverySource": "gateway_observed",
+    "discoveryCredentialMode": "gateway_observed",
+    "authoritative": false,
+    "removals": 0
+  }
+}

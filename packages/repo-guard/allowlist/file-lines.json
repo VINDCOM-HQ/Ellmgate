@@ -1,0 +1,11 @@
+{
+  "rule": "file-lines",
+  "entries": [
+    {
+      "path": "packages/website/src/components/console/icons.ts",
+      "reason": "Data-only table of SVG icon path strings for the website console demo; it holds no logic",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-13"
+    }
+  ]
+}

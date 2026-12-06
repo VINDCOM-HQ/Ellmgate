@@ -1,0 +1,25 @@
+{
+  "name": "@ellmgate-ai/enrollment-conformance",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN ../../licence.md",
+  "description": "Device enrolment conformance journey 8.23: the real admin console, gateway and engine driven through machine enrolment, per-user keys, revocation and propagation timing",
+  "scripts": {
+    "typecheck": "tsgo --noEmit",
+    "test": "bun test --isolate harness",
+    "test:journey": "bun test --isolate --timeout 3600000 journey.test.ts"
+  },
+  "dependencies": {
+    "@ellmgate-ai/sdk": "workspace:*",
+    "@vindcom/platform-core": "workspace:*",
+    "postgres": "3.4.7",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript/native-preview": "catalog:",
+    "typescript": "catalog:"
+  }
+}

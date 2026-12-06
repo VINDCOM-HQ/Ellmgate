@@ -1,0 +1,15 @@
+abi <abi/4.0>,
+
+include <tunables/global>
+
+profile ellmgate /usr/bin/ellmgate flags=(unconfined) {
+  userns,
+
+  include if exists <local/ellmgate>
+}
+
+profile ellmgate-engine /usr/bin/ellmgate-engine flags=(unconfined) {
+  userns,
+
+  include if exists <local/ellmgate-engine>
+}

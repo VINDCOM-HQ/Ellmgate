@@ -1,0 +1,87 @@
+---
+title: "Attachment Scanning"
+description: "Send images and PDFs that people attach to chats to your own malware scanner before the gateway forwards them to a model."
+---
+
+:::note[Enterprise Edition]
+Attachment scanning needs an Enterprise licence with **Advanced data protection** (`dataProtection`) and the Enterprise gateway with `GATEWAY_ATTACHMENT_SCANNER_URL` set. In Community Edition attachments are not sent to a scanner. The checks every edition applies (type, size, content matching the declared type and removal of image metadata) still run.
+:::
+
+People can attach files to chats in the WebUI and the other Ellmgate apps. Before the gateway forwards a binary attachment to a model, it can post the file to a scanning service you run, such as an antivirus engine behind a small HTTP wrapper. If the scanner says the file is infected, or cannot give an answer, the attachment is refused.
+
+There is no console page for this. You configure it on the gateway.
+
+---
+
+## What Every Edition Does
+
+| Check                 | Detail                                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Accepted binary types | Images (`image/png`, `image/jpeg`, `image/gif`, `image/webp`) and PDF (`application/pdf`)                                                        |
+| Content check         | The file's first bytes must match its declared type                                                                                              |
+| Image metadata        | EXIF and ICC profile data are removed from JPEG and PNG images before they are forwarded                                                         |
+| Text attachments      | Added to the prompt as text, at most 2 MB per request, and scanned with the prompt by [Security Scanning](/admin-console/security-scanning) |
+| Size limits           | At most 10 files per request, 10 MB per file and 30 MB in total                                                                                  |
+
+---
+
+## What Enterprise Adds
+
+With `dataProtection` and a scanner address set, each binary attachment is sent to the scanner after the type and content checks and before it is forwarded.
+
+| Setting                          | Where                          | Detail                                                  |
+| -------------------------------- | ------------------------------ | ------------------------------------------------------- |
+| `GATEWAY_ATTACHMENT_SCANNER_URL` | Enterprise gateway environment | The scanner's address. Empty or unset means no scanning |
+
+Restart the gateway after changing it.
+
+### The Scanner Contract
+
+Your scanner must accept:
+
+| Item           | Value                                                |
+| -------------- | ---------------------------------------------------- |
+| Method         | `POST` to the configured address                     |
+| Body           | The raw file bytes                                   |
+| `Content-Type` | The attachment's type, for example `application/pdf` |
+
+And answer with a `2xx` status and a JSON body of at most 64 KiB:
+
+```json
+{ "verdict": "clean" }
+```
+
+or
+
+```json
+{ "verdict": "infected", "reason": "Eicar-Test-Signature" }
+```
+
+The `reason` is optional and is written only to the gateway's own log.
+
+### Scanning Fails Closed
+
+| Situation                                                      | HTTP status | Code                             | Message the person sees                                                      |
+| -------------------------------------------------------------- | ----------- | -------------------------------- | ---------------------------------------------------------------------------- |
+| The scanner says `infected`                                    | `422`       | `attachment_infected`            | "The attachment scanner rejected this attachment."                           |
+| The scanner cannot be reached, or takes longer than 30 seconds | `503`       | `attachment_scanner_unavailable` | "The attachment scanner is unavailable. Try again shortly."                  |
+| The scanner answers with an error status or an unreadable body | `502`       | `attachment_scanner_failed`      | "The attachment scanner answered badly, so the attachment was not accepted." |
+
+In each case the whole turn is refused and nothing is sent to the model.
+
+---
+
+## How to Turn On Attachment Scanning
+
+1. Run a scanning service that meets the contract above, reachable from the gateway.
+2. Set `GATEWAY_ATTACHMENT_SCANNER_URL` to its address in the Enterprise gateway's environment (for Docker Compose, in `.env`).
+3. Restart the gateway.
+4. Confirm the licence includes **Advanced data protection** on **System → License**.
+5. Attach a harmless image or PDF that your scanner is set to reject to a WebUI chat. The chat should be refused with "The attachment scanner rejected this attachment."
+
+---
+
+## See Also
+
+- [Security Scanning](/admin-console/security-scanning): scanning of prompts, responses and tool traffic
+- [Licensing and Activation](/platform/licensing-and-activation): check which features your licence includes

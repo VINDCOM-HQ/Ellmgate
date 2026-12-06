@@ -1,0 +1,82 @@
+{
+  "id": "community.integration-keys.rpm-limit-refuses-over-limit",
+  "title": "An integration key's requests-per-minute limit lets the requests within it through and refuses the next one before the provider",
+  "control": "Integration access keys: requests per minute",
+  "proves": ["gateway.integration-key.rate-limit-rpm"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/rate_limit*.rs",
+    "packages/gateway/src/auth_context.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance rpm limit",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1,
+        "rateLimitRpm": 2
+      },
+      "capture": [
+        {
+          "as": "limitedKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "limitedKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:limitedKeyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Within the limit."
+    }
+  ],
+  "request": {
+    "key": "limitedKey",
+    "repeat": 3,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the words within the limit."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [429],
+      "priorStatuses": [200, 200],
+      "upstreamRequests": 2
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 2,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [429],
+        "upstreamRequests": 2
+      }
+    }
+  }
+}

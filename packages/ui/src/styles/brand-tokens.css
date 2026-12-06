@@ -1,0 +1,62 @@
+:root {
+  --ellmgate-primary: #3fbf8f;
+  --ellmgate-primary-light: #5fd4a8;
+  --ellmgate-accent: #21b6c7;
+  --ellmgate-steel: #2b5c8a;
+  --ellmgate-sidebar: #07111f;
+  --ellmgate-canvas: #eef3f7;
+  --ellmgate-background: #eef3f7;
+  --ellmgate-surface: #ffffff;
+  --ellmgate-text: #07111f;
+  --ellmgate-text-secondary: #2b5c8a;
+  --ellmgate-border: #d5dee8;
+  --ellmgate-error: #ef4444;
+  --ellmgate-warning: #d6a13a;
+  --ellmgate-success: #2a9a72;
+  --ellmgate-info: #2b5c8a;
+
+  --ellmgate-primary-foreground: #07111f;
+  --ellmgate-accent-foreground: #07111f;
+
+  --ellmgate-font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --ellmgate-font-sans:
+    "Inter Variable", "Inter", "Inter Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --ellmgate-font-mono: "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --ellmgate-glass-bg: rgba(255, 255, 255, 0.6);
+  --ellmgate-glass-border: rgba(255, 255, 255, 0.15);
+  --ellmgate-glass-blur: blur(12px);
+  --ellmgate-gradient-primary: linear-gradient(135deg, var(--ellmgate-primary), var(--ellmgate-accent));
+  --ellmgate-glow-primary: 0 0 20px color-mix(in srgb, var(--ellmgate-primary) 25%, transparent);
+  --ellmgate-glow-accent: 0 0 20px color-mix(in srgb, var(--ellmgate-accent) 20%, transparent);
+}
+
+.dark,
+:root[data-theme="dark"],
+[data-ellmgate-theme="dark"],
+html[data-webui-theme="dark"] {
+  --ellmgate-primary: #3fbf8f;
+  --ellmgate-primary-light: #6ee0b5;
+  --ellmgate-accent: #3ec9d8;
+  --ellmgate-steel: #2b5c8a;
+  --ellmgate-sidebar: #07111f;
+  --ellmgate-canvas: #07111f;
+  --ellmgate-background: #07111f;
+  --ellmgate-surface: #172033;
+  --ellmgate-text: #eef3f7;
+  --ellmgate-text-secondary: #9bb0c7;
+  --ellmgate-border: #243044;
+  --ellmgate-error: #ef4444;
+  --ellmgate-warning: #d6a13a;
+  --ellmgate-success: #3fbf8f;
+  --ellmgate-info: #5b8ab8;
+
+  --ellmgate-primary-foreground: #07111f;
+  --ellmgate-accent-foreground: #07111f;
+
+  --ellmgate-glass-bg: rgba(7, 17, 31, 0.78);
+  --ellmgate-glass-border: rgba(255, 255, 255, 0.06);
+  --ellmgate-glow-primary: 0 0 20px color-mix(in srgb, var(--ellmgate-primary) 30%, transparent);
+  --ellmgate-glow-accent: 0 0 20px color-mix(in srgb, var(--ellmgate-accent) 24%, transparent);
+}

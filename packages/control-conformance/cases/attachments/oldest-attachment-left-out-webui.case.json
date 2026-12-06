@@ -1,0 +1,219 @@
+{
+  "id": "community.attachments.oldest-attachment-left-out-webui",
+  "title": "Under an attachment policy of one file per request, a WebUI turn that attaches a new image leaves the older image out of the request and tells the model, and the next turn carries the newer image while the oldest stays out",
+  "control": "Attachments: carried across turns",
+  "proves": ["gateway.attachments.carried-across-turns"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/routes/chat/turn_files.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/src/routes/chat/model_inputs.rs",
+    "packages/gateway/src/routes/chat/turn_history.rs",
+    "packages/gateway/src/routes/chat/turn_replay.rs",
+    "packages/gateway/src/routes/chat/persist.rs",
+    "packages/gateway/src/providers/openai.rs",
+    "packages/gateway/src/providers/openai_body.rs",
+    "packages/gateway/src/providers/anthropic.rs",
+    "packages/gateway/crates/core/src/providers.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/attachment-policy/**",
+    "packages/admin-console/src/lib/server/attachment-policy-rules.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance one attachment per request policy",
+        "type": "attachment",
+        "enabled": true,
+        "rules": [
+          {
+            "maxFileCount": 1
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions",
+      "body": {
+        "modelId": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}"
+      },
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "model": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}",
+        "maxTokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Describe the attached image (webui-drop-first-marker)."
+          }
+        ],
+        "attachments": [
+          {
+            "filename": "older.png",
+            "mimeType": "image/png",
+            "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGPQyr+tlX+bAUIBACX6BdEduci0AAAAAElFTkSuQmCC"
+          }
+        ]
+      },
+      "expectStatus": [200]
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 30000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "content": "conformance-first-turn-answered"
+          }
+        }
+      ]
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "model": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}",
+        "maxTokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Now describe this one (webui-drop-second-marker)."
+          }
+        ],
+        "attachments": [
+          {
+            "filename": "newer.png",
+            "mimeType": "image/png",
+            "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+          }
+        ]
+      },
+      "expectStatus": [200]
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 30000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "content": "conformance-model-told-older-files-were-left-out"
+          }
+        }
+      ]
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "model": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}",
+        "maxTokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Compare them (webui-drop-third-marker)."
+          }
+        ]
+      },
+      "expectStatus": [200]
+    },
+    {
+      "gateway": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 30000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "content": "conformance-newer-attachment-was-carried"
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "match": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAAC",
+      "model": "primary",
+      "repeat": false,
+      "text": "conformance-first-turn-answered"
+    },
+    {
+      "match": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAAC",
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-oldest-attachment-was-sent-again"
+    },
+    {
+      "match": "Files attached earlier in this conversation were left out of this request",
+      "model": "primary",
+      "repeat": false,
+      "text": "conformance-model-told-older-files-were-left-out"
+    },
+    {
+      "match": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB",
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-newer-attachment-was-carried"
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-no-attachment-reached-the-provider"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

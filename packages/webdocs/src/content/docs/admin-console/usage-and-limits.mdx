@@ -1,0 +1,289 @@
+---
+title: "Usage and Limits"
+description: "See token use and known cost across your organisation, export chargeback reports, and set token limits and gateway budgets that the gateway enforces for every caller."
+---
+
+The **Usage & Limits** page shows how many tokens your organisation uses and what they cost, and lets you cap that use. Token limits apply to people, roles and departments. Gateway budgets apply to everyone, a user, a role, a department or an integration key. The gateway checks both before it sends a request to a model provider, for every client.
+
+Open **Operations → Usage & fleet → Usage & Limits** in the Admin Console (`/usage`). The page has three tabs: **Usage Analytics**, **Token Limits** and **Gateway budgets**.
+
+Usage recording and limit enforcement are part of Community Edition. They read the usage ledger, which the gateway writes on every deployment, so they never depend on an Enterprise licence. For request-log aggregates, see [Gateway Ops](/admin-console/gateway-ops).
+
+---
+
+## Who Can Open and Change It
+
+| Action                                                         | Permission needed                                                                                                                           |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open the page and see **Usage Analytics** and **Token Limits** | **View all usage** (`view_all_usage`), **View department usage** (`view_department_usage`) or **Manage departments** (`manage_departments`) |
+| See the **Gateway budgets** tab                                | **View all usage**, **Manage departments** or **Manage usage limits**                                                                       |
+| Add, edit and delete token limits and gateway budgets          | **Manage usage limits** (`manage_usage`)                                                                                                    |
+| Export the chargeback CSV                                      | **Export chargeback reports** (`export_chargeback`) or **Manage departments**                                                               |
+
+The **Token Limits** tab reads `GET /api/v1/token-limits`, which accepts the people who can open usage analytics. The **Gateway budgets** tab reads `GET /api/v1/gateway-budget-policies`, which accepts the same three permissions as the tab, so anyone who can change budgets can also read them. Reservation health (**Outstanding reservations**) stays with **View all usage** and **Manage departments**.
+
+Administrators always pass. A person with **View department usage** sees only their own department and the departments below it: the analytics, the health figures, and only the department limits for those departments.
+
+A person whose only usage permission is **Export chargeback reports** sees the page as a single export panel, with **From (UTC)**, **To (UTC)** and **Export Chargeback CSV**. The export covers the whole organisation, or their department and the departments below it when their role is scoped to a department.
+
+People without edit rights see **Read only** in place of the **Edit** and **Delete** buttons.
+
+---
+
+## Usage Analytics
+
+### Filters
+
+| Control                   | What it does                                                                                                                              |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **From (UTC)**            | First day of the range. Days are UTC calendar days, the days usage is stored against. Defaults to the first day of the current UTC month. |
+| **To (UTC)**              | Last day of the range, inclusive. Defaults to today (UTC).                                                                                |
+| **Group By**              | **Day**, **Model**, **User**, **Agent** or **Department**. **Day** lists each model used on each day.                                     |
+| **Apply**                 | Reloads the figures. Changing a filter also reloads them.                                                                                 |
+| **Export Chargeback CSV** | Downloads the chargeback report for the range. Shown only to people who can export it.                                                    |
+
+The range can cover at most 366 days, and **To** cannot be before **From**. A range outside these limits shows **Usage is unavailable for this range. Retry with Apply.**
+
+### Governance cards
+
+Three cards above the totals show where known cost is going:
+
+| Card                              | Shows                                                                                              |
+| --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **Unassigned Known Cost**         | Known cost of usage that has no department, for example from people not yet placed in a department |
+| **Top Departments by Known Cost** | The five departments with the highest known cost in the range                                      |
+| **Near / Over Limit**             | Active department limits at 80% or more of their cap, in red when exceeded and amber when close    |
+
+People with **View all usage** or **Manage departments** also see **Outstanding reservations · last 30 days**: amounts the gateway reserved before sending requests that have not yet been settled against reported usage. Reserved amounts are separate from recorded usage.
+
+### Summary cards
+
+| Card                   | Description                                                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Total Tokens**       | Total tokens in the range (see [How tokens are counted](#how-tokens-are-counted))                                                                                     |
+| **Known cost (USD)**   | Cost of requests that have a price. The card also says how many requests were unpriced and left out, and how many used estimated token counts.                        |
+| **Requests**           | Number of AI requests                                                                                                                                                 |
+| **Active Models**      | Number of distinct models used                                                                                                                                        |
+| **Avg Latency**        | Mean duration of usage events that recorded one                                                                                                                       |
+| **Gateway Error Rate** | Share of gateway chats that failed, with counts of errors, cancellations, policy denials and quota denials. Shows as unavailable when outcome coverage is incomplete. |
+
+### Token Usage chart
+
+The chart has its own period and does not follow the date filters.
+
+| Control    | Options                                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------------------------- |
+| Chart type | **Bar**, **Line** or **Pie**                                                                                    |
+| Period     | **Day** (every day this month), **Month** (every month this year), **Year** (two years either side of this one) |
+
+The subtitle gives the total tokens, known cost and requests for the chart period. Each bar is split into uncached input, visible output, reasoning, cache read and cache write tokens.
+
+### Breakdown table
+
+The first columns follow **Group By**: date and model with provider for **Day**, model and provider for **Model**, user for **User**, agent id for **Agent**, and department with cost centre for **Department**. Every grouping then shows:
+
+| Column          | Description                                                                         |
+| --------------- | ----------------------------------------------------------------------------------- |
+| **Input**       | Tokens sent to the model, including cache reads                                     |
+| **Output**      | Tokens the model produced, including reasoning                                      |
+| **Reasoning**   | Reasoning tokens, where the provider reports them                                   |
+| **Cache Read**  | Input tokens served from the provider's prompt cache                                |
+| **Cache Write** | Tokens written to the provider's prompt cache                                       |
+| **Cost**        | Known cost in USD, with the number of unpriced requests under it when there are any |
+| **Requests**    | Number of requests                                                                  |
+
+A **Total** row sums the range.
+
+### How tokens are counted
+
+Ellmgate uses one token total everywhere: on this page, on the Agents page, in session activity and in token limits.
+
+**Total tokens = input tokens + output tokens + cache write tokens.**
+
+Input already includes cache reads, and output already includes reasoning, so those columns are a breakdown, not extra tokens.
+
+### How cost is worked out
+
+The console works out the cost when it records each request. It takes the rates in this order:
+
+1. The pricing an administrator set for the model on the [Models](/admin-console/models) page.
+2. The model catalogue rate for that provider and model, then built-in rates for a few embedding models the catalogue does not list.
+
+If neither has a rate, the request is recorded as unpriced. Unpriced requests add tokens but no cost, and the page counts them separately so you can see that the known cost is incomplete.
+
+A missing cache read or cache write rate is filled in from the catalogue's cache rate for that model, then from the input rate. A rate an administrator set, including 0, is kept. Cache reads are charged once, at the cache read rate; the rest of the input is charged at the input rate.
+
+### Export the chargeback CSV
+
+1. Set **From (UTC)** and **To (UTC)**.
+2. Click **Export Chargeback CSV**.
+
+The file is named `chargeback-<from>-<to>.csv` and has one row per department and cost centre, with these columns: `department_id`, `department_code`, `department_name`, `cost_centre`, `gl_account`, `input_tokens`, `output_tokens`, `cost_usd`, `request_count`, `period_start`, `period_end`, `cache_write_tokens`, `unpriced_request_count`, `estimated_request_count` and `cost_basis`. Usage without a department appears as **Unassigned**. `cost_usd` is the known, priced subtotal; `cost_basis` says so (`known_priced_subtotal_usd`). Every export is recorded in the audit trail with the date range.
+
+---
+
+## Token Limits
+
+Token limits cap how many tokens, or how much known cost, people can use in a day or a month. The gateway checks them before every AI request.
+
+### Add a token limit
+
+1. Open the **Token Limits** tab and click **Add Limit**.
+2. Fill in the fields below.
+3. Click **Save**.
+
+| Field                                    | Description                                                                                                              | Default     |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| **Name**                                 | Up to 255 characters. Must be unique; a duplicate name is refused with **A limit with this name already exists**.        | Empty       |
+| **Target**                               | **Global**, **Role** or **Department**                                                                                   | Global      |
+| **Role**                                 | The role to limit. Shown when the target is **Role**.                                                                    | --          |
+| **Department**                           | The department to limit. Shown when the target is **Department**.                                                        | --          |
+| **Period**                               | **Daily** or **Monthly**                                                                                                 | Monthly     |
+| **Limit Type**                           | **Token Usage**, **Cost (Spend)** or **Both**                                                                            | Token Usage |
+| **Max Tokens**                           | A positive whole number, up to one trillion. Shown for **Token Usage** and **Both**.                                     | Empty       |
+| **Max Cost (USD)**                       | A positive amount with up to eight decimal places, for example `50` or `12.50`. Shown for **Cost (Spend)** and **Both**. | Empty       |
+| **Start (UTC)**                          | When the limit takes effect                                                                                              | Now         |
+| **End (UTC, optional; clear to remove)** | When the limit stops. Must be after the start. Leave empty for no end.                                                   | Empty       |
+| **Enabled**                              | Whether the limit is enforced                                                                                            | On          |
+
+The form and the server both check the entry. If something is wrong, a message says what: **Enter a name for the limit.**, **Choose a role.**, **Choose a department.**, **Enter a maximum token count.**, **Enter a maximum cost in USD.**, **Enter a valid start date (UTC).** or **The end date must be after the start date.** The role or department must still exist. When you change the target or limit type, values that no longer apply are dropped on save.
+
+### Targets
+
+| Target         | Who is limited                                                                                                                                                               |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Global**     | Everyone. Each person is measured on their own usage.                                                                                                                        |
+| **Role**       | People who hold the role. Each person is measured on their own usage.                                                                                                        |
+| **Department** | Members of the department and every department below it. All usage in that subtree counts towards one shared total, so one heavy user can use up the department's allowance. |
+
+You can have several limits at once. Every active limit that applies to a person is checked, and the first one reached stops their requests.
+
+### Periods and types
+
+| Setting          | Meaning                                                            |
+| ---------------- | ------------------------------------------------------------------ |
+| **Daily**        | Resets at midnight UTC                                             |
+| **Monthly**      | Resets at midnight UTC on the first day of each month              |
+| **Token Usage**  | Caps total tokens                                                  |
+| **Cost (Spend)** | Caps known cost in USD. Unpriced requests do not count towards it. |
+| **Both**         | Caps both; whichever is reached first stops requests               |
+
+A limit that starts part way through a period counts usage from its start day onwards. Usage is stored per UTC day, so the whole start day counts.
+
+### The limits table
+
+The table shows **Name**, **Type**, **Target**, **Period**, **Caps**, **Status** and **Actions**. **Status** is one of:
+
+| Status        | Meaning                           |
+| ------------- | --------------------------------- |
+| **Active**    | Enabled, started and not ended    |
+| **Disabled**  | Turned off; kept but not enforced |
+| **Scheduled** | The start is in the future        |
+| **Ended**     | The end has passed                |
+
+Only **Active** limits are enforced. To change a limit, click **Edit**. To remove it, click **Delete** and confirm; this cannot be undone. To pause a limit without losing it, edit it and clear **Enabled**.
+
+Every create, edit and delete is written to the audit trail as a `token_limit` change, with the values before and after.
+
+---
+
+## Gateway budgets
+
+Gateway budgets cap use for every caller: [integration keys](/admin-console/integration-access-keys), people signed in to the WebUI, and people using the TUI, Desktop app or VS Code extension. A budget applies to everyone, one user, one role, one department (and its sub-departments) or one integration key. The gateway reserves the budget before it sends a request to the provider and settles the reservation against the reported usage afterwards. This covers chat completions (streamed and not), Responses, WebUI and engine turns, and embeddings. Budgets apply alongside token limits: a request must fit both.
+
+An integration key counts towards its own budget and also towards the budgets for everyone, the user it acts as, its roles and that user's department.
+
+### Add a gateway budget
+
+1. Open the **Gateway budgets** tab. You can also reach it from an integration key, which opens the tab with that key selected.
+2. Fill in the fields below. Set at least one of the three limits.
+3. Click **Save budget policy**.
+
+| Field                                      | Description                                                                                                                         | Default  |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| **Applies to**                             | **Everyone**, **A user**, **A role**, **A department and its sub-departments** or **An integration key**, then choose which one     | Everyone |
+| **Period**                                 | **Daily** or **Monthly**                                                                                                            | Daily    |
+| **Request limit (optional)**               | Maximum number of requests, a positive whole number                                                                                 | 1000     |
+| **Token limit (optional)**                 | Maximum tokens, a positive whole number                                                                                             | Empty    |
+| **Estimated cost limit in USD (optional)** | Maximum estimated cost, up to eight decimal places                                                                                  | Empty    |
+| **Provider ID (optional)**                 | Limit only requests to this provider, up to 128 characters. Empty means all providers.                                              | All      |
+| **Model ID (optional)**                    | Limit only requests to this model, up to 256 characters. Empty means all models.                                                    | All      |
+| **Hard limit**                             | Refuse requests once the budget is reached. Without it, the budget is soft: requests continue and the budget warns once per period. | On       |
+| **Enabled**                                | Whether the budget is in use                                                                                                        | On       |
+
+Saving a budget for the same subject, period, provider and model as an existing one replaces that budget's values. To remove a budget, click **Delete** and confirm. Creating and deleting budgets is recorded in the audit trail.
+
+### Soft budgets
+
+A soft budget (**Hard limit** off) never refuses a request. When a request reaches it, the first such request in each daily or monthly period:
+
+- gets the response header `x-ellmgate-budget-warning`, for example `soft_limit_reached; scope=user; period=daily; limit=tokens; period_start=2026-11-28T00:00:00.000Z`;
+- shows the person who sent it a short notice in the TUI, the Desktop app, VS Code or the WebUI, for example "Your organisation's monthly cost budget has been reached. Requests continue, but an admin has been alerted.";
+- is recorded in the audit trail as `gateway_budget.soft_limit_reached`;
+- marks the budget **Soft limit reached** on the **Gateway budgets** tab until the period ends.
+
+Later requests in the same period are not warned again, so other people who use the same budget see no notice. Integrations receive the header when the gateway reserves the budget before the reply starts: the OpenAI-compatible API, Responses and embeddings. WebUI and engine turns that use gateway tools reserve each model step after the reply has started, so the warning arrives as a `turn.budget.warned` event in the turn stream instead. An integration that streams a gateway tool loop over the OpenAI-compatible API gets neither; the audit event and the budget status still record it.
+
+Token and cost limits need the request to have a bounded size and the model to have a price. A request the gateway cannot estimate is refused rather than guessed. Cost limits use estimates, not provider invoices.
+
+The tab also lists gateway features that are not available in this edition or are configured by environment variables rather than in the console.
+
+---
+
+## What People See When a Limit Is Reached
+
+When a limit is reached, the gateway refuses new AI requests with the code `quota_exceeded`. This applies to every client, because the gateway checks it on each request: the WebUI, TUI, Desktop, VS Code, bots, integration keys and the console assistant.
+
+The message names the limit and says when it resets, for example:
+
+- `Token limit "Monthly Global Cap" reached: 1,000,000 of 1,000,000 tokens used. It resets at <time>.`
+- `Spend limit "Contractor Daily" reached: $5.00 of $5.00 used. It resets at <time>.`
+- `Department token limit "Engineering" reached. It resets at <time>.` A department message never shows the department's totals.
+
+If a limit ends before the period does, the reset time is the limit's end. When several limits are exceeded, the latest reset time is shown. If a client cannot read the message, it shows a general "usage limit reached" notice instead.
+
+There is no warning before a limit is reached. People cannot override a limit. To give someone more room, raise or disable the limit, or move them to a role or department with a higher one.
+
+---
+
+## Per-Agent Usage API
+
+`GET /api/v1/usage/agents/{id}` returns usage for one agent. The caller must be the agent's owner, an administrator, a person with **View all usage** or **Manage departments**, or a person with **View department usage** (rows limited to their department subtree). An id that is not a UUID, a date that does not parse, a `from` after `to`, or a range of 366 days or more returns 400. The response is `{ data: { rows, truncated } }` with at most 5,000 rows; `truncated` is `true` when rows were cut. An agent that does not exist or that the caller may not see returns 404.
+
+---
+
+## Troubleshooting
+
+| Symptom                                                         | Cause and fix                                                                                                                                                                                |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Usage is unavailable for this range**                         | The range is over 366 days or **To** is before **From**. Narrow the range and click **Apply**.                                                                                               |
+| Known cost looks too low                                        | Some requests are unpriced. Check the unpriced count on **Known cost (USD)** and set pricing for those models on [Models](/admin-console/models).                                       |
+| A lot of cost shows as **Unassigned Known Cost**                | The people making those requests have no department. Place them in a department on [Users and Roles](/admin-console/users-and-roles) or [Departments](/admin-console/departments). |
+| **A limit with this name already exists**                       | Limit names are unique. Choose another name.                                                                                                                                                 |
+| **Role not found** or **Department not found**                  | The role or department was deleted. Choose another target.                                                                                                                                   |
+| A limit is not stopping requests                                | Check its **Status** is **Active**, its target covers the person, and for cost limits that the model is priced.                                                                              |
+| The **Gateway budgets** tab is empty for a usage manager        | Listing budgets needs **View all usage** or **Manage departments** as well as **Manage usage limits**.                                                                                       |
+| **Set at least one budget limit**                               | A gateway budget needs a request, token or cost limit.                                                                                                                                       |
+| **Select a user**, **Select a role** or **Select a department** | A budget that applies to one user, role or department needs that subject. Choose it, or choose **Everyone**.                                                                                 |
+| A budget refuses requests with `budget_exceeded`                | A hard budget for the caller, their role, their department, their key or everyone is used up for the period. Raise it, make it soft, or wait for the next period.                            |
+
+---
+
+## Tips
+
+- **Watch before you limit.** Use **Usage Analytics** for a few weeks to learn normal use before you set caps.
+- **Use daily limits for spikes, monthly limits for budgets.**
+- **Combine token and cost limits** so expensive models cannot use up a budget that was sized in tokens.
+- **Price every model** you allow, so cost limits and chargeback reports are complete.
+- **Tell people what the limits are**, so a refusal is not a surprise.
+
+---
+
+## See Also
+
+- [Departments](/admin-console/departments) -- Department tree, cost centres and department limits
+- [Users and Roles](/admin-console/users-and-roles) -- Roles used as limit targets, and usage permissions
+- [Models](/admin-console/models) -- Model pricing used for cost
+- [Integration Access Keys](/admin-console/integration-access-keys) -- Keys that gateway budgets can apply to
+- [Agents Monitoring](/admin-console/agents-monitoring) -- Usage per agent
+- [Gateway Ops](/admin-console/gateway-ops) -- Request-log aggregates (Enterprise)

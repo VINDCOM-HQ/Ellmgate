@@ -1,0 +1,56 @@
+---
+title: Providers
+description: "How Ellmgate reaches LLM providers: administrators configure providers and keys once in the admin console, and every model request goes through your gateway."
+---
+
+In Ellmgate, LLM providers are configured once, by administrators, in the admin console. Developers never add provider API keys to their own machines.
+
+---
+
+## How model requests flow
+
+```text
+TUI / Desktop / VS Code / bot hosts  ->  Ellmgate engine  ->  Gateway  ->  LLM provider
+WebUI and integration access keys  ---------------------->  Gateway  ->  LLM provider
+```
+
+- The **Ellmgate engine** runs on each device beside the TUI, Desktop app or VS Code extension (and, in Enterprise Edition, inside bot hosts). It sends every model request to your deployment's gateway, signed in as you. Without a gateway address provisioned by the admin console it refuses to send model requests.
+- The **gateway** holds the provider credentials. It authenticates the request, applies your role's model access, quotas, budgets and content policy, records usage, and then calls the provider.
+- The **admin console** is where administrators add providers and models, choose which roles may use them, and set the default model.
+
+Because provider credentials live only in the admin console and gateway, the engine has no way to store a personal provider key. No client has a place to enter one.
+
+---
+
+## For administrators
+
+Add providers and models on the admin console [Models](/admin-console/models) page. It lists the supported providers, the authentication types (API key or provider-specific credentials; consumer subscriptions such as Claude Pro or ChatGPT Plus are not supported), base URL overrides for proxies and self-hosted endpoints, role restrictions and custom pricing.
+
+When a model is enabled for a role, it appears in that role's model list on every client within about a minute (on the next configuration refresh).
+
+---
+
+## Choosing a Model
+
+Pick a model from the ones your administrator enabled, in the client's model list: `/model` in the TUI, the **Model** control in Desktop and the WebUI. [Models](/configure/models) explains how each client chooses a model and what variants are.
+
+If you select a model that is not available on your deployment, Ellmgate tells you so and asks you to choose another; it does not fall back to a provider on its own.
+
+---
+
+## Troubleshooting
+
+| Symptom                                                  | What to check                                                                                                                                         |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The model list is empty                                  | Your role has no enabled models, or the device has not received its configuration yet. Ask your administrator to check the Models page and your role. |
+| "No gateway is configured"                               | The admin console has not provisioned a gateway address for this device. Ask your administrator to check the gateway setup.                           |
+| "The selected model is not available on this deployment" | The model was disabled or removed, or your role cannot use it. Choose another model from the list.                                                    |
+| A provider rejects requests                              | The provider credentials or base URL on the admin console Models page are wrong or expired. Your administrator can correct them there.                |
+
+---
+
+## See Also
+
+- [Models](/configure/models)
+- [Troubleshooting](/getting-started/troubleshooting)
+- [Network](/getting-started/network)

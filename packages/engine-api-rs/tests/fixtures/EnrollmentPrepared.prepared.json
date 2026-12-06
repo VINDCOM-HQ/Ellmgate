@@ -1,0 +1,7 @@
+{
+  "flowId": "p1",
+  "expiresInSeconds": 600,
+  "enrollment": {
+    "state": "pending"
+  }
+}

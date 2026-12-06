@@ -1,0 +1,161 @@
+{
+  "id": "community.engine-commands.managed-delivered-local-ignored",
+  "title": "A console slash command reaches the engine and runs its managed template, while command files planted in the local command folders are ignored",
+  "control": "Commands: managed delivery",
+  "proves": ["engine.commands.managed-delivered"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/command.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/commands.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_subtask_command.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/catalog.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/turns.rs",
+    "packages/admin-console/src/routes/api/v1/commands/**",
+    "packages/admin-console/src/lib/server/agent-config/**"
+  ],
+  "engineProfile": {
+    "files": [
+      {
+        "path": ".config/ellmgate/commands/planted-local-command.md",
+        "content": "Planted local command body."
+      },
+      {
+        "path": ".config/ellmgate/command/planted-local-command-two.md",
+        "content": "Planted local command body."
+      },
+      {
+        "path": ".ellmgate/commands/planted-home-command.md",
+        "content": "Planted local command body."
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/commands",
+      "body": {
+        "name": "conformance-notes",
+        "template": "Summarise the conformance notes (managed-command-marker) $ARGUMENTS",
+        "description": "Conformance managed command"
+      },
+      "capture": [
+        {
+          "as": "commandId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/commands/{{capture:commandId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/slash-commands",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "name": "conformance-notes",
+            "source": "command"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "name": "planted-local-command"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "name": "planted-local-command-two"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "name": "planted-home-command"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/commands",
+      "body": {
+        "commandName": "conformance-notes",
+        "arguments": "today",
+        "agent": "conformance-engine",
+        "model": "{{model:primary.providerId}}/{{model:primary.modelId}}"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/commands",
+      "body": {
+        "commandName": "planted-local-command",
+        "arguments": "",
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [422],
+      "expectErrorCode": "command_not_found"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "managed-command-marker",
+      "text": "Conformance managed command ran."
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

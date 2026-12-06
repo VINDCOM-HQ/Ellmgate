@@ -1,0 +1,8 @@
+{
+  "event": "turn.tool_call.requested",
+  "data": {
+    "id": "call_1",
+    "name": "read",
+    "arguments": "{\"path\":\"README.md\"}"
+  }
+}

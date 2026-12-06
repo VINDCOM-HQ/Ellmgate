@@ -1,0 +1,187 @@
+---
+title: "Identity Provider"
+description: "The IdP page: connect Microsoft Entra ID, Okta, Auth0, Keycloak, Google Workspace or any OIDC provider so people sign in to the console and every Ellmgate app with their work account."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleIdentityProviderLight from "../../../assets/screenshots/admin-console/identity-provider-light.webp"
+import adminConsoleIdentityProviderDark from "../../../assets/screenshots/admin-console/identity-provider-dark.webp"
+
+:::note[Enterprise Edition]
+The Identity Provider page needs an Enterprise licence with **OIDC / SSO** (`oidcSso`). In Community Edition the **IdP** sidebar entry shows a lock and the page shows a locked card labelled **Identity Provider (single sign-on)** with an **Activate Enterprise** button. The console is then the sign-in issuer and people use local accounts. `/api/v1/identity-provider` answers `403` with the code `license_required`.
+:::
+
+The Identity Provider page connects Ellmgate to your organisation's identity provider. Once it is on, people sign in to the Admin Console, the TUI, Desktop, VS Code and the WebUI with the account they already use, and your provider's groups can decide their roles. The gateway trusts tokens from the provider automatically.
+
+Open **Identity & Access → IdP** (`/identity-provider`). The page heading reads **Identity Provider**.
+
+This page covers the console settings. What to register on the provider's side, for each provider, is in [Identity & Single Sign-On](/platform/identity-and-sso).
+
+<Screenshot
+  light={adminConsoleIdentityProviderLight}
+  dark={adminConsoleIdentityProviderDark}
+  alt="The Identity Provider page with the provider choices and the Microsoft Entra ID settings."
+/>
+
+---
+
+## Who Can Use It
+
+| Action                                                             | Permission needed                                                                            |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Open the page and read the settings                                | **Manage the platform** (`manage_platform`) or **View configuration** (`view_configuration`) |
+| Save, **Test connection**, remove                                  | **Manage the platform** (`manage_platform`)                                                  |
+| Change the WebUI client ID while **Require enrolled device** is on | The owner's password in **Owner password**                                                   |
+| Confirm a session assurance switch or turn strict mode off         | The owner, with their password or a sign-in in the last five minutes                         |
+
+---
+
+## Settings
+
+### Provider
+
+Choose a tile: **Microsoft Entra ID**, **Google Workspace**, **Okta**, **Auth0**, **Keycloak** or **Generic OIDC**. The form below changes to match. The heading then reads **Configuring _provider_**.
+
+### Endpoint
+
+| Field                   | Shown for                                                | Rules                                                                                                                                             |
+| ----------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **_Provider_ domain**   | Okta, Auth0, Keycloak                                    | Host name only, optionally with a path, for example `example.okta.com` or `sso.example.com/realms/acme`. Or leave blank and give a discovery URL  |
+| **Workspace domain**    | Google Workspace                                         | Required, for example `example.com`. Only accounts in this domain can sign in; personal Google accounts are refused                               |
+| **Discovery URL**       | Generic OIDC, and Okta, Auth0 or Keycloak with no domain | `https`, ending in `/.well-known/openid-configuration`, up to 1,024 characters                                                                    |
+| **Tenant directory ID** | Every provider                                           | Required, a UUID. Entra: your directory (tenant) ID. Others: this deployment's existing tenant directory ID, because their tokens carry no tenant |
+
+### Admin Console Client (Confidential)
+
+App registration A. It decides who can sign in to the console.
+
+| Field             | Rules                                                                                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Client ID**     | Required to save or test, up to 256 characters                                                                                               |
+| **Client secret** | Up to 2,048 characters. Stored encrypted and never shown again. Once saved, the label says a secret is set; leave the field blank to keep it |
+
+### Agent Client (Public / PKCE)
+
+App registration B, used by the TUI, Desktop and VS Code apps with PKCE and no secret. It decides who can use the agents.
+
+| Field                    | Rules                                                                                                                                                           |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Agent client IDs**     | One per line, up to 32. The gateway accepts tokens issued to these clients. Never list the admin console client                                                 |
+| **Additional audiences** | One per line, up to 32. The Ellmgate API audience your provider puts in access tokens, for example `api://ellmgate`                                             |
+| **WebUI client ID**      | Optional, up to 256 characters. A separate single-page app registration used only by the WebUI. Must differ from every other client ID and audience             |
+| **Owner password**       | Only needed to change the WebUI client ID while **Require enrolled device** is on                                                                               |
+| **WebUI client secret**  | Google only. The secret of the WebUI's own Google web application client. Stored encrypted, never sent to the browser, dropped when the WebUI client ID changes |
+| **Scopes**               | Space separated, up to 512 characters, for example `openid profile email offline_access` plus your API scope                                                    |
+
+At least one agent client ID or additional audience is required. Ellmgate's own built-in client IDs (`ellmgate-console`, `ellmgate-console-chat`, `ellmgate-webui`, `ellmgate-tui`, `ellmgate-desktop`, `ellmgate-vscode`) are refused in any letter case.
+
+### Claim Mapping (Optional Overrides)
+
+| Field             | Default           | Rules                                                                                                                       |
+| ----------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **User ID claim** | `oid`, then `sub` | Must be a value the user cannot change, such as `sub` or `oid`. `email`, `upn`, `preferred_username` and `name` are refused |
+| **Email claim**   | `email`           | A plain claim name                                                                                                          |
+| **Groups claim**  | `groups`          | A plain claim name. Its values are matched against the **IdP Group IDs** on each role                                       |
+
+### Enable OIDC Sign-in
+
+The toggle at the foot of the page. When it is on, the admin console and the agents use this identity provider. A configuration that is off can be saved incomplete; once it is on, every rule above is enforced on save.
+
+---
+
+## Break-Glass Sign-in
+
+The owner account can always sign in locally, so a misconfigured provider cannot lock you out. While OIDC is on, every other administrator signs in through the provider. Each owner local sign-in is recorded in the audit trail as `local_admin_break_glass` on the resource `admin_console_login`.
+
+---
+
+## Agent Session Timeouts
+
+The panel at the top of the page, **Agent session timeouts: …**, shows how the absolute agent session timeout is measured:
+
+| State                                                          | Meaning                                                                                                                                                                                         |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **not yet determined**                                         | No agent has signed in through this provider yet. Timeouts are enforced either way                                                                                                              |
+| **measured from the sign-in time from your identity provider** | The provider sends `auth_time`, so token refreshes cannot extend a session past its absolute timeout                                                                                            |
+| **tracked by the Ellmgate engine**                             | The provider does not send `auth_time`; each device measures the timeout from the person's last interactive sign-in. A link to the provider's documentation explains how to turn `auth_time` on |
+
+The state is kept for each identity provider (by its issuer), from the agent sign-ins through that provider only. Sign-ins with the console's own accounts, for example before you set up the provider, always carry `auth_time` and never count for it, so switching to a provider that sends no `auth_time` does not lock its agents out. A new or changed provider starts at **not yet determined**.
+
+**Require auth_time (strict)** makes the gateway refuse every agent token from your provider without `auth_time`. It can be turned on once an agent has signed in through the provider with `auth_time`, and it is refused once one has signed in without it. Before any agent has signed in through the provider, the panel warns that strict mode would refuse every agent token if the provider does not send `auth_time`, and you turn it on only by ticking the acknowledgement; the console records that you did in the audit log. Strict mode applies to the provider it was turned on for: after you change the provider it is off for the new one.
+
+If interactive sign-ins start arriving without `auth_time`, the panel shows a warning with **Confirm switch**. Until then the gateway refuses agent tokens without `auth_time`, so affected people cannot run models. The console never switches on its own: the owner confirms with their password (or a recent provider sign-in), and strict mode must be off first.
+
+---
+
+## What Happens When You Save
+
+1. The console stores the settings (secrets encrypted) and refreshes its own sign-in.
+2. It publishes a signed list of trusted issuers and audiences. The gateway checks for changes about every 30 seconds, so a new provider can be refused for up to that long.
+3. The apps fetch the sign-in settings from the console they are enrolled with, check the signature, and use the provider for the next sign-in.
+
+Each save is recorded in the audit trail as an `update`, and a change to the WebUI client ID also as `identity_provider_webui_client_change` with the old and new IDs. Secrets are never recorded.
+
+If the Enterprise licence lapses, the saved provider stops being used and local sign-in is in effect. The page then shows "An identity provider saved under an earlier licence is not in use. Local sign-in is in effect." with **Remove saved identity provider**.
+
+---
+
+## How to Connect Your Identity Provider
+
+1. Register the applications at your provider, following the section for it in [Identity & Single Sign-On](/platform/identity-and-sso): a confidential web application for the console, a public (native) application for the agents, and optionally a single-page application for the WebUI.
+2. Open **Identity & Access → IdP** and choose the provider tile.
+3. Fill in the endpoint: the domain, Workspace domain or discovery URL, and the **Tenant directory ID**.
+4. Enter the console app's **Client ID** and **Client secret**.
+5. Enter the agent app under **Agent client IDs**, and your Ellmgate API audience under **Additional audiences**. Add your API scope to **Scopes**.
+6. If you use the WebUI, enter its **WebUI client ID** (and, for Google, its **WebUI client secret**).
+7. Select **Test connection**. "Discovery succeeded. The identity provider is reachable." means the console reached the provider's discovery document.
+8. Turn on **Enable OIDC sign-in** and select **Save**.
+9. Sign out, and sign in again through the provider. Keep the owner account's local password safe for break-glass.
+10. On **Identity & Access → Roles**, add your provider's group IDs to the roles they should map to.
+
+The provider-specific values for each step:
+
+| Provider               | Endpoint field                                                            | Tenant directory ID                   |
+| ---------------------- | ------------------------------------------------------------------------- | ------------------------------------- |
+| **Microsoft Entra ID** | None                                                                      | Your directory (tenant) ID            |
+| **Okta**               | **Okta domain**, for example `your-org.okta.com/oauth2/default`           | This deployment's tenant directory ID |
+| **Auth0**              | **Auth0 domain**, for example `your-tenant.eu.auth0.com`                  | This deployment's tenant directory ID |
+| **Keycloak**           | **Keycloak domain**, for example `keycloak.example.com/realms/your-realm` | This deployment's tenant directory ID |
+| **Google Workspace**   | **Workspace domain**, for example `example.com`                           | This deployment's tenant directory ID |
+| **Generic OIDC**       | **Discovery URL**                                                         | This deployment's tenant directory ID |
+
+## How to Switch Back to Local Sign-in
+
+1. Select **Remove & revert to local**.
+2. Confirm "Remove the identity provider and switch the admin console back to local sign-in?".
+
+The toast reads "Identity provider removed. Local sign-in is now in effect." The removal is audited as a `delete`.
+
+---
+
+## Errors and Fixes
+
+| Message                                                                                                              | Fix                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| "Discovery failed: _reason_ (HTTP _status_)"                                                                         | Check the domain or discovery URL and that the console can reach the provider                                        |
+| "a tenant directory UUID is required"                                                                                | Enter the **Tenant directory ID** as a UUID                                                                          |
+| "a domain or discovery URL is required"                                                                              | Okta, Auth0 and Keycloak need one of the two                                                                         |
+| "Google requires the Workspace hosted domain"                                                                        | Enter the **Workspace domain**                                                                                       |
+| "at least one agent client id or additional audience is required"                                                    | Add the agent app's client ID or the API audience                                                                    |
+| "the admin console client id must not be a gateway audience"                                                         | Remove the console's client ID from the agent and audience lists                                                     |
+| "Ellmgate's own Community and console client ids cannot be used for the identity provider"                           | Use the client IDs your provider issued                                                                              |
+| "a WebUI client secret needs a WebUI client id"                                                                      | Enter the **WebUI client ID** first                                                                                  |
+| "Strict mode needs an identity provider that sends auth_time. Without it every agent token would be refused."        | Turn on `auth_time` at your provider first                                                                           |
+| "Strict mode is on. Turn it off before switching to engine-tracked sessions."                                        | Untick **Require auth_time (strict)**, then confirm the switch                                                       |
+| "No agent has signed in through this identity provider yet. Tick the acknowledgement to turn strict mode on anyway." | Sign one agent in through the provider first, or tick the acknowledgement                                            |
+| "Strict mode needs an enabled identity provider whose agent tokens the gateway checks."                              | Enable an identity provider first (Google sign-ins are exchanged for console tokens, which always carry `auth_time`) |
+
+For sign-in problems after saving (redirect mismatches, `401` at the gateway, groups not mapping), see the troubleshooting table in [Identity & Single Sign-On](/platform/identity-and-sso#troubleshooting).
+
+---
+
+## See Also
+
+- [Identity & Single Sign-On](/platform/identity-and-sso): provider-side registration, loopback and device-code sign-in
+- [Users and Roles](/admin-console/users-and-roles): map provider groups to roles
+- [Bot Hosts](/admin-console/bot-hosts): bots identify staff through your provider
+- [Licensing and Activation](/platform/licensing-and-activation): activate the Enterprise licence

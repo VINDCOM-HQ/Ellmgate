@@ -1,0 +1,113 @@
+[package]
+name = "ellmgate-desktop"
+version = "0.0.0"
+description = "Ellmgate desktop app"
+authors = ["VINDCOM"]
+edition = "2024"
+license-file = "../../../licence.md"
+publish = false
+
+[lib]
+name = "ellmgate_desktop_core"
+crate-type = ["rlib"]
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[build-dependencies]
+tauri-build = { version = "2.6", features = [] }
+
+[dev-dependencies]
+ellmgate-local-storage = { path = "../../local-storage-rs", features = ["test-support", "deny-real-data"] }
+
+[dependencies]
+base64 = "0.22"
+desktop-oidc = { path = "../../desktop-oidc" }
+ellmgate-engine-api = { path = "../../engine-api-rs", features = ["specta"] }
+ellmgate-local-storage = { path = "../../local-storage-rs" }
+ellmgate-platform-log = { path = "../../platform-log-rs" }
+ellmgate-product-version = { path = "../../product-version-rs" }
+ellmgate-safe-remove = { path = "../../safe-remove-rs" }
+futures = "0.3.31"
+getrandom = "0.3"
+libc = "0.2"
+serde_json = "1.0"
+specta = "=2.0.0-rc.28"
+specta-typescript = "=0.0.15"
+tauri-plugin-autostart = "2.5"
+tauri-plugin-clipboard-manager = "2.3"
+tauri-plugin-deep-link = "2.4"
+tauri-plugin-dialog = "2.4"
+tauri-plugin-global-shortcut = "2.3"
+tauri-plugin-http = "2.5"
+tauri-plugin-notification = "2.3"
+tauri-plugin-opener = "2.5"
+tauri-plugin-os = "2.3"
+tauri-plugin-shell = "2.3"
+tauri-plugin-store = "2.4"
+tauri-plugin-updater = "2.9"
+tauri-plugin-window-state = "2.4"
+tracing = "0.1"
+
+[dependencies.comrak]
+version = "0.50"
+default-features = false
+
+[dependencies.reqwest]
+version = "0.12"
+default-features = false
+features = ["json", "rustls-tls"]
+
+[dependencies.serde]
+version = "1.0"
+features = ["derive"]
+
+[dependencies.tauri]
+version = "2.11"
+features = ["devtools", "image-png", "macos-private-api", "tray-icon"]
+
+[dependencies.tauri-plugin-single-instance]
+version = "2.3"
+features = ["deep-link"]
+
+[dependencies.tauri-specta]
+version = "=2.0.0-rc.29"
+features = ["derive", "typescript"]
+
+[dependencies.time]
+version = "0.3"
+features = ["formatting"]
+
+[dependencies.tokio]
+version = "1.48"
+features = ["io-util", "macros", "net", "rt", "sync", "time"]
+
+[dependencies.uuid]
+version = "1.19"
+features = ["v4"]
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.61"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[target.'cfg(windows)'.dependencies.raw-window-handle]
+version = "0.6"
+
+[target.'cfg(unix)'.dependencies]
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "tokio"] }
+
+[target.'cfg(target_os = "macos")']
+dependencies = { objc2 = "0.6", objc2-web-kit = "0.3" }
+
+[target.'cfg(target_os = "linux")']
+dependencies = { gtk = "0.18.2", webkit2gtk = { version = "=2.0.2", features = ["v2_34"] } }

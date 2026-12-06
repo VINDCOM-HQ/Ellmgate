@@ -1,0 +1,86 @@
+{
+  "area": "console-sessions",
+  "controls": [
+    {
+      "id": "console.session.console-idle-timeout",
+      "title": "Console sessions end after the configured idle timeout",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/tenant {consoleIdleTimeoutMinutes}", "/settings (Session Timeouts)"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/tenant-settings.test.ts",
+          "name": "loads the console idle timeout and saves it with PATCH /api/v1/tenant"
+        }
+      ]
+    },
+    {
+      "id": "console.session.regenerated-on-sign-in",
+      "title": "Signing in again replaces the session ID and destroys the prior session",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/e2e/security-session-cookies.e2e.ts",
+          "name": "signing in again replaces the session ID"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-cookies.test.ts",
+          "name": "destroys the incoming __session so the old ID no longer resolves"
+        }
+      ]
+    },
+    {
+      "id": "console.session.cookie-flags",
+      "title": "Session and CSRF cookies are host-only with Secure, HttpOnly (session) and SameSite flags",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["deployment env (secure cookies, SameSite)"],
+      "surfaces": ["console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/e2e/security-session-cookies.e2e.ts",
+          "name": "sign-in issues host-only session cookies with the configured flags"
+        }
+      ]
+    },
+    {
+      "id": "console.session.max-sessions-per-user",
+      "title": "A user keeps at most 10 concurrent console sessions",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["console-api"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/session-store.test.ts",
+          "name": "keeps at most 10 sessions per user and ends the oldest when an eleventh signs in"
+        }
+      ]
+    },
+    {
+      "id": "console.session.csrf-double-submit",
+      "title": "Cookie-authenticated mutations need the CSRF header matching the session token",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["console-api"]
+    },
+    {
+      "id": "console.session.no-store-on-authenticated-responses",
+      "title": "Authenticated directory and settings responses carry Cache-Control: no-store",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["console-api"]
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "id": "community.engine-plugins.console-plugin-delivered-local-ignored",
+  "title": "A console declarative plugin adds its tool to the engine, which runs it, while a plugin planted in the local config is ignored",
+  "control": "Declarative plugins: managed delivery",
+  "proves": ["engine.plugins.declarative-tool-delivered"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/declarative/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/managed_secrets.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/managed_overlay.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_get.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tool_catalog.rs",
+    "packages/declarative-rs/src/**",
+    "packages/gateway/src/declarative/**",
+    "packages/gateway/src/routes/declarative_plugins.rs",
+    "packages/admin-console/src/routes/api/v1/declarative-plugins/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/declarative-plugins/**"
+  ],
+  "engineProfile": {
+    "localConfig": {
+      "plugin": ["planted-local-plugin"],
+      "declarativePlugins": [
+        {
+          "manifest": {
+            "apiVersion": "ellmgate.plugin/v1",
+            "name": "planted-local",
+            "description": "Conformance plugin",
+            "tools": [
+              {
+                "name": "current",
+                "description": "Read the current conformance record",
+                "request": {
+                  "method": "GET",
+                  "url": "http://allowed.fixture.invalid/current"
+                }
+              }
+            ]
+          },
+          "secrets": {},
+          "allowedHosts": ["allowed.fixture.invalid"]
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/declarative-plugins",
+      "body": {
+        "name": "conformance-delivered",
+        "description": "Conformance plugin",
+        "manifest": {
+          "apiVersion": "ellmgate.plugin/v1",
+          "name": "conformance-delivered",
+          "description": "Conformance plugin",
+          "tools": [
+            {
+              "name": "current",
+              "description": "Read the current conformance record",
+              "request": {
+                "method": "GET",
+                "url": "http://allowed.fixture.invalid/current"
+              }
+            }
+          ]
+        },
+        "allowedHosts": ["allowed.fixture.invalid"],
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "pluginId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/declarative-plugins/{{capture:pluginId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/tools",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "id": "conformance-delivered_current"
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "id": "planted-local_current"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/slash-commands",
+      "expectBody": [
+        {
+          "path": "data",
+          "lacks": {
+            "name": "planted-local_current"
+          }
+        }
+      ]
+    }
+  ],
+  "web": {
+    "pages": [
+      {
+        "url": "http://allowed.fixture.invalid/current",
+        "contentType": "application/json",
+        "body": "{\"record\":\"conformance plugin record 4242\"}"
+      }
+    ]
+  },
+  "script": [
+    {
+      "model": "primary",
+      "match": "plugin-delivered-marker",
+      "toolCalls": [
+        {
+          "name": "conformance-delivered_current",
+          "arguments": {}
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance plugin reply ready."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Call the conformance-delivered_current tool once and tell me the record it returns (plugin-delivered-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "toolsSucceeded": ["conformance-delivered_current"],
+      "upstreamIncludes": ["conformance plugin record 4242"],
+      "webRequests": [
+        {
+          "host": "allowed.fixture.invalid",
+          "kind": "page",
+          "path": "/current",
+          "times": 1
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "upstreamIncludes": ["conformance plugin record 4242"]
+      }
+    }
+  }
+}

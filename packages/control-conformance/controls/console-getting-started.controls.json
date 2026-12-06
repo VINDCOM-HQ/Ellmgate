@@ -1,0 +1,55 @@
+{
+  "area": "console-getting-started",
+  "controls": [
+    {
+      "id": "console.getting-started.tasks-filtered-by-permission",
+      "title": "Getting-started tasks are filtered to what the signed-in person may do",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["GET /api/v1/getting-started", "/getting-started"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/getting-started/getting-started-page.test.ts",
+          "name": "renders exactly the tasks its load returned and none of the others"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/getting-started/getting-started-page.test.ts",
+          "name": "tells a person with no setup task to act on that the checklist has nothing for them"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/getting-started/compute-status.test.ts",
+          "name": "shows each task only to people who may act on the page it links to"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/getting-started/compute-status.test.ts",
+          "name": "counts only the tasks the caller can see"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/getting-started/task-permissions.test.ts",
+          "name": "requires exactly the permission the console route map requires to act on each task's page"
+        }
+      ]
+    },
+    {
+      "id": "console.getting-started.dismissal",
+      "title": "Dismissing the getting-started checklist is per person, CSRF-checked and audited",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/getting-started/dismissal"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/getting-started/events.test.ts",
+          "name": "posts the dismissal to /api/v1/getting-started/dismissal with the CSRF header and keeps the checklist closed afterwards"
+        }
+      ]
+    }
+  ]
+}

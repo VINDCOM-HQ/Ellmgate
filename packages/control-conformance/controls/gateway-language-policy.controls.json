@@ -1,0 +1,21 @@
+{
+  "area": "gateway-language-policy",
+  "controls": [
+    {
+      "id": "gateway.language.prompt-block",
+      "title": "The language policy (language, spelling, formality, forbidden phrases, style guide) is added to the system prompt",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/language-policy", "/language-style"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.language.forbidden-characters-cleaned",
+      "title": "Forbidden characters are replaced or removed from the model's reply before the client sees it",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/language-policy (forbiddenCharacters, enabled)", "/language-style"],
+      "surfaces": ["integration", "webui", "engine"]
+    }
+  ]
+}

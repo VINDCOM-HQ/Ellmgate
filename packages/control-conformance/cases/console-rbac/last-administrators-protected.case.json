@@ -1,0 +1,74 @@
+{
+  "id": "community.console-rbac.last-administrators-protected",
+  "title": "The console refuses a role change that would leave nobody holding the Global Administrator permissions, and one that would leave nobody able to sign in to the console",
+  "control": "Roles: the last Global Administrator and the last console access holder are protected",
+  "proves": ["console.rbac.last-global-administrator-protected", "console.rbac.last-console-access-holder-protected"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/roles/**",
+    "packages/admin-console/src/lib/server/role-*.ts",
+    "packages/admin-console/src/lib/server/console-access-holders.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/access-permissions.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "helper": {
+      "roles": [
+        {
+          "name": "Conformance console helper",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{capture:globalAdministratorRoleId}}",
+      "body": {
+        "idpGroupIds": ["cc-conformance-nobody-group"]
+      },
+      "expectStatus": [409],
+      "expectErrorCode": "global_administrator_last_holder"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{principal:helper.role0}}",
+      "body": {
+        "permissions": {
+          "console_access": false,
+          "view_configuration": true
+        }
+      },
+      "expectStatus": [200]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/roles/{{capture:globalAdministratorRoleId}}",
+      "body": {
+        "idpGroupIds": ["cc-conformance-nobody-group"]
+      },
+      "expectStatus": [409],
+      "expectErrorCode": "console_access_last_holder"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/roles/{{capture:globalAdministratorRoleId}}",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.idpGroupIds",
+          "equals": ["local_admin_group"]
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

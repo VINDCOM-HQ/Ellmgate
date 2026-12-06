@@ -1,0 +1,80 @@
+{
+  "id": "community.config-packs.known-sections-only",
+  "title": "A config pack import applies only the known sections it names, reports unknown and missing sections, and refuses YAML that is not a version 1 pack",
+  "control": "Config packs: size and sections",
+  "proves": ["console.config-packs.size-and-sections"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/config-packs/**",
+    "packages/admin-console/src/lib/server/config-pack.ts",
+    "packages/admin-console/src/lib/server/config-pack-apply.ts"
+  ],
+  "steps": [
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/imports",
+      "body": {
+        "yaml": "version: 1\nmeta:\n  name: conformance\ncommands:\n  - name: conformance-sections-command\n    template: unused\n",
+        "sections": ["tenantSettings", "users"]
+      },
+      "expectStatus": [400]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/previews",
+      "body": {
+        "yaml": "version: 1\nmeta:\n  name: conformance\ncommands:\n  - name: conformance-sections-command\n    template: unused\nusers:\n  - email: someone@example.invalid\n"
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.unknownSections", "equals": ["users"] },
+        { "path": "data.sections.commands.count", "equals": 1 }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/imports",
+      "body": {
+        "yaml": "version: 1\nmeta:\n  name: conformance\nusers:\n  - email: someone@example.invalid\n",
+        "sections": ["commands", "users"]
+      },
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.results.commands.created", "equals": 0 },
+        { "path": "data.results.commands.errors", "equals": ["Section not found in pack"] },
+        { "path": "data.results.users", "exists": false }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/previews",
+      "body": { "yaml": "version: 1\nmeta: [unclosed\n" },
+      "expectStatus": [400],
+      "expectErrorCode": "config_pack_invalid_yaml"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/previews",
+      "body": { "yaml": "version: 2\nmeta:\n  name: conformance\n" },
+      "expectStatus": [422],
+      "expectErrorCode": "config_pack_version_unsupported"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/previews",
+      "body": { "yaml": "commands: []\n" },
+      "expectStatus": [422],
+      "expectErrorCode": "config_pack_invalid_format"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/config-packs/imports",
+      "body": { "yaml": "", "sections": ["commands"] },
+      "expectStatus": [400]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

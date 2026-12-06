@@ -1,0 +1,174 @@
+---
+title: "Context and sessions"
+description: "Decide how conversations stay within each model's context window, how long conversations are kept, and whether agents may remember facts about a project."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleContextAndSessionsLight from "../../../assets/screenshots/admin-console/context-and-sessions-light.webp"
+import adminConsoleContextAndSessionsDark from "../../../assets/screenshots/admin-console/context-and-sessions-dark.webp"
+
+Every model can only read a certain amount of conversation at once, called its context window. As a conversation grows it fills that window. This page decides what happens when a conversation gets close to the limit, which model writes the summary, how long conversations are kept afterwards, and whether agents may keep short facts about a project between conversations. It is part of Community Edition and needs no licence.
+
+Open **Configuration → Customization → Context and sessions** in the Admin Console (`/memory`).
+
+Shared organisation knowledge is not set here. It belongs to the HiveMind Wiki (Enterprise, coming soon).
+
+<Screenshot
+  light={adminConsoleContextAndSessionsLight}
+  dark={adminConsoleContextAndSessionsDark}
+  alt="The Context and sessions page with compaction and session lifecycle settings."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action                                             | Permission needed                                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the page                                      | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Save context, session or workspace memory settings | **Manage AI configuration** (`manage_ai`)                                                  |
+
+The built-in **Global Administrator** and **AI Administrator** roles can save; **Global Reader** can view. Someone without either permission sees "Administrator access is required to view context and session settings."
+
+---
+
+## Using the Page
+
+The page has two save buttons. **Save settings** saves the **Compaction** and **Session lifecycle** sections. The **Workspace memory** card has its own **Save workspace memory** button.
+
+Each setting carries a chip that says where it applies:
+
+| Chip                           | Apps                                                       |
+| ------------------------------ | ---------------------------------------------------------- |
+| **All apps**                   | Desktop app, terminal, VS Code, web app, console assistant |
+| **Desktop, terminal, VS Code** | Apps that run on people's own computers                    |
+| **Web app**                    | Conversations held on the server through the gateway       |
+
+---
+
+## Compaction
+
+### Automatic compaction
+
+| Default | Applies to |
+| ------- | ---------- |
+| On      | All apps   |
+
+When a conversation gets close to the model's context limit, older messages are summarised so the conversation can keep going. This applies to the desktop app, terminal, VS Code, web app and console assistant. In the web app the earlier messages are replaced by the summary and are not kept. If you turn this off, people can still compact a conversation themselves and see a clear message when it is too long for the model.
+
+### Compaction threshold
+
+| Default                             | Range      | Applies to |
+| ----------------------------------- | ---------- | ---------- |
+| Blank (each app's built-in setting) | 50 to 95 % | All apps   |
+
+How full the context window can get, as a percentage, before automatic compaction starts. Lower values compact sooner and keep requests smaller and cheaper; higher values keep more of the original conversation. Leave blank to use each app's built-in setting.
+
+The built-in settings are: the desktop app, terminal and VS Code compact when the real usage reported by the provider passes the usable window, or when their own estimate passes 90 % of it; the web app and console assistant compact at 85 %.
+
+### Compaction model
+
+| Default                      | Applies to |
+| ---------------------------- | ---------- |
+| The conversation's own model | All apps   |
+
+The model used to write compaction summaries. Choose a smaller, cheaper model to reduce cost. Conversation content is sent to this model's provider. If someone cannot use the chosen model, their conversation's own model is used.
+
+The list shows the enabled language models in your [model catalogue](/admin-console/models). Saving checks the choice again on the server: a model that is disabled, unknown, or not in your catalogue is refused.
+
+### Output pruning
+
+| Default | Applies to                 |
+| ------- | -------------------------- |
+| On      | Desktop, terminal, VS Code |
+
+Clears the full output of older tool runs, such as long command results, once a session builds up a lot of it. The record that the tool ran is kept. Desktop app, terminal and VS Code.
+
+### Developer overrides
+
+Developers can set `ELLMGATE_DISABLE_AUTOCOMPACT` or `ELLMGATE_DISABLE_PRUNE` on their own machine. When the Admin Console manages the setting, the managed value wins and the variable is ignored. The variables only take effect for a setting the Admin Console does not supply.
+
+---
+
+## Session lifecycle
+
+Both settings are off until you enter a number of days.
+
+### Delete local conversations after
+
+| Default      | Range          | Applies to                 |
+| ------------ | -------------- | -------------------------- |
+| Blank (keep) | 1 to 3650 days | Desktop, terminal, VS Code |
+
+Deletes conversations stored on people's computers by the desktop app, terminal and VS Code once they have not been used for this many days. Clean-up runs when the app starts. When this is blank, released apps keep conversations; only development builds read the `ELLMGATE_LOCAL_SESSION_RETENTION_DAYS` setting.
+
+### Delete web app conversations after
+
+| Default                       | Range          | Applies to |
+| ----------------------------- | -------------- | ---------- |
+| Blank (keep, no expiry today) | 1 to 3650 days | Web app    |
+
+Deletes web app conversations stored on the server once they have not been used for this many days, including their shared links. Audit records follow their own retention.
+
+When you turn this on or shorten the period, the console asks **Delete older web app conversations?** before saving, because conversations not used for that many days are deleted for everyone, including their shared links, within about an hour. This cannot be undone. Click **Delete and save** to go ahead. Lengthening the period or clearing it saves straight away.
+
+---
+
+## Workspace memory
+
+Workspace memory lets the agent save short facts about a project, such as preferences, decisions and who owns what, and recall them in later conversations. It applies to the Desktop app, terminal and VS Code, and is off by default.
+
+Facts stay on each person's computer, encrypted and tied to their sign-in. They are never shared with other people or projects. Facts that look like secrets are refused, and the agent asks the person before it first saves to each new category.
+
+| Setting                                   | Default            | Range                                                                                   | What it does                                                                                                                                                                               |
+| ----------------------------------------- | ------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Workspace memory**                      | Off                | On or off                                                                               | Turns the feature on for everyone.                                                                                                                                                         |
+| **Forget facts after**                    | Blank (keep)       | 1 to 3650 days                                                                          | Removes facts older than this.                                                                                                                                                             |
+| **Facts per project**                     | Blank (no limit)   | Up to 100,000                                                                           | The most facts a person can keep for one project. New facts are refused at the limit.                                                                                                      |
+| **Blocked categories**                    | None               | Up to 64, each up to 64 characters of letters, numbers, spaces, hyphens and underscores | Categories the agent may not save to, one per line or separated by commas, for example `personal`. Facts already saved in a blocked category are no longer recalled or shown to the model. |
+| **Facts shown at the start of each turn** | Blank (200 tokens) | 0 to 2000 tokens                                                                        | How much of a project's facts is added to the agent's instructions. `0` shows none; the agent can still search its memory.                                                                 |
+
+**To turn on workspace memory:**
+
+1. Switch on **Workspace memory**.
+2. Optionally set the limits above.
+3. Click **Save workspace memory**. The console shows **Workspace memory settings saved.**
+
+If the saved settings are not valid, the card says workspace memory is off for everyone until you review every setting and save again.
+
+---
+
+## What people see
+
+These behaviours are fixed. They are not settings.
+
+- When a conversation is too long for the model, people see "This conversation is too long for the selected model. Compact it or start a new session." instead of an error from the provider. When automatic compaction is turned off by your organisation, the message says so.
+- After a compaction, every app shows "Earlier messages were summarised to make room."
+
+---
+
+## What Happens When You Save
+
+- The console shows **Context and session settings saved.** and tells connected agents to fetch their configuration again straight away.
+- Every save is recorded in the [Audit Trail](/admin-console/audit-trail). Context and session saves are recorded under the resource `memory`, with the settings before and after the change, a list of the settings that changed and whether web app conversation deletion was confirmed. Workspace memory saves are recorded under `memory-policy`.
+- Each clean-up the web app server runs is recorded too, with the number of conversations deleted for each person.
+
+---
+
+## Choosing values
+
+| Goal                                        | Suggested values                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Keep the defaults                           | Leave everything as it is. Long conversations compact automatically and nothing is deleted. |
+| Lower cost on long conversations            | Threshold 70 %, compaction model set to a small model from your catalogue.                  |
+| Keep as much original detail as possible    | Threshold 90 % or blank.                                                                    |
+| Limit how long conversation content is kept | Local retention 30 to 90 days, web app retention to match your records policy.              |
+
+---
+
+## See Also
+
+- [Models](/admin-console/models) -- Models available for compaction summaries
+- [Instructions](/admin-console/instructions) -- Organisation-wide instructions for every conversation
+- [Config Packs and Console Assistant](/admin-console/config-packs-and-console-assistant) -- Move settings between deployments
+- [Shared Sessions](/admin-console/shared-sessions) -- Sharing and exporting conversations

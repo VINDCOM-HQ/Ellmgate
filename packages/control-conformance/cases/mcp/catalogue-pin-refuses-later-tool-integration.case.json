@@ -1,0 +1,286 @@
+{
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/mcp*.rs",
+    "packages/gateway/src/mcp/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/mcp.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/mcp-servers/**",
+    "packages/admin-console/src/routes/api/v1/mcp-grants/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/mcp-*/**",
+    "packages/admin-console/src/lib/server/mcp-*.ts",
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts"
+  ],
+  "id": "community.mcp.catalogue-pin-refuses-later-tool-integration",
+  "title": "A key grant pinned to a catalogue version does not allow a tool first seen in a later catalogue",
+  "control": "MCP servers: catalogue pin",
+  "proves": ["gateway.mcp.catalogue-pin"],
+  "surfaces": ["integration"],
+  "mcp": {
+    "servers": {
+      "lookup": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "find",
+            "description": "Find a conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": ["q"]
+            },
+            "result": "conformance-mcp-result {{synthetic:canary}}"
+          }
+        ]
+      },
+      "lookupwide": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "find",
+            "description": "Find a conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": ["q"]
+            },
+            "result": "conformance-mcp-result {{synthetic:canary}}"
+          },
+          {
+            "name": "extra",
+            "description": "Find an extra conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": ["q"]
+            },
+            "result": "conformance-extra-result {{synthetic:canary}}"
+          }
+        ]
+      }
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "lookup",
+        "slug": "lookup",
+        "type": "remote",
+        "url": "{{fake:mcp.lookup}}",
+        "credentialMode": "none",
+        "headers": {
+          "Authorization": "Bearer {{fake:mcpSecret}}"
+        }
+      },
+      "capture": [
+        {
+          "as": "serverId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/discovery",
+      "body": {}
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools",
+      "capture": [
+        {
+          "as": "toolId",
+          "from": "data.0.id"
+        },
+        {
+          "as": "toolHash",
+          "from": "data.0.definitionHash"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance MCP key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1,
+        "rateLimitRpm": 10000,
+        "mcpServerNames": ["lookup"]
+      },
+      "capture": [
+        {
+          "as": "mcpKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "mcpKeyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-mcp-tool-allowlists",
+      "body": {
+        "integrationAccessKeyId": "{{capture:mcpKeyId}}",
+        "capabilityKind": "mcp_tool",
+        "capabilityName": "lookup_find"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-mcp-tool-allowlists",
+      "body": {
+        "integrationAccessKeyId": "{{capture:mcpKeyId}}",
+        "capabilityKind": "mcp_tool",
+        "capabilityName": "lookup_extra"
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/mcp-grants",
+      "body": {
+        "principal": {
+          "principalType": "tenant_default"
+        },
+        "mcpServerId": "{{capture:serverId}}",
+        "serverEffect": "inherit",
+        "pinnedCatalogueVersion": 1,
+        "toolGrants": []
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/mcp-grants",
+      "body": {
+        "principal": {
+          "principalType": "integration_access_key",
+          "principalId": "{{capture:mcpKeyId}}"
+        },
+        "mcpServerId": "{{capture:serverId}}",
+        "serverEffect": "allow",
+        "pinnedCatalogueVersion": 1,
+        "toolGrants": []
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}",
+      "body": {
+        "url": "{{fake:mcp.lookupwide}}"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/discovery",
+      "body": {}
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:mcpKeyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this lookup only reads a record."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-extra-result",
+      "text": "The extra record was found."
+    },
+    {
+      "model": "primary",
+      "match": "not available",
+      "text": "The extra tool is not available."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-extra-marker",
+      "toolCalls": [
+        {
+          "name": "lookup_extra",
+          "arguments": {
+            "q": "conformance-needle"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "The extra tool is not available."
+    }
+  ],
+  "request": {
+    "key": "mcpKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Look up the extra conformance record with the lookup tool (conformance-extra-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "upstreamExcludes": ["conformance-extra-result"],
+      "mcpCalls": [
+        {
+          "tool": "extra",
+          "times": 0
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "upstreamExcludes": ["conformance-extra-result"],
+        "mcpCalls": [
+          {
+            "tool": "extra",
+            "times": 0
+          }
+        ]
+      }
+    }
+  }
+}

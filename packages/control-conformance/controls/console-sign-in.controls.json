@@ -1,0 +1,127 @@
+{
+  "area": "console-sign-in",
+  "controls": [
+    {
+      "id": "console.signin.password-length",
+      "title": "Local passwords must be 12 to 128 characters",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/setup", "POST /api/v1/users", "PUT /api/v1/me/password"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/login/change-password/change-password-page.test.ts",
+          "name": "holds the new password to 12 to 128 characters before it is sent"
+        }
+      ]
+    },
+    {
+      "id": "console.signin.compromised-password-screen",
+      "title": "New local passwords are screened against the compromised-password list and breached lookup",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["same as password-length"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/browser-session-client.test.ts",
+          "name": "shows the server's refusal from %s on the setup and password change forms"
+        }
+      ]
+    },
+    {
+      "id": "console.signin.pci-password-composition",
+      "title": "PCI mode requires at least one letter and one digit in new local passwords",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/tenant {pciMode:true}", "/settings"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/browser-session-client.test.ts",
+          "name": "shows the server's refusal from %s on the setup and password change forms"
+        }
+      ]
+    },
+    {
+      "id": "console.signin.pci-idle-cap",
+      "title": "PCI mode caps the console idle timeout at 15 minutes",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/tenant {pciMode, consoleIdleTimeoutMinutes}", "/settings"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/tenant-settings.test.ts",
+          "name": "caps the console idle timeout at 15 minutes once PCI mode is turned on"
+        }
+      ]
+    },
+    {
+      "id": "console.signin.account-lockout",
+      "title": "Ten failed sign-ins lock the account for 30 minutes",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/browser-session-client.test.ts",
+          "name": "shows the same generic refusal for a wrong user or password and for a locked account"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/browser-sessions/password-sign-in.test.ts",
+          "name": "locks the account after ten failures; the 11th attempt gets the generic 401 and is audited"
+        }
+      ],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "The engine never takes a password: the TUI, Desktop app and VS Code extension sign in through the console's authorisation challenge (packages/desktop-oidc/src/challenge.rs) and only then hand the engine a token, so no engine turn carries a sign-in for this rule to refuse. The refusal is the console's own, proved on console-api by cases and named tests."
+        }
+      ]
+    },
+    {
+      "id": "console.signin.generic-failure",
+      "title": "Wrong username or password answers one generic refusal",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["-"],
+      "surfaces": ["engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/browser-session-client.test.ts",
+          "name": "shows the same generic refusal for a wrong user or password and for a locked account"
+        }
+      ],
+      "waivers": [
+        {
+          "surface": "engine",
+          "reason": "The engine never takes a password: the TUI, Desktop app and VS Code extension sign in through the console's authorisation challenge (packages/desktop-oidc/src/challenge.rs) and only then hand the engine a token, so no engine turn carries a sign-in for this rule to refuse. The refusal is the console's own, proved on console-api by cases and named tests."
+        }
+      ]
+    },
+    {
+      "id": "console.signin.app-sign-in-challenge",
+      "title": "Apps sign in to the Community issuer through the authorization challenge API with PKCE and no browser page",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/oidc/authorize-challenge", "POST /api/oidc/token"],
+      "surfaces": ["engine", "console-api"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/oidc/authorize-challenge/server.test.ts",
+          "name": "answers an authorization code bound to the client, the PKCE challenge, the scope, the user and the credential version"
+        }
+      ]
+    }
+  ]
+}

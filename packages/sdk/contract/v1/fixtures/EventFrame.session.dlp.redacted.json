@@ -1,0 +1,8 @@
+{
+  "event": "session.dlp.redacted",
+  "workspace": "/home/dev/projects/atlas",
+  "data": {
+    "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+    "redactionCount": 2
+  }
+}

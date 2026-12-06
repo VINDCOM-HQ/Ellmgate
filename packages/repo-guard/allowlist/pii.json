@@ -1,0 +1,40 @@
+{
+  "rule": "pii",
+  "entries": [
+    {
+      "path": "packages/admin-console/src/lib/server/observability-redaction.test.ts",
+      "reason": "synthetic test card numbers and track data that prove log redaction removes card data",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-13",
+      "expires": "2027-05-13"
+    },
+    {
+      "path": "packages/platform-core/src/security/pan-detect.test.ts",
+      "reason": "synthetic test card numbers and track data that prove PAN detection",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-13",
+      "expires": "2027-05-13"
+    },
+    {
+      "path": "packages/platform-core/src/security/secret-scan.test.ts",
+      "reason": "synthetic test card numbers and track data that prove the secret scanner redacts card data",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-13",
+      "expires": "2027-05-13"
+    },
+    {
+      "path": "packages/platform-log-rs/src/hygiene_tests.rs",
+      "reason": "synthetic test card numbers and track data that prove Rust log hygiene redacts card data",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-13",
+      "expires": "2027-05-13"
+    },
+    {
+      "path": "packages/website/src/components/console/icons.ts",
+      "reason": "generated Lucide SVG path data; dotted digit runs in path data are coordinates, not network addresses",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-24",
+      "expires": "2027-05-24"
+    }
+  ]
+}

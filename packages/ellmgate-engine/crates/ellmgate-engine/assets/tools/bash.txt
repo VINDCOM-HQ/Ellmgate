@@ -1,0 +1,36 @@
+Runs a shell command for the session and returns what it printed (standard output followed by standard error).
+
+Parameters:
+- command: the command line to run.
+- description: a short label of about five to ten words saying what the command is for, such as "Run the unit tests" or "Show recent commits". The user sees it.
+- workdir: optional folder to run this one command in. Without it the session's working directory is used.
+- timeout: optional limit in milliseconds. The default is 120000 (two minutes); a command that runs longer is stopped and a note is added to the output.
+
+Working directory:
+- The session keeps a working directory between calls. A command that only changes directory, such as `cd packages/api`, moves it for every later call, so you rarely need to repeat the `cd`.
+- Use workdir for a single command somewhere else without moving the session.
+
+Environment:
+- Commands run inside the sandbox and network policy the organisation has configured. If something is blocked, report it to the user instead of trying to get around it.
+- On Windows the command may run in PowerShell. When that happens the output says so; write PowerShell syntax from then on.
+
+Choosing the right tool:
+- Reach for the dedicated tools first: read to look at files, grep to search their contents, glob or list to find files, edit or apply_patch to change them, write to create them. They are faster, safer and easier for the user to review than cat, sed, find or echo redirects.
+- Use the shell for what only a shell can do: builds, tests, package managers, version control, containers and project scripts.
+- Do not install Python packages or other helpers to handle Office files; office_write creates .docx, .xlsx, .pptx and .pdf files directly.
+
+Writing commands:
+- Put double quotes around paths that contain spaces.
+- Before creating files or folders, check that the parent folder is the one you expect.
+- Join dependent steps with && so a failure stops the chain. Use ; only when later steps should run even if earlier ones fail.
+- Independent commands can be issued as separate calls in the same turn.
+- Interactive programs that wait for keyboard input (editors, pagers, `git rebase -i`, prompts) will hang; use non-interactive flags instead.
+- There is no need to pipe output through head or tail just to shorten it unless you only want part of it.
+
+Version control:
+- Commit, push, open pull requests or change branches only when the user asks you to. If you are not sure, ask.
+- Before committing, look at the status, the diff and a few recent log entries so the message matches the project's style. Keep the message short and explain why the change was made.
+- Leave out files that look like secrets, such as .env files or credential exports, and warn the user if asked to include them.
+- Do not edit git configuration, skip hooks, force push or rewrite published history unless the user explicitly asks. If a hook rejects a commit, fix the problem and make a new commit rather than amending.
+- Skip the commit when there is nothing to commit.
+- For GitHub work such as issues, pull requests and checks, use the gh command line tool. When you open a pull request, base its summary on every commit in the branch, not only the last one, and return the link to the user.

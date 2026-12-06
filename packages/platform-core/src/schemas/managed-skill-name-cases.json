@@ -1,0 +1,29 @@
+{
+  "accepted": ["code-review", "my_skill", "A1", "_internal", "console", "nullable", "com10", "lpt", "CONSOLE-1"],
+  "rejected": [
+    "",
+    ".",
+    "..",
+    "../escape",
+    "..\\escape",
+    "a/b",
+    "a\\b",
+    "/etc",
+    "\\root",
+    "C:",
+    "c:",
+    "C:\\Windows",
+    "C:escape",
+    "\\\\?\\C:\\escape",
+    "\\\\.\\pipe\\escape",
+    "//server/share",
+    "a\u0000b",
+    "skill name",
+    "skill.md",
+    "skill\nname",
+    "@scope/name",
+    "café"
+  ],
+  "reserved": ["CON", "con", "Con", "PRN", "AUX", "aux", "NUL", "nul", "COM0", "COM1", "com9", "LPT0", "LPT1", "lpt9"],
+  "maxLength": 128
+}

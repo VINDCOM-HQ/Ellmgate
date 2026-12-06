@@ -1,0 +1,215 @@
+{
+  "id": "community.engine-provisioning.offline-ttl-expired-blocks-turns",
+  "title": "While the console cannot be reached an enrolled engine keeps working on its cached config until the config TTL, then refuses new turns with config_offline_expired until a refresh reaches the console again",
+  "control": "Settings: config TTL (offline grace)",
+  "proves": ["engine.config.ttl-offline-grace"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/outcome.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/write.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/managed_overlay.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/routes/api/v1/device/bootstrap/**",
+    "packages/admin-console/src/routes/api/v1/device/config/**",
+    "packages/admin-console/src/lib/server/test-device-outage.ts"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "configTtlHours": 1,
+        "agentIdleTimeoutMinutes": 480,
+        "agentAbsoluteTimeoutHours": 24
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "configTtlHours": 72,
+        "agentIdleTimeoutMinutes": 60,
+        "agentAbsoluteTimeoutHours": 24
+      }
+    }
+  ],
+  "steps": [
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/applications",
+      "expectStatus": [200]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/applications",
+      "expectStatus": [200]
+    },
+    {
+      "consoleDeviceRoutes": "down",
+      "reason": "make the console's configuration routes unreachable from the engine, as during a network outage"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/refreshes",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.cached",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "graceSessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:graceSessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Reply with the single word ready (within the offline grace)."
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:graceSessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data.1.finishReason",
+          "equals": "stop"
+        }
+      ]
+    },
+    {
+      "clock": {
+        "advance": "PT1H5M"
+      },
+      "reason": "move past the one hour config TTL while the console stays unreachable; the eight hour idle timeout keeps the engine signed in"
+    },
+    {
+      "refresh": "engine-restart"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/refreshes",
+      "expectStatus": [503],
+      "expectErrorCode": "console_unavailable"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "expiredSessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:expiredSessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Reply with the single word ready (past the offline grace)."
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [503],
+      "expectErrorCode": "config_offline_expired"
+    },
+    {
+      "consoleDeviceRoutes": "up",
+      "reason": "let the engine reach the console's configuration routes again"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/refreshes",
+      "expectStatus": [200]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "configTtlHours": 72,
+        "agentIdleTimeoutMinutes": 60,
+        "agentAbsoluteTimeoutHours": 24
+      }
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/applications",
+      "expectStatus": [200]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [202],
+      "replyIncludes": ["ready"],
+      "upstreamRequests": 2
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [202]
+      }
+    }
+  }
+}

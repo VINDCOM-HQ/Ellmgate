@@ -1,0 +1,11 @@
+{
+  "rule": "file-size",
+  "entries": [
+    {
+      "path": "packages/web-categories/pack/categories.pack",
+      "reason": "Generated web-category data pack (about 3.8 MiB) that the engine and gateway load at runtime; rebuilt by the web-categories refresh job",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-13"
+    }
+  ]
+}

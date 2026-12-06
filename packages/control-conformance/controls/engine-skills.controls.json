@@ -1,0 +1,46 @@
+{
+  "area": "engine-skills",
+  "controls": [
+    {
+      "id": "engine.skills.managed-delivered",
+      "title": "Console skills are delivered to the device and local skills are ignored",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/skills",
+        "PATCH/DELETE /api/v1/skills/[id]",
+        "page /skills",
+        "POST /api/v1/config-packs/imports",
+        "POST /api/v1/config-packs/previews",
+        "page /config-packs"
+      ],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_6.rs",
+          "name": "the_skills_list_shows_the_engines_managed_skills_and_inserts_the_chosen_one"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/components/composer/popover-labels.test.ts",
+          "name": "slashBadgeKey labels non-command custom sources"
+        }
+      ],
+      "waivers": [
+        {
+          "surface": "vscode",
+          "reason": "The VS Code extension has no skill list or picker and sends no skill names; managed skills reach its turns only through the engine's own skill catalogue, which the engine cases prove (community.engine-skills.managed-delivered-local-ignored)."
+        }
+      ]
+    },
+    {
+      "id": "engine.skills.disabled",
+      "title": "A disabled or badly named skill is not delivered",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/skills/[id] (disabled)", "page /skills"],
+      "surfaces": ["engine"]
+    }
+  ]
+}

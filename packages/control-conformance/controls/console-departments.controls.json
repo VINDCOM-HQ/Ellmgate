@@ -1,0 +1,69 @@
+{
+  "area": "console-departments",
+  "controls": [
+    {
+      "id": "console.users.department-membership",
+      "title": "manage_departments assigns a user's primary department",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["PATCH /api/v1/users/{id}/departments"],
+      "surfaces": ["engine", "console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/users/user-sheet-controls.test.ts",
+          "name": "offers the primary department picker only to manage_departments and shows the current department read-only otherwise"
+        }
+      ]
+    },
+    {
+      "id": "console.departments.crud-and-archive",
+      "title": "Departments are created, edited and archived by manage_departments",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST/PATCH /api/v1/departments", "POST /api/v1/departments/{id}/archival", "/departments"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/departments/departments-page-access.test.ts",
+          "name": "offers Add Department only to manage_departments"
+        }
+      ]
+    },
+    {
+      "id": "console.departments.csv-import",
+      "title": "Department assignments import from CSV",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST /api/v1/department-imports {csv}"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/departments/departments-page-access.test.ts",
+          "name": "offers the CSV import only to manage_departments"
+        }
+      ]
+    },
+    {
+      "id": "console.departments.idp-rules-need-identity-provider-licence",
+      "title": "Creating, changing or deleting IdP department rules needs the Enterprise identity provider licence; reading stays allowed",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "POST /api/v1/department-idp-rules",
+        "PATCH/DELETE /api/v1/department-idp-rules/{id}",
+        "/departments"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/departments/departments-page-access.test.ts",
+          "name": "shows the locked state and no rule controls under a Community licence"
+        }
+      ]
+    }
+  ]
+}

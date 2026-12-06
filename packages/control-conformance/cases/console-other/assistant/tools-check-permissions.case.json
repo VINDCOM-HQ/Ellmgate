@@ -1,0 +1,133 @@
+{
+  "id": "community.assistant.tools-check-permissions",
+  "title": "A console assistant tool the model calls runs only within the caller's own permissions: a member without role directory access is refused and the refusal is audited, while the owner's same call runs",
+  "control": "Console assistant: tools check permissions",
+  "proves": ["console.assistant.tools-check-permissions"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/assistant/**",
+    "packages/admin-console/src/lib/server/assistant-tools.ts",
+    "packages/admin-console/src/lib/server/assistant-tool-audit.ts",
+    "packages/admin-console/src/lib/server/assistant-engine.ts",
+    "packages/admin-console/src/lib/server/console-gateway-assertion.ts",
+    "packages/admin-console/src/lib/server/gateway-model.ts",
+    "packages/gateway/src/console_assertion.rs",
+    "packages/admin-console/src/lib/server/assistant-turn-*.ts",
+    "packages/admin-console/src/lib/server/assistant-persona.ts",
+    "packages/admin-console/src/lib/server/assistant-route.ts",
+    "packages/admin-console/src/lib/access-permissions.ts"
+  ],
+  "principals": {
+    "member": {
+      "roles": [{ "name": "Conformance assistant member", "permissions": { "console_access": true } }]
+    }
+  },
+  "script": [
+    { "toolCalls": [{ "name": "list_roles", "arguments": {} }], "delayMs": 3000 },
+    { "text": "conformance assistant member done" },
+    { "toolCalls": [{ "name": "list_roles", "arguments": {} }], "delayMs": 3000 },
+    { "text": "conformance assistant owner done" }
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-assistant-tools",
+        "description": "Conformance console assistant persona with a fixed model.",
+        "mode": "primary",
+        "prompt": "You are a concise console assistant.",
+        "permission": { "*": "deny" },
+        "modelStrategy": "fixed",
+        "model": { "providerId": "{{model:primary.providerId}}", "modelId": "{{model:primary.modelId}}" }
+      },
+      "capture": [{ "as": "personaId", "from": "data.id" }]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": { "consoleAssistantPersonaName": "conformance-assistant-tools" }
+    }
+  ],
+  "steps": [
+    {
+      "as": "member",
+      "method": "POST",
+      "path": "/api/v1/assistant/sessions",
+      "body": {},
+      "expectStatus": [201],
+      "capture": [{ "as": "memberSessionId", "from": "data.id" }]
+    },
+    {
+      "as": "member",
+      "method": "POST",
+      "path": "/api/v1/assistant/sessions/{{capture:memberSessionId}}/turns",
+      "body": { "text": "List every role in this console.", "context": { "route": "/roles", "breadcrumbs": [] } },
+      "expectStatus": [202]
+    },
+    {
+      "as": "member",
+      "method": "GET",
+      "path": "/api/v1/assistant/sessions/{{capture:memberSessionId}}/messages",
+      "until": { "timeoutMs": 60000, "intervalMs": 1000 },
+      "expectBody": [
+        { "path": "data", "contains": { "role": "assistant", "text": "conformance assistant member done" } }
+      ],
+      "expectAudit": [
+        {
+          "action": "assistant.tool_call.list_roles.denied",
+          "resource": "assistant_session",
+          "resourceId": "{{capture:memberSessionId}}",
+          "actor": "member"
+        },
+        { "action": "assistant.tool_call.list_roles", "absent": true }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/sessions",
+      "body": {},
+      "expectStatus": [201],
+      "capture": [{ "as": "ownerSessionId", "from": "data.id" }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/assistant/sessions/{{capture:ownerSessionId}}/turns",
+      "body": { "text": "List every role in this console.", "context": { "route": "/roles", "breadcrumbs": [] } },
+      "expectStatus": [202]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/assistant/sessions/{{capture:ownerSessionId}}/messages",
+      "until": { "timeoutMs": 60000, "intervalMs": 1000 },
+      "expectBody": [
+        { "path": "data", "contains": { "role": "assistant", "text": "conformance assistant owner done" } }
+      ],
+      "expectAudit": [
+        {
+          "action": "assistant.tool_call.list_roles",
+          "resource": "assistant_session",
+          "resourceId": "{{capture:ownerSessionId}}",
+          "actor": "owner"
+        },
+        { "action": "assistant.tool_call.list_roles.denied", "absent": true }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": { "consoleAssistantPersonaName": null }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

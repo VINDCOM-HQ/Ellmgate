@@ -1,0 +1,132 @@
+{
+  "area": "gateway-attachments",
+  "controls": [
+    {
+      "id": "gateway.attachments.disabled",
+      "title": "When the attachment policy is disabled, any attachment is refused with 403 attachments_disabled on every surface, chat and Responses alike",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/policies and PATCH /api/v1/policies/{id} (type attachment, rules [{ allowAttachments: false }])",
+        "/policies (type Attachments, Allow attachments)"
+      ],
+      "surfaces": ["integration", "webui", "engine", "console-api", "vscode"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/policies/attachment-policy.security.test.ts",
+          "name": "creates an attachment policy and stores one parsed rule"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/internal/v1/gateway/attachment-policy/server.test.ts",
+          "name": "returns what the stored policy says in the shape the gateway parses"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/webview/store.test.ts",
+          "name": "shows the engine's refusal when the attachment policy turns attachments off"
+        }
+      ]
+    },
+    {
+      "id": "gateway.attachments.size-and-count-limits",
+      "title": "Attachment per-file size, total size and file count limits refuse a request with 413 attachment_limit_exceeded on every surface",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/policies and PATCH /api/v1/policies/{id} (type attachment, rules [{ maxFileBytes, maxTotalBytes, maxFileCount }]); defaults and ceilings 10 MB per file, 30 MB total, 10 files",
+        "/policies (type Attachments, Per-file size limit, Total size limit, Maximum files)"
+      ],
+      "surfaces": ["integration", "webui", "engine", "console-api", "vscode"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/policies/attachment-policy.security.test.ts",
+          "name": "refuses rules %j and stores nothing"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/internal/v1/gateway/attachment-policy/server.test.ts",
+          "name": "applies the strictest value when several attachment policies are enabled"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/agent-bridge.test.ts",
+          "name": "refuses attachments over the gateway's limits before anything is sent"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/attachment-rules.test.ts",
+          "name": "refuses more files, larger files or more text than the gateway accepts"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/webview/store.test.ts",
+          "name": "shows the engine's refusal when the attachments are over the policy limits"
+        }
+      ]
+    },
+    {
+      "id": "gateway.attachments.mime-allowlist",
+      "title": "Attachment MIME type allowlist refuses an unlisted type with 422 attachment_type_not_allowed on every surface, chat and Responses alike",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/policies and PATCH /api/v1/policies/{id} (type attachment, rules [{ allowedMimeTypes }]); an empty list allows every supported type",
+        "/policies (type Attachments, Allowed file types, Other text types)"
+      ],
+      "surfaces": ["integration", "webui", "engine", "console-api", "vscode"],
+      "proofs": [
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/lib/server/attachment-policy-rules.test.ts",
+          "name": "turns attachments off when the allowlists have no type in common"
+        },
+        {
+          "surface": "console-api",
+          "test": "packages/admin-console/src/routes/api/v1/policies/attachment-policy.security.test.ts",
+          "name": "creates an attachment policy and stores one parsed rule"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/webview/store.test.ts",
+          "name": "shows the engine's refusal when the policy does not allow the file type"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/panel/attachment-rules.test.ts",
+          "name": "refuses a type the gateway cannot carry"
+        }
+      ]
+    },
+    {
+      "id": "gateway.attachments.carried-across-turns",
+      "title": "Files attached earlier in a conversation stay on the user message they belong to and reach the provider again on later turns, counted against the per-request size and count limits and checked again (DLP, and the scanner in Enterprise); when over a limit the oldest are left out first and the model and the client are told",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/policies and PATCH /api/v1/policies/{id} (type attachment, rules [{ maxFileBytes, maxTotalBytes, maxFileCount, allowedMimeTypes }]); ceilings 10 MB per file, 30 MB total, 10 files, 2 MB inlined text",
+        "/policies (type Attachments)"
+      ],
+      "surfaces": ["integration", "webui", "engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/attachment_notice.rs",
+          "name": "the_notice_counts_the_files_left_out"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/ui/src/pages/shell/attention.test.ts",
+          "name": "counts the earlier files left out and skips an empty notice"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/webview/store.test.ts",
+          "name": "tells the user when earlier files were left out of a request"
+        }
+      ]
+    }
+  ]
+}

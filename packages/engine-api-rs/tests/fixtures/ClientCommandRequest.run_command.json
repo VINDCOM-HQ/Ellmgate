@@ -1,0 +1,7 @@
+{
+  "target": "terminal_client",
+  "command": {
+    "kind": "run_command",
+    "command": "session.new"
+  }
+}

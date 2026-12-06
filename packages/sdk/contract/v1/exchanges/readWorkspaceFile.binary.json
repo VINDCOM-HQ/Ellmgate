@@ -1,0 +1,23 @@
+{
+  "operationId": "readWorkspaceFile",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "query": {
+      "path": "logo.png"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "kind": "binary",
+        "content": "iVBORw0KGgo=",
+        "encoding": "base64",
+        "mediaType": "image/png"
+      }
+    }
+  }
+}

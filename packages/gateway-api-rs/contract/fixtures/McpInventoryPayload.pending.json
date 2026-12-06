@@ -1,0 +1,42 @@
+{
+  "generation": "9f2c000000000000000000000000000000000000000000000000000000000000",
+  "policyVersion": "policy-7",
+  "governanceMode": "enforce",
+  "servers": [
+    {
+      "serverName": "github",
+      "gateRequirement": "none",
+      "toolCount": 1,
+      "generation": "1a2b000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "tools": [
+    {
+      "wireName": "github__search_issues",
+      "policyName": "github.search_issues",
+      "serverName": "github",
+      "severity": "read",
+      "definitionHash": "3c4d000000000000000000000000000000000000000000000000000000000000",
+      "gateRequirement": "none",
+      "function": {
+        "name": "github__search_issues",
+        "description": "Search issues",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "serversPendingAuthorization": [
+    {
+      "serverName": "jira",
+      "credentialMode": "per_user_oauth",
+      "reason": "user_authorization_required"
+    }
+  ]
+}

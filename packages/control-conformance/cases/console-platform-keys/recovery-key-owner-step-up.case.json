@@ -1,0 +1,98 @@
+{
+  "id": "community.console-platform-keys.recovery-key-owner-step-up",
+  "title": "Only the console owner, in an interactive session and after re-entering the password, gets past the recovery key gate; every other caller is refused and audited",
+  "control": "Platform keys: the recovery key needs the owner with a password step-up",
+  "proves": ["console.platform.recovery-key-owner-step-up"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/settings/recovery-key/**",
+    "packages/admin-console/src/lib/server/disaster-recovery/**",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "platform": {
+      "roles": [
+        {
+          "name": "Conformance platform administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_platform": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "platform",
+      "method": "GET",
+      "path": "/api/v1/settings/recovery-key",
+      "expectStatus": [200]
+    },
+    {
+      "as": "platform",
+      "method": "POST",
+      "path": "/api/v1/settings/recovery-key",
+      "body": {
+        "password": "{{principal:platform.password}}"
+      },
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "actor": "platform",
+          "action": "deployment_recovery_key.refused",
+          "detailsInclude": {
+            "reason": "not_owner"
+          }
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/recovery-key",
+      "body": {},
+      "expectStatus": [400],
+      "expectErrorCode": "password_required"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/recovery-key",
+      "body": {
+        "password": "{{synthetic:canary#wrong}}A1"
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "reauth_failed",
+      "expectAudit": [
+        {
+          "actor": "owner",
+          "action": "deployment_recovery_key.refused",
+          "detailsInclude": {
+            "reason": "reauth_failed"
+          }
+        }
+      ]
+    },
+    {
+      "csrf": false,
+      "method": "POST",
+      "path": "/api/v1/settings/recovery-key",
+      "body": {
+        "password": "{{owner:password}}"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/recovery-key",
+      "body": {
+        "password": "{{owner:password}}"
+      },
+      "expectStatus": [409],
+      "expectErrorCode": "recovery_key_exists"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "write",
+  "filePath": "/work/app/src/a.rs",
+  "existed": true,
+  "diff": "--- a\n+++ b\n",
+  "diffStats": {
+    "additions": 2,
+    "deletions": 1
+  }
+}

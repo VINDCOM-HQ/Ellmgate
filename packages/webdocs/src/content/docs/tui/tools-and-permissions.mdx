@@ -1,0 +1,86 @@
+---
+title: "Tools & Permissions"
+description: "How tool calls appear in ellmgate-tui, how to answer a permission request, and what you see when the sandbox or a policy refuses something."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import tuiPermissionPromptDark from "../../../assets/screenshots/tui/permission-prompt-dark.webp"
+
+A tool is an action the agent takes instead of writing text: reading a file, running a command, searching the web. [Tools](/configure/tools) lists them, and [Permissions](/configure/permissions) explains how your organisation's rules decide which calls run, wait for you or are refused. This page covers what you see and do in the TUI.
+
+---
+
+## Tool Calls in the Transcript
+
+Each call is a block in the transcript with the tool's name, its input and its result. File edits show a diff. `/details` hides or shows the input and result of every call, which keeps long sessions easier to read.
+
+The sidebar's **TOOLS** section lists recent calls: ✔ finished, ✖ failed, ▸ running. **CHANGES** lists the files this session changed, with lines added and removed.
+
+---
+
+## Answering a Permission Request
+
+When a call needs your approval, a **permission required** box opens above the prompt box. It shows the action, such as `edit` or `bash`, and up to three lines of what it applies to: the file path, the command or the address. The header face changes to `[?_?]`, the status line shows `⚠ 1 PERM`, and while you scroll elsewhere the transcript shows `⚠ 1 approval pending below · G to jump`.
+
+<Screenshot light={tuiPermissionPromptDark} alt="The TUI asking whether the agent may run a shell command." />
+
+| Key                              | Option                     | Effect                                                         |
+| -------------------------------- | -------------------------- | -------------------------------------------------------------- |
+| **y**                            | **allow once**             | Run this call                                                  |
+| **a**                            | **allow for this session** | Shows the pattern that will be allowed and asks you to confirm |
+| **d**                            | **reject with reason**     | Type guidance for the agent, then **Enter**; **Esc** goes back |
+| **n** or **Esc**                 | **reject**                 | Refuse the call                                                |
+| **Up** / **Down**, **k** / **j** | Move between options       | **Enter** confirms the highlighted one                         |
+
+### Allowing for the session
+
+After **a**, the box reads "Allow the following for the rest of this session:" with the patterns, or "Allow '…' for the rest of this session:" when it would cover every call of that kind. Press **y** or **Enter** to confirm, or **n** or **Esc** to go back.
+
+The approval lasts for this session only, and ends when your organisation's policy is refreshed or the engine stops. Other sessions ask again. Some calls are approved one at a time by design, such as risky shell commands, MCP tools and web fetches. [Permissions](/configure/permissions#answering-a-request) has the detail.
+
+If your organisation requires approval every time for this kind of call, the TUI says "Your administrator requires approval every time. Allow it once instead." and the request waits for **y** or a rejection.
+
+### Several requests at once
+
+Requests queue. The box shows one at a time, and the next appears as soon as you answer.
+
+---
+
+## Questions from the Agent
+
+The agent can ask you to choose between options instead of guessing. The question appears above the prompt box. Pick with the arrow keys or a number, tick several with **Space** where the question allows it, or choose the last row to type your own answer. **Esc** dismisses the question. The keys are on [Keyboard Shortcuts](/tui/keybindings#questions-from-the-agent).
+
+---
+
+## When a Call Is Refused
+
+| What you see                                    | Why                                                                                                                    |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| The call shows **blocked by policy**            | A rule in your organisation's policy stopped it. The line below, "reason:", gives the reason the agent was given.      |
+| The call shows **rejected by you**              | You rejected it. "your reason:" shows what you typed, when you gave a reason.                                          |
+| The call fails without asking                   | A `deny` rule in your organisation's policy covers it. Only your administrator can change that.                        |
+| The agent stopped repeating itself and asks you | The same call was made several times in a row. Approving covers that one call.                                         |
+| A shell command fails with a sandbox message    | The sandbox blocked a file or network access your organisation does not allow. See [Sandbox](/configure/sandbox). |
+| A web fetch is refused                          | Your organisation's web access policy blocks that address.                                                             |
+
+Reasons are shown as plain text: colours and other terminal codes are removed, and a long reason is cut after 400 characters. A console `deny` rule gives the reason "Organisation Policy Denial": the engine does not name the rule.
+
+---
+
+## Sandbox
+
+Shell commands the agent runs, `!` shell mode and the embedded shell (`/shell`) all run inside the engine's sandbox, and their network traffic goes through the engine's own proxy so your organisation's network rules apply. [Sandbox](/configure/sandbox) explains what it allows. Your administrator sets the rules on [Sandbox Policies](/admin-console/sandbox-policies).
+
+---
+
+## Security Checks
+
+In Enterprise Edition your administrator can turn on secret scanning, prompt-injection detection and data protection. When a check fires, the TUI shows a notice; depending on policy the value is redacted before it reaches the model, or the request is blocked. Community Edition does not include these checks. See [Security Scanning](/admin-console/security-scanning).
+
+---
+
+## See Also
+
+- [Permissions](/configure/permissions)
+- [Tools](/configure/tools)
+- [Keyboard Shortcuts: Permission Prompts](/tui/keybindings#permission-prompts)

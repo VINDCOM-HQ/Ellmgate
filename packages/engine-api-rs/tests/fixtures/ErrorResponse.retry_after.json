@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "quota_exceeded",
+    "message": "Slow down",
+    "status": 429,
+    "retryAfterSeconds": 30
+  }
+}

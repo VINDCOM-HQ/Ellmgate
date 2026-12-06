@@ -1,0 +1,7 @@
+{
+  "kind": "show_notice",
+  "title": "Ellmgate",
+  "message": "Signed in",
+  "variant": "success",
+  "durationMs": 4000
+}

@@ -1,0 +1,124 @@
+{
+  "id": "community.attachments.count-limit-refuses-extra-images",
+  "title": "More images than the policy file count answer attachment_limit_exceeded on every surface after an allowed count is accepted",
+  "control": "Policies: attachments (per-file size limit)",
+  "proves": ["gateway.attachments.size-and-count-limits"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui"],
+  "covers": [
+    "packages/admin-console/src/lib/attachment-policy.ts",
+    "packages/admin-console/src/lib/server/attachment-policy-rules.ts",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/attachment-policy/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/src/openai_media.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/compat/chat_request.rs"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance attachment count policy",
+        "type": "attachment",
+        "enabled": true,
+        "rules": [
+          {
+            "maxFileCount": 1
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Image received."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Describe both images.",
+        "attachments": [
+          {
+            "fixture": {
+              "type": "png",
+              "width": 4,
+              "height": 4
+            }
+          },
+          {
+            "fixture": {
+              "type": "png",
+              "width": 4,
+              "height": 4
+            }
+          }
+        ]
+      }
+    ],
+    "before": [
+      {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Describe the image.",
+            "attachments": [
+              {
+                "fixture": {
+                  "type": "png",
+                  "width": 4,
+                  "height": 4
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [413],
+      "priorStatuses": [200],
+      "upstreamRequests": 1,
+      "errorCode": "attachment_limit_exceeded"
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 2,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [413],
+        "upstreamRequests": 1,
+        "errorCode": "attachment_limit_exceeded"
+      }
+    }
+  }
+}

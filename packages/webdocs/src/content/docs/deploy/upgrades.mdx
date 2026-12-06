@@ -1,0 +1,95 @@
+---
+title: "Upgrades"
+description: "Upgrade an Ellmgate deployment from one release to the next with Docker Compose: order of services, database migrations, client packages and what to do if an upgrade fails."
+---
+
+Every artefact in a release carries the same product version, and each component talks only to components of the same release. Upgrade the console, the gateway and the apps on people's devices together. Release-specific actions are in [Upgrade Notes](/admin-console/upgrade-notes) and the changelog.
+
+---
+
+## Before You Start
+
+1. Read the changelog entries for every release between yours and the new one.
+2. Take a backup of every database and confirm you hold the encryption keys. See [Backup and Restore](/deploy/backup-and-restore).
+3. Note the current `DOCKER_TAG` or image references, so you can go back.
+4. Plan a short maintenance window. The console and gateway restart, and people may need to sign in again.
+
+---
+
+## Upgrade with Docker Compose
+
+1. Fetch the new Compose file, init scripts and SearXNG settings:
+
+   ```bash
+   git fetch --tags
+   git checkout ellmgate-v<new version>
+   ```
+
+   If you keep an operator copy of the SearXNG settings (`SEARXNG_SETTINGS_FILE`), compare it with the new `docker/searxng/settings.yml` and carry engine changes across.
+
+2. Set the new version in `.env` (`DOCKER_TAG`), or the new `ADMIN_CONSOLE_IMAGE_REF` and `GATEWAY_IMAGE_REF` if you use pinned release images.
+3. Pull the images:
+
+   ```bash
+   docker compose --profile gateway pull
+   ```
+
+4. Upgrade the console first and wait until it is healthy:
+
+   ```bash
+   docker compose up -d admin-console
+   docker compose ps admin-console
+   ```
+
+   It applies its database migrations on start, under a database lock, before it accepts requests. A migration that fails stops the console; the log names it.
+
+5. Upgrade the gateway and the search index:
+
+   ```bash
+   docker compose --profile gateway up -d
+   curl -fsS http://127.0.0.1:8787/ready
+   ```
+
+   The gateway applies its own migrations on start.
+
+6. Sign in and check **System → Settings → General → Infrastructure**.
+7. Roll out the matching Desktop, TUI and VS Code packages. The OS packages upgrade in place; see [MDM Deployment](/admin-console/mdm-deployment).
+
+With several replicas, upgrade every console replica before any gateway replica.
+
+---
+
+## Migrations
+
+| Service       | Where they come from                     | When they run                 | Can they be turned off |
+| ------------- | ---------------------------------------- | ----------------------------- | ---------------------- |
+| Admin Console | Numbered SQL files shipped in the image  | Every start, before it serves | No                     |
+| Gateway       | Numbered SQL files built into the binary | Every start                   | No                     |
+
+Applied migrations are recorded in the database, so each runs once. To migrate an external database before starting the new console, run `bun run db:migrate` from `packages/admin-console` in a checkout of the new release, with `DATABASE_URL` pointing at it.
+
+---
+
+## Upgrading PostgreSQL
+
+The bundled image is PostgreSQL 17 with pgvector. Ellmgate needs PostgreSQL 15 or later. To move to a new PostgreSQL major version, dump every database, start a new volume with the new image and restore, as in [Backup and Restore](/deploy/backup-and-restore). Do not point a new major version at an old data volume.
+
+---
+
+## If an Upgrade Fails
+
+In-place downgrades are not supported. Migrations change the schema, and an older release does not know how to read the newer one.
+
+1. Stop the console and gateway.
+2. Restore the backup you took before the upgrade.
+3. Set the previous `DOCKER_TAG` or image references and start the stack.
+
+Each console migration ships with a rollback script for support use, but restoring the backup is the supported way back.
+
+---
+
+## See Also
+
+- [Upgrade Notes](/admin-console/upgrade-notes) -- Release-specific actions
+- [Backup and Restore](/deploy/backup-and-restore) -- Taking the pre-upgrade backup
+- [Troubleshooting](/deploy/troubleshooting) -- Problems after a restart

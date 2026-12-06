@@ -1,0 +1,94 @@
+---
+title: "Installation"
+description: "Install the Ellmgate package and the VS Code extension, check that they work, keep them up to date and remove them."
+---
+
+The extension is the VS Code front end only. The engine, the terminal client and their helpers come from the Ellmgate package your IT team deploys, because release builds run those programs only from a folder that administrators control. Install the package first, then the extension.
+
+---
+
+## Requirements
+
+|                     | Requirement                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| VS Code             | 1.94 or later                                                                                                                                 |
+| Ellmgate package    | The same Ellmgate release as the extension, from your IT team                                                                                 |
+| Operating system    | One the Ellmgate package supports: see [Desktop installation](/desktop/installation)                                                     |
+| Linux VS Code build | A build that is not sandboxed. Release builds refuse to start the engine inside a user namespace, so a Flatpak build of VS Code cannot run it |
+
+---
+
+## 1. Install the Ellmgate Package
+
+| Platform | Package                             | The extension runs the engine from           |
+| -------- | ----------------------------------- | -------------------------------------------- |
+| Windows  | The Ellmgate MSI                    | `C:\Program Files\Ellmgate\`                 |
+| macOS    | The Ellmgate macOS package (`.pkg`) | `/Library/Application Support/ellmgate/bin/` |
+| Linux    | The Ellmgate deb or rpm package     | `/usr/bin/`                                  |
+
+Before it starts the engine, the extension checks that the engine and its helpers (`ellmgate-netproxy`, and `ellmgate-sandbox.exe` on Windows) are in that folder and cannot be changed by ordinary users. On macOS it also checks that the engine is signed by the Ellmgate release team, and the engine uses the keychain helper the package installed. If a check fails, the chat shows **Agent unavailable** and **Open TUI in Terminal** reports `Install the Ellmgate package from your administrator.` See [Troubleshooting](/vscode/troubleshooting#the-engine-will-not-start).
+
+---
+
+## 2. Install the Extension
+
+The extension's id is `vindcom.ellmgate`. IT gives you a file named `ellmgate-<version>.vsix`, or installs it for you. It is not on the Visual Studio Marketplace.
+
+To install the file yourself:
+
+1. Open the Extensions view (**Ctrl+Shift+X**, or **Cmd+Shift+X** on macOS).
+2. Open the **...** menu at the top of the view and choose **Install from VSIX...**.
+3. Pick the `.vsix` file.
+
+From a terminal, the same thing is:
+
+```bash
+code --install-extension ellmgate-<version>.vsix
+```
+
+VS Code installs extensions per user, so each person on a shared machine installs it once.
+
+### Remote windows
+
+In a window connected to WSL, a container or another machine over SSH, the extension runs on that machine and uses the Ellmgate package installed there. Install the package and enrol that machine first. See [Windows and WSL](/getting-started/windows-wsl).
+
+---
+
+## 3. Check It Works
+
+1. Click the Ellmgate icon in the activity bar, or press **Ctrl+Esc** (**Cmd+Esc** on macOS). The **Chat** view opens.
+2. Hover over the dot next to the Ellmgate logo in the chat header. It reads **Starting**, then **Connected** once the engine is running.
+3. If a message says `Ellmgate is not configured`, enrol the device: see [Enrolment and Sign-In](/vscode/enterprise-login#enrol-this-device).
+4. If the chat shows **Sign in to Ellmgate**, sign in. You are ready.
+
+---
+
+## Updates
+
+- **The extension.** A VSIX does not update itself. Install the newer `.vsix` the same way; it replaces the old one. From a terminal, add `--force`: `code --install-extension ellmgate-<version>.vsix --force`. Your IT team may push updates for you.
+- **The engine and terminal client.** They update with the Ellmgate package. The package stops running engines before it replaces them, and the extension starts the new engine on its next request.
+
+Keep the extension and the package on the same release. When they do not match, the engine refuses the connection and the chat shows **Agent unavailable**.
+
+---
+
+## Uninstall
+
+1. If you are leaving Ellmgate on this device altogether, run **Ellmgate: Unenrol Device** first, so the admin console knows. Your organisation may not allow this; then IT unenrols the device.
+2. In the Extensions view, find **Ellmgate**, open its menu and choose **Uninstall**. From a terminal: `code --uninstall-extension vindcom.ellmgate`.
+
+Uninstalling the extension does not remove the Ellmgate package, the device's enrolment, or sessions stored by the engine. Desktop and the TUI keep working. IT removes the package.
+
+---
+
+## Developer Settings
+
+`ellmgate.cliPath`, `ellmgate.tuiPath` and `ellmgate.devServerUrl` are honoured only by a development build of the extension. A release build ignores them, ignores `ELLMGATE_*` environment variables and starts the engine with a reduced, fixed environment. All three are machine-scoped, so a workspace's `.vscode/settings.json` cannot set them. The only setting a release build reads is `ellmgate.signInFlow`; see [Enrolment and Sign-In](/vscode/enterprise-login#choosing-the-single-sign-on-flow).
+
+---
+
+## See Also
+
+- [Enrolment and Sign-In](/vscode/enterprise-login)
+- [Your First Session](/vscode/getting-started)
+- [Troubleshooting](/vscode/troubleshooting)

@@ -1,0 +1,451 @@
+{
+  "valid": [
+    {
+      "name": "machine-attested registration",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "asserted registration (no co-signature)",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "without reported details",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg"
+      }
+    },
+    {
+      "name": "reported platform only",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "macos"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "version 2",
+      "value": {
+        "v": 2,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "body names a user",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        },
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001"
+      }
+    },
+    {
+      "name": "non-canonical console URL",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com/",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "uppercase enrolment id",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6F1C2D3E-4B5A-4C6D-9E7F-8A9B0C1D2E3F",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "short osAccount",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6eP",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "negative timestamp",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": -1,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "fractional timestamp",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000.5,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "timestamp as a string",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": "1800000000",
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "timestamp above 2^53 - 1",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 9007199254740992,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "nonce of 15 bytes",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2O",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "DER co-signature",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "MEQCIETjNpQr6whoHwKgQpryD7hKigz84fB1cIyXp1bVFHjlAiBGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "null co-signature",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": null,
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "proof of 63 bytes",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "MnbuSazImr524OFOFSzaNNhZOH6JfhV3vVokVjCCSKXSvOMBS6WlWEi1E7Batdfh6zQtVq13AS2ZmoK5-yoG",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "co-signature of 65 bytes",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cgA",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "reported hostname",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "hostname": "pc-1"
+        }
+      }
+    },
+    {
+      "name": "reported unknown platform",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "freebsd"
+        }
+      }
+    },
+    {
+      "name": "unknown field",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "F0VTtFbd38aQjsqxwQH-arIeK6oGF3lbfUOmNIKZP9U",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        },
+        "ath": "6y8JQ8I4AuY6GI_XHvLiaEGAySeScL3VEycv3N1GXc4"
+      }
+    },
+    {
+      "name": "identity point as the user key",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "small-order user key",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "xxdqcD1N2E-6PAt2DRBnDyogU_osOczGTsf9d5KsA3o",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "non-canonical user key",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "8P_______________________________________38",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    },
+    {
+      "name": "user key not on the curve",
+      "value": {
+        "v": 1,
+        "consoleUrl": "https://console.example.com",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyPub": "AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "osAccount": "NmCc1lqna059FA8dJkG5VaH_7A9UtQbt_RDIu8e6ePE",
+        "ts": 1800000000,
+        "nonce": "gIGCg4SFhoeIiYqLjI2Ojw",
+        "proof": "pzJ27kmsyJq-duDhThUs2jTYWTh-iX4Vd71aJFYwgkil0rzjAUulpVhItROwWrXX4es0LVatdwEtmZqCufsqBg",
+        "makCosign": "ROM2lCvrCGgfAqBCmvIPuEqKDPzh8HVwjJenVtUUeOVGmEOe-wykd9xf581DC59nP59vRLiJtGi9_rE_Otm2cg",
+        "reported": {
+          "platform": "windows",
+          "agentVersion": "1.5.0"
+        }
+      }
+    }
+  ]
+}

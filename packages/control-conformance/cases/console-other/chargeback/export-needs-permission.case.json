@@ -1,0 +1,90 @@
+{
+  "id": "community.chargeback.export-needs-permission",
+  "title": "A chargeback CSV export answers export_chargeback and manage_departments holders with an uncached, audited CSV and refuses everyone else",
+  "control": "Chargeback: CSV export",
+  "proves": ["console.chargeback.export"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/chargeback-exports/**",
+    "packages/admin-console/src/lib/server/department-auth.ts",
+    "packages/admin-console/src/lib/server/usage-range.ts",
+    "packages/admin-console/src/lib/server/csv-cell.ts",
+    "packages/admin-console/src/lib/server/audit.ts"
+  ],
+  "principals": {
+    "finance": {
+      "roles": [
+        {
+          "name": "Conformance chargeback finance",
+          "permissions": { "console_access": true, "export_chargeback": true }
+        }
+      ]
+    },
+    "departments": {
+      "roles": [
+        {
+          "name": "Conformance chargeback departments",
+          "permissions": { "console_access": true, "manage_departments": true }
+        }
+      ]
+    },
+    "reader": {
+      "roles": [
+        {
+          "name": "Conformance chargeback reader",
+          "permissions": { "console_access": true, "view_configuration": true, "view_department_usage": true }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "finance",
+      "method": "GET",
+      "path": "/api/v1/chargeback-exports?from=2020-01-01&to=2020-01-31",
+      "expectStatus": [200],
+      "expectHeaders": [
+        { "name": "content-type", "includes": "text/csv" },
+        { "name": "content-disposition", "includes": "chargeback-2020-01-01-2020-01-31.csv" },
+        { "name": "cache-control", "equals": "no-store" }
+      ],
+      "expectAudit": [
+        {
+          "actor": "finance",
+          "detailsInclude": { "action": "export.chargeback", "from": "2020-01-01", "to": "2020-01-31" }
+        }
+      ]
+    },
+    {
+      "as": "departments",
+      "method": "GET",
+      "path": "/api/v1/chargeback-exports?from=2020-01-01&to=2020-01-31",
+      "expectStatus": [200],
+      "expectHeaders": [{ "name": "content-type", "includes": "text/csv" }],
+      "expectAudit": [{ "actor": "departments", "detailsInclude": { "action": "export.chargeback" } }]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/chargeback-exports?from=2020-01-01&to=2020-01-31",
+      "expectStatus": [403],
+      "expectAudit": [{ "actor": "reader", "detailsInclude": { "action": "export.chargeback" }, "absent": true }]
+    },
+    {
+      "as": "finance",
+      "method": "GET",
+      "path": "/api/v1/chargeback-exports?from=2020-02-31&to=nope",
+      "expectStatus": [400]
+    },
+    {
+      "as": "anonymous",
+      "method": "GET",
+      "path": "/api/v1/chargeback-exports?from=2020-01-01&to=2020-01-31",
+      "expectStatus": [401]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,34 @@
+[package]
+name = "gateway-process-limits"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license-file = "../../../../licence.md"
+description = "Applies CPU-time and memory limits to the current process (setrlimit on Unix, a Job Object on Windows)"
+
+[dependencies]
+thiserror = "2"
+
+[target.'cfg(unix)'.dependencies]
+rlimit = "0.11"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.60", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+ellmgate-process-self = { path = "../../../process-self-rs" }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unreachable_pub = "warn"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+undocumented_unsafe_blocks = "allow"

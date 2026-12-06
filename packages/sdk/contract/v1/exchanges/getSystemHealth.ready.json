@@ -1,0 +1,20 @@
+{
+  "operationId": "getSystemHealth",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "bot/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fvar%2Flib%2Fellmgate%2Fbots%2Fworkspace"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "status": "ok",
+        "storage": {
+          "state": "ready"
+        }
+      }
+    }
+  }
+}

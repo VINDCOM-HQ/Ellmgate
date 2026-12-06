@@ -1,0 +1,82 @@
+---
+import GitHubButton from "./GitHubButton.astro"
+import { CONTACT_URL, LICENCE_URL } from "@/data/nav-items"
+
+const allowed = [
+  "Self-host Ellmgate for your organisation's internal AI agent management",
+  "Read, change and build on the source for internal use",
+  "Personal and non-commercial use",
+  "Build integrations, MCP servers, plugins and skills that connect to Ellmgate",
+  "Charge for consulting, implementation, training and support about Ellmgate",
+]
+
+const needsAgreement = [
+  "Selling a product or service whose main value is Ellmgate",
+  "Running Ellmgate as a paid hosted or managed service for other organisations",
+  "White-labelling or rebranding it as your own platform",
+  "Using Enterprise components without an Enterprise licence",
+]
+
+const tickPath = "M20 6 9 17l-5-5"
+const crossPath = "M18 6 6 18M6 6l12 12"
+---
+
+<section id="licensing" class="site-section">
+  <div class="section-container">
+    <div class="section-head reveal">
+      <p class="eyebrow">Licensing</p>
+      <h2 class="section-title">Fair-code, with the source in the open</h2>
+      <p class="section-lede">
+        Community Edition is published under the Ellmgate Fair-Code License. The source is on GitHub, and you can run
+        it, read it and change it without charge for your own organisation. Commercial resale and hosting need an
+        agreement with VINDCOM.
+      </p>
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <GitHubButton label="View the source on GitHub" />
+        <a href={LICENCE_URL} class="btn-secondary">Read the licence</a>
+      </div>
+    </div>
+
+    <div class="mx-auto grid max-w-5xl grid-cols-1 gap-4 md:grid-cols-2">
+      <article class="card card-pad reveal">
+        <h3 class="text-base font-semibold text-foreground">Free under the Fair-Code License</h3>
+        <ul class="check-list mt-4 text-foreground">
+          {
+            allowed.map((item) => (
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d={tickPath} />
+                </svg>
+                <span>{item}</span>
+              </li>
+            ))
+          }
+        </ul>
+      </article>
+      <article class="card card-pad reveal" style="--reveal-i:1">
+        <h3 class="text-base font-semibold text-foreground">Needs a commercial agreement</h3>
+        <ul class="check-list mt-4 text-foreground">
+          {
+            needsAgreement.map((item) => (
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d={crossPath} />
+                </svg>
+                <span>{item}</span>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="mt-5 text-sm text-muted-foreground">
+          Ask about commercial terms through the <a href={CONTACT_URL} class="link-primary">contact form</a>.
+        </p>
+      </article>
+    </div>
+
+    <p class="mx-auto mt-6 max-w-3xl text-center text-xs leading-relaxed text-muted-foreground reveal">
+      Enterprise components are licensed separately under the Ellmgate Enterprise License, and the Ellmgate JavaScript
+      SDK is MIT licensed. Contributions are welcome under the Ellmgate Contributor Licence Agreement. The licence text
+      is the authority; this is a summary.
+    </p>
+  </div>
+</section>

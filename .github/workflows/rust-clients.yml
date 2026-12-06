@@ -1,0 +1,188 @@
+name: rust-clients
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - packages/ellmgate-tui/**
+      - packages/ellmgate-engine/**
+      - packages/desktop/src-tauri/**
+      - packages/desktop-oidc/**
+      - packages/keychain-helper/rust/**
+      - packages/engine-api-rs/**
+      - packages/sse-rs/**
+      - packages/declarative-rs/**
+      - packages/engine-config-rs/**
+      - packages/engine-store-rs/**
+      - packages/eid-rs/**
+      - packages/local-storage-rs/**
+      - packages/platform-log-rs/**
+      - packages/product-version-rs/**
+      - packages/windows-resource-rs/**
+      - packages/safe-remove-rs/**
+      - packages/process-self-rs/**
+      - packages/sandbox-netproxy/**
+      - packages/web-category-pack/**
+      - .github/workflows/rust-clients.yml
+  pull_request:
+    branches: [develop]
+    paths:
+      - packages/ellmgate-tui/**
+      - packages/ellmgate-engine/**
+      - packages/desktop/src-tauri/**
+      - packages/desktop-oidc/**
+      - packages/keychain-helper/rust/**
+      - packages/engine-api-rs/**
+      - packages/sse-rs/**
+      - packages/declarative-rs/**
+      - packages/engine-config-rs/**
+      - packages/engine-store-rs/**
+      - packages/eid-rs/**
+      - packages/local-storage-rs/**
+      - packages/platform-log-rs/**
+      - packages/product-version-rs/**
+      - packages/windows-resource-rs/**
+      - packages/safe-remove-rs/**
+      - packages/process-self-rs/**
+      - packages/sandbox-netproxy/**
+      - packages/web-category-pack/**
+      - .github/workflows/rust-clients.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tui:
+    name: tui (fmt + clippy + test, Enterprise tree removed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: packages/ellmgate-tui
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Remove the Enterprise tree
+        working-directory: .
+        run: rm -rf ee
+
+      - name: D-Bus headers for the OS keystore
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+
+      - name: Install Rust
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+          components: rustfmt, clippy
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: packages/ellmgate-tui
+
+      - name: Formatting (cargo fmt --check)
+        run: cargo fmt --all --check
+
+      - name: Lint (cargo clippy --locked --all-targets -D warnings)
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Tests (cargo test --locked)
+        run: cargo test --locked --workspace
+
+  desktop:
+    name: desktop shell (fmt + clippy + test, Enterprise tree removed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SIDECAR_DIR: packages/desktop/src-tauri/sidecars
+    defaults:
+      run:
+        shell: bash
+        working-directory: packages/desktop/src-tauri
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Remove the Enterprise tree
+        working-directory: .
+        run: rm -rf ee
+
+      - name: Tauri Linux build libraries
+        uses: ./.github/actions/tauri-linux-deps
+
+      - name: Install Rust
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+          components: rustfmt, clippy
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: packages/desktop/src-tauri
+
+      - name: Empty sidecars so the Tauri bundle config resolves
+        working-directory: .
+        run: |
+          mkdir -p "$SIDECAR_DIR"
+          for helper in ellmgate-engine ellmgate-netproxy ellmgate-tui; do
+            touch "$SIDECAR_DIR/$helper-x86_64-unknown-linux-gnu"
+          done
+
+      - name: Formatting (cargo fmt --check)
+        run: cargo fmt --all --check
+
+      - name: Lint (cargo clippy --locked --all-targets -D warnings)
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests (cargo test --locked)
+        run: cargo test --locked
+
+  keychain-helper:
+    name: keychain helper client (fmt + clippy + test, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26, macos-26-intel]
+    defaults:
+      run:
+        shell: bash
+        working-directory: packages/keychain-helper/rust
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+          components: rustfmt, clippy
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
+        with:
+          workspaces: packages/keychain-helper/rust
+
+      - name: Formatting (cargo fmt --check)
+        run: cargo fmt --all --check
+
+      - name: Lint (cargo clippy --locked --all-targets -D warnings)
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests (cargo test --locked)
+        run: cargo test --locked

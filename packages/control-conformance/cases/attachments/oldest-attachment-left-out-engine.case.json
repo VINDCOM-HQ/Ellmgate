@@ -1,0 +1,271 @@
+{
+  "id": "community.attachments.oldest-attachment-left-out-engine",
+  "title": "Under an attachment policy of one file per request, an engine turn that attaches a new image reaches the provider without the older image the engine sent again and with a note telling the model, and the next turn carries the newer image while the oldest stays out",
+  "control": "Attachments: carried across turns",
+  "proves": ["gateway.attachments.carried-across-turns"],
+  "enforcedBy": "gateway",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_attachments.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/messages.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/agent_cycle.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs",
+    "packages/gateway/src/routes/chat/turn_request.rs",
+    "packages/gateway-api-rs/src/turn.rs",
+    "packages/gateway/src/routes/chat/turn_files.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/src/routes/chat/model_inputs.rs",
+    "packages/gateway/src/routes/chat/turn_history.rs",
+    "packages/gateway/src/routes/chat/turn_replay.rs",
+    "packages/gateway/src/routes/chat/persist.rs",
+    "packages/gateway/src/providers/openai.rs",
+    "packages/gateway/src/providers/openai_body.rs",
+    "packages/gateway/src/providers/anthropic.rs",
+    "packages/gateway/crates/core/src/providers.rs",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/attachment-policy/**",
+    "packages/admin-console/src/lib/server/attachment-policy-rules.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance one attachment per request policy",
+        "type": "attachment",
+        "enabled": true,
+        "rules": [
+          {
+            "maxFileCount": 1
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Describe the attached image (engine-drop-first-marker)."
+          },
+          {
+            "type": "attachment",
+            "mediaType": "image/png",
+            "fileName": "older.png",
+            "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGPQyr+tlX+bAUIBACX6BdEduci0AAAAAElFTkSuQmCC"
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data.1.role",
+          "equals": "assistant"
+        },
+        {
+          "path": "data.1.finishReason",
+          "equals": "stop"
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "expectBody": [
+        {
+          "path": "data.1.blocks",
+          "contains": {
+            "type": "text",
+            "text": "conformance-first-turn-answered"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Now describe this one (engine-drop-second-marker)."
+          },
+          {
+            "type": "attachment",
+            "mediaType": "image/png",
+            "fileName": "newer.png",
+            "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data.3.role",
+          "equals": "assistant"
+        },
+        {
+          "path": "data.3.finishReason",
+          "equals": "stop"
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "expectBody": [
+        {
+          "path": "data.3.blocks",
+          "contains": {
+            "type": "text",
+            "text": "conformance-model-told-older-files-were-left-out"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "blocks": [
+          {
+            "type": "text",
+            "text": "Compare them (engine-drop-third-marker)."
+          }
+        ],
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        },
+        "agent": "conformance-engine"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data.5.role",
+          "equals": "assistant"
+        },
+        {
+          "path": "data.5.finishReason",
+          "equals": "stop"
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "expectBody": [
+        {
+          "path": "data.5.blocks",
+          "contains": {
+            "type": "text",
+            "text": "conformance-newer-attachment-was-carried"
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "match": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAAC",
+      "model": "primary",
+      "repeat": false,
+      "text": "conformance-first-turn-answered"
+    },
+    {
+      "match": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAAC",
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-oldest-attachment-was-sent-again"
+    },
+    {
+      "match": "Files attached earlier in this conversation were left out of this request",
+      "model": "primary",
+      "repeat": false,
+      "text": "conformance-model-told-older-files-were-left-out"
+    },
+    {
+      "match": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB",
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-newer-attachment-was-carried"
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-no-attachment-reached-the-provider"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

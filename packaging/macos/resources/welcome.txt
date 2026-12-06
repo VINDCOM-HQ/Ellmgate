@@ -1,0 +1,8 @@
+Ellmgate by VINDCOM
+
+This installs the Ellmgate desktop app in Applications, and the Ellmgate engine, terminal client and network proxy in /Library/Application Support/ellmgate/bin.
+
+Ellmgate connects to the Ellmgate deployment your organisation hosts.
+
+Documentation: https://docs.ellmgate.ai
+Support: support@vindcom.com.au

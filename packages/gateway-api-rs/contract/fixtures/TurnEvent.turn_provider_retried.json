@@ -1,0 +1,6 @@
+{
+  "event": "turn.provider.retried",
+  "data": {
+    "stage": "waiting"
+  }
+}

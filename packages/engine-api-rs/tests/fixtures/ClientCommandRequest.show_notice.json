@@ -1,0 +1,10 @@
+{
+  "target": "terminal_client",
+  "command": {
+    "kind": "show_notice",
+    "title": "T",
+    "message": "M",
+    "variant": "warning",
+    "durationMs": 3000
+  }
+}

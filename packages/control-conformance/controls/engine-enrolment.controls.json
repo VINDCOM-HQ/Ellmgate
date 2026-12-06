@@ -1,0 +1,52 @@
+{
+  "area": "engine-enrolment",
+  "controls": [
+    {
+      "id": "engine.enrollment.token-limits",
+      "title": "Enrolment token class, activation count, expiry, hourly cap and MAK requirement",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/enrollments (tokenClass, maxActivations, expiresInHours, hourlyCap, makRequirement)",
+        "DELETE /api/v1/enrollments/[id]",
+        "POST /api/v1/enrollments/[id]/revocation",
+        "page /device-enrollment"
+      ],
+      "surfaces": ["engine", "desktop"],
+      "proofs": [
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/test/enrollment.test.ts",
+          "name": "shows the console's refusal of a used up, expired or capped enrolment token as its fixed message"
+        }
+      ]
+    },
+    {
+      "id": "engine.enrollment.machine-revoked",
+      "title": "Revoking a machine enrolment reaches the engine as a signed notice",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST /api/v1/enrollment-activation-revocations", "page /device-enrollment"],
+      "surfaces": ["engine", "desktop"],
+      "proofs": [
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/test/enterprise-provision.test.ts",
+          "name": "reads only the typed failure codes the desktop shell sends"
+        }
+      ]
+    },
+    {
+      "id": "engine.enrollment.user-key-revoked",
+      "title": "Revoking a user's device keys makes the engine stop presenting them",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/user-keys/{id}/revocation",
+        "POST /api/v1/user-key-revocations",
+        "page /device-enrollment"
+      ],
+      "surfaces": ["engine"]
+    }
+  ]
+}

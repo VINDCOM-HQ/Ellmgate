@@ -1,0 +1,126 @@
+{
+  "id": "community.engine-provisioning.recovery-key-rotation-re-anchors",
+  "title": "An enrolled engine pins the deployment recovery key and follows a rotation signed offline with the current recovery key, and keeps verifying its configuration",
+  "control": "Settings: config recovery key",
+  "proves": ["engine.config.recovery-key"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_signature.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_trust.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/anchor.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/report.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision.rs",
+    "packages/admin-console/src/routes/api/v1/settings/recovery-key/**",
+    "packages/admin-console/src/lib/server/disaster-recovery/**",
+    "packages/admin-console/src/lib/server/config-signing-keys.ts",
+    "packages/platform-core/src/security/deployment-recovery.ts"
+  ],
+  "steps": [
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/applications",
+      "expectStatus": [200]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/recovery-key",
+      "expectBody": [
+        {
+          "path": "data.configured",
+          "equals": true
+        }
+      ],
+      "capture": [
+        {
+          "as": "pinnedRecoveryKid",
+          "from": "data.kid"
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/device-enrollment",
+      "expectBody": [
+        {
+          "path": "data.state",
+          "equals": "enrolled"
+        },
+        {
+          "path": "data.recoveryKid",
+          "equals": "{{capture:pinnedRecoveryKid}}"
+        }
+      ]
+    },
+    {
+      "recoveryKey": "rotate",
+      "reason": "rotate the deployment recovery key with a link signed offline by the current recovery key"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/recovery-key",
+      "expectBody": [
+        {
+          "path": "data.kid",
+          "equals": "{{capture:recoveryKid}}"
+        },
+        {
+          "path": "data.rotatedFromKid",
+          "equals": "{{capture:pinnedRecoveryKid}}"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/applications",
+      "expectStatus": [200]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/device-enrollment",
+      "expectBody": [
+        {
+          "path": "data.state",
+          "equals": "enrolled"
+        },
+        {
+          "path": "data.recoveryKid",
+          "equals": "{{capture:recoveryKid}}"
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [202],
+      "replyIncludes": ["ready"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [202]
+      }
+    }
+  }
+}

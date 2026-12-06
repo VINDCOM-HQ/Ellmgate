@@ -1,0 +1,7 @@
+{
+  "code": "provider_auth_failed",
+  "message": "Message for provider_auth_failed",
+  "details": {
+    "providerId": "gateway"
+  }
+}

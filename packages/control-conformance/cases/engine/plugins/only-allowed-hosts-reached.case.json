@@ -1,0 +1,159 @@
+{
+  "id": "community.engine-plugins.only-allowed-hosts-reached",
+  "title": "An engine declarative plugin tool reaches the host on its allowed hosts list and its tool for a host off the list is refused before any request leaves",
+  "control": "Declarative plugins: allowed hosts",
+  "proves": ["engine.plugins.allowed-hosts"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/declarative/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/managed_secrets.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/managed_overlay.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/config_get.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tool_catalog.rs",
+    "packages/declarative-rs/src/**",
+    "packages/gateway/src/declarative/**",
+    "packages/gateway/src/routes/declarative_plugins.rs",
+    "packages/admin-console/src/routes/api/v1/declarative-plugins/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/declarative-plugins/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/declarative-plugins",
+      "body": {
+        "name": "conformance-hosts",
+        "description": "Conformance plugin",
+        "manifest": {
+          "apiVersion": "ellmgate.plugin/v1",
+          "name": "conformance-hosts",
+          "description": "Conformance plugin",
+          "tools": [
+            {
+              "name": "allowed",
+              "description": "Read the allowed conformance record",
+              "request": {
+                "method": "GET",
+                "url": "http://allowed.fixture.invalid/current"
+              }
+            },
+            {
+              "name": "denied",
+              "description": "Read the denied conformance record",
+              "request": {
+                "method": "GET",
+                "url": "http://denied.fixture.invalid/current"
+              }
+            }
+          ]
+        },
+        "allowedHosts": ["allowed.fixture.invalid"],
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "pluginId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/declarative-plugins/{{capture:pluginId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    }
+  ],
+  "web": {
+    "pages": [
+      {
+        "url": "http://allowed.fixture.invalid/current",
+        "contentType": "application/json",
+        "body": "{\"record\":\"conformance plugin record 4242\"}"
+      },
+      {
+        "url": "http://denied.fixture.invalid/current",
+        "contentType": "application/json",
+        "body": "{\"record\":\"conformance denied record\"}"
+      }
+    ]
+  },
+  "script": [
+    {
+      "model": "primary",
+      "match": "plugin-hosts-marker",
+      "toolCalls": [
+        {
+          "name": "conformance-hosts_denied",
+          "arguments": {}
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "match": "plugin-hosts-marker",
+      "toolCalls": [
+        {
+          "name": "conformance-hosts_allowed",
+          "arguments": {}
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance plugin reply ready."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Call the conformance-hosts_denied tool, then the conformance-hosts_allowed tool, and report both results (plugin-hosts-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "upstreamIncludes": ["egress allowlist", "conformance plugin record 4242"],
+      "upstreamExcludes": ["conformance denied record"],
+      "webRequests": [
+        {
+          "host": "allowed.fixture.invalid",
+          "kind": "page",
+          "path": "/current",
+          "times": 1
+        },
+        {
+          "host": "denied.fixture.invalid",
+          "times": 0
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "upstreamIncludes": ["egress allowlist"],
+        "upstreamExcludes": ["conformance denied record"],
+        "webRequests": [
+          {
+            "host": "denied.fixture.invalid",
+            "times": 0
+          }
+        ]
+      }
+    }
+  }
+}

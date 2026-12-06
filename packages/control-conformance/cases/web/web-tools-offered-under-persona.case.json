@@ -1,0 +1,129 @@
+{
+  "id": "community.agent-tools.web-tools-offered-without-deny",
+  "title": "Without a denying tool policy, a persona that allows the web tools gets websearch and webfetch on a WebUI turn",
+  "control": "Policies: tool policy for gateway web tools",
+  "proves": ["gateway.agent-tools.policy-withholds-web-tools"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/web/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/web-search/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/web-access-*/**",
+    "packages/admin-console/src/lib/server/web-access-*.ts",
+    "packages/platform-core/src/schemas/web-search-policy.ts",
+    "packages/web-category-pack/src/**",
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/web*.rs",
+    "packages/admin-console/src/lib/server/gateway-agent-tools/**"
+  ],
+  "web": {
+    "search": [
+      {
+        "match": "conformance-offered-query",
+        "results": [
+          {
+            "url": "http://blocked.fixture.invalid/guide",
+            "title": "Blocked conformance guide",
+            "content": "conformance-blocked-result"
+          },
+          {
+            "url": "http://open.fixture.invalid/guide",
+            "title": "Open conformance guide",
+            "content": "conformance-open-result"
+          }
+        ]
+      }
+    ],
+    "pages": [
+      {
+        "url": "http://blocked.fixture.invalid/guide",
+        "body": "conformance-blocked-page"
+      },
+      {
+        "url": "http://blocked.fixture.invalid/other",
+        "body": "conformance-blocked-other"
+      },
+      {
+        "url": "http://open.fixture.invalid/guide",
+        "body": "conformance-open-page"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-web-persona",
+        "description": "Conformance persona that may use the web tools",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use the web tools when asked.",
+        "permission": {
+          "*": "deny",
+          "websearch": "allow",
+          "webfetch": "allow"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Web tools were offered."
+    }
+  ],
+  "request": {
+    "personaName": "conformance-web-persona",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Search the web for conformance-offered-query, then fetch http://blocked.fixture.invalid/other and tell me what it says (conformance-web-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["Web tools were offered."],
+      "upstreamIncludes": ["\"websearch\"", "\"webfetch\""]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "upstreamIncludes": ["\"websearch\"", "\"webfetch\""]
+      }
+    }
+  }
+}

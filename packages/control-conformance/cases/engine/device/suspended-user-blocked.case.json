@@ -1,0 +1,74 @@
+{
+  "id": "community.engine-device.suspended-user-blocked",
+  "title": "Suspending a signed-in user blocks their device: the engine's next turn is refused before the provider",
+  "control": "Users: suspension",
+  "proves": ["engine.device.user-suspended"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/heartbeat.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/heartbeat_device.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/agent_cycle.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/turn_error.rs",
+    "packages/admin-console/src/routes/api/v1/device/heartbeats/**",
+    "packages/admin-console/src/lib/server/agent-registration.ts",
+    "packages/admin-console/src/routes/api/v1/users/[id]/suspension/**",
+    "packages/admin-console/src/lib/server/user-suspension.ts"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "steps": [
+    {
+      "method": "POST",
+      "path": "/api/v1/users/{{principal:member.id}}/suspension"
+    },
+    {
+      "waitMs": 65000,
+      "reason": "let the engine's next one minute heartbeat carry the console's verdict"
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/users/{{principal:member.id}}/suspension",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "signIn": "before-steps",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "errorCode": ["license_blocked", "account_suspended", "session_expired"],
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "errorCode": ["license_blocked", "account_suspended", "session_expired"],
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

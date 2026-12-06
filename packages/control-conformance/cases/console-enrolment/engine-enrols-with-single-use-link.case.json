@@ -1,0 +1,45 @@
+{
+  "id": "community.console-enrolment.engine-enrols-with-single-use-link",
+  "title": "An engine enrols with a single-use enrolment link, which records one activation and then has no use left",
+  "control": "Devices: enrolment token classes",
+  "proves": ["console.devices.enrolment-token-classes"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/enrollments/**",
+    "packages/admin-console/src/routes/api/v1/device/enrollments/**",
+    "packages/admin-console/src/lib/server/enrollment/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/**"
+  ],
+  "engineProfile": {
+    "files": [{ "path": "conformance-link-enrolment/marker.txt", "content": "own engine for the link enrolment case" }]
+  },
+  "steps": [
+    {
+      "engine": "GET",
+      "path": "/api/v1/device-enrollment",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.state", "equals": "enrolled" }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/enrollments?limit=1",
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.0.tokenClass", "equals": "link" },
+        { "path": "data.0.maxActivations", "equals": 1 },
+        { "path": "data.0.activationCount", "equals": 1 }
+      ]
+    }
+  ],
+  "script": [{ "model": "primary", "repeat": true, "text": "enrolled" }],
+  "request": { "messages": [{ "role": "user", "content": "Reply with the single word enrolled." }] },
+  "cells": { "*": { "upstreamRequests": 1 } },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "cells": { "*": { "upstreamRequests": 1 } }
+  }
+}

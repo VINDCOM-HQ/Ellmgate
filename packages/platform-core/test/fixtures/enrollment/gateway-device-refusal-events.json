@@ -1,0 +1,288 @@
+{
+  "reasons": [
+    "malformed",
+    "stale_timestamp",
+    "cert_invalid",
+    "cert_expired",
+    "wrong_subject",
+    "bad_signature",
+    "htu_mismatch",
+    "unknown_signer",
+    "replayed",
+    "revoked",
+    "no_device",
+    "asserted",
+    "attestation_stale"
+  ],
+  "wouldRefuseReasons": ["no_device", "asserted", "attestation_stale", "unknown_signer", "htu_mismatch"],
+  "outcomes": ["refused", "would_refuse"],
+  "clientIssuers": ["local", "enterprise"],
+  "maxCount": 1000000,
+  "maxClientIdLength": 256,
+  "categories": {
+    "malformed": "bad_signature",
+    "stale_timestamp": "stale",
+    "cert_invalid": "bad_signature",
+    "cert_expired": "bad_signature",
+    "wrong_subject": "bad_signature",
+    "bad_signature": "bad_signature",
+    "htu_mismatch": "stale",
+    "unknown_signer": "bad_signature",
+    "replayed": "stale",
+    "revoked": "revoked",
+    "no_device": "no_assertion",
+    "asserted": "not_attested",
+    "attestation_stale": "not_attested"
+  },
+  "valid": [
+    {
+      "name": "report-mode admission without a device",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "no_device",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "would_refuse",
+        "count": 1,
+        "client": {
+          "issuer": "enterprise",
+          "clientId": "ellmgate-tui"
+        }
+      }
+    },
+    {
+      "name": "aggregated enforce refusal of a verified device",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "attestation_stale",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "occurredAt": "2027-01-15T08:00:01.000Z",
+        "outcome": "refused",
+        "count": 41,
+        "client": {
+          "issuer": "local",
+          "clientId": "ellmgate-desktop"
+        },
+        "lastOccurredAt": "2027-01-15T08:09:59.000Z"
+      }
+    },
+    {
+      "name": "single refusal of a caller with no client id",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "replayed",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "refused",
+        "count": 1
+      }
+    },
+    {
+      "name": "report-mode admission of a certificate from an announced but unpinned signer",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "unknown_signer",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "would_refuse",
+        "count": 1,
+        "client": {
+          "issuer": "local",
+          "clientId": "ellmgate-desktop"
+        }
+      }
+    },
+    {
+      "name": "report-mode admission of a URL a proxy rewrote",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "htu_mismatch",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "would_refuse",
+        "count": 3,
+        "lastOccurredAt": "2027-01-15T08:04:00.000Z"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "an event without an outcome",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "revoked",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "count": 1
+      }
+    },
+    {
+      "name": "an event without a count",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "revoked",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "userKeyId": "7a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "refused"
+      }
+    },
+    {
+      "name": "an unknown outcome",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "no_device",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "admitted",
+        "count": 1
+      }
+    },
+    {
+      "name": "a would-refuse outcome for a reason every mode refuses",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "revoked",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "would_refuse",
+        "count": 1
+      }
+    },
+    {
+      "name": "a zero count",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "no_device",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "refused",
+        "count": 0
+      }
+    },
+    {
+      "name": "a count above the cap",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "no_device",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "refused",
+        "count": 1000001
+      }
+    },
+    {
+      "name": "a fractional count",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "no_device",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "refused",
+        "count": 1.5
+      }
+    },
+    {
+      "name": "an unknown client issuer",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "no_device",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "refused",
+        "count": 1,
+        "client": {
+          "issuer": "https://login.example.com",
+          "clientId": "ellmgate-tui"
+        }
+      }
+    },
+    {
+      "name": "a client id with a space",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "no_device",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "refused",
+        "count": 1,
+        "client": {
+          "issuer": "local",
+          "clientId": "ellmgate tui"
+        }
+      }
+    },
+    {
+      "name": "an empty client id",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "no_device",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "refused",
+        "count": 1,
+        "client": {
+          "issuer": "local",
+          "clientId": ""
+        }
+      }
+    },
+    {
+      "name": "a client with an unknown member",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "no_device",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "refused",
+        "count": 1,
+        "client": {
+          "issuer": "local",
+          "clientId": "ellmgate-tui",
+          "email": "alice@example.com"
+        }
+      }
+    },
+    {
+      "name": "a last occurrence before the first",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "no_device",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "refused",
+        "count": 2,
+        "lastOccurredAt": "2027-01-15T07:59:59.000Z"
+      }
+    },
+    {
+      "name": "a token beside the event",
+      "event": {
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "reason": "no_device",
+        "enrollmentId": null,
+        "userKeyId": null,
+        "occurredAt": "2027-01-15T08:00:00.000Z",
+        "outcome": "refused",
+        "count": 1,
+        "assertion": "1700000000.AAAA.BBBB"
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+Spawn multiple coordinated agent teammates that work in parallel on related tasks.
+
+Unlike the Task tool which launches independent agents, the Teammate tool enables coordinated parallel work where each teammate is aware of what the others are doing.
+
+Available agent types:
+{agents}
+
+When to use the Teammate tool:
+- When you have multiple independent tasks that can run simultaneously
+- When the tasks are related and teammates should avoid editing the same files
+- When you want to parallelize work for speed (e.g., "implement tests" + "write docs" + "fix linting")
+- When some tasks depend on others: give each a unique id and list prerequisites in dependsOn. Dependent tasks run in later waves and receive their prerequisites' results as context.
+
+When NOT to use the Teammate tool:
+- When there is only one task (use the Task tool instead)
+- For simple reads or searches (use Read, Glob, Grep directly)
+
+Usage notes:
+- Each teammate runs as an independent subagent with its own session
+- Teammates are informed about what other teammates are working on to avoid conflicts
+- Teammates with no dependsOn run in parallel; dependsOn sequences them into dependency-ordered waves
+- If a teammate fails, independent teammates still complete, but teammates that depend on the failed one are skipped
+- All results (completed, failed, and skipped) are returned together when the run finishes
+- Use specific, non-overlapping file scopes for each teammate to prevent edit conflicts

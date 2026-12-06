@@ -1,0 +1,402 @@
+{
+  "version": 1,
+  "generatedBy": "packages/platform-core/scripts/context-policy-fixtures.ts",
+  "unknownModelContextTokens": 128000,
+  "rules": [
+    "usable (engine_*): input when input > 0, else context - min(output, 32000), where output <= 0 reserves 32000. engine_real and engine_headroom treat context <= 0 as unknown and return false. engine_estimate uses unknownModelContextTokens (128000, the default the gateway also applies to a model the catalogue does not know) when context <= 0.",
+    "usable (gateway, assistant): context - output, floored at 0. context <= 0 returns false.",
+    "Any runtime returns false when usable <= 0.",
+    "ratio: thresholdPercent / 100 when set (50 to 95), else the default: engine_real 1.0, engine_estimate 0.9, engine_headroom 0.7, gateway 0.85, assistant 0.85. engine_headroom uses min(0.7, thresholdPercent / 100).",
+    "expected (engine_real, engine_estimate, gateway, assistant): promptTokens > usable * ratio, the compaction trigger.",
+    "expected (engine_headroom): promptTokens < usable * ratio, meaning real usage is comfortably below the limit.",
+    "Compute usable * ratio in IEEE double precision, with ratio = thresholdPercent / 100 evaluated first."
+  ],
+  "messages": {
+    "overflow": "This conversation is too long for the selected model. Compact it or start a new session.",
+    "overflowAutoOff": "This conversation is too long for the selected model. Compact it or start a new session. Automatic compaction is turned off by your organisation.",
+    "compacted": "Earlier messages were summarised to make room."
+  },
+  "cases": [
+    {
+      "name": "engine_real_default_over",
+      "runtime": "engine_real",
+      "context": 100000,
+      "output": 8000,
+      "promptTokens": 92001,
+      "thresholdPercent": null,
+      "usable": 92000,
+      "expected": true
+    },
+    {
+      "name": "engine_real_default_at_limit",
+      "runtime": "engine_real",
+      "context": 100000,
+      "output": 8000,
+      "promptTokens": 92000,
+      "thresholdPercent": null,
+      "usable": 92000,
+      "expected": false
+    },
+    {
+      "name": "engine_real_large_output_capped",
+      "runtime": "engine_real",
+      "context": 400000,
+      "output": 128000,
+      "promptTokens": 368001,
+      "thresholdPercent": null,
+      "usable": 368000,
+      "expected": true
+    },
+    {
+      "name": "engine_real_explicit_input",
+      "runtime": "engine_real",
+      "context": 400000,
+      "input": 272000,
+      "output": 128000,
+      "promptTokens": 272001,
+      "thresholdPercent": null,
+      "usable": 272000,
+      "expected": true
+    },
+    {
+      "name": "engine_real_threshold_70_over",
+      "runtime": "engine_real",
+      "context": 100000,
+      "output": 8000,
+      "promptTokens": 64401,
+      "thresholdPercent": 70,
+      "usable": 92000,
+      "expected": true
+    },
+    {
+      "name": "engine_real_threshold_70_double_precision_edge",
+      "runtime": "engine_real",
+      "context": 100000,
+      "output": 8000,
+      "promptTokens": 64400,
+      "thresholdPercent": 70,
+      "usable": 92000,
+      "expected": true
+    },
+    {
+      "name": "engine_real_threshold_50_exactly_at",
+      "runtime": "engine_real",
+      "context": 100000,
+      "output": 8000,
+      "promptTokens": 46000,
+      "thresholdPercent": 50,
+      "usable": 92000,
+      "expected": false
+    },
+    {
+      "name": "engine_real_threshold_95_under",
+      "runtime": "engine_real",
+      "context": 200000,
+      "output": 32000,
+      "promptTokens": 159000,
+      "thresholdPercent": 95,
+      "usable": 168000,
+      "expected": false
+    },
+    {
+      "name": "engine_real_threshold_50_over",
+      "runtime": "engine_real",
+      "context": 200000,
+      "output": 0,
+      "promptTokens": 84001,
+      "thresholdPercent": 50,
+      "usable": 168000,
+      "expected": true
+    },
+    {
+      "name": "engine_real_unknown_context",
+      "runtime": "engine_real",
+      "context": 0,
+      "output": 8000,
+      "promptTokens": 10000000,
+      "thresholdPercent": null,
+      "usable": 0,
+      "expected": false
+    },
+    {
+      "name": "engine_real_window_smaller_than_reservation",
+      "runtime": "engine_real",
+      "context": 16000,
+      "output": 32000,
+      "promptTokens": 1,
+      "thresholdPercent": null,
+      "usable": -16000,
+      "expected": false
+    },
+    {
+      "name": "engine_estimate_default_over",
+      "runtime": "engine_estimate",
+      "context": 100000,
+      "output": 8000,
+      "promptTokens": 82801,
+      "thresholdPercent": null,
+      "usable": 92000,
+      "expected": true
+    },
+    {
+      "name": "engine_estimate_default_at",
+      "runtime": "engine_estimate",
+      "context": 100000,
+      "output": 8000,
+      "promptTokens": 82800,
+      "thresholdPercent": null,
+      "usable": 92000,
+      "expected": false
+    },
+    {
+      "name": "engine_estimate_fallback_context",
+      "runtime": "engine_estimate",
+      "context": 0,
+      "output": 0,
+      "promptTokens": 86401,
+      "thresholdPercent": null,
+      "usable": 96000,
+      "expected": true
+    },
+    {
+      "name": "engine_estimate_fallback_context_at_limit",
+      "runtime": "engine_estimate",
+      "context": 0,
+      "output": 0,
+      "promptTokens": 86400,
+      "thresholdPercent": null,
+      "usable": 96000,
+      "expected": false
+    },
+    {
+      "name": "engine_estimate_threshold_60_over",
+      "runtime": "engine_estimate",
+      "context": 128000,
+      "output": 16384,
+      "promptTokens": 66971,
+      "thresholdPercent": 60,
+      "usable": 111616,
+      "expected": true
+    },
+    {
+      "name": "engine_estimate_threshold_60_under",
+      "runtime": "engine_estimate",
+      "context": 128000,
+      "output": 16384,
+      "promptTokens": 66969,
+      "thresholdPercent": 60,
+      "usable": 111616,
+      "expected": false
+    },
+    {
+      "name": "engine_estimate_threshold_95_over",
+      "runtime": "engine_estimate",
+      "context": 100000,
+      "output": 8000,
+      "promptTokens": 87401,
+      "thresholdPercent": 95,
+      "usable": 92000,
+      "expected": true
+    },
+    {
+      "name": "engine_headroom_default_true",
+      "runtime": "engine_headroom",
+      "context": 100000,
+      "output": 0,
+      "promptTokens": 40000,
+      "thresholdPercent": null,
+      "usable": 68000,
+      "expected": true
+    },
+    {
+      "name": "engine_headroom_default_false",
+      "runtime": "engine_headroom",
+      "context": 100000,
+      "output": 0,
+      "promptTokens": 60000,
+      "thresholdPercent": null,
+      "usable": 68000,
+      "expected": false
+    },
+    {
+      "name": "engine_headroom_threshold_50_lowers",
+      "runtime": "engine_headroom",
+      "context": 100000,
+      "output": 20000,
+      "promptTokens": 40000,
+      "thresholdPercent": 50,
+      "usable": 80000,
+      "expected": false
+    },
+    {
+      "name": "engine_headroom_threshold_50_true",
+      "runtime": "engine_headroom",
+      "context": 100000,
+      "output": 20000,
+      "promptTokens": 35000,
+      "thresholdPercent": 50,
+      "usable": 80000,
+      "expected": true
+    },
+    {
+      "name": "engine_headroom_threshold_90_capped_at_70",
+      "runtime": "engine_headroom",
+      "context": 100000,
+      "output": 20000,
+      "promptTokens": 60000,
+      "thresholdPercent": 90,
+      "usable": 80000,
+      "expected": false
+    },
+    {
+      "name": "engine_headroom_unknown_context",
+      "runtime": "engine_headroom",
+      "context": 0,
+      "output": 0,
+      "promptTokens": 1,
+      "thresholdPercent": null,
+      "usable": 0,
+      "expected": false
+    },
+    {
+      "name": "gateway_default_over",
+      "runtime": "gateway",
+      "context": 128000,
+      "output": 16384,
+      "promptTokens": 94874,
+      "thresholdPercent": null,
+      "usable": 111616,
+      "expected": true
+    },
+    {
+      "name": "gateway_default_under",
+      "runtime": "gateway",
+      "context": 128000,
+      "output": 16384,
+      "promptTokens": 94873,
+      "thresholdPercent": null,
+      "usable": 111616,
+      "expected": false
+    },
+    {
+      "name": "gateway_threshold_50_over",
+      "runtime": "gateway",
+      "context": 200000,
+      "output": 64000,
+      "promptTokens": 68001,
+      "thresholdPercent": 50,
+      "usable": 136000,
+      "expected": true
+    },
+    {
+      "name": "gateway_threshold_50_at",
+      "runtime": "gateway",
+      "context": 200000,
+      "output": 64000,
+      "promptTokens": 68000,
+      "thresholdPercent": 50,
+      "usable": 136000,
+      "expected": false
+    },
+    {
+      "name": "gateway_threshold_95_over",
+      "runtime": "gateway",
+      "context": 1000000,
+      "output": 32000,
+      "promptTokens": 919601,
+      "thresholdPercent": 95,
+      "usable": 968000,
+      "expected": true
+    },
+    {
+      "name": "gateway_output_uncapped",
+      "runtime": "gateway",
+      "context": 400000,
+      "output": 128000,
+      "promptTokens": 231201,
+      "thresholdPercent": null,
+      "usable": 272000,
+      "expected": true
+    },
+    {
+      "name": "gateway_unknown_context",
+      "runtime": "gateway",
+      "context": 0,
+      "output": 8192,
+      "promptTokens": 5000000,
+      "thresholdPercent": null,
+      "usable": 0,
+      "expected": false
+    },
+    {
+      "name": "gateway_output_exceeds_context",
+      "runtime": "gateway",
+      "context": 8000,
+      "output": 16000,
+      "promptTokens": 1,
+      "thresholdPercent": null,
+      "usable": 0,
+      "expected": false
+    },
+    {
+      "name": "assistant_default_over",
+      "runtime": "assistant",
+      "context": 128000,
+      "output": 8192,
+      "promptTokens": 101840,
+      "thresholdPercent": null,
+      "usable": 119808,
+      "expected": true
+    },
+    {
+      "name": "assistant_default_under",
+      "runtime": "assistant",
+      "context": 128000,
+      "output": 8192,
+      "promptTokens": 101836,
+      "thresholdPercent": null,
+      "usable": 119808,
+      "expected": false
+    },
+    {
+      "name": "assistant_threshold_70_over",
+      "runtime": "assistant",
+      "context": 200000,
+      "output": 8192,
+      "promptTokens": 134266,
+      "thresholdPercent": 70,
+      "usable": 191808,
+      "expected": true
+    },
+    {
+      "name": "assistant_threshold_70_under",
+      "runtime": "assistant",
+      "context": 200000,
+      "output": 8192,
+      "promptTokens": 134265,
+      "thresholdPercent": 70,
+      "usable": 191808,
+      "expected": false
+    },
+    {
+      "name": "assistant_threshold_95_under",
+      "runtime": "assistant",
+      "context": 128000,
+      "output": 8192,
+      "promptTokens": 113817,
+      "thresholdPercent": 95,
+      "usable": 119808,
+      "expected": false
+    },
+    {
+      "name": "assistant_unknown_context",
+      "runtime": "assistant",
+      "context": 0,
+      "output": 8192,
+      "promptTokens": 1,
+      "thresholdPercent": null,
+      "usable": 0,
+      "expected": false
+    }
+  ]
+}

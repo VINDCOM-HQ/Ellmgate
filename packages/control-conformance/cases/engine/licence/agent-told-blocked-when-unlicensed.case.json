@@ -1,0 +1,73 @@
+{
+  "id": "community.engine-licence.agent-told-blocked-when-unlicensed",
+  "title": "The console tells a provisioned engine it is blocked by the licence once the deployment is unlicensed, and stops telling it once a licence is active again",
+  "control": "Licence: agents told when unlicensed",
+  "proves": ["console.licence.agent-blocked-when-unlicensed"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/lib/server/agent-config/managed-config-builder.ts",
+    "packages/admin-console/src/lib/server/license-features.ts",
+    "packages/admin-console/src/routes/license/+page.server.ts",
+    "packages/admin-console/src/routes/api/v1/device/heartbeats/+server.ts",
+    "packages/platform-core/src/schemas/license-blocked-reason.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/**"
+  ],
+  "steps": [
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/refreshes",
+      "expectBody": [
+        {
+          "path": "data.licenseBlockedReason",
+          "exists": false
+        }
+      ]
+    },
+    {
+      "licence": "deactivate",
+      "reason": "prove the console tells the engine an unlicensed deployment blocks it"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/refreshes",
+      "expectBody": [
+        {
+          "path": "data.licenseBlockedReason",
+          "equals": "license_not_activated"
+        },
+        {
+          "path": "data.approvedModelCount",
+          "equals": 0
+        }
+      ]
+    },
+    {
+      "licence": "community",
+      "reason": "prove the block is lifted for the engine once a licence is active again"
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/provisioning/refreshes",
+      "expectBody": [
+        {
+          "path": "data.licenseBlockedReason",
+          "exists": false
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/providers",
+      "expectBody": [
+        {
+          "path": "data.0.id",
+          "exists": true
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

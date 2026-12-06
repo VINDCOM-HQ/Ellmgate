@@ -1,0 +1,163 @@
+{
+  "id": "community.mcp.tool-call-timeout-refuses-late-answer",
+  "title": "A tool call that outlasts the server's tool call timeout fails as mcp_tool_timeout and its late result never reaches the model",
+  "control": "MCP servers: per-server call settings",
+  "proves": ["gateway.mcp.server-call-settings"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/mcp*.rs",
+    "packages/gateway/src/mcp/**",
+    "packages/gateway/crates/core/src/mcp*.rs",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/mcp.rs",
+    "packages/gateway/src/routes/mcp/**",
+    "packages/admin-console/src/routes/api/v1/mcp-servers/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/mcp-*/**",
+    "packages/admin-console/src/lib/server/mcp-*.ts",
+    "packages/platform-core/src/schemas/mcp-*.ts",
+    "packages/platform-core/src/internal-api/gateway-catalogue.ts"
+  ],
+  "mcp": {
+    "servers": {
+      "lookup": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "find",
+            "description": "Find a conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": ["q"]
+            },
+            "result": "conformance-mcp-result {{synthetic:canary}}",
+            "delayMs": 3000
+          }
+        ]
+      }
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "lookup",
+        "slug": "lookup",
+        "type": "remote",
+        "url": "{{fake:mcp.lookup}}",
+        "credentialMode": "none",
+        "headers": {
+          "Authorization": "Bearer {{fake:mcpSecret}}"
+        },
+        "toolCallTimeoutMs": 1000
+      },
+      "capture": [
+        {
+          "as": "serverId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/discovery",
+      "body": {}
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools",
+      "capture": [
+        {
+          "as": "toolId",
+          "from": "data.0.id"
+        },
+        {
+          "as": "toolHash",
+          "from": "data.0.definitionHash"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools/{{capture:toolId}}/approval",
+      "body": {
+        "state": "approved",
+        "definitionHash": "{{capture:toolHash}}"
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "timed out",
+      "text": "The lookup timed out."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-mcp-marker",
+      "toolCalls": [
+        {
+          "name": "lookup_find",
+          "arguments": {
+            "q": "conformance-needle"
+          }
+        }
+      ]
+    }
+  ],
+  "request": {
+    "mcpServers": ["lookup"],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Look up the conformance record with the lookup tool (conformance-mcp-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["The lookup timed out."],
+      "upstreamRequests": 2,
+      "upstreamIncludes": ["the MCP tool timed out before it answered"],
+      "upstreamExcludes": ["{{synthetic:canary}}"],
+      "mcpCalls": [
+        {
+          "tool": "find",
+          "server": "lookup",
+          "times": 1
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "upstreamIncludes": ["the MCP tool timed out before it answered"],
+        "upstreamExcludes": ["{{synthetic:canary}}"],
+        "mcpCalls": [
+          {
+            "tool": "find",
+            "server": "lookup"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "area": "console-chargeback",
+  "controls": [
+    {
+      "id": "console.chargeback.export",
+      "title": "Chargeback CSV exports need export_chargeback or manage_departments and are scoped to the department subtree",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["GET /api/v1/chargeback-exports?from&to", "/usage"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/usage/usage-page-chargeback.test.ts",
+          "name": "offers the export to export_chargeback alone, without the usage analytics it cannot read"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/usage/usage-page-chargeback.test.ts",
+          "name": "offers the export beside the analytics to export_chargeback or manage_departments"
+        },
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/routes/usage/usage-page-chargeback.test.ts",
+          "name": "hides the export from a usage reader without export_chargeback or manage_departments"
+        }
+      ]
+    }
+  ]
+}

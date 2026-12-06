@@ -1,0 +1,127 @@
+{
+  "id": "community.language.policy-added-to-system-prompt",
+  "title": "The language policy (language, formality, forbidden phrases and style guide) reaches the provider in the system prompt on every surface",
+  "control": "Language and style: language policy",
+  "proves": ["gateway.language.prompt-block"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/src/language_policy/**",
+    "packages/gateway/src/routes/chat/system_context.rs",
+    "packages/admin-console/src/routes/api/v1/language-policy/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/language-policy/**",
+    "packages/platform-core/src/schemas/language-policy.ts"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/language-policy",
+      "body": {
+        "language": "en-GB",
+        "spelling": "uk",
+        "formality": "formal",
+        "forbiddenPhrases": ["conformance-forbidden-phrase"],
+        "styleGuide": "conformance-style-guide-marker: keep every answer to one sentence.",
+        "enabled": true
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/language-policy",
+      "body": {
+        "language": "en-US",
+        "spelling": null,
+        "formality": "neutral",
+        "forbiddenCharacters": [],
+        "forbiddenPhrases": [],
+        "styleGuide": "",
+        "enabled": false
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "upstreamIncludes": [
+        "# Language and Output Policy",
+        "conformance-style-guide-marker",
+        "conformance-forbidden-phrase",
+        "en-GB"
+      ]
+    },
+    "*@webui": {
+      "upstreamIncludes": [
+        "# Language and Output Policy",
+        "conformance-style-guide-marker",
+        "conformance-forbidden-phrase",
+        "en-GB"
+      ]
+    },
+    "*@engine": {
+      "upstreamIncludes": [
+        "# Language and Output Policy",
+        "conformance-style-guide-marker",
+        "conformance-forbidden-phrase",
+        "en-GB"
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamIncludes": [
+          "# Language and Output Policy",
+          "conformance-style-guide-marker",
+          "conformance-forbidden-phrase",
+          "en-GB"
+        ]
+      },
+      "*@webui": {
+        "upstreamIncludes": [
+          "# Language and Output Policy",
+          "conformance-style-guide-marker",
+          "conformance-forbidden-phrase",
+          "en-GB"
+        ]
+      },
+      "*@engine": {
+        "upstreamIncludes": [
+          "# Language and Output Policy",
+          "conformance-style-guide-marker",
+          "conformance-forbidden-phrase",
+          "en-GB"
+        ]
+      }
+    }
+  }
+}

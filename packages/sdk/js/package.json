@@ -1,0 +1,45 @@
+{
+  "name": "@ellmgate-ai/sdk",
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.txt"
+  ],
+  "exports": {
+    ".": "./src/engine-api.ts",
+    "./contract": "./src/generated/contract.gen.ts",
+    "./engine-http": "./src/engine-http.ts",
+    "./engine-launch": "./src/engine-launch.ts",
+    "./engine-zod": "./src/engine-zod.ts",
+    "./engine-process": "./src/engine-process.ts",
+    "./handshake": "./src/handshake.ts",
+    "./budget-notice": "./src/budget-notice.ts",
+    "./device-report-view": "./src/device-report-view.ts",
+    "./refusal-text": "./src/refusal-text.ts",
+    "./request-id": "./src/request-id.ts",
+    "./serve-credential": "./src/serve-credential.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "dependencies": {
+    "@ellmgate-ai/util": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "0.97.3",
+    "@tsconfig/node22": "catalog:",
+    "@types/bun": "catalog:",
+    "@types/node": "catalog:",
+    "@typescript/native-preview": "catalog:",
+    "typescript": "catalog:"
+  },
+  "scripts": {
+    "build": "bun ./script/build.ts",
+    "codegen": "bun ./script/codegen.ts",
+    "test": "bun test",
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p tsconfig.test.json"
+  }
+}

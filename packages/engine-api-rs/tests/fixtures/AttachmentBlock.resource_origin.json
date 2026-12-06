@@ -1,0 +1,19 @@
+{
+  "id": "bk_01",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 3,
+  "type": "attachment",
+  "mediaType": "text/plain",
+  "url": "mcp://docs/x",
+  "origin": {
+    "type": "mcp_resource",
+    "serverName": "docs",
+    "uri": "mcp://docs/x",
+    "excerpt": {
+      "value": "@plan",
+      "start": 0,
+      "end": 5
+    }
+  }
+}

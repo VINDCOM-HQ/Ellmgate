@@ -1,0 +1,376 @@
+[
+  {
+    "name": "already canonical",
+    "input": "https://console.example.com",
+    "canonical": "https://console.example.com"
+  },
+  {
+    "name": "trailing slash",
+    "input": "https://console.example.com/",
+    "canonical": "https://console.example.com"
+  },
+  {
+    "name": "repeated trailing slashes on a path",
+    "input": "https://console.example.com/ellmgate///",
+    "canonical": "https://console.example.com/ellmgate"
+  },
+  {
+    "name": "uppercase scheme and host",
+    "input": "HTTPS://Console.EXAMPLE.com/",
+    "canonical": "https://console.example.com"
+  },
+  {
+    "name": "path case is preserved",
+    "input": "https://console.example.com/Ellmgate",
+    "canonical": "https://console.example.com/Ellmgate"
+  },
+  {
+    "name": "default https port",
+    "input": "https://console.example.com:443/",
+    "canonical": "https://console.example.com"
+  },
+  {
+    "name": "default http port",
+    "input": "http://console.example.com:80",
+    "canonical": "http://console.example.com"
+  },
+  {
+    "name": "default port with a leading zero",
+    "input": "https://console.example.com:0443",
+    "canonical": "https://console.example.com"
+  },
+  {
+    "name": "non-default port",
+    "input": "https://console.example.com:8443/",
+    "canonical": "https://console.example.com:8443"
+  },
+  {
+    "name": "http port on https is kept",
+    "input": "https://console.example.com:80",
+    "canonical": "https://console.example.com:80"
+  },
+  {
+    "name": "loopback http with port",
+    "input": "http://127.0.0.1:4096/",
+    "canonical": "http://127.0.0.1:4096"
+  },
+  {
+    "name": "ipv6 default port",
+    "input": "https://[::1]:443/",
+    "canonical": "https://[::1]"
+  },
+  {
+    "name": "idn host to punycode",
+    "input": "https://bücher.example/",
+    "canonical": "https://xn--bcher-kva.example"
+  },
+  {
+    "name": "uppercase idn host",
+    "input": "https://BÜCHER.Example",
+    "canonical": "https://xn--bcher-kva.example"
+  },
+  {
+    "name": "cyrillic homograph is exposed as punycode",
+    "input": "https://аpple.com",
+    "canonical": "https://xn--pple-43d.com"
+  },
+  {
+    "name": "mixed-script homograph is exposed as punycode",
+    "input": "https://раураl.com",
+    "canonical": "https://xn--l-7sba6dbr.com"
+  },
+  {
+    "name": "punycode host is unchanged",
+    "input": "https://xn--pple-43d.com",
+    "canonical": "https://xn--pple-43d.com"
+  },
+  {
+    "name": "full-width host is mapped",
+    "input": "https://ｃｏｎｓｏｌｅ.example.com",
+    "canonical": "https://console.example.com"
+  },
+  {
+    "name": "dot segments are resolved",
+    "input": "https://console.example.com/a/../b/",
+    "canonical": "https://console.example.com/b"
+  },
+  {
+    "name": "surrounding whitespace is trimmed",
+    "input": "  https://console.example.com/  ",
+    "canonical": "https://console.example.com"
+  },
+  {
+    "name": "non-ascii path is percent-encoded",
+    "input": "https://console.example.com/ä/",
+    "canonical": "https://console.example.com/%C3%A4"
+  },
+  {
+    "name": "userinfo with password",
+    "input": {
+      "credentialUrl": { "scheme": "https", "user": "admin", "password": "secret", "host": "console.example.com" }
+    },
+    "error": "userinfo"
+  },
+  {
+    "name": "username only",
+    "input": "https://admin@console.example.com",
+    "error": "userinfo"
+  },
+  {
+    "name": "password only",
+    "input": {
+      "credentialUrl": { "scheme": "https", "user": "", "password": "secret", "host": "console.example.com" }
+    },
+    "error": "userinfo"
+  },
+  {
+    "name": "query",
+    "input": "https://console.example.com/?tenant=1",
+    "error": "query"
+  },
+  {
+    "name": "fragment wins over a query inside it",
+    "input": "https://console.example.com/#a?b",
+    "error": "fragment"
+  },
+  {
+    "name": "fragment after a query",
+    "input": "https://console.example.com/?a#b",
+    "error": "fragment"
+  },
+  {
+    "name": "empty query",
+    "input": "https://console.example.com/?",
+    "error": "query"
+  },
+  {
+    "name": "fragment",
+    "input": "https://console.example.com/#admin",
+    "error": "fragment"
+  },
+  {
+    "name": "empty fragment",
+    "input": "https://console.example.com/#",
+    "error": "fragment"
+  },
+  {
+    "name": "ftp scheme",
+    "input": "ftp://console.example.com",
+    "error": "scheme"
+  },
+  {
+    "name": "javascript scheme",
+    "input": "javascript:alert(1)",
+    "error": "scheme"
+  },
+  {
+    "name": "file scheme",
+    "input": "file:///etc/passwd",
+    "error": "scheme"
+  },
+  {
+    "name": "websocket scheme",
+    "input": "wss://console.example.com",
+    "error": "scheme"
+  },
+  {
+    "name": "missing scheme",
+    "input": "console.example.com",
+    "error": "invalid"
+  },
+  {
+    "name": "empty",
+    "input": "",
+    "error": "invalid"
+  },
+  {
+    "name": "scheme without host",
+    "input": "https://",
+    "error": "invalid"
+  },
+  {
+    "name": "port out of range",
+    "input": "https://console.example.com:99999",
+    "error": "invalid"
+  },
+  {
+    "name": "space in host",
+    "input": "https://exa mple.com",
+    "error": "invalid"
+  },
+  {
+    "name": "crlf injection",
+    "input": "https://console.example.com/\r\nX-Injected: 1",
+    "error": "control"
+  },
+  {
+    "name": "tab inside host",
+    "input": "https://con\tsole.example.com",
+    "error": "control"
+  },
+  {
+    "name": "nul byte",
+    "input": "https://console.example.com/\u0000",
+    "error": "control"
+  },
+  {
+    "name": "sharp s uses non-transitional idna",
+    "input": "https://straße.de",
+    "canonical": "https://xn--strae-oqa.de"
+  },
+  {
+    "name": "hexadecimal ipv4",
+    "input": "https://0x7f.1",
+    "canonical": "https://127.0.0.1"
+  },
+  {
+    "name": "short-form ipv4",
+    "input": "https://1.2.3",
+    "canonical": "https://1.2.0.3"
+  },
+  {
+    "name": "expanded ipv6",
+    "input": "https://[0:0:0:0:0:0:0:1]",
+    "canonical": "https://[::1]"
+  },
+  {
+    "name": "ipv4-mapped ipv6",
+    "input": "https://[::ffff:127.0.0.1]",
+    "canonical": "https://[::ffff:7f00:1]"
+  },
+  {
+    "name": "soft hyphen is ignored",
+    "input": "https://exam­ple.com",
+    "canonical": "https://example.com"
+  },
+  {
+    "name": "zero-width space is ignored",
+    "input": "https://exa​mple.com",
+    "canonical": "https://example.com"
+  },
+  {
+    "name": "percent-encoded host is decoded",
+    "input": "https://ex%41mple.com",
+    "canonical": "https://example.com"
+  },
+  {
+    "name": "bidi label in one script",
+    "input": "https://אב.com",
+    "canonical": "https://xn--4dbc.com"
+  },
+  {
+    "name": "lowercase percent-encoding is kept distinct",
+    "input": "https://console.example.com/%c3%a4",
+    "canonical": "https://console.example.com/%c3%a4"
+  },
+  {
+    "name": "caret in the path is percent-encoded",
+    "input": "https://console.example.com/a^b",
+    "canonical": "https://console.example.com/a%5Eb"
+  },
+  {
+    "name": "path punctuation follows the whatwg encode set",
+    "input": "https://console.example.com/a`b{c}d|e",
+    "canonical": "https://console.example.com/a%60b%7Bc%7Dd|e"
+  },
+  {
+    "name": "zero-width label leaves an empty label",
+    "input": "https://​.com",
+    "error": "host"
+  },
+  {
+    "name": "trailing dot",
+    "input": "https://console.example.com.",
+    "error": "host"
+  },
+  {
+    "name": "empty label",
+    "input": "https://a..b.com",
+    "error": "host"
+  },
+  {
+    "name": "underscore",
+    "input": "https://under_score.example.com",
+    "error": "host"
+  },
+  {
+    "name": "leading hyphen",
+    "input": "https://-lead.example.com",
+    "error": "host"
+  },
+  {
+    "name": "trailing hyphen",
+    "input": "https://trail-.example.com",
+    "error": "host"
+  },
+  {
+    "name": "wildcard host",
+    "input": "https://*.example.com",
+    "error": "host"
+  },
+  {
+    "name": "label longer than 63",
+    "input": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+    "error": "host"
+  },
+  {
+    "name": "host longer than 253",
+    "input": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com",
+    "error": "host"
+  },
+  {
+    "name": "bidi rule violation",
+    "input": "https://אa.com",
+    "error": "invalid"
+  },
+  {
+    "name": "bidi digit violation",
+    "input": "https://a١1.com",
+    "error": "invalid"
+  },
+  {
+    "name": "invalid punycode",
+    "input": "https://xn--a.com",
+    "error": "invalid"
+  },
+  {
+    "name": "ipv4 octet out of range",
+    "input": "https://999.1.1.1",
+    "error": "invalid"
+  },
+  {
+    "name": "ipv6 zone id",
+    "input": "https://[fe80::1%25eth0]",
+    "error": "invalid"
+  },
+  {
+    "name": "empty userinfo",
+    "input": "https://@console.example.com",
+    "error": "userinfo"
+  },
+  {
+    "name": "empty username and password",
+    "input": "https://:@console.example.com",
+    "error": "userinfo"
+  },
+  {
+    "name": "port zero",
+    "input": "https://console.example.com:0",
+    "error": "port"
+  },
+  {
+    "name": "delete character",
+    "input": "https://console.example.com/",
+    "error": "control"
+  },
+  {
+    "name": "input longer than the maximum",
+    "input": "https://console.example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "error": "length"
+  },
+  {
+    "name": "canonical output longer than the maximum",
+    "input": "https://console.example.com/ääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääääää",
+    "error": "length"
+  }
+]

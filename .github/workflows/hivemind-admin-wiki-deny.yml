@@ -1,0 +1,91 @@
+name: Playwright Manual Only - Admin wiki Community-deny
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  wiki-community-deny-e2e:
+    name: admin wiki Community-deny (Playwright)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      CI: "1"
+      DATABASE_URL: postgresql://console:console@127.0.0.1:5432/admin_console_e2e_wiki_test
+      REDIS_URL: redis://127.0.0.1:6379
+      REQUIRE_REDIS_TLS: "false"
+      SECURE_COOKIES: "false"
+      ENCRYPTION_KEY: "ci-hivemind-wiki-deny-encryption-key-32b"
+      ADMIN_CONSOLE_URL: http://127.0.0.1:5511
+      GATEWAY_URL: http://127.0.0.1:8787
+      E2E_WIKI_FIXTURE: "1"
+      PLAYWRIGHT_PORT: "5511"
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:5511
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare toolchain
+        uses: ./.github/actions/prepare-toolchain
+
+      - name: Console database role (no superuser, no BYPASSRLS)
+        env:
+          PGPASSWORD: test
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          bash packages/enrollment-conformance/ci/provision-databases.sh 127.0.0.1 5432 test admin_console_e2e_wiki_test
+
+      - name: Apply admin-console migrations
+        working-directory: packages/admin-console
+        run: bun run db:migrate
+
+      - name: Install Playwright Chromium
+        working-directory: packages/admin-console
+        run: bunx playwright install --with-deps chromium
+
+      - name: Run wiki Community-deny Playwright only
+        working-directory: packages/admin-console
+        run: bunx playwright test e2e/wiki-community-deny.e2e.ts
+
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wiki-community-deny-${{ github.run_attempt }}
+          path: |
+            packages/admin-console/e2e/test-results
+          if-no-files-found: ignore

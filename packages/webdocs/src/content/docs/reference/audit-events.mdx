@@ -1,0 +1,242 @@
+---
+title: "Audit Events"
+description: "What the Ellmgate audit trail records: the record fields, how the hash chain works, the action names grouped by area, and the event IDs devices write to the operating system log."
+---
+
+Every deployment records audit events, in every edition, and lists them on the read-only **Audit Log** page. Verifying the trail, writing audit events to the operating system log and exporting them to a SIEM are Enterprise capabilities; see [Audit Trail](/admin-console/audit-trail). This page lists what is recorded.
+
+---
+
+## The Audit Record
+
+Each event is one row in the console's `audit_trail` table.
+
+| Field                                | Meaning                                                                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `id`                                 | Event ID                                                                                                            |
+| `tenant_id`                          | The deployment the event belongs to                                                                                 |
+| `actor_id`, `actor_email`            | Who acted: the user's ID for every person and app token. System actions use the all-zero ID.                        |
+| `action`                             | What happened, for example `license.activate`                                                                       |
+| `resource`, `resource_id`            | What it happened to                                                                                                 |
+| `details`                            | JSON with the specifics. For API requests it holds the method, path and status; refusals carry `outcome: "denied"`. |
+| `ip_address`                         | The client address, or `system`                                                                                     |
+| `created_at`                         | When                                                                                                                |
+| `chain_seq`, `prev_hash`, `row_hash` | The row's place in the hash chain                                                                                   |
+| `signature`, `signed_at`             | HMAC-SHA256 signature with the deployment's audit signing key                                                       |
+
+Reads (`GET`) are not recorded unless the route asks for it. For other API requests without a named action, the action is `create`, `update` or `delete` from the HTTP method, and the resource comes from the path: `/api/v1/integration-access-keys/{id}/rotations` becomes `integration-access-keys.rotations`.
+
+### Integrity
+
+- Rows can only be added. Database triggers refuse updates and deletes, except retention, which may remove only the oldest contiguous rows.
+- Each row is signed when written. If the signing key is not available the write fails rather than recording an unsigned row.
+- A database trigger links each row to the one before it: `row_hash` is a SHA-256 over the row's fields and the previous row's hash.
+- Verification walks the chain and reports any of: missing rows, a broken `prev_hash`, a changed row, a bad or missing signature, an unavailable signing key, a head mismatch, unchained rows or a disabled trigger.
+
+---
+
+## Sign-in and Sessions
+
+| Action                                                                                                                                                     | Resource                  | Meaning                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `login`                                                                                                                                                    | `auth`                    | Successful sign-in (`reason: first_run_setup` for the first owner)                                                                                                                                                       |
+| `logout`                                                                                                                                                   | `auth`                    | Sign-out or token revocation                                                                                                                                                                                             |
+| `refresh`                                                                                                                                                  | `auth`                    | Session refreshed                                                                                                                                                                                                        |
+| `auth_failure`                                                                                                                                             | `auth`, `api_access`      | Failed sign-in, with `reason` such as `invalid_credentials`, `account_locked`, `rate_limited`, `temporary_password_expired`, `setup_code_invalid`, `setup_rate_limited`; or a refused unauthenticated API call (sampled) |
+| `auth_failure_aggregate`                                                                                                                                   | `api_access`              | Summary of sampled unauthenticated failures                                                                                                                                                                              |
+| `access_denied`                                                                                                                                            | `api_access`              | A request refused for lack of a permission, with the permission needed                                                                                                                                                   |
+| `local.app_sign_in`                                                                                                                                        | `auth`                    | A client signed in with a local account                                                                                                                                                                                  |
+| `password.change`                                                                                                                                          | `user_password`           | A person changed their password                                                                                                                                                                                          |
+| `local_admin_break_glass`                                                                                                                                  | `admin_console_login`     | The owner used a local account while an identity provider is configured                                                                                                                                                  |
+| `admin_rls_bypass_arm`, `admin_rls_bypass_disarm`                                                                                                          | `admin_console_rls`       | Row-level security break-glass turned on or off                                                                                                                                                                          |
+| `agent_session_assurance_changed`, `agent_session_assurance_downgrade_pending`, `agent_session_assurance_confirm_downgrade`, `agent_session_assurance_pin` | `agent_session_assurance` | Changes to client session assurance                                                                                                                                                                                      |
+
+---
+
+## People, Roles and Departments
+
+| Action                                       | Resource                                              | Meaning                                                            |
+| -------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------ |
+| `create`, `update`, `delete`                 | `users`, `roles`, `department`, `department_idp_rule` | Changes to these records                                           |
+| `user.enable`, `user.disable`                | `users`                                               | Account switched on or off                                         |
+| `user.suspend`, `user.restore`               | `users`                                               | Account suspended or restored                                      |
+| `user.password_reset`                        | `users`                                               | An administrator reset a password                                  |
+| `assign_primary`                             | `department_membership`                               | Primary department changed                                         |
+| `user.change_refused`, `role.change_refused` | `users`, `roles`                                      | A change refused because it would exceed the actor's own authority |
+
+---
+
+## Configuration
+
+| Action                                                                                                                                                         | Meaning                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `security_config.update`, `advisor_config.update`, `web_search_policy.update`                                                                                  | Security, Advisor or web search policy changed |
+| `sandbox_policy.create`, `sandbox_policy.update`, `sandbox_policy.delete`                                                                                      | Sandbox policies                               |
+| `network_proxy.updated`, `trusted_certificates.updated`                                                                                                        | Device network settings                        |
+| `email_settings.updated`, `email_settings.test_sent`                                                                                                           | Outgoing email settings and test sends         |
+| `canary_token.email_delivered`, `canary_token.email_failed`                                                                                                    | Canary trip email, with the recipient count    |
+| `identity_provider_webui_client_change`                                                                                                                        | WebUI client on the Identity Provider page     |
+| `policy_update`                                                                                                                                                | Session export policy                          |
+| `catalog.refresh`                                                                                                                                              | Model catalogue refreshed                      |
+| `memory.create`, `memory.clear`                                                                                                                                | A person's saved memory                        |
+| `retention_purge`                                                                                                                                              | Observability data pruned by retention         |
+| `export.chargeback`, `siem_export.run`                                                                                                                         | Exports                                        |
+| MCP changes: `create`, `update`, `delete` with `details.operation` such as `mcp.server.create`, `mcp.tool.approve`, `mcp.grant.set`, `mcp.oauth_client.create` | MCP servers, tools and grants                  |
+| `mcp.tools.auto_refresh`, `mcp.tools.gateway_observed`                                                                                                         | MCP tool lists refreshed                       |
+
+---
+
+## Keys and Secrets
+
+| Action                                                                         | Resource                        | Meaning                                        |
+| ------------------------------------------------------------------------------ | ------------------------------- | ---------------------------------------------- |
+| `config_signing_key.rotation_prepared`, `config_signing_key.rotation_promoted` | `config_signing_key`            | Config signing key rotation                    |
+| `create`                                                                       | `security.tenant-key.rotations` | Data key rotated                               |
+| `key_rotation_overdue`                                                         | `tenant_data_key`               | The data key is past its rotation period       |
+| `deployment_recovery_key.generated`, `.rotated`, `.refused`                    | `deployment_recovery_key`       | Recovery key lifecycle                         |
+| `disaster_recovery.restored`                                                   | None                            | A console rebuilt with the recovery key        |
+| `gateway.credential.access`                                                    | `llm_provider`                  | The gateway fetched a provider credential      |
+| `gateway.mcp_oauth_client.secret.access`                                       | `mcp_oauth_client`              | The gateway fetched an MCP OAuth client secret |
+| `decrypt`                                                                      | Varies                          | A service read a stored secret                 |
+| `siem_export.signing_secret.rotated`                                           | `siem_export`                   | SIEM signing secret rotated                    |
+
+---
+
+## Licence
+
+| Action                       | Meaning                     |
+| ---------------------------- | --------------------------- |
+| `license.activate_community` | Community licence activated |
+| `license.activate`           | Licence key activated       |
+| `license.request_enterprise` | Enterprise request sent     |
+| `license.deactivate`         | Licence deactivated         |
+
+---
+
+## Devices and Enrolment
+
+| Action                                                                                                                                                                         | Meaning                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| `enrollment_token_create`, `enrollment_token_delete`, `enrollment_token_revoke`, `enrollment_token_usage_alert`                                                                | Enrolment tokens                                               |
+| `enrollment_activate`, `enrollment_activate_failed`, `enrollment_unenroll`, `enrollment_activation_revoke`, `enrollment_activation_bulk_revoke`                                | Device activations                                             |
+| `enrollment_mak_register`, `enrollment_mak_replace`, `enrollment_mak_duplicate_suspected`                                                                                      | Machine attestation keys, including suspected cloned machines  |
+| `enrollment_user_key_register`, `_register_failed`, `_supersede`, `_revoke`, `_expire`, `_subject_mismatch`, `_cap_reached`, `_block_clear`, `_cap_change`, `_settings_change` | Per-user device keys                                           |
+| `tenant_require_enrolled_device_change`                                                                                                                                        | Enrolled device policy changed                                 |
+| `enrolled_device_would_refuse`, `enrolled_device_required_refused`                                                                                                             | A request from an unenrolled device, in report or enforce mode |
+| `gateway_device_refused`, `gateway_device_would_refuse`, `gateway_device_heartbeat_instance_limit`                                                                             | Device refusals seen at the gateway                            |
+| `device_credential_issued`, `heartbeat_refused`, `agent_config_format_unsupported`                                                                                             | Device heartbeats                                              |
+| `revoke`, `restore` on `agent_registration`                                                                                                                                    | An agent registration revoked or restored                      |
+
+---
+
+## Integration Access Keys
+
+| Action                               | Resource                            | Meaning                          |
+| ------------------------------------ | ----------------------------------- | -------------------------------- |
+| `create`, `update`, `delete`         | `integration-access-keys`           | Key created, edited or revoked   |
+| `create`                             | `integration-access-keys.rotations` | Key rotated by an administrator  |
+| `integration_access_key.self_rotate` | `integration_access_key`            | Key rotated by the tool using it |
+
+---
+
+## Session Exports and the Console Assistant
+
+| Action                                                                                                                             | Meaning                      |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `session_export.upload`, `.upload_blocked`, `.upload_replayed`, `.view`, `.read_content`, `.update`, `.revoke`, `.delete`, `.list` | Session exports              |
+| `session_export.legal_hold_set`, `.legal_hold_released`, `.purge`                                                                  | Holds and retention          |
+| `session_export.policy_read`, `.policy_update`, `.audience_candidates`, `.denied`, `.rate_limited`                                 | Policy and refusals          |
+| `session_export.gateway_register`, `.gateway_authorize`, `.gateway_delete`                                                         | Gateway side of WebUI shares |
+| `assistant_message`, `assistant_message.error`, `assistant_compaction`                                                             | Console assistant use        |
+
+---
+
+## Gateway Events
+
+The gateway sends these to the console with the system actor.
+
+| Action                                                                              | Resource                    | Meaning                                                                                                                                             |
+| ----------------------------------------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gateway.chat.success`, `.cancelled`, `.error`, `.policy_denied`, `.quota_exceeded` | `llm_chat`                  | Outcome of each model call, with model, provider, token counts, duration, client, integration key and attachment counts. Never the prompt or reply. |
+| `gateway.session_crypto.scan`, `.purge`, `.reseal_title`                            | `gateway_session_crypto`    | Sealed WebUI content scanned, purged or re-sealed                                                                                                   |
+| `gateway.session_retention.purge`                                                   | `gateway_session_retention` | WebUI conversations removed by retention                                                                                                            |
+| `gateway.usage_provisional.dead_lettered`                                           | `gateway_usage_provisional` | A usage entry could not be settled. Shown as "Usage accounting entry needs review".                                                                 |
+
+---
+
+## Agent Events from Devices
+
+Devices upload tool permission decisions as `agent.<category>.<action>` on resource `agent_pep`: `agent.tool_call.allowed`, `agent.tool_call.denied`, `agent.tool_call.ask_approved` and `agent.tool_call.ask_rejected`. The Desktop app and the VS Code extension add their sign-in events (`agent.auth.login_success`, `agent.auth.login_failure`, `agent.auth.token_refresh_failure`, `agent.auth.logout`, `agent.auth.upn_hostname_mismatch`) and local security checks (`agent.config.integrity_failure` when the Desktop sandbox state fails its integrity check, `agent.security.policy_violation` when it refuses a process posing as its engine), in every edition. The details carry a hashed device ID, the client type, the event ID below and, for these client events, a short reason code. The person is the signed-in account that uploaded the event; host names, addresses and names are not stored.
+
+### Operating System Event IDs
+
+Agent events also have numeric IDs for SIEM rules. Copying audit events to the operating system log, so your security team's collectors can pick them up, is an Enterprise capability under **Audit export** (`auditExport`).
+
+| ID                           | Event                                                                         | Level                |
+| ---------------------------- | ----------------------------------------------------------------------------- | -------------------- |
+| 1000, 1001                   | Sign-in succeeded, failed                                                     | Information, Warning |
+| 1002, 1003                   | Token refresh succeeded, failed                                               | Information, Warning |
+| 1004                         | Sign-out                                                                      | Information          |
+| 1005                         | Account name and host name mismatch                                           | Warning              |
+| 2000                         | Tool call allowed                                                             | Information          |
+| 2001                         | Tool call denied                                                              | Warning              |
+| 2002, 2003                   | Tool approval granted, rejected                                               | Information, Warning |
+| 2004                         | Tool executed                                                                 | Information          |
+| 3000, 3001                   | Configuration loaded, updated                                                 | Information          |
+| 3002                         | Configuration error                                                           | Error                |
+| 3003                         | Policy applied                                                                | Information          |
+| 3004                         | Configuration integrity failure                                               | Error                |
+| 4000, 4001                   | Session created, completed                                                    | Information          |
+| 4002                         | Session error                                                                 | Error                |
+| 4003, 4004                   | Session compacted, shared                                                     | Information          |
+| 5000                         | Model used                                                                    | Information          |
+| 5001                         | Model denied                                                                  | Warning              |
+| 5002                         | Provider error                                                                | Error                |
+| 7000                         | Usage report received                                                         | Information          |
+| 7001                         | Usage limit exceeded                                                          | Warning              |
+| 7002 to 7004                 | Usage limit created, updated, removed                                         | Information          |
+| 8000, 8001, 8010, 8011, 8020 | Credential key derived, stored, encrypted, decrypted, redacted                | Information          |
+| 8012                         | Credential decryption failed                                                  | Error                |
+| 9000, 9002, 9007, 9009, 9011 | Secret, prompt injection, policy violation, card data, personal data detected | Warning              |
+| 9001, 9008, 9010, 9012       | Secret redacted, term masked, card data redacted, personal data redacted      | Information          |
+| 9003                         | Prompt injection blocked                                                      | Warning              |
+| 9004, 9005                   | Reserved. Vulnerability scanning has been removed from the product.           | None                 |
+| 9006                         | Canary token leaked                                                           | Error                |
+| 9100                         | Advisor passed                                                                | Information          |
+| 9101, 9102                   | Advisor intervened, failed closed                                             | Warning              |
+| 9103                         | Advisor provider error                                                        | Error                |
+
+Security (9000 to 9012) and Advisor (9100 to 9103) events come from Enterprise features. An unknown event is written as 9999.
+
+On Windows the events go to the `Ellmgate-Audit/Operational` event log, which only the Ellmgate audit broker service can write. Every entry carries a sequence number, the hash of the entry before it, its own hash and a signature, and names the Windows account of the engine that sent it (`CallerSid`). The broker adds its own events:
+
+| ID   | Event                                                                                                    | Level       |
+| ---- | -------------------------------------------------------------------------------------------------------- | ----------- |
+| 9900 | Chain break found at start: the log or the broker's state was cleared, truncated, rolled back or rekeyed | Error       |
+| 9901 | Signing key created                                                                                      | Information |
+| 9902 | A process other than the installed engine tried to write                                                 | Warning     |
+| 9903 | Broker started                                                                                           | Information |
+| 9904 | The log is nearly full and older entries will soon be overwritten                                        | Warning     |
+| 9905 | Records were refused because one account, or all accounts together, sent too much                        | Warning     |
+| 9906 | Another process holds the broker's pipe name                                                             | Error       |
+| 9907 | The log was full and its oldest entries were overwritten; names the accounts refused for volume          | Warning     |
+
+---
+
+## Enterprise Modules
+
+| Area             | Actions                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Evaluations      | `eval.run.queued`, `.cancelled`, `.claimed`, `.completed`, `.failed`, `.deleted`; `eval.schedule.created`, `.updated`, `.deleted`, `.fired`, `.skipped`; `eval.config.updated`, `eval.baseline.set`, `eval.export`, `eval.retention.swept`                                                                                     |
+| Bot hosts        | `bot_host_create`, `_update`, `_suspend`, `_resume`, `_revoke`, `_registration_token`, `_settings_change`; `bot_replica_enrol`, `_key_rotate`, `_revoke`; `bot_lease_acquire`, `_release`, `_lost`; `bot_delegate_grant`, `bot_delegate_refuse`, `bot_discord_link`, `bot_identity_mapping_invalidate`, `bot_revocations_sync` |
+| Audit trail      | `verify` on `audit_trail` when a verification runs                                                                                                                                                                                                                                                                             |
+| Observability    | `observability.content_viewed`, `alert_rules.evaluate`, `alert_event.<status>`                                                                                                                                                                                                                                                 |
+| Web threat feeds | `web_threat_feed.fetch`                                                                                                                                                                                                                                                                                                        |
+
+---
+
+## See Also
+
+- [Audit Trail](/admin-console/audit-trail) -- Viewing, verifying and exporting the trail
+- [Security Overview](/platform/security-overview) -- How audit fits the other controls
+- [Monitoring](/deploy/monitoring) -- Alerting on gateway events

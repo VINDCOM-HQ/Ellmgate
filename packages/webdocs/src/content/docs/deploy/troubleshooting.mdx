@@ -1,0 +1,92 @@
+---
+title: "Deployment Troubleshooting"
+description: "Fix the start-up and connection problems operators meet most often with the Admin Console, the gateway, PostgreSQL, Redis and the reverse proxy."
+---
+
+Start with `docker compose ps` and `docker compose logs <service>`. Both services stop at start-up with a message that names the setting at fault. Problems inside the console's pages are covered in [Admin Console Troubleshooting](/admin-console/troubleshooting), and error codes people see in [Error Codes](/reference/error-codes).
+
+---
+
+## Compose Will Not Start
+
+| Message                                                                                                     | Fix                                                                                                |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `DOCKER_TAG must be set (release version tag)`                                                              | Set `DOCKER_TAG` in `.env`. Compose checks every service, even ones in profiles you did not start. |
+| `ENCRYPTION_KEY must be set …`, `GATEWAY_ENCRYPTION_KEY must be set …`, `… _TOKEN must be set (>=32 chars)` | Generate the value with `openssl rand -hex 32`.                                                    |
+| `GATEWAY_URL must be set to the URL users devices use to reach the gateway`                                 | Set `GATEWAY_URL` in `.env` to the URL users' devices use to reach the gateway, for example `https://gateway.example.com`. Internal DNS is fine. |
+| `immutable Admin image ref required`                                                                        | You are using `docker-compose.release.yml`; set `ADMIN_CONSOLE_IMAGE_REF` and `GATEWAY_IMAGE_REF`. |
+
+---
+
+## Admin Console
+
+| Symptom or log line                                                                    | Cause and fix                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Environment validation failed:` followed by a list                                    | Each line names a variable. Common ones are below.                                                                                                                                                 |
+| `REDIS_URL must use TLS (rediss://) when SECURE_COOKIES=true`                          | Point the console at `rediss://redis:6380`. Do not set `REQUIRE_REDIS_TLS=false` unless something else encrypts the link.                                                                          |
+| `SSO is partially configured`                                                          | Set both `SSO_PROVIDER` and `SSO_CLIENT_ID`, or neither. Community Edition needs neither.                                                                                                          |
+| `GATEWAY_TO_CONSOLE_TOKEN and CONSOLE_TO_GATEWAY_TOKEN must be different secrets`      | Generate a separate value for each direction.                                                                                                                                                      |
+| `ADMIN_CONSOLE_URL must be a valid URL`                                                | Use a full origin such as `https://console.example.com`.                                                                                                                                           |
+| `GATEWAY_URL is required: …`                                                           | Set `GATEWAY_URL` on the console. The console does not start without it.                                                                                                                           |
+| `GATEWAY_URL must be an http or https origin …`                                        | Use an origin only, such as `https://gateway.example.com`: no user name or password, path, query or fragment.                                                                                      |
+| `… was renamed to GATEWAY_URL …`                                                       | The console found the old name of this setting. Rename it to `GATEWAY_URL`, remove the old name, and remove it from the gateway too. See [Environment Variables](/reference/environment-variables). |
+| `… requires a PostgreSQL runtime role without SUPERUSER or BYPASSRLS`                  | `DATABASE_URL` uses the `postgres` superuser or a role that bypasses row-level security. Use the `admin_console` role the init script creates.                                                     |
+| `Ellmgate requires PostgreSQL 15 or later`                                             | Upgrade PostgreSQL.                                                                                                                                                                                |
+| Migrations deferred for a missing `vector` extension                                   | Use the `pgvector/pgvector` image, or install pgvector on your server and run `CREATE EXTENSION vector;` in the database as a superuser.                                                           |
+| Redis TLS errors such as `self-signed certificate` or `unable to verify`               | The console does not trust the Redis certificate. Check `certs/trust/deployment-ca.crt` is the CA that signed `certs/redis/redis.crt`, and that the certificate names `redis`.                     |
+| Redis healthcheck fails, Redis log shows a key permission error                        | The Redis user (uid 999 in the bundled image) cannot read `certs/redis/redis.key`.                                                                                                                 |
+| `password authentication failed for user "admin_console"` on an old volume             | The init script runs only on an empty volume. Run `docker compose exec postgres bash /docker-entrypoint-initdb.d/init-databases.sh`, which also resets the role passwords to the values in `.env`. |
+| No `First-run setup code` line in the log                                              | `ADMIN_CONSOLE_LOG_LEVEL` is `warn` or `error`, or `ADMIN_SETUP_TOKEN` is set, or an owner already exists.                                                                                         |
+| `/setup` redirects to the sign-in page                                                 | Setup is closed because an owner, an identity provider or a tenant already exists.                                                                                                                 |
+| `Invalid setup code.` / `Too many attempts. Try again later.`                          | Copy the code from the latest log (a restart issues a new one). Setup allows 10 attempts per address per 15 minutes.                                                                               |
+| License page says the activation server could not be reached, timed out or failed a certificate check | The console cannot reach `https://activation.ellmgate.ai`. Allow outbound TCP 443 from the console to that host name (it is served through Cloudflare). Behind an outbound proxy, set `HTTPS_PROXY` on the console. If the proxy or firewall intercepts TLS, exempt the host or add its CA with `NODE_EXTRA_CA_CERTS`. See [Networking](/deploy/networking). |
+| License page says a firewall or proxy between this console and the activation server blocked the request | Something on the path answered `403` before the request reached the activation server. Check that your outbound proxy or firewall allows `https://activation.ellmgate.ai`, including `POST` requests to `/api/v1/license/*`. If nothing on your side blocks it, contact VINDCOM support. |
+| Every client shares one rate limit; log warns about a private peer address             | Set `ADDRESS_HEADER=x-forwarded-for` behind the proxy. See [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls).                                                                            |
+| Browser shows `cross_site_request_forbidden` or `csrf_invalid`                         | The proxy changed `Host` or `Origin`, or `ADMIN_CONSOLE_URL` does not match the address in the browser.                                                                                            |
+| Values in a mounted `.env` file win over container settings                            | The console loads `.env` files from its folder and they take precedence. Set `ADMIN_CONSOLE_DOTENV_DISABLED=1` or do not mount one.                                                                |
+
+---
+
+## Gateway
+
+| Symptom or log line                                                                          | Cause and fix                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GATEWAY_CONFIG_TRUST_ANCHOR is required: copy the config signing key pin …`                 | Copy the pin from **System → Settings → Config Signing** into `.env` and start the gateway again.                                                                                    |
+| `GATEWAY_CONFIG_TRUST_ANCHOR is not a valid config signing key pin (expected kid:publicKey)` | Copy the whole value again, with no quotes or spaces.                                                                                                                                |
+| `… is a development switch and release builds refuse it`                                     | Remove `GATEWAY_ALLOW_UNSIGNED_TRUST`, `GATEWAY_ALLOW_SUPERUSER_DB`, `GATEWAY_OIDC_ALLOW_NO_AUDIENCE` or `GATEWAY_OIDC_ALLOW_NO_ISSUER`.                                             |
+| Refuses to start against a superuser or `BYPASSRLS` role                                     | `GATEWAY_DATABASE_URL` must use the `gateway` role.                                                                                                                                  |
+| Refuses an `http://` console URL                                                             | Use `https://`, or keep `GATEWAY_ALLOW_PLAINTEXT_CONSOLE_URL=true` with an internal host name.                                                                                       |
+| `GATEWAY_CORS_ALLOWED_ORIGINS` entry refused                                                 | Use exact `https://host[:port]` origins: no `*`, path or trailing slash.                                                                                                             |
+| `GATEWAY_TRUSTED_PROXY_CIDRS entry …`                                                        | Fix the CIDR notation.                                                                                                                                                               |
+| `/ready` answers `dependency: identity`                                                      | The gateway has no token trust yet. Check it can reach `GATEWAY_ADMIN_CONSOLE_URL`, that both service tokens match the console's, and that the pin is current.                       |
+| `/ready` answers `dependency: revocation_feed`                                               | The first revocation feed sync has not completed. Check the same link to the console.                                                                                                |
+| `/ready` answers `dependency: database`                                                      | The gateway cannot query PostgreSQL.                                                                                                                                                 |
+| `/ready` answers `dependency: draining`                                                      | The gateway is shutting down.                                                                                                                                                        |
+| Compose reports that a dependency of `gateway` failed to start                               | The gateway waits for PostgreSQL, Redis and `searxng` to be healthy. Check `docker compose logs searxng` and the other two.                                                          |
+| Clients get `403 license_required`, "deployment not activated"                               | Activate a licence on **System → License**.                                                                                                                                          |
+| Clients get `503 console_unavailable`                                                        | The gateway cannot reach the console.                                                                                                                                                |
+| Clients get `invalid_dpop_proof` or `device_proof_invalid` only through the proxy            | The proxy is not inside `GATEWAY_TRUSTED_PROXY_CIDRS`, or does not send `X-Forwarded-Proto: https` (and `X-Forwarded-Host` when it changes the host). Without them the gateway checks proofs against `http` and its own `Host`. See [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls#dpop-and-device-proofs-behind-tls). |
+| Replies arrive all at once                                                                   | The proxy buffers responses. Turn buffering off for the gateway.                                                                                                                     |
+| Streams end after about a minute                                                             | The proxy read timeout is too short. Allow at least 300 seconds.                                                                                                                     |
+| Web search answers `web_search_unavailable`                                                  | `GATEWAY_WEB_SEARCH_URL` is unset or SearXNG is down.                                                                                                                                |
+| SearXNG log shows CAPTCHA or "too many requests"                                             | Search engines are throttling your address. Use an operator copy of the settings with `outgoing.proxies`. See [Web Search Policy](/admin-console/web-search-policy).            |
+| Ollama or another OpenAI-compatible provider is refused                                      | Add its host to `GATEWAY_ALLOWED_PROVIDER_HOSTS`. A private address also needs `GATEWAY_ALLOW_PRIVATE_PROVIDER_HOSTS=true`, and plain HTTP `GATEWAY_ALLOW_HTTP_PROVIDER_HOSTS=true`. |
+
+---
+
+## Clients
+
+| Symptom                                                                               | Cause and fix                                                                                                                                    |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| "No gateway is configured. The admin console must provision a gateway URL."           | Activate a licence. The console sends `GATEWAY_URL` to clients once a licence is active.                                                         |
+| MCP per-user OAuth shows "This service is not configured for per-user authorisation." | The gateway log says why: the console supplied no gateway URL, or the application's redirect URI is not on the console's `GATEWAY_URL`. Otherwise the server has no enabled application linked. See [MCP Per-User OAuth Setup](/admin-console/mcp-per-user-oauth). |
+| WebUI shows a CORS error in the browser console                                       | Add the WebUI origin to `ADDITIONAL_CORS_ORIGINS` on the console and `GATEWAY_CORS_ALLOWED_ORIGINS` on the gateway.                              |
+| `enrolled_device_required`                                                            | **Settings → Enrolled Devices** is set to enforce and the device is not enrolled. See [Device Enrolment](/admin-console/device-enrollment). |
+
+---
+
+## See Also
+
+- [Error Codes](/reference/error-codes) -- Every code clients and operators see
+- [Environment Variables](/reference/environment-variables) -- What each setting does
+- [Admin Console Troubleshooting](/admin-console/troubleshooting) -- Problems inside the console

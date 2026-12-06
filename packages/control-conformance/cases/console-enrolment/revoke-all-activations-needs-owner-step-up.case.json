@@ -1,0 +1,57 @@
+{
+  "id": "community.console-enrolment.revoke-all-activations-needs-owner-step-up",
+  "title": "Revoking every device activation at once is refused to a device administrator who is not the owner and to the owner without the right password",
+  "control": "Devices: revoke-all needs the owner's password",
+  "proves": ["console.devices.revoke-all-activations-step-up"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/enrollment-activation-revocations/**",
+    "packages/admin-console/src/lib/server/enrollment/**"
+  ],
+  "principals": {
+    "devices": {
+      "roles": [
+        {
+          "name": "Conformance device administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_devices": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "devices",
+      "method": "POST",
+      "path": "/api/v1/enrollment-activation-revocations",
+      "body": {
+        "scope": "all",
+        "password": "{{principal:devices.password}}"
+      },
+      "expectStatus": [400, 403]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollment-activation-revocations",
+      "body": {
+        "scope": "all"
+      },
+      "expectStatus": [400, 403]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/enrollment-activation-revocations",
+      "body": {
+        "scope": "all",
+        "password": "{{synthetic:canary#wrong}}A1"
+      },
+      "expectStatus": [403]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

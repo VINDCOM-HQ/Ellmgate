@@ -1,0 +1,123 @@
+{
+  "id": "community.budgets.soft-limit-continues-and-marks-budget",
+  "title": "A soft budget lets a request that reaches it continue and the console marks the budget as reached",
+  "control": "Usage and limits: soft budget",
+  "proves": ["gateway.budgets.soft-limit-allows"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/integration_budget.rs",
+    "packages/gateway/src/budget_warning.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/admin/budget.rs",
+    "packages/admin-console/src/routes/api/v1/gateway-budget-policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/gateway-budget-*.ts",
+    "packages/admin-console/src/lib/server/token-limit-*.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs"
+  ],
+  "principals": {
+    "target": {}
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-budget-policies",
+      "body": {
+        "periodType": "daily",
+        "hardLimitEnabled": false,
+        "tokenLimit": 1,
+        "scopeType": "user",
+        "userId": "{{principal:target.id}}"
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "GET",
+      "path": "/api/v1/gateway-budget-policies",
+      "expectBody": [
+        {
+          "path": "data.0.softLimitReachedAt",
+          "includes": "Z"
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/gateway-budget-policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Budget reply ready."
+    }
+  ],
+  "request": {
+    "as": "target",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "replyIncludes": ["Budget reply ready."],
+      "upstreamRequests": 1,
+      "expectHeaders": [
+        {
+          "name": "x-ellmgate-budget-warning",
+          "includes": "soft_limit_reached; scope=user"
+        }
+      ]
+    },
+    "*@webui": {
+      "replyIncludes": ["Budget reply ready."],
+      "upstreamRequests": 1,
+      "expectHeaders": [
+        {
+          "name": "x-ellmgate-budget-warning",
+          "includes": "soft_limit_reached; scope=user"
+        }
+      ]
+    },
+    "*@engine": {
+      "replyIncludes": ["Budget reply ready."]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamRequests": 1
+      },
+      "*@webui": {
+        "upstreamRequests": 1
+      },
+      "*@engine": {}
+    }
+  }
+}

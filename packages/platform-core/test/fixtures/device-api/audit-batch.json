@@ -1,0 +1,510 @@
+{
+  "maxBatchSize": 200,
+  "valid": [
+    {
+      "name": "an engine batch with an admin denial and a user approval",
+      "value": {
+        "deviceId": "3f9a1c0e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a19",
+        "agentType": "tui",
+        "events": [
+          {
+            "sequence": 0,
+            "event": {
+              "eventId": 2001,
+              "timestamp": "2027-01-15T08:00:00.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "linux x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "tui"
+              },
+              "category": "tool_call",
+              "action": "denied",
+              "details": {
+                "sessionId": "ses_01J9Z3K8V6Q2X4T7M5N8P0R2S4",
+                "toolName": "bash",
+                "ruleSource": "admin",
+                "pattern": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+              }
+            }
+          },
+          {
+            "sequence": 1,
+            "event": {
+              "eventId": 2002,
+              "timestamp": "2027-01-15T08:00:01.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "windows x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "tui"
+              },
+              "category": "tool_call",
+              "action": "ask_approved",
+              "details": {
+                "sessionId": "ses_01J9Z3K8V6Q2X4T7M5N8P0R2S4",
+                "toolName": "edit",
+                "ruleSource": "user"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a desktop batch with a sign-in failure, a sign-in, a sandbox state integrity failure and a refused socket peer",
+      "value": {
+        "deviceId": "7c1e9b2a4d6f8e0c3b5a7d9f1e2c4b6a8d0f2e4c6b8a0d2f4e6c8b0a2d4f6e81",
+        "agentType": "desktop",
+        "events": [
+          {
+            "sequence": 0,
+            "event": {
+              "eventId": 1001,
+              "timestamp": "2027-01-15T08:00:00.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "windows x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "desktop"
+              },
+              "category": "auth",
+              "action": "login_failure",
+              "details": {
+                "reason": "sign_in_rejected"
+              }
+            }
+          },
+          {
+            "sequence": 1,
+            "event": {
+              "eventId": 1000,
+              "timestamp": "2027-01-15T08:00:05.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "windows x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "desktop"
+              },
+              "category": "auth",
+              "action": "login_success",
+              "details": {
+                "reason": "interactive"
+              }
+            }
+          },
+          {
+            "sequence": 2,
+            "event": {
+              "eventId": 3004,
+              "timestamp": "2027-01-15T08:00:06.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "windows x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "desktop"
+              },
+              "category": "config",
+              "action": "integrity_failure",
+              "details": {
+                "reason": "sandbox_state_hmac_mismatch"
+              }
+            }
+          },
+          {
+            "sequence": 3,
+            "event": {
+              "eventId": 9007,
+              "timestamp": "2027-01-15T08:00:07.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "windows x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "desktop"
+              },
+              "category": "security",
+              "action": "policy_violation",
+              "details": {
+                "reason": "socket_peer_refused",
+                "matchType": "client_check",
+                "severity": "high",
+                "actionTaken": "block"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an engine batch reporting a tampered upload queue and dropped events",
+      "value": {
+        "deviceId": "5d2c8a1f3e7b9c0d4a6f8e2b1c3d5a7f9e0b2c4d6a8f1e3b5c7d9a0f2e4b6c8d",
+        "agentType": "tui",
+        "events": [
+          {
+            "sequence": 12,
+            "event": {
+              "eventId": 3004,
+              "timestamp": "2027-01-15T08:10:00.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "linux x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "tui"
+              },
+              "category": "config",
+              "action": "integrity_failure",
+              "details": {
+                "reason": "audit_queue_tampered",
+                "firstSequence": 4,
+                "lastSequence": 11
+              }
+            }
+          },
+          {
+            "sequence": 13,
+            "event": {
+              "eventId": 3004,
+              "timestamp": "2027-01-15T08:11:00.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "linux x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "tui"
+              },
+              "category": "config",
+              "action": "integrity_failure",
+              "details": {
+                "reason": "audit_events_dropped",
+                "droppedCount": 3
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "an empty event list",
+      "value": { "deviceId": "device-a", "agentType": "tui", "events": [] }
+    },
+    {
+      "name": "a missing device id",
+      "value": {
+        "agentType": "tui",
+        "events": [
+          {
+            "sequence": 0,
+            "event": {
+              "eventId": 2000,
+              "timestamp": "2027-01-15T08:00:00.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "linux x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "tui"
+              },
+              "category": "tool_call",
+              "action": "allowed",
+              "details": { "sessionId": "s", "toolName": "read", "ruleSource": "admin" }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an unknown batch field",
+      "value": {
+        "deviceId": "device-a",
+        "agentType": "tui",
+        "dropped": 3,
+        "events": [
+          {
+            "sequence": 0,
+            "event": {
+              "eventId": 2000,
+              "timestamp": "2027-01-15T08:00:00.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "linux x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "tui"
+              },
+              "category": "tool_call",
+              "action": "allowed",
+              "details": { "sessionId": "s", "toolName": "read", "ruleSource": "admin" }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an unknown entry field",
+      "value": {
+        "deviceId": "device-a",
+        "agentType": "tui",
+        "events": [
+          {
+            "sequence": 0,
+            "owner": "1234-abcd",
+            "event": {
+              "eventId": 2000,
+              "timestamp": "2027-01-15T08:00:00.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "linux x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "tui"
+              },
+              "category": "tool_call",
+              "action": "allowed",
+              "details": { "sessionId": "s", "toolName": "read", "ruleSource": "admin" }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a negative sequence",
+      "value": {
+        "deviceId": "device-a",
+        "agentType": "tui",
+        "events": [
+          {
+            "sequence": -1,
+            "event": {
+              "eventId": 2000,
+              "timestamp": "2027-01-15T08:00:00.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "linux x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "tui"
+              },
+              "category": "tool_call",
+              "action": "allowed",
+              "details": { "sessionId": "s", "toolName": "read", "ruleSource": "admin" }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an unknown tool call action",
+      "value": {
+        "deviceId": "device-a",
+        "agentType": "tui",
+        "events": [
+          {
+            "sequence": 0,
+            "event": {
+              "eventId": 2000,
+              "timestamp": "2027-01-15T08:00:00.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "linux x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "tui"
+              },
+              "category": "tool_call",
+              "action": "maybe",
+              "details": { "sessionId": "s", "toolName": "read", "ruleSource": "admin" }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an agent type that is not a client",
+      "value": {
+        "deviceId": "device-a",
+        "agentType": "webui",
+        "events": [
+          {
+            "sequence": 0,
+            "event": {
+              "eventId": 2000,
+              "timestamp": "2027-01-15T08:00:00.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "linux x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "tui"
+              },
+              "category": "tool_call",
+              "action": "allowed",
+              "details": { "sessionId": "s", "toolName": "read", "ruleSource": "admin" }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a sign-in event whose reason is free text",
+      "value": {
+        "deviceId": "7c1e9b2a4d6f8e0c3b5a7d9f1e2c4b6a8d0f2e4c6b8a0d2f4e6c8b0a2d4f6e81",
+        "agentType": "desktop",
+        "events": [
+          {
+            "sequence": 0,
+            "event": {
+              "eventId": 1001,
+              "timestamp": "2027-01-15T08:00:00.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "windows x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "desktop"
+              },
+              "category": "auth",
+              "action": "login_failure",
+              "details": {
+                "reason": "Rejected for user@example.test"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an unknown sign-in action",
+      "value": {
+        "deviceId": "7c1e9b2a4d6f8e0c3b5a7d9f1e2c4b6a8d0f2e4c6b8a0d2f4e6c8b0a2d4f6e81",
+        "agentType": "desktop",
+        "events": [
+          {
+            "sequence": 0,
+            "event": {
+              "eventId": 1001,
+              "timestamp": "2027-01-15T08:00:00.000Z",
+              "tenantId": "00000000-0000-0000-0000-000000000000",
+              "actor": {
+                "entraObjectId": "engine",
+                "email": "agent@ellmgate.invalid",
+                "displayName": "Ellmgate Engine",
+                "roles": []
+              },
+              "machine": {
+                "hostname": "redacted",
+                "osVersion": "windows x86_64",
+                "agentVersion": "1.4.0",
+                "agentType": "desktop"
+              },
+              "category": "auth",
+              "action": "password_reset",
+              "details": {
+                "reason": "sign_in_rejected"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

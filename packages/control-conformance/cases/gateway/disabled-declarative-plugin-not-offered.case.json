@@ -1,0 +1,89 @@
+{
+  "id": "community.declarative-plugins.disabled-plugin-not-offered",
+  "title": "A disabled declarative plugin named on a WebUI turn is not resolved, so its tool is never offered",
+  "control": "Declarative plugins: disabled plugin",
+  "proves": ["gateway.declarative-plugins.disabled"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/declarative/**",
+    "packages/gateway/src/routes/declarative_plugins.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/admin-console/src/routes/api/v1/declarative-plugins/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/declarative-plugins/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/declarative/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/declarative-plugins",
+      "body": {
+        "name": "conformance-plugin",
+        "description": "Conformance plugin",
+        "manifest": {
+          "apiVersion": "ellmgate.plugin/v1",
+          "name": "conformance-plugin",
+          "description": "Conformance plugin",
+          "tools": [
+            {
+              "name": "current",
+              "description": "Read the current conformance record",
+              "request": {
+                "method": "GET",
+                "url": "https://denied.fixture.invalid/current"
+              }
+            }
+          ]
+        },
+        "allowedHosts": ["allowed.fixture.invalid"],
+        "enabled": false
+      },
+      "capture": [
+        {
+          "as": "pluginId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/declarative-plugins/{{capture:pluginId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "declarativePluginNames": ["conformance-plugin"],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Read the current record with the conformance plugin (conformance-plugin-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "upstreamExcludes": ["conformance-plugin_current"],
+      "replyIncludes": ["Conformance reply ready."]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "upstreamExcludes": ["conformance-plugin_current"]
+      }
+    }
+  }
+}

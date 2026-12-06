@@ -1,0 +1,117 @@
+{
+  "valid": [
+    {
+      "name": "community local issuer",
+      "document": {
+        "consoleUrl": "https://console.example.com",
+        "edition": "community",
+        "provider": "local",
+        "issuer": "https://console.example.com",
+        "clientIds": { "desktop": "ellmgate-desktop", "tui": "ellmgate-tui", "vscode": "ellmgate-vscode" },
+        "scopes": ["openid", "profile", "email", "groups", "offline_access"],
+        "apiAudience": "ellmgate-gateway",
+        "tokenExchange": null
+      }
+    },
+    {
+      "name": "enterprise identity provider with a registered API scope",
+      "document": {
+        "consoleUrl": "https://console.example.com/admin",
+        "edition": "enterprise",
+        "provider": "entra",
+        "issuer": "https://login.example.com/tenant/v2.0",
+        "clientIds": { "desktop": "agent-app", "tui": "agent-app", "vscode": "agent-app" },
+        "scopes": ["openid", "profile", "email", "offline_access", "api://ellmgate/access"],
+        "apiAudience": "api://ellmgate",
+        "tokenExchange": null
+      }
+    },
+    {
+      "name": "google workspace exchanges at the console",
+      "document": {
+        "consoleUrl": "https://console.example.com",
+        "edition": "enterprise",
+        "provider": "google",
+        "issuer": "https://accounts.google.com",
+        "clientIds": { "desktop": "agent-app", "tui": "agent-app", "vscode": "agent-app" },
+        "scopes": ["openid", "profile", "email"],
+        "apiAudience": "ellmgate-gateway",
+        "tokenExchange": {
+          "tokenEndpoint": "https://console.example.com/api/oidc/token",
+          "subjectTokenType": "urn:ietf:params:oauth:token-type:id_token"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "plain http issuer",
+      "document": {
+        "consoleUrl": "https://console.example.com",
+        "edition": "community",
+        "provider": "local",
+        "issuer": "http://console.example.com",
+        "clientIds": { "desktop": "ellmgate-desktop", "tui": "ellmgate-tui", "vscode": "ellmgate-vscode" },
+        "scopes": ["openid"],
+        "apiAudience": "ellmgate-gateway",
+        "tokenExchange": null
+      }
+    },
+    {
+      "name": "unknown field",
+      "document": {
+        "consoleUrl": "https://console.example.com",
+        "edition": "community",
+        "provider": "local",
+        "issuer": "https://console.example.com",
+        "clientIds": { "desktop": "ellmgate-desktop", "tui": "ellmgate-tui", "vscode": "ellmgate-vscode" },
+        "scopes": ["openid"],
+        "apiAudience": "ellmgate-gateway",
+        "tokenExchange": null,
+        "clientSecret": "x"
+      }
+    },
+    {
+      "name": "token exchange on another origin",
+      "document": {
+        "consoleUrl": "https://console.example.com",
+        "edition": "enterprise",
+        "provider": "google",
+        "issuer": "https://accounts.google.com",
+        "clientIds": { "desktop": "agent-app", "tui": "agent-app", "vscode": "agent-app" },
+        "scopes": ["openid"],
+        "apiAudience": "ellmgate-gateway",
+        "tokenExchange": {
+          "tokenEndpoint": "https://evil.example.com/api/oidc/token",
+          "subjectTokenType": "urn:ietf:params:oauth:token-type:id_token"
+        }
+      }
+    },
+    {
+      "name": "missing client id",
+      "document": {
+        "consoleUrl": "https://console.example.com",
+        "edition": "enterprise",
+        "provider": "okta",
+        "issuer": "https://login.example.com",
+        "clientIds": { "desktop": "", "tui": "agent-app", "vscode": "agent-app" },
+        "scopes": ["openid"],
+        "apiAudience": "api://ellmgate",
+        "tokenExchange": null
+      }
+    },
+    {
+      "name": "issuer with a query",
+      "document": {
+        "consoleUrl": "https://console.example.com",
+        "edition": "enterprise",
+        "provider": "okta",
+        "issuer": "https://login.example.com/?x=1",
+        "clientIds": { "desktop": "agent-app", "tui": "agent-app", "vscode": "agent-app" },
+        "scopes": ["openid"],
+        "apiAudience": "api://ellmgate",
+        "tokenExchange": null
+      }
+    }
+  ]
+}

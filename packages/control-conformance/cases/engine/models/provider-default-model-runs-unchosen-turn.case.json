@@ -1,0 +1,77 @@
+{
+  "id": "community.engine-models.provider-default-model-runs-unchosen-turn",
+  "title": "The provider default model is the engine's default, and a turn that picks no model runs on it",
+  "control": "Models: provider default model",
+  "proves": ["engine.models.provider-default"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/providers.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/providers.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/provider.rs",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/provider-default-model.ts"
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/providers",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "id": "{{model:primary.providerId}}",
+            "defaultModelId": "{{model:primary.modelId}}"
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "advisor",
+      "repeat": true,
+      "text": "conformance-advisor-model-reply"
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-primary-model-reply"
+    }
+  ],
+  "request": {
+    "engineTurn": {
+      "omitModel": true
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["conformance-primary-model-reply"],
+      "replyExcludes": ["conformance-advisor-model-reply"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "status": [202]
+      }
+    }
+  }
+}

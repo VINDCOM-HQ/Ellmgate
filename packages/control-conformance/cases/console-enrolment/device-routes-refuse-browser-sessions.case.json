@@ -1,0 +1,76 @@
+{
+  "id": "community.console-enrolment.device-routes-refuse-browser-sessions",
+  "title": "Device routes refuse the owner's console browser session with device_caller_required while the enrolled device mode is off, and accept the same owner's device sign-in",
+  "control": "Devices: device routes accept device callers only, in every enrolled device mode",
+  "proves": ["console.devices.device-routes-device-callers-only"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/lib/server/device-route-auth.ts",
+    "packages/admin-console/src/lib/server/device-caller.ts",
+    "packages/admin-console/src/lib/server/enrollment/definitive-refusal.ts",
+    "packages/admin-console/src/routes/api/v1/device/**"
+  ],
+  "steps": [
+    {
+      "method": "GET",
+      "path": "/api/v1/user-key-settings",
+      "expectBody": [{ "path": "data.requireEnrolledDeviceMode", "equals": "off" }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/device/config",
+      "expectStatus": [403],
+      "expectErrorCode": "device_caller_required",
+      "expectAudit": [
+        {
+          "action": "access_denied",
+          "resource": "api_access",
+          "actor": "owner",
+          "detailsInclude": { "path": "/api/v1/device/config", "status": 403 }
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/device/config-signing-key",
+      "expectStatus": [403],
+      "expectErrorCode": "device_caller_required"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/device/heartbeats",
+      "body": {},
+      "expectStatus": [403],
+      "expectErrorCode": "device_caller_required"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/device/bootstrap",
+      "body": {},
+      "expectStatus": [403],
+      "expectErrorCode": "device_caller_required"
+    },
+    {
+      "auth": "bearer",
+      "method": "GET",
+      "path": "/api/v1/device/config",
+      "expectStatus": [200]
+    },
+    {
+      "auth": "bearer",
+      "method": "GET",
+      "path": "/api/v1/device/config-signing-key",
+      "expectStatus": [200]
+    },
+    {
+      "as": "anonymous",
+      "method": "GET",
+      "path": "/api/v1/device/config",
+      "expectStatus": [401]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "id": "community.console.authenticated-responses-not-stored",
+  "title": "Authenticated console directory and settings responses tell every cache not to store them, for a session and for an app token",
+  "control": "Console sessions: no-store on authenticated responses",
+  "proves": ["console.session.no-store-on-authenticated-responses"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": ["packages/admin-console/src/hooks.server.ts"],
+  "steps": [
+    {
+      "method": "GET",
+      "path": "/api/v1/users",
+      "expectHeaders": [
+        {
+          "name": "cache-control",
+          "includes": "no-store"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tenant",
+      "expectHeaders": [
+        {
+          "name": "cache-control",
+          "includes": "no-store"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sign-in-settings",
+      "expectHeaders": [
+        {
+          "name": "cache-control",
+          "includes": "no-store"
+        }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tenant",
+      "auth": "bearer",
+      "expectHeaders": [
+        {
+          "name": "cache-control",
+          "includes": "no-store"
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,1002 @@
+[
+  {
+    "name": "format version 1",
+    "set": {
+      "formatVersion": 1
+    },
+    "code": "config_format_unsupported",
+    "path": "/formatVersion"
+  },
+  {
+    "name": "format version missing",
+    "remove": ["formatVersion"],
+    "code": "config_format_unsupported",
+    "path": "/formatVersion"
+  },
+  {
+    "name": "format version as text",
+    "set": {
+      "formatVersion": "2"
+    },
+    "code": "config_format_unsupported",
+    "path": "/formatVersion"
+  },
+  {
+    "name": "not an object",
+    "replace": [],
+    "code": "not_an_object",
+    "path": ""
+  },
+  {
+    "name": "auto approve list",
+    "set": {
+      "autoApprovePermissions": ["edit"]
+    },
+    "code": "retired_key",
+    "path": "/autoApprovePermissions"
+  },
+  {
+    "name": "schema line",
+    "set": {
+      "$schema": "urn:example"
+    },
+    "code": "retired_key",
+    "path": "/$schema"
+  },
+  {
+    "name": "automation policy",
+    "set": {
+      "automationPolicy": {}
+    },
+    "code": "retired_key",
+    "path": "/automationPolicy"
+  },
+  {
+    "name": "single default agent",
+    "set": {
+      "defaultAgent": "build"
+    },
+    "code": "retired_key",
+    "path": "/defaultAgent"
+  },
+  {
+    "name": "instructions",
+    "set": {
+      "instructions": []
+    },
+    "code": "retired_key",
+    "path": "/instructions"
+  },
+  {
+    "name": "unknown top-level key",
+    "set": {
+      "theme": "dark"
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "licence block as free text",
+    "set": {
+      "licenseBlockedReason": "Not activated. Contact your administrator."
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "retired licence block flag",
+    "set": {
+      "licenseBlocked": true
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "missing required list",
+    "remove": ["toolPermissions"],
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "persona mode all",
+    "set": {
+      "personas": [
+        {
+          "name": "helper",
+          "mode": "all",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "persona permission map",
+    "set": {
+      "personas": [
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": {
+            "edit": "deny"
+          }
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "unknown rule action",
+    "set": {
+      "toolPermissions": [
+        {
+          "permission": "bash",
+          "pattern": "*",
+          "action": "always"
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "rule without pattern",
+    "set": {
+      "toolPermissions": [
+        {
+          "permission": "bash",
+          "action": "ask"
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "stdio mcp server",
+    "set": {
+      "mcpServers": [
+        {
+          "id": "s1",
+          "name": "local",
+          "transport": "stdio"
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "command template field",
+    "set": {
+      "commands": [
+        {
+          "name": "x",
+          "template": "y"
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "trace log level",
+    "set": { "logging": { "level": "trace" } },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "gateway log level on the device",
+    "set": { "logging": { "level": "info", "components": { "gateway": "debug" } } },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "log level debug end with an offset",
+    "set": { "logging": { "level": "debug", "debugUntil": "2030-01-01T00:00:00+01:00" } },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "log level unknown member",
+    "set": { "logging": { "level": "info", "tenantId": "11111111-2222-4333-8444-555555555555" } },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "extension not an object",
+    "set": {
+      "extensions": {
+        "exampleExtension": true
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "empty version",
+    "set": {
+      "version": " "
+    },
+    "code": "empty_value",
+    "path": "/version"
+  },
+  {
+    "name": "empty rule permission",
+    "set": {
+      "toolPermissions": [
+        {
+          "permission": "",
+          "pattern": "*",
+          "action": "ask"
+        }
+      ]
+    },
+    "code": "empty_value",
+    "path": "/toolPermissions/0/permission"
+  },
+  {
+    "name": "unknown built-in agent",
+    "set": {
+      "disabledNativeAgents": ["builder"]
+    },
+    "code": "unknown_built_in_agent",
+    "path": "/disabledNativeAgents/0"
+  },
+  {
+    "name": "default agent disabled",
+    "set": {
+      "disabledNativeAgents": ["build"],
+      "defaultAgents": {
+        "tui": "build"
+      }
+    },
+    "code": "unknown_default_agent",
+    "path": "/defaultAgents/tui"
+  },
+  {
+    "name": "default agent is a subagent",
+    "set": {
+      "defaultAgents": {
+        "desktop": "researcher"
+      }
+    },
+    "code": "unknown_default_agent",
+    "path": "/defaultAgents/desktop"
+  },
+  {
+    "name": "default agent unknown",
+    "set": {
+      "defaultAgents": {
+        "fallback": "ghost"
+      }
+    },
+    "code": "unknown_default_agent",
+    "path": "/defaultAgents/fallback"
+  },
+  {
+    "name": "command agent unknown",
+    "set": {
+      "commands": [
+        {
+          "name": "x",
+          "prompt": "y",
+          "agent": "ghost"
+        }
+      ]
+    },
+    "code": "unknown_agent",
+    "path": "/commands/0/agent"
+  },
+  {
+    "name": "duplicate persona",
+    "set": {
+      "personas": [
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help again.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ],
+      "defaultAgents": {},
+      "commands": []
+    },
+    "code": "duplicate_name",
+    "path": "/personas/1/name"
+  },
+  {
+    "name": "duplicate command",
+    "set": {
+      "commands": [
+        {
+          "name": "x",
+          "prompt": "y"
+        },
+        {
+          "name": "x",
+          "prompt": "z"
+        }
+      ]
+    },
+    "code": "duplicate_name",
+    "path": "/commands/1/name"
+  },
+  {
+    "name": "fixed strategy without model",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "fixed",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "missing_model",
+    "path": "/personas/0/model"
+  },
+  {
+    "name": "routed strategy without rules",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "routed",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "missing_routing_rules",
+    "path": "/personas/0/routingRules"
+  },
+  {
+    "name": "effort default above max",
+    "set": {
+      "effortPolicy": {
+        "maxEffort": "low",
+        "defaultEffort": "high",
+        "allowAuto": true
+      }
+    },
+    "code": "effort_out_of_range",
+    "path": "/effortPolicy/defaultEffort"
+  },
+  {
+    "name": "effort auto not allowed",
+    "set": {
+      "effortPolicy": {
+        "maxEffort": "max",
+        "defaultEffort": "auto",
+        "allowAuto": false
+      }
+    },
+    "code": "effort_out_of_range",
+    "path": "/effortPolicy/defaultEffort"
+  },
+  {
+    "name": "zero context limit",
+    "set": {
+      "approvedModels": [
+        {
+          "providerId": "openai",
+          "modelId": "gpt-fixture",
+          "reasoning": false,
+          "limit": {
+            "context": 0,
+            "output": 1
+          }
+        }
+      ]
+    },
+    "code": "invalid_limit",
+    "path": "/approvedModels/0/limit"
+  },
+  {
+    "name": "approved model provider options",
+    "set": {
+      "approvedModels": [
+        {
+          "providerId": "anthropic",
+          "modelId": "claude-sonnet-fixture",
+          "reasoning": true,
+          "limit": {
+            "context": 200000,
+            "output": 8192
+          },
+          "providerConfig": {
+            "authType": "api_key"
+          }
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "approved model without reasoning flag",
+    "set": {
+      "approvedModels": [
+        {
+          "providerId": "anthropic",
+          "modelId": "claude-sonnet-fixture",
+          "limit": {
+            "context": 200000,
+            "output": 8192
+          }
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "memory unknown key",
+    "set": {
+      "memory": {
+        "autoCompaction": true,
+        "outputPruning": true,
+        "compactionThresholdPercent": 80,
+        "compactionModel": {
+          "providerId": "openai",
+          "modelId": "gpt-fixture"
+        },
+        "localSessionRetentionDays": null,
+        "customSystemPrompt": "x"
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "memory nullable field missing",
+    "set": {
+      "memory": {
+        "autoCompaction": true,
+        "outputPruning": true,
+        "compactionThresholdPercent": 80,
+        "localSessionRetentionDays": null
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "memory policy text count",
+    "set": {
+      "memoryPolicy": {
+        "enabled": true,
+        "retentionDays": "90",
+        "maxFactsPerWorkspace": 500,
+        "disallowedHalls": ["secrets"],
+        "digestTokens": 1200
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "web search unknown mode",
+    "set": {
+      "webSearch": {
+        "mode": "denylist",
+        "blockedDomains": ["bad.example"],
+        "allowedDomains": [],
+        "blockedCategories": ["gambling"],
+        "categoryPack": {
+          "version": "2026.11.1",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "threatFeedPack": null,
+        "enabled": true,
+        "enforcement": "enforce",
+        "recordSearchTerms": false,
+        "allowLocalServices": true
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "usage limit unknown type",
+    "set": {
+      "usageLimits": [
+        {
+          "name": "Daily tokens",
+          "limitType": "requests",
+          "period": "daily",
+          "maxTokens": 1000000,
+          "currentTokens": 1200,
+          "currentCostMicroCents": 0,
+          "periodStartsAt": "2026-11-15T00:00:00Z",
+          "periodEndsAt": "2026-11-16T00:00:00Z"
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "model rates missing cache rate",
+    "set": {
+      "modelPricing": {
+        "anthropic/claude-sonnet-fixture": {
+          "inputPerMillion": 3.5,
+          "outputPerMillion": 15.25,
+          "cacheWritePerMillion": 3.75
+        }
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "security carries siem settings",
+    "set": {
+      "security": {
+        "enabled": true,
+        "secretScanning": {
+          "enabled": true,
+          "action": "redact"
+        },
+        "injectionDetection": {
+          "enabled": true,
+          "action": "warn",
+          "sensitivity": "medium"
+        },
+        "canaryTokens": {
+          "enabled": false
+        },
+        "allowlist": [],
+        "customPatterns": [
+          {
+            "name": "ticket",
+            "regex": "TICKET-[0-9]+",
+            "severity": "low",
+            "action": "audit"
+          }
+        ],
+        "termMasking": {
+          "enabled": true,
+          "terms": [
+            {
+              "term": "Project Falcon",
+              "replacement": "[project]",
+              "caseSensitive": false
+            }
+          ]
+        },
+        "pciProtection": {
+          "enabled": false,
+          "action": "redact",
+          "validateLuhn": true
+        },
+        "piiProtection": {
+          "enabled": false,
+          "action": "redact"
+        },
+        "shadowAiDiscovery": {
+          "enabled": false,
+          "scanIntervalMinutes": 30,
+          "sources": {
+            "installedApps": true,
+            "cliTools": true,
+            "localModelServers": true,
+            "ideExtensions": true,
+            "browserExtensions": false,
+            "modelFiles": true,
+            "sdkPackages": false
+          },
+          "sdkPackagePaths": []
+        },
+        "allowOpenTelemetryExport": false,
+        "allowOperationalLogExport": true,
+        "allowObservabilityContentAccess": false,
+        "redactToolOutputSecrets": true,
+        "siemExportEnabled": false
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "security unknown scan action",
+    "set": {
+      "security": {
+        "enabled": true,
+        "secretScanning": {
+          "enabled": true,
+          "action": "ignore"
+        },
+        "injectionDetection": {
+          "enabled": true,
+          "action": "warn",
+          "sensitivity": "medium"
+        },
+        "canaryTokens": {
+          "enabled": false
+        },
+        "allowlist": [],
+        "customPatterns": [
+          {
+            "name": "ticket",
+            "regex": "TICKET-[0-9]+",
+            "severity": "low",
+            "action": "audit"
+          }
+        ],
+        "termMasking": {
+          "enabled": true,
+          "terms": [
+            {
+              "term": "Project Falcon",
+              "replacement": "[project]",
+              "caseSensitive": false
+            }
+          ]
+        },
+        "pciProtection": {
+          "enabled": false,
+          "action": "redact",
+          "validateLuhn": true
+        },
+        "piiProtection": {
+          "enabled": false,
+          "action": "redact"
+        },
+        "shadowAiDiscovery": {
+          "enabled": false,
+          "scanIntervalMinutes": 30,
+          "sources": {
+            "installedApps": true,
+            "cliTools": true,
+            "localModelServers": true,
+            "ideExtensions": true,
+            "browserExtensions": false,
+            "modelFiles": true,
+            "sdkPackages": false
+          },
+          "sdkPackagePaths": []
+        },
+        "allowOpenTelemetryExport": false,
+        "allowOperationalLogExport": true,
+        "allowObservabilityContentAccess": false,
+        "redactToolOutputSecrets": true
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "rag section",
+    "set": {
+      "rag": {
+        "enabled": true,
+        "vectorStore": "qdrant",
+        "qdrantUrl": "http://qdrant.invalid:6333"
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "ragMcp section",
+    "set": {
+      "ragMcp": {
+        "enabled": true,
+        "url": "https://console.example/api/v1/device/rag",
+        "token": "fake-rag-token"
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "sandbox local scope",
+    "set": {
+      "sandbox": {
+        "entries": [
+          {
+            "scope": "local",
+            "scopeId": "3c1d6a0e-0f4f-4c2c-9a55-6f0d2b8e7a11",
+            "spec": {
+              "mode": "workspace",
+              "allowNetwork": true,
+              "allowHosts": [],
+              "allowPaths": []
+            }
+          }
+        ]
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "advisor unknown check",
+    "set": {
+      "advisor": {
+        "enabled": true,
+        "sensitivity": "balanced",
+        "checkCategories": ["style"],
+        "safeCommandCategories": ["dev_tools"],
+        "model": null,
+        "maxTokens": 200,
+        "highRiskTools": ["bash"]
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "agents md version 2",
+    "set": {
+      "agentsMd": {
+        "version": 2,
+        "name": "Default",
+        "sha256": "ab018bdb7d92dcdb652e75498db55773bbb1a281f2a436aaebf05ab0d531484c",
+        "content": "Be concise."
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "session exports unknown access",
+    "set": {
+      "sessionExports": {
+        "enabled": true,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": {
+          "users": true,
+          "roles": true,
+          "departments": true,
+          "includeSubDepartments": true
+        },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "none"
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "session timeouts unknown key",
+    "set": {
+      "sessionTimeouts": {
+        "agentIdleTimeoutMinutes": 60,
+        "agentAbsoluteTimeoutHours": 24,
+        "agentIdleTimeoutSeconds": 5
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "config ttl as text",
+    "set": {
+      "configTtlHours": "72"
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "network proxy unknown key",
+    "set": {
+      "networkProxy": {
+        "url": "http://proxy.example.test:8080",
+        "bypass": ["*.corp.example"],
+        "tunnel": true
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "unknown extension",
+    "set": {
+      "extensions": {
+        "hiveMind": {
+          "enabled": true,
+          "participationMode": "enabled",
+          "collections": [],
+          "projects": [],
+          "teams": []
+        },
+        "radar": {
+          "enabled": true
+        }
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "hive mind unknown participation",
+    "set": {
+      "extensions": {
+        "hiveMind": {
+          "enabled": true,
+          "participationMode": "shadow",
+          "collections": [],
+          "projects": [],
+          "teams": []
+        }
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "plugin manifest unknown key",
+    "set": {
+      "declarativePlugins": [
+        {
+          "manifest": {
+            "apiVersion": "ellmgate.plugin/v1",
+            "name": "weather",
+            "description": "Weather lookups",
+            "version": "1",
+            "allowedHosts": ["api.example.test"],
+            "tools": [
+              {
+                "name": "forecast",
+                "description": "Fetch a forecast",
+                "input": {
+                  "city": {
+                    "type": "string",
+                    "required": true
+                  }
+                },
+                "request": {
+                  "method": "GET",
+                  "url": "https://api.example.test/forecast",
+                  "query": {
+                    "city": "{{input.city}}"
+                  },
+                  "auth": {
+                    "scheme": "bearer",
+                    "token": "{{secrets.token}}"
+                  }
+                },
+                "response": {
+                  "whenOk": "{{response.body}}"
+                }
+              },
+              {
+                "name": "echo",
+                "description": "Echo input",
+                "input": {
+                  "text": {
+                    "type": "string",
+                    "required": true
+                  }
+                },
+                "transform": {
+                  "output": "{{input.text}}"
+                }
+              }
+            ],
+            "theme": "dark"
+          },
+          "secrets": {
+            "token": "fixture"
+          },
+          "allowedHosts": ["api.example.test"]
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "plugin manifest without api version",
+    "set": {
+      "declarativePlugins": [
+        {
+          "manifest": {
+            "name": "weather",
+            "description": "Weather lookups",
+            "version": "1",
+            "allowedHosts": ["api.example.test"],
+            "tools": [
+              {
+                "name": "forecast",
+                "description": "Fetch a forecast",
+                "input": {
+                  "city": {
+                    "type": "string",
+                    "required": true
+                  }
+                },
+                "request": {
+                  "method": "GET",
+                  "url": "https://api.example.test/forecast",
+                  "query": {
+                    "city": "{{input.city}}"
+                  },
+                  "auth": {
+                    "scheme": "bearer",
+                    "token": "{{secrets.token}}"
+                  }
+                },
+                "response": {
+                  "whenOk": "{{response.body}}"
+                }
+              },
+              {
+                "name": "echo",
+                "description": "Echo input",
+                "input": {
+                  "text": {
+                    "type": "string",
+                    "required": true
+                  }
+                },
+                "transform": {
+                  "output": "{{input.text}}"
+                }
+              }
+            ]
+          },
+          "secrets": {
+            "token": "fixture"
+          },
+          "allowedHosts": ["api.example.test"]
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "provider default naming an unapproved model",
+    "set": {
+      "providerDefaults": [{ "providerId": "openai", "modelId": "not-approved" }]
+    },
+    "code": "missing_model",
+    "path": "/providerDefaults/0/modelId"
+  },
+  {
+    "name": "provider default repeated for one provider",
+    "set": {
+      "providerDefaults": [
+        { "providerId": "openai", "modelId": "gpt-fixture" },
+        { "providerId": "openai", "modelId": "gpt-fixture" }
+      ]
+    },
+    "code": "duplicate_name",
+    "path": "/providerDefaults/1/providerId"
+  }
+]

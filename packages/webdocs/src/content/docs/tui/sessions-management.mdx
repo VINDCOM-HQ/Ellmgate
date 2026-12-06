@@ -1,0 +1,124 @@
+---
+title: "Session Management"
+description: "Create, switch, rename, delete, fork, compact, undo, checkpoint, export and share sessions in ellmgate-tui."
+---
+
+A session is one conversation: its messages, tool calls and the file changes they made. [Sessions](/configure/sessions) explains where sessions are kept and how undo, forks and sharing work in every client. This page shows how to do each of them in the TUI.
+
+---
+
+## Starting and Switching
+
+| What                         | How                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------- |
+| New session                  | Type a prompt with no session open, or `/new`                                               |
+| Switch                       | `/resume` opens the session switcher; type to filter, **Enter** to open                     |
+| Open from the session list   | **Tab** to the list, move with **j** / **k**, **Enter**                                     |
+| Reopen the last one at start | `ellmgate-tui --continue`                                                                   |
+| Open a given one at start    | `ellmgate-tui --session <id>`                                                               |
+| Rename                       | `/rename`, or **F2** in the session switcher                                                |
+| Delete                       | `/delete`, or **Ctrl+D** in the session switcher. Both ask first; deleting cannot be undone |
+
+A new session takes its title from your first prompt. The session list shows the sessions for the folder you started in.
+
+---
+
+## Forks and Child Sessions
+
+`/fork` lists your prompts in the session. Pick one, and the session up to that point is copied into a new session that you continue from there. The original is left alone. Forks are named after the original with a counter, for example `Billing refactor (fork #2)`.
+
+To start the TUI on a copy of a session, add `--fork` to `--continue` or `--session`:
+
+```bash
+ellmgate-tui --continue --fork
+```
+
+Subagents run in child sessions of the session that started them. `/branches` shows the whole tree of sessions, forks and children. [Personas and Agents](/tui/personas-and-agents#following-subagents) lists the commands for moving between them.
+
+---
+
+## Compaction
+
+Long sessions are summarised so they keep fitting in the model's context. The engine does this by itself when the context is nearly full, unless your organisation has turned automatic compaction off; then the status line shows `auto-compaction off (set by your organisation)`. Run it yourself at any time with `/compact`.
+
+While it runs, the transcript shows `compacting context` with a timer. Afterwards it says "Earlier messages were summarised to make room." You can still scroll back through the older turns.
+
+---
+
+## Undo, Revert and Checkpoints
+
+The engine records the state of your working folder before each turn, so it can take back file changes as well as messages. This needs Git installed. Nothing is recorded when you start in your home folder or the file system root, or when your organisation has turned it off. Secrets such as `.env` files and keys, and build folders such as `node_modules/`, `target/` and `dist/`, are never recorded and so are not restored.
+
+| What                          | How                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------- |
+| Take back the last turn       | `/undo`                                                                                     |
+| Go back to an earlier message | `/revert`, then pick the message                                                            |
+| Put back what was taken       | `/redo`; sending a new prompt clears it                                                     |
+| Save a named point            | `/checkpoint`, then type a name and press **Enter**                                         |
+| Return to a saved point       | `/rewind`, or **Esc** twice on an empty prompt; **Ctrl+D** in the list deletes a checkpoint |
+
+---
+
+## Running in the Background
+
+`/background` leaves the current session running and takes you back to the session list, so you can start something else. The TUI says "running in background". Open the session again from the list to see how it is doing; `/notifications` tells you when it finishes.
+
+If the TUI or engine stopped in the middle of a turn, `/recover` lists interrupted sessions so you can resume one.
+
+---
+
+## Exporting
+
+`/export` opens the **export transcript** form:
+
+| Field                           | Default                                     |
+| ------------------------------- | ------------------------------------------- |
+| **file**                        | `ellmgate-<id>.md` in your temporary folder |
+| **include tool calls**          | On                                          |
+| **include reasoning**           | Off                                         |
+| **include assistant metadata**  | Off                                         |
+| **open without saving to file** | Off                                         |
+
+**Tab** moves between fields, **Space** ticks a box and **Enter** exports. The TUI says "exported to …" and opens the file in your editor. With **open without saving to file**, it writes a temporary copy and opens that instead.
+
+`/copy-all` puts the whole transcript on the clipboard instead; `/copy` copies only the last reply.
+
+---
+
+## Sharing
+
+When your administrator has turned session sharing on, `/share` seals a read-only snapshot of the session in the admin console. [Session Sharing](/platform/session-sharing) explains what a share contains and how long it lasts.
+
+1. Type `/share`. The **share session** box opens.
+2. **Purpose:** choose **Colleague** (named people, roles or departments), **Support** (your organisation's support team) or **Archive** (a sealed copy for records), then **Enter**.
+3. **Audience:** for a colleague share, type to search, move with the arrow keys and press **Space** to select each person, role or department, then **Enter**.
+4. **Expiry:** type a number of days, or adjust it with the arrow keys, within the limit your administrator set. **Enter** prepares a preview.
+5. **Review:** check the preview: message, tool call and diff counts, size, what was redacted, whether reasoning is included and what was left out. Press **y** or **Enter** to share, or **Esc** to go back.
+
+The last step shows the **Export id** and expiry date. Press **c** to copy the id and pass it on. Recipients view the share in the admin console, or under **Shared with me** in `/exports`. A shared session cannot be imported into the TUI as a session you continue.
+
+### Your shares
+
+`/exports` lists your shares and those shared with you, with title, owner, purpose, status and expiry.
+
+| Key               | Effect                                                       |
+| ----------------- | ------------------------------------------------------------ |
+| **Tab**           | Switch between **Mine** and **Shared with me**               |
+| **Up** / **Down** | Move                                                         |
+| **g**             | Refresh                                                      |
+| **r**             | Revoke your share for everyone, after you confirm with **y** |
+| **Esc**           | Close                                                        |
+
+---
+
+## Workspace Memory
+
+When your organisation allows it, the agent can remember facts about a workspace. `/memory` lists them; **Ctrl+D** on an entry forgets it.
+
+---
+
+## See Also
+
+- [Sessions](/configure/sessions)
+- [Session Sharing](/platform/session-sharing)
+- [Slash Commands and Skills](/tui/slash-commands-and-skills)

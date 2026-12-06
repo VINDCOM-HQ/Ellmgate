@@ -1,0 +1,107 @@
+{
+  "id": "community.budgets.user-scope-refuses-every-surface",
+  "title": "A hard user budget refuses that user's request on every surface before it reaches the provider",
+  "control": "Usage and limits: budget for a user",
+  "proves": ["gateway.budgets.user-scope", "gateway.budgets.token-limit-blocks"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/integration_budget.rs",
+    "packages/gateway/src/budget_warning.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/admin/budget.rs",
+    "packages/admin-console/src/routes/api/v1/gateway-budget-policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/gateway-budget-*.ts",
+    "packages/admin-console/src/lib/server/token-limit-*.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs"
+  ],
+  "principals": {
+    "target": {}
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-budget-policies",
+      "body": {
+        "periodType": "daily",
+        "hardLimitEnabled": true,
+        "tokenLimit": 1,
+        "scopeType": "user",
+        "userId": "{{principal:target.id}}"
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/gateway-budget-policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Budget reply ready."
+    }
+  ],
+  "request": {
+    "as": "target",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [429],
+      "errorCode": "budget_exceeded",
+      "upstreamRequests": 0
+    },
+    "*@webui": {
+      "errorCode": "budget_exceeded",
+      "upstreamRequests": 0
+    },
+    "*@engine": {
+      "errorCode": "budget_exceeded",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [429],
+        "errorCode": "budget_exceeded",
+        "upstreamRequests": 0
+      },
+      "*@webui": {
+        "errorCode": "budget_exceeded",
+        "upstreamRequests": 0
+      },
+      "*@engine": {
+        "errorCode": "budget_exceeded",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,171 @@
+---
+title: "Enrolment and Sign-In"
+description: "Enrol a device from VS Code, sign in with an Ellmgate account or single sign-on, check your status, sign out and unenrol."
+---
+
+The extension needs two things before the chat works: an enrolled device and a signed-in account. Enrolment binds Ellmgate on this computer to your organisation's admin console, so the engine accepts only configuration signed by that deployment. Sign-in tells the gateway who you are. [Enrolment and Sign-In](/getting-started/enrol-and-sign-in) explains both for every client; this page shows how they look in VS Code.
+
+There is no setting for the admin console address. A release build takes it only from the device's enrolment, and the address must use HTTPS.
+
+---
+
+## Enrol This Device
+
+Skip this if IT enrolled the device for you, or if Desktop or the TUI is already enrolled on this machine: the enrolment belongs to the engine, so every client shares it.
+
+You need the enrolment link or token from IT, and the 32-character deployment fingerprint to compare against.
+
+### Start enrolment
+
+Do one of these:
+
+- **Open the link IT sent for VS Code.** It looks like `vscode://vindcom.ellmgate/enroll?console=...#token=...`. VS Code opens and starts enrolment.
+- **Run Ellmgate: Enrol Device** from the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**). A box titled **Enrol this device** asks you to paste the enrolment link from IT (`ellmgate://enroll?...`) or the admin console address (`https://...`). If you pasted an address, a second box asks for the enrolment token. What you type in both boxes is hidden.
+
+### Confirm the console, then the fingerprint
+
+1. **Enrol this device with this admin console?** Before anything is contacted, a dialog shows the console's address in plain ASCII form. It warns you if the address uses international characters, and more strongly if it mixes letters from different alphabets. Choose **Continue** only for your organisation's console.
+2. **Confirm the deployment fingerprint.** The extension contacts the console and shows its fingerprint in groups of four. Compare it with the one your administrator gave you (**Admin Console → Device enrolment → This deployment**). Choose **Fingerprints match, enrol** only if every group matches. Nothing is saved before this; closing the dialog cancels the enrolment.
+3. A notification says `This device is enrolled. Reload the window to sign in with your organisation.` Choose **Reload Window**.
+
+The dialogs are modal, so only one appears at a time. If you start a second enrolment while one is waiting, you see `Another enrolment is already waiting for your answer.`
+
+:::caution
+Only enrol with a link or token that came from your own IT team, and only confirm a fingerprint your administrator gave you through a channel you trust.
+:::
+
+### Check the enrolment
+
+**Ellmgate: Enrolment Status** opens a **Device enrolment** dialog with:
+
+| Line                   | Shows                                                                                               |
+| ---------------------- | --------------------------------------------------------------------------------------------------- |
+| Status                 | Enrolled, Not enrolled, Enrolled to a different deployment, Revoked, or Waiting for confirmation    |
+| Admin console          | The console this device trusts                                                                      |
+| Deployment fingerprint | The fingerprint you confirmed                                                                       |
+| Enrolled by            | You, or Your organisation (managed)                                                                 |
+| Enrolled at            | When it was enrolled                                                                                |
+| Device key             | Whether your account's key on this device is registered, and how strongly it is bound to the device |
+
+---
+
+## Sign In
+
+Open the chat (**Ctrl+Esc** / **Cmd+Esc**). If you are not signed in, it shows the **Sign in to Ellmgate** screen. Which form you see depends on how your organisation signs people in; the extension learns this from the admin console it is enrolled with.
+
+### Community Edition: your Ellmgate account
+
+The screen says **Use your Ellmgate account to continue.**
+
+1. Enter your **Email** and **Password**.
+2. Choose **Sign in**. The button reads **Signing in…** while it works.
+3. If your administrator gave you a temporary password, the screen changes to **Choose a new password**. Enter it in **New password** and **Type it again**, then choose **Set password and sign in**.
+
+No browser opens. The extension sends your email address and password once, directly to the admin console, and receives tokens in return. The password is never stored. Community Edition has no multi-factor step; that comes with an Enterprise identity provider.
+
+| Message                                                                    | What to do                                                                            |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `Invalid credentials.`                                                     | Check your email address and password. The message is the same whichever one is wrong |
+| `Enter the email address you sign in with.`                                | The email field does not hold a valid address                                         |
+| `Too many attempts. Try again in n seconds.`                               | Wait that long before trying again                                                    |
+| `Choose a new password to finish signing in.`                              | Your password is temporary. Choose a new one                                          |
+| A password rule, for example `Password must be at least 12 characters.`    | Choose a password that meets the rule                                                 |
+| `The two passwords do not match.`                                          | Type the same new password in both fields                                             |
+| `The sign-in took too long. Sign in again.`                                | The new-password step waited too long. Start again with your temporary password       |
+| `Your temporary password has expired. Ask an administrator for a new one.` | Ask your administrator for a new temporary password                                   |
+| `Signing in with a password is not available on this server.`              | Your organisation uses single sign-on. Ask your administrator                         |
+| `The sign-in server must use HTTPS.`                                       | The admin console is not served over HTTPS. Ask your administrator                    |
+| `The sign-in server could not be reached.`                                 | Check your network connection to the admin console                                    |
+
+### Enterprise Edition: single sign-on
+
+The screen says **Use your organisation account to continue.**
+
+1. Choose **Continue in browser**. The button reads **Waiting for your browser…**, and a notification shows **Signing in to** your admin console's address, with **Cancel**.
+2. Your default browser opens your identity provider. If you are already signed in there, it finishes without a prompt; otherwise sign in and complete any multi-factor step.
+3. The browser returns to a short-lived listener on `127.0.0.1`, port 19284 (or 19285 or 19286 if that one is busy), and the chat connects.
+
+The browser has five minutes to come back. The extension checks PKCE, a random `state` and the OIDC `nonce` on the reply, and the ID token must name your identity provider and the extension, and must not have expired.
+
+### Signing in with a code
+
+When the browser cannot reach VS Code, the extension shows a one-time code instead. This happens when:
+
+- the window is connected to a remote machine (SSH, WSL, a container or Codespaces) and VS Code cannot forward the sign-in port to the same `127.0.0.1` port on your computer;
+- all three sign-in ports are in use;
+- the browser could not be opened;
+- you set `ellmgate.signInFlow` to `device`.
+
+A notification gives the reason and the code, for example `Sign in at login.example.com with code WDJB-MJHT.` Choose **Copy code and open login.example.com**, or open that address on any device, enter the code and sign in. The progress notification counts down until the code expires.
+
+:::caution
+Only enter a code you started yourself in VS Code, at your organisation's identity provider. Never enter a code someone else sent you.
+:::
+
+### Choosing the single sign-on flow
+
+The `ellmgate.signInFlow` setting changes how single sign-on starts. Set it in your user settings: it is machine-scoped, so a workspace cannot set it.
+
+| Value            | Behaviour                                                   |
+| ---------------- | ----------------------------------------------------------- |
+| `auto` (default) | Browser first; a code when the browser cannot reach VS Code |
+| `loopback`       | Browser only, never a code                                  |
+| `device`         | A code only                                                 |
+
+Any other value blocks sign-in with `The ellmgate.signInFlow setting and ELLMGATE_SSO_FLOW must be auto, loopback or device. Sign-in is blocked until it is corrected.` A release build ignores `ELLMGATE_SSO_FLOW`. The setting has no effect on Community Edition password sign-in.
+
+### From the Accounts menu
+
+The extension also registers an account with VS Code, named **Ellmgate Community** or **Ellmgate Enterprise**. If VS Code offers to sign in to it from the **Accounts** menu, the result is the same. On Community Edition that route asks for your email and password in boxes at the top of the window instead of in the chat.
+
+---
+
+## While You Are Signed In
+
+- Tokens are kept in VS Code's secret storage, which uses the operating system's credential store (Windows Credential Manager, macOS Keychain, Secret Service on Linux). They are refreshed in the background. The engine holds the bearer token in memory only and never passes it to the terminal.
+- Stored tokens belong to the current VS Code session. When VS Code starts again after being closed, the extension discards them and asks you to sign in.
+- Your name or email appears in the status bar. See [Editor, Terminal and Sharing](/vscode/features-overview#status-bar-and-notifications).
+
+### When your sign-in ends
+
+Your administrator can set an idle timeout and an absolute timeout, and a refresh can fail after a password change or when your account is disabled. When that happens:
+
+1. The chat shows `Your Ellmgate session expired. Sign in again to continue.` and **Agent unavailable: your session expired**, and any TUI terminals the extension opened are closed.
+2. A notification says `Enterprise authentication expired. Please re-authenticate.` (it reads the same on Community Edition). Choose **Re-authenticate**.
+3. The chat shows the sign-in screen. Sign in again.
+
+If the gateway still refuses your sign-in straight after you signed in again, a dialog says `Ellmgate still can't accept your sign-in after you signed in again. Ask IT to check your organisation's sign-in provider settings for Ellmgate.`
+
+---
+
+## Sign Out
+
+There is no sign-out command in the chat. To sign out:
+
+1. Open the **Accounts** menu at the bottom of the activity bar.
+2. Choose your Ellmgate account, then **Sign Out**.
+3. Run **Developer: Reload Window**. The chat shows the sign-in screen.
+
+Closing VS Code also ends your sign-in, because the next start asks you to sign in again. When you sign in as a different person, the extension clears the chat and closes any TUI terminals it opened.
+
+---
+
+## Unenrol
+
+**Ellmgate: Unenrol Device** asks **Unenrol this device?** and explains that it removes the device's enrolment, cached configuration and your sign-in. Choose **Unenrol**, then **Reload Window** when the notification says `This device is unenrolled. Reload the window to finish.`
+
+Unenrolling affects every Ellmgate client on the device, not only VS Code. On a device your organisation enrolled, or one whose policy forbids it, you see `Your organisation does not allow users to unenrol this device. Ask IT.`
+
+---
+
+## Licence
+
+The admin console must have an activated licence. A Community licence is free, but it still has to be activated. Without one, the gateway refuses model requests and the chat shows the reason in a banner, for example `This deployment is not activated. An administrator must activate a licence in the Admin Console.` See [Licensing and Activation](/platform/licensing-and-activation).
+
+---
+
+## See Also
+
+- [Enrolment and sign-in for every client](/getting-started/enrol-and-sign-in)
+- [Identity and SSO](/platform/identity-and-sso), for administrators setting up the identity provider
+- [Troubleshooting](/vscode/troubleshooting#signing-in)

@@ -1,0 +1,33 @@
+{
+  "area": "engine-licence",
+  "controls": [
+    {
+      "id": "engine.licence.not-activated-blocks-turns",
+      "title": "Without an activated licence the device receives no models and its turns are refused",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/license/activate, /api/v1/license/activate-community, /api/v1/license/deactivate",
+        "page /license"
+      ],
+      "surfaces": ["engine", "tui", "desktop", "vscode"],
+      "proofs": [
+        {
+          "surface": "tui",
+          "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_6.rs",
+          "name": "not_activated_blocks_and_swallows_normal_input"
+        },
+        {
+          "surface": "desktop",
+          "test": "packages/desktop/test/enterprise-provision.test.ts",
+          "name": "has a fixed Desktop message for every reason the engine can block provisioning"
+        },
+        {
+          "surface": "vscode",
+          "test": "sdks/vscode/src/enterprise/launch-gate.test.ts",
+          "name": "blocks when the licence is blocked, showing the client's own text for the code"
+        }
+      ]
+    }
+  ]
+}

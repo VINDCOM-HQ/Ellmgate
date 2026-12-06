@@ -1,0 +1,165 @@
+{
+  "id": "community.engine-network.managed-proxy-handed-to-tools-with-bypass",
+  "title": "The managed network proxy and its bypass list reach the engine's tool processes as their proxy variables",
+  "control": "Network proxy: managed proxy and bypass list",
+  "proves": ["engine.network.proxy"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/network_proxy.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/network_proxy/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/bash.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/shell_invocation.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/declarative/**",
+    "packages/admin-console/src/routes/api/v1/settings/network-proxy/**",
+    "packages/admin-console/src/routes/api/v1/settings/trusted-certificates/**",
+    "packages/admin-console/src/lib/server/network-proxy-settings.ts",
+    "packages/admin-console/src/lib/server/trusted-ca*.ts",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/platform-core/src/schemas/network-proxy.ts",
+    "packages/platform-core/src/schemas/trusted-ca.ts"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/settings/network-proxy",
+      "body": {
+        "enabled": true,
+        "bypass": ["intranet.fixture.invalid"],
+        "url": "http://proxy.fixture.invalid:3128"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance network managed-proxy-handed-to-",
+        "type": "tool",
+        "rules": [
+          {
+            "permission": "bash",
+            "pattern": "*",
+            "action": "ask"
+          },
+          {
+            "permission": "bash",
+            "pattern": "printenv HTTPS_PROXY NO_PROXY",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "printenv HTTPS_PROXY && printenv NO_PROXY",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "printenv HTTPS_PROXY; printenv NO_PROXY",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo $HTTPS_PROXY $NO_PROXY",
+            "action": "allow"
+          },
+          {
+            "permission": "bash",
+            "pattern": "echo \"$HTTPS_PROXY\" \"$NO_PROXY\"",
+            "action": "allow"
+          }
+        ],
+        "roleIds": [],
+        "userIds": [],
+        "priority": 100,
+        "enabled": true
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/settings/network-proxy",
+      "body": {
+        "enabled": false,
+        "url": null,
+        "bypass": [],
+        "credentials": null,
+        "shareCredentialsWithTools": false,
+        "proxyResolvesNames": false
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-network-managed-proxy-handed-marker",
+      "toolCalls": [
+        {
+          "name": "bash",
+          "arguments": {
+            "command": "printenv HTTPS_PROXY NO_PROXY",
+            "description": "Run the conformance command"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "conformance-network-managed-proxy-handed-marker: call the bash tool once, with its command set to exactly the text between the backticks and nothing else: `printenv HTTPS_PROXY NO_PROXY`"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "approvalsRequested": 0,
+      "toolsSucceeded": ["bash"],
+      "upstreamIncludes": ["http://proxy.fixture.invalid:3128", "intranet.fixture.invalid"],
+      "upstreamExcludes": []
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "approvalsRequested": 0,
+        "toolsSucceeded": ["bash"],
+        "upstreamIncludes": ["http://proxy.fixture.invalid:3128", "intranet.fixture.invalid"],
+        "upstreamExcludes": []
+      }
+    }
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "id": "community.console-rbac.manage-ai-required-for-writes",
+  "title": "AI configuration writes need manage_ai: a holder of every other console permission is refused, while the holder creates and deletes an integration key",
+  "control": "Roles: manage_ai for AI configuration writes",
+  "proves": ["console.rbac.manage-ai-required-for-writes"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/routes/api/v1/skills/**",
+    "packages/admin-console/src/routes/api/v1/commands/**",
+    "packages/admin-console/src/routes/api/v1/mcp-servers/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/access-permissions.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "areaadmin": {
+      "roles": [
+        {
+          "name": "Conformance manage_ai holder",
+          "permissions": {
+            "console_access": true,
+            "manage_ai": true
+          }
+        }
+      ]
+    },
+    "otheradmin": {
+      "roles": [
+        {
+          "name": "Conformance holder of all but manage_ai",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true,
+            "view_all_usage": true,
+            "manage_platform": true,
+            "manage_security": true,
+            "manage_devices": true,
+            "manage_usage": true,
+            "manage_departments": true,
+            "manage_users": true,
+            "manage_knowledge": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/models",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/skills",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/commands",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {},
+      "expectStatus": [403]
+    },
+    {
+      "as": "otheradmin",
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "Conformance refused key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "areaadmin",
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "Conformance manage_ai key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1
+      },
+      "expectStatus": [201],
+      "capture": [
+        {
+          "as": "keyId",
+          "from": "data.id"
+        }
+      ],
+      "expectAudit": [
+        {
+          "actor": "areaadmin",
+          "action": "create",
+          "resource": "integration-access-keys"
+        }
+      ]
+    },
+    {
+      "as": "otheradmin",
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "expectStatus": [403]
+    },
+    {
+      "as": "areaadmin",
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:keyId}}",
+      "expectStatus": [200, 204]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

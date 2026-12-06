@@ -1,0 +1,55 @@
+---
+title: Models
+description: Which models you can use, how a session gets its model, what happens when a model is withdrawn, and what reasoning variants are.
+---
+
+The models you can use are the ones your administrator enabled for your roles on the Admin Console [Models](/admin-console/models) page. Requests go to those models through your deployment's gateway, which holds the provider credentials, so there is nothing to sign up for or paste in on your machine, and no provider settings on your device. See [Providers](/getting-started/providers).
+
+---
+
+## Picking a Model
+
+| Client  | How                                                                                                                                                                                        |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| TUI     | `/model` opens the model list; `/next-model` and `/prev-model` step through recent models. See [Models and Providers](/tui/models-and-providers)                                      |
+| Desktop | The **Model** control under the prompt box, `/model` or **Ctrl+'**. See [The Main Window](/desktop/features-overview#the-row-under-the-prompt)                                        |
+| VS Code | The chat panel has no model picker. It uses the agent's model or your organisation's default; use `/model` in the TUI terminal to choose. See [Chat Panel](/vscode/chat-panel#models) |
+| WebUI   | **Model** under the message box. See [Models and Personas](/webui/chat#models-and-personas)                                                                                           |
+
+If a model you need is not in the list, it has not been enabled for your role; ask your administrator.
+
+---
+
+## Which Model a Session Uses
+
+There is no local file to set a preferred model in. You choose a model in the client, and the choice applies to the messages you send next.
+
+- **An agent with a fixed model** always uses that model, whatever you picked. Your administrator sets this on a [persona](/configure/agents#fixed-models).
+- **A model your deployment does not offer** is refused, never quietly swapped for another. The client keeps your draft and asks you to choose another model.
+- **A model withdrawn mid-session** by your administrator is replaced: the client tells you and moves you to another model your deployment offers, or asks you to pick one.
+
+Each client decides which model a new session starts with. The TUI, for example, uses the model given with `--model`, then the model that wrote the session's last reply, then the first model in your deployment's list.
+
+---
+
+## Reasoning Variants
+
+Models that can reason for longer before answering offer variants, also called thinking effort. They are defined in your deployment's catalogue, and your administrator can change or remove them. Common ones:
+
+| Provider                | Typical variants                                               |
+| ----------------------- | -------------------------------------------------------------- |
+| Anthropic               | `high`, `max`                                                  |
+| OpenAI reasoning models | `minimal`, `low`, `medium`, `high`, and `xhigh` on some models |
+| Google                  | `low`, `high`                                                  |
+
+The default leaves the choice to the model. Models without reasoning support have no variants. In the TUI, `/variant` steps through the current model's variants; in Desktop, the **Effort** control or **Ctrl+Shift+D** does.
+
+Your role may cap thinking effort. The engine refuses a turn that asks for more effort than the cap; see [Users and Roles](/admin-console/users-and-roles#thinking-effort).
+
+---
+
+## See Also
+
+- [Providers](/getting-started/providers)
+- [Agents](/configure/agents)
+- [Models](/admin-console/models), for administrators

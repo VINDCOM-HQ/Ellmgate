@@ -1,0 +1,32 @@
+[package]
+name = "ellmgate-client"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[features]
+testing = []
+
+[dependencies]
+desktop-oidc = { path = "../../../desktop-oidc" }
+ellmgate-engine-api = { path = "../../../engine-api-rs" }
+ellmgate-eid = { path = "../../../eid-rs" }
+ellmgate-product-version = { path = "../../../product-version-rs" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+anyhow.workspace = true
+futures-util.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+ellmgate-sse = { path = "../../../sse-rs" }
+tokio-tungstenite = "0.24"
+base64 = "0.22"
+bytes = "1"
+getrandom = "0.2"
+
+[target.'cfg(unix)'.dependencies]
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
+http-body-util = "0.1"
+hyperlocal = "0.9"

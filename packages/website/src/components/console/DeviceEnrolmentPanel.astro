@@ -1,0 +1,192 @@
+---
+import PageHeader from "./PageHeader.astro"
+import MockTable from "./MockTable.astro"
+import type { MockCell } from "./pages"
+
+const identity = [
+  {
+    label: "Deployment fingerprint",
+    value: "3f9a 1c27 b8e0 44d1 9a6c 07fe 2b13 c5d8",
+    hint: "Compare it with the fingerprint the device shows before it saves an enrolment",
+  },
+  {
+    label: "Deployment ID",
+    value: "7e3c0d52-4b1a-4c8e-9f20-1a2b3c4d5e6f",
+    hint: "MDM machine policy value ExpectedDeploymentId",
+  },
+  {
+    label: "Configuration-signing key",
+    value: "cfg-1:MCowBQYDK2VwAyEAexampleKeyOnly…",
+    hint: "MDM machine policy PinnedKeys entry, in the form kid:publicKey; changes when the key is rotated",
+  },
+]
+
+const tokenRows: (readonly MockCell[])[] = [
+  [
+    "Laptop for new starter",
+    "Single device",
+    { badge: "Active", tone: "green" },
+    "0 / 1",
+    "Today, 10:20",
+    "admin@example.com",
+    { actions: [{ label: "Devices" }, { label: "Revoke token", danger: true }] },
+  ],
+  [
+    "MDM rollout wave 1",
+    "Bulk (MDM)",
+    { badge: "Active", tone: "green" },
+    "18 / 50, 20/hour",
+    "In 30 days",
+    "admin@example.com",
+    { actions: [{ label: "Devices" }, { label: "Revoke token", danger: true }] },
+  ],
+  [
+    "Pilot laptop",
+    "Single device",
+    { badge: "Expired", tone: "gray" },
+    "0 / 1",
+    "Last week",
+    "admin@example.com",
+    { actions: [{ label: "Devices" }, { label: "Delete", danger: true }] },
+  ],
+]
+
+const deviceRows: (readonly MockCell[])[] = [
+  [
+    { mono: "laptop-a01" },
+    "Windows x64",
+    { badge: "Enrolled", tone: "green" },
+    { mono: "a1b2c3d4…9f0e" },
+    "TPM (reported)",
+    "1 of 5",
+    "MDM rollout wave 1",
+    "Yesterday",
+    "2 min ago",
+    { actions: [{ label: "Revoke", danger: true }] },
+  ],
+  [
+    { mono: "laptop-b02" },
+    "macOS arm64",
+    { badge: "Enrolled", tone: "green" },
+    { mono: "5e6f7a8b…c1d2" },
+    "None",
+    "1 of 5",
+    "Laptop for new starter",
+    "Today",
+    "1 hour ago",
+    { actions: [{ label: "Revoke", danger: true }] },
+  ],
+  [
+    { mono: "build-host-01" },
+    "Linux x64",
+    { badge: "Revoked", tone: "red" },
+    { mono: "0c9d8e7f…3a4b" },
+    "None",
+    "0 of 5",
+    "MDM rollout wave 1",
+    "Last week",
+    "3 days ago",
+    "",
+  ],
+]
+
+const adoptionRows: (readonly MockCell[])[] = [
+  [{ badge: "Ready", tone: "green", after: "Attested, TPM (reported)" }, "12", "60%"],
+  [{ badge: "Ready", tone: "green", after: "Single-device enrolment" }, "5", "25%"],
+  [{ badge: "Action", tone: "amber", after: "Windows, not attested" }, "1", "5%"],
+  [{ badge: "Asserted", tone: "gray", after: "macOS and Linux" }, "2", "10%"],
+]
+---
+
+<PageHeader
+  title="Device enrolment"
+  desc="Enrol devices with tokens, see which devices are enrolled, and revoke them."
+/>
+
+<div class="space-y-6">
+  <div class="cm-card space-y-3 p-5">
+    <div>
+      <h4 class="text-sm font-semibold cm-strong">This deployment</h4>
+      <p class="mt-0.5 text-xs cm-muted">
+        Public values for MDM machine policy and for checking a device during enrolment. None are secret.
+      </p>
+    </div>
+    <dl class="space-y-3">
+      {
+        identity.map((row) => (
+          <div>
+            <div class="mb-1 flex items-center justify-between gap-3">
+              <dt class="text-xs font-medium cm-muted">{row.label}</dt>
+              <span class="cm-btn-ghost cm-btn-sm">Copy</span>
+            </div>
+            <dd>
+              <code class="cm-code">{row.value}</code>
+              <p class="mt-1 text-[11px] cm-muted">{row.hint}</p>
+            </dd>
+          </div>
+        ))
+      }
+    </dl>
+  </div>
+
+  <div>
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h4 class="cm-h2">Enrolment tokens</h4>
+        <p class="mt-0.5 text-xs cm-muted">Shown once at creation; the console keeps only a key derived from each token.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="cm-btn-ghost">Hide inactive tokens</span>
+        <span class="cm-btn-primary">Create token</span>
+      </div>
+    </div>
+    <MockTable
+      headers={["Label", "Type", "Status", "Devices", "Expires", "Created by", ""]}
+      rows={tokenRows}
+      minWidth="760px"
+    />
+  </div>
+
+  <div>
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h4 class="cm-h2">Enrolled devices</h4>
+        <p class="mt-0.5 text-xs cm-muted">
+          Hostname and platform are reported by the device and not verified; the device key is the binding.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="cm-field py-1">Enrolled</span>
+        <span class="cm-field py-1">All tokens</span>
+        <span class="cm-btn-danger cm-btn-sm">Revoke every device</span>
+      </div>
+    </div>
+    <MockTable
+      headers={[
+        "Hostname (reported)",
+        "Platform (reported)",
+        "Status",
+        "Device key",
+        "Attestation",
+        "Users",
+        "Token",
+        "Enrolled",
+        "Last heartbeat",
+        "",
+      ]}
+      rows={deviceRows}
+      minWidth="1060px"
+    />
+  </div>
+
+  <div class="cm-card space-y-3 p-5">
+    <div>
+      <h4 class="cm-h2">Fleet adoption</h4>
+      <p class="mt-0.5 text-xs cm-muted">
+        Readiness for Require enrolled device. Hostname, platform and key protection are reported by the device.
+      </p>
+    </div>
+    <p class="text-sm cm-strong">60% of 20 active devices are machine-attested.</p>
+    <MockTable headers={["Device state", "Devices", "Share"]} rows={adoptionRows} minWidth="420px" />
+  </div>
+</div>

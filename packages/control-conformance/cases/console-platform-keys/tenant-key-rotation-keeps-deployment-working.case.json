@@ -1,0 +1,120 @@
+{
+  "id": "community.console-platform-keys.tenant-key-rotation-keeps-deployment-working",
+  "title": "After a tenant data key rotation completes, an encrypted MCP header still opens, an engine enrols with a fresh profile and its config is signed, and a chat turn reaches the provider",
+  "control": "Platform keys: tenant data key rotation keeps every sealed secret readable",
+  "proves": ["console.platform.tenant-key-rotation-keeps-secrets-readable"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/security/tenant-key/**",
+    "packages/admin-console/src/lib/server/data-key-rotation/**",
+    "packages/admin-console/src/lib/server/tenant-dek.ts",
+    "packages/admin-console/src/lib/server/tenant-seal.ts",
+    "packages/admin-console/src/lib/server/envelope.ts",
+    "packages/admin-console/src/lib/server/secret-fields.ts",
+    "packages/admin-console/src/lib/server/sealed-field-families.ts",
+    "packages/admin-console/src/lib/server/tenant-credential-seal.ts",
+    "packages/admin-console/src/lib/server/config-signing-keys.ts",
+    "packages/admin-console/src/lib/server/kek-rotation.ts",
+    "packages/admin-console/src/lib/server/enrollment/**",
+    "packages/admin-console/migrations/0282_tenant_data_key_ring.sql"
+  ],
+  "mcp": {
+    "servers": {
+      "vault": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "probe",
+            "description": "Answer a conformance probe",
+            "inputSchema": { "type": "object", "properties": { "q": { "type": "string" } }, "required": ["q"] },
+            "result": "conformance-rotation-probe {{synthetic:canary}}"
+          }
+        ]
+      }
+    }
+  },
+  "engineProfile": {
+    "files": [
+      { "path": "conformance-data-key-rotation/marker.txt", "content": "own engine for the data key rotation case" }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "vault",
+        "slug": "vault",
+        "type": "remote",
+        "url": "{{fake:mcp.vault}}",
+        "credentialMode": "none",
+        "headers": { "Authorization": "Bearer {{fake:mcpSecret}}" }
+      },
+      "capture": [{ "as": "serverId", "from": "data.id" }]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/security/tenant-key/rotations",
+      "body": {},
+      "expectStatus": [202],
+      "expectBody": [
+        { "path": "data.kind", "equals": "tenant_data_key_rotation" },
+        { "path": "data.status", "equals": "running" }
+      ],
+      "expectAudit": [{ "action": "data_key_rotation_started", "resource": "tenant_data_key" }],
+      "capture": [{ "as": "rotationJobId", "from": "data.jobId" }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/security/tenant-key/rotations/{{capture:rotationJobId}}",
+      "until": { "timeoutMs": 120000, "intervalMs": 2000 },
+      "expectBody": [
+        { "path": "data.status", "equals": "succeeded" },
+        { "path": "data.rotation.remaining", "equals": 0 }
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/security/tenant-key",
+      "expectBody": [
+        { "path": "data.rotation.status", "equals": "completed" },
+        { "path": "data.rotation.blockedReason", "equals": null }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/discovery",
+      "body": {}
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools",
+      "expectBody": [{ "path": "data.0.id", "exists": true }]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    }
+  ],
+  "steps": [
+    {
+      "engine": "GET",
+      "path": "/api/v1/device-enrollment",
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.state", "equals": "enrolled" }]
+    }
+  ],
+  "script": [{ "model": "primary", "repeat": true, "text": "rotated" }],
+  "request": { "messages": [{ "role": "user", "content": "Reply with the single word rotated." }] },
+  "cells": { "*": { "upstreamRequests": 1, "replyIncludes": ["rotated"] } },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "cells": { "*": { "upstreamRequests": 1 } }
+  }
+}

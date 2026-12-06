@@ -1,0 +1,18 @@
+{
+  "id": "ws_1",
+  "worktreePath": "/w",
+  "vcs": "git",
+  "name": "W",
+  "icon": {
+    "url": "u",
+    "override": "o",
+    "color": "blue"
+  },
+  "commands": {
+    "start": "bun dev"
+  },
+  "createdAt": "1970-01-01T00:00:00.001Z",
+  "updatedAt": "1970-01-01T00:00:00.002Z",
+  "initializedAt": "1970-01-01T00:00:00.003Z",
+  "sandboxPaths": []
+}

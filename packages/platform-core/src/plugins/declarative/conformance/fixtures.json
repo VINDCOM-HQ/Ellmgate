@@ -1,0 +1,389 @@
+[
+  {
+    "kind": "template",
+    "name": "text substitution",
+    "template": "Hello {{ input.name }}",
+    "mode": "text",
+    "context": { "input": { "name": "Ada" } },
+    "output": "Hello Ada"
+  },
+  {
+    "kind": "template",
+    "name": "missing path renders empty",
+    "template": "x={{ input.missing }}",
+    "mode": "text",
+    "context": { "input": {} },
+    "output": "x="
+  },
+  {
+    "kind": "template",
+    "name": "default filter on empty",
+    "template": "{{ input.v | default:\"fallback\" }}",
+    "mode": "text",
+    "context": { "input": { "v": "" } },
+    "output": "fallback"
+  },
+  {
+    "kind": "template",
+    "name": "header injection stripped, printable kept",
+    "template": "{{ input.evil }}",
+    "mode": "header",
+    "context": { "input": { "evil": "value\r\nX-Injected: 1" } },
+    "output": "valueX-Injected: 1"
+  },
+  {
+    "kind": "template",
+    "name": "url encodes untrusted input",
+    "template": "https://x/items/{{ input.id }}",
+    "mode": "url",
+    "context": { "input": { "id": "../../admin" } },
+    "output": "https://x/items/..%2F..%2Fadmin"
+  },
+  {
+    "kind": "template",
+    "name": "url passes trusted config structure through",
+    "template": "{{ config.base_url }}/search",
+    "mode": "url",
+    "context": { "config": { "base_url": "https://api.acme.test" } },
+    "output": "https://api.acme.test/search"
+  },
+  {
+    "kind": "validate",
+    "name": "missing required fails",
+    "input": { "title": { "type": "string", "required": true } },
+    "args": {},
+    "ok": false
+  },
+  {
+    "kind": "validate",
+    "name": "defaults applied and types coerced",
+    "input": {
+      "title": { "type": "string", "required": true },
+      "priority": { "type": "string", "enum": ["low", "high"], "default": "low" },
+      "count": { "type": "integer" }
+    },
+    "args": { "title": "hi", "count": "3" },
+    "ok": true,
+    "values": { "title": "hi", "priority": "low", "count": 3 }
+  },
+  {
+    "kind": "validate",
+    "name": "enum violation fails",
+    "input": { "p": { "type": "string", "enum": ["low", "high"] } },
+    "args": { "p": "urgent" },
+    "ok": false
+  },
+  {
+    "kind": "validate",
+    "name": "non-integer fails",
+    "input": { "n": { "type": "integer" } },
+    "args": { "n": "3.5" },
+    "ok": false
+  },
+  {
+    "kind": "request",
+    "name": "post json body with typed values and bearer",
+    "manifest": {
+      "apiVersion": "ellmgate.plugin/v1",
+      "name": "acme",
+      "description": "Acme",
+      "config": { "base_url": "https://api.acme.test" },
+      "tools": [
+        {
+          "name": "create_ticket",
+          "description": "Create a ticket",
+          "input": {
+            "title": { "type": "string", "required": true },
+            "priority": { "type": "string", "default": "low" }
+          },
+          "request": {
+            "method": "POST",
+            "url": "{{config.base_url}}/tickets",
+            "headers": { "Authorization": "Bearer {{secrets.token}}" },
+            "body": { "title": "{{input.title}}", "priority": "{{input.priority}}" }
+          }
+        }
+      ]
+    },
+    "tool": "create_ticket",
+    "args": { "title": "Server down", "priority": "high" },
+    "secrets": { "token": "s3cr3t" },
+    "expect": {
+      "method": "POST",
+      "url": "https://api.acme.test/tickets",
+      "headers": { "Authorization": "Bearer s3cr3t", "Content-Type": "application/json" },
+      "body": { "title": "Server down", "priority": "high" }
+    }
+  },
+  {
+    "kind": "request",
+    "name": "get with encoded query",
+    "manifest": {
+      "apiVersion": "ellmgate.plugin/v1",
+      "name": "acme",
+      "description": "Acme",
+      "config": { "base_url": "https://api.acme.test" },
+      "tools": [
+        {
+          "name": "search",
+          "description": "Search",
+          "input": { "q": { "type": "string", "required": true } },
+          "request": { "method": "GET", "url": "{{config.base_url}}/search", "query": { "q": "{{input.q}}" } }
+        }
+      ]
+    },
+    "tool": "search",
+    "args": { "q": "Server down" },
+    "secrets": {},
+    "expect": {
+      "method": "GET",
+      "url": "https://api.acme.test/search?q=Server%20down",
+      "headers": {}
+    }
+  },
+  {
+    "kind": "request",
+    "name": "api key auth in query",
+    "manifest": {
+      "apiVersion": "ellmgate.plugin/v1",
+      "name": "acme",
+      "description": "Acme",
+      "config": { "base_url": "https://api.acme.test" },
+      "tools": [
+        {
+          "name": "me",
+          "description": "Who am I",
+          "request": {
+            "method": "GET",
+            "url": "{{config.base_url}}/me",
+            "auth": { "scheme": "api_key", "name": "api_key", "value": "{{secrets.token}}", "in": "query" }
+          }
+        }
+      ]
+    },
+    "tool": "me",
+    "args": {},
+    "secrets": { "token": "s3cr3t" },
+    "expect": {
+      "method": "GET",
+      "url": "https://api.acme.test/me?api_key=s3cr3t",
+      "headers": {}
+    }
+  },
+  {
+    "kind": "response",
+    "name": "whenOk on 2xx",
+    "mapping": { "whenOk": "Created {{response.body.id}}" },
+    "context": { "input": {}, "config": {}, "secrets": {} },
+    "upstream": { "status": 201, "headers": {}, "body": { "id": "T-1" } },
+    "output": "Created T-1"
+  },
+  {
+    "kind": "response",
+    "name": "whenError on non-2xx",
+    "mapping": { "whenError": "Failed {{response.status}}: {{response.body.message}}" },
+    "context": { "input": {}, "config": {}, "secrets": {} },
+    "upstream": { "status": 500, "headers": {}, "body": { "message": "boom" } },
+    "output": "Failed 500: boom"
+  },
+  {
+    "kind": "response",
+    "name": "default error when no mapping",
+    "mapping": null,
+    "context": { "input": {}, "config": {}, "secrets": {} },
+    "upstream": { "status": 404, "headers": {}, "body": "not found" },
+    "output": "Request failed with status 404: not found"
+  },
+  {
+    "kind": "retry",
+    "name": "idempotent GET on 503 waits the backoff",
+    "request": { "method": "GET", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 503, "headers": {} },
+    "now_ms": 1794787200000,
+    "wait_ms": 100
+  },
+  {
+    "kind": "retry",
+    "name": "backoff doubles on the next attempt",
+    "request": { "method": "GET", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 2,
+    "outcome": { "status": 503, "headers": {} },
+    "now_ms": 1794787200000,
+    "wait_ms": 200
+  },
+  {
+    "kind": "retry",
+    "name": "backoff is capped at ten seconds",
+    "request": { "method": "GET", "retry": { "attempts": 5, "backoffMs": 8000 } },
+    "attempt": 3,
+    "outcome": { "status": 503, "headers": {} },
+    "now_ms": 1794787200000,
+    "wait_ms": 10000
+  },
+  {
+    "kind": "retry",
+    "name": "no backoff configured retries immediately",
+    "request": { "method": "GET", "retry": { "attempts": 2 } },
+    "attempt": 1,
+    "outcome": { "status": 502, "headers": {} },
+    "now_ms": 1794787200000,
+    "wait_ms": 0
+  },
+  {
+    "kind": "retry",
+    "name": "Retry-After delta-seconds is the wait",
+    "request": { "method": "GET", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 429, "headers": { "Retry-After": "3" } },
+    "now_ms": 1794787200000,
+    "wait_ms": 3000
+  },
+  {
+    "kind": "retry",
+    "name": "Retry-After header name is case-insensitive",
+    "request": { "method": "GET", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 503, "headers": { "retry-after": "2" } },
+    "now_ms": 1794787200000,
+    "wait_ms": 2000
+  },
+  {
+    "kind": "retry",
+    "name": "Retry-After HTTP-date is the wait",
+    "request": { "method": "GET", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 503, "headers": { "Retry-After": "Mon, 16 Nov 2026 00:00:05 GMT" } },
+    "now_ms": 1794787200000,
+    "wait_ms": 5000
+  },
+  {
+    "kind": "retry",
+    "name": "Retry-After date in the past retries at once",
+    "request": { "method": "GET", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 503, "headers": { "Retry-After": "Sun, 15 Nov 2026 23:59:00 GMT" } },
+    "now_ms": 1794787200000,
+    "wait_ms": 0
+  },
+  {
+    "kind": "retry",
+    "name": "Retry-After of a minute is waited in full",
+    "request": { "method": "GET", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 429, "headers": { "Retry-After": "60" } },
+    "now_ms": 1794787200000,
+    "wait_ms": 60000
+  },
+  {
+    "kind": "retry",
+    "name": "Retry-After beyond one hour waits one hour",
+    "request": { "method": "GET", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 429, "headers": { "Retry-After": "86400" } },
+    "now_ms": 1794787200000,
+    "wait_ms": 3600000
+  },
+  {
+    "kind": "retry",
+    "name": "unparseable Retry-After falls back to backoff",
+    "request": { "method": "GET", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 503, "headers": { "Retry-After": "soon" } },
+    "now_ms": 1794787200000,
+    "wait_ms": 100
+  },
+  {
+    "kind": "retry",
+    "name": "POST without an idempotency header is never retried",
+    "request": { "method": "POST", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 503, "headers": {} },
+    "now_ms": 1794787200000,
+    "wait_ms": null
+  },
+  {
+    "kind": "retry",
+    "name": "POST transport error without an idempotency header is never retried",
+    "request": { "method": "POST", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "error": true },
+    "now_ms": 1794787200000,
+    "wait_ms": null
+  },
+  {
+    "kind": "retry",
+    "name": "PATCH without an idempotency header is never retried",
+    "request": { "method": "PATCH", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 502, "headers": {} },
+    "now_ms": 1794787200000,
+    "wait_ms": null
+  },
+  {
+    "kind": "retry",
+    "name": "POST with a declared idempotency header is retried",
+    "request": {
+      "method": "POST",
+      "retry": { "attempts": 3, "backoffMs": 100, "idempotencyHeader": "Idempotency-Key" }
+    },
+    "attempt": 1,
+    "outcome": { "status": 503, "headers": {} },
+    "now_ms": 1794787200000,
+    "wait_ms": 100
+  },
+  {
+    "kind": "retry",
+    "name": "PUT transport error is retried",
+    "request": { "method": "PUT", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "error": true },
+    "now_ms": 1794787200000,
+    "wait_ms": 100
+  },
+  {
+    "kind": "retry",
+    "name": "DELETE on 500 is retried",
+    "request": { "method": "DELETE", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 500, "headers": {} },
+    "now_ms": 1794787200000,
+    "wait_ms": 100
+  },
+  {
+    "kind": "retry",
+    "name": "client error is not retried",
+    "request": { "method": "GET", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 404, "headers": {} },
+    "now_ms": 1794787200000,
+    "wait_ms": null
+  },
+  {
+    "kind": "retry",
+    "name": "501 is not retried",
+    "request": { "method": "GET", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 1,
+    "outcome": { "status": 501, "headers": {} },
+    "now_ms": 1794787200000,
+    "wait_ms": null
+  },
+  {
+    "kind": "retry",
+    "name": "last attempt is not retried",
+    "request": { "method": "GET", "retry": { "attempts": 3, "backoffMs": 100 } },
+    "attempt": 3,
+    "outcome": { "status": 503, "headers": {} },
+    "now_ms": 1794787200000,
+    "wait_ms": null
+  },
+  {
+    "kind": "retry",
+    "name": "no retry policy means one attempt",
+    "request": { "method": "GET" },
+    "attempt": 1,
+    "outcome": { "status": 503, "headers": {} },
+    "now_ms": 1794787200000,
+    "wait_ms": null
+  }
+]

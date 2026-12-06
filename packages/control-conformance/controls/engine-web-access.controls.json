@@ -1,0 +1,70 @@
+{
+  "area": "engine-web-access",
+  "controls": [
+    {
+      "id": "engine.web.blocklist-domain",
+      "title": "Web access blocklist stops webfetch to a blocked domain before the gateway is called",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "PATCH /api/v1/web-search",
+        "page /web-search",
+        "mode=blocklist, blockedDomains, allowedDomains (exceptions)"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.web.allowlist-mode",
+      "title": "Web access allowlist mode allows only listed domains",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/web-search", "page /web-search", "mode=allowlist, allowedDomains"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.web.blocked-categories",
+      "title": "Blocked website categories are checked against a downloaded, sha-pinned category pack",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "PATCH /api/v1/web-search",
+        "page /web-search",
+        "blockedCategories",
+        "pack served by GET /api/v1/device/web-category-packs/[sha256]"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.web.observe-mode",
+      "title": "Web access enforcement observe records but does not block",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/web-search", "page /web-search", "enforcement=observe"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.web.enabled-toggle",
+      "title": "Turning web access policy off removes all domain and category blocking",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/web-search", "page /web-search", "enabled"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.web.shell-egress",
+      "title": "Web access policy also governs shell network commands",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/web-search", "page /web-search"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.web.allow-local-services",
+      "title": "allowLocalServices lets sandboxed shell traffic reach loopback services through the web proxy",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["PATCH /api/v1/web-search", "page /web-search", "allowLocalServices"],
+      "surfaces": ["engine"]
+    }
+  ]
+}

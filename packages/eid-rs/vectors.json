@@ -1,0 +1,228 @@
+{
+  "format": "EID1",
+  "alphabet": "0123456789abcdefghjkmnpqrstvwxyz",
+  "tags": {
+    "session": "sn",
+    "message": "mg",
+    "block": "bk",
+    "approval": "ap",
+    "question": "qn",
+    "checkpoint": "cp",
+    "terminal": "tm",
+    "toolCall": "tc"
+  },
+  "maxTimeMs": 1125899906842623,
+  "maxSequence": 32767,
+  "encode": [
+    {
+      "tag": "sn",
+      "timeMs": 0,
+      "sequence": 0,
+      "random": "00000000000000000",
+      "id": "sn_00000000000000000000000000"
+    },
+    {
+      "tag": "mg",
+      "timeMs": 1,
+      "sequence": 0,
+      "random": "00000000000000000",
+      "id": "mg_00000000010000000000000000"
+    },
+    {
+      "tag": "bk",
+      "timeMs": 0,
+      "sequence": 1,
+      "random": "00000000000000000",
+      "id": "bk_00000000000010000000000000"
+    },
+    {
+      "tag": "ap",
+      "timeMs": 0,
+      "sequence": 0,
+      "random": "00000000000000001",
+      "id": "ap_00000000000000000000000001"
+    },
+    {
+      "tag": "qn",
+      "timeMs": 1125899906842623,
+      "sequence": 32767,
+      "random": "1ffffffffffffffff",
+      "id": "qn_zzzzzzzzzzzzzzzzzzzzzzzzzz"
+    },
+    {
+      "tag": "cp",
+      "timeMs": 1763164800000,
+      "sequence": 0,
+      "random": "123456789abcdef01",
+      "id": "cp_01ka2czh00000j6hb7h6nwvvr1"
+    },
+    {
+      "tag": "tm",
+      "timeMs": 1763164800000,
+      "sequence": 32767,
+      "random": "0deadbeefcafebabe",
+      "id": "tm_01ka2czh00zzzdxbdyxz5fxeny"
+    },
+    {
+      "tag": "tc",
+      "timeMs": 1763164800001,
+      "sequence": 0,
+      "random": "10000000000000000",
+      "id": "tc_01ka2czh01000g000000000000"
+    },
+    {
+      "tag": "sn",
+      "timeMs": 32503680000000,
+      "sequence": 42,
+      "random": "00f0f0f0f0f0f0f0f",
+      "id": "sn_0xhzd4sr0001a0y3rf1w7gy3rf"
+    },
+    {
+      "tag": "mg",
+      "timeMs": 1786708795000,
+      "sequence": 7,
+      "random": "1ffff0000ffff0000",
+      "id": "mg_01m00297kr007zzzr003zzy000"
+    },
+    {
+      "tag": "bk",
+      "timeMs": 1786708795000,
+      "sequence": 8,
+      "random": "00000000000000001",
+      "id": "bk_01m00297kr0080000000000001"
+    },
+    {
+      "tag": "tc",
+      "timeMs": 1099511627776,
+      "sequence": 16384,
+      "random": "15555555555555555",
+      "id": "tc_0100000000g00nanananananan"
+    }
+  ],
+  "invalid": [
+    "",
+    "sn_",
+    "sn",
+    "01ka2czh00000j6hb7h6nwvvr1",
+    "xx_01ka2czh00000j6hb7h6nwvvr1",
+    "ses_01ka2czh00000j6hb7h6nwvvr1",
+    "SN_01ka2czh00000j6hb7h6nwvvr1",
+    "sn-01ka2czh00000j6hb7h6nwvvr1",
+    "sn_01KA2CZH00000J6HB7H6NWVVR1",
+    "sn_01ka2czh00000j6hb7h6nwvvr",
+    "sn_01ka2czh00000j6hb7h6nwvvr10",
+    "sn_01ka2czh00000j6hb7h6nwvvri",
+    "sn_01ka2czh00000j6hb7h6nwvvrl",
+    "sn_01ka2czh00000j6hb7h6nwvvro",
+    "sn_01ka2czh00000j6hb7h6nwvvru",
+    "sn_01ka2czh00000j6hb7h6nwvvr_",
+    " sn_01ka2czh00000j6hb7h6nwvvr1",
+    "sn_01ka2czh00000j6hb7h6nwvvr1\n",
+    "ses_01jc0000000000000000000000",
+    "usr_01ka2czh00000j6hb7h6nwvvr1"
+  ],
+  "clock": [
+    {
+      "name": "advancing clock resets the sequence",
+      "start": null,
+      "steps": [
+        {
+          "wallMs": 1000,
+          "timeMs": 1000,
+          "sequence": 0
+        },
+        {
+          "wallMs": 1001,
+          "timeMs": 1001,
+          "sequence": 0
+        },
+        {
+          "wallMs": 1005,
+          "timeMs": 1005,
+          "sequence": 0
+        }
+      ]
+    },
+    {
+      "name": "same millisecond increments the sequence",
+      "start": null,
+      "steps": [
+        {
+          "wallMs": 1000,
+          "timeMs": 1000,
+          "sequence": 0
+        },
+        {
+          "wallMs": 1000,
+          "timeMs": 1000,
+          "sequence": 1
+        },
+        {
+          "wallMs": 1000,
+          "timeMs": 1000,
+          "sequence": 2
+        },
+        {
+          "wallMs": 1001,
+          "timeMs": 1001,
+          "sequence": 0
+        }
+      ]
+    },
+    {
+      "name": "clock going backwards stays monotonic",
+      "start": null,
+      "steps": [
+        {
+          "wallMs": 5000,
+          "timeMs": 5000,
+          "sequence": 0
+        },
+        {
+          "wallMs": 4000,
+          "timeMs": 5000,
+          "sequence": 1
+        },
+        {
+          "wallMs": 3000,
+          "timeMs": 5000,
+          "sequence": 2
+        },
+        {
+          "wallMs": 5000,
+          "timeMs": 5000,
+          "sequence": 3
+        },
+        {
+          "wallMs": 5001,
+          "timeMs": 5001,
+          "sequence": 0
+        }
+      ]
+    },
+    {
+      "name": "sequence overflow carries into the next millisecond",
+      "start": {
+        "timeMs": 2000,
+        "sequence": 32767
+      },
+      "steps": [
+        {
+          "wallMs": 2000,
+          "timeMs": 2001,
+          "sequence": 0
+        },
+        {
+          "wallMs": 2000,
+          "timeMs": 2001,
+          "sequence": 1
+        },
+        {
+          "wallMs": 2002,
+          "timeMs": 2002,
+          "sequence": 0
+        }
+      ]
+    }
+  ]
+}

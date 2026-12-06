@@ -1,0 +1,38 @@
+{
+  "operationId": "getSessionExportPolicy",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "policy": {
+          "enabled": true,
+          "maxBundleBytes": 10485760,
+          "defaultTtlDays": 30,
+          "maxTtlDays": 90,
+          "allowedPurposes": [
+            "colleague",
+            "support"
+          ],
+          "audience": {
+            "users": true,
+            "roles": true,
+            "departments": true,
+            "includeSubDepartments": true
+          },
+          "supportRoleIds": [],
+          "includeReasoning": false,
+          "toolOutput": "truncated",
+          "secretHandling": "redact",
+          "ownerCanDelete": true,
+          "adminContentAccess": "full"
+        },
+        "available": true
+      }
+    }
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "id": "community.engine-personas.persona-delivered-and-runs",
+  "title": "An enabled persona reaches the engine as a managed agent with its prompt, mode and description, and a turn under it carries its prompt",
+  "control": "Personas: delivered to devices",
+  "proves": ["engine.agents.persona-delivered"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_controls.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_request.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/agents.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/catalog.rs",
+    "packages/engine-config-rs/src/agents.rs",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/persona-*.ts",
+    "packages/admin-console/src/lib/server/default-persona.ts",
+    "packages/admin-console/src/lib/server/tenant-agent-defaults.ts",
+    "packages/admin-console/src/lib/agent-defaults.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-delivered",
+        "description": "Conformance persona conformance-delivered",
+        "mode": "primary",
+        "prompt": "conformance-delivered-prompt-marker: you answer briefly as the conformance persona.",
+        "permission": {}
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/agent-profiles",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "name": "conformance-delivered",
+            "description": "Conformance persona conformance-delivered",
+            "mode": "primary",
+            "managed": true,
+            "prompt": "conformance-delivered-prompt-marker: you answer briefly as the conformance persona."
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-delivered-reply"
+    }
+  ],
+  "request": {
+    "agent": "conformance-delivered",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["conformance-delivered-reply"],
+      "upstreamIncludes": ["conformance-delivered-prompt-marker"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "upstreamIncludes": ["conformance-delivered-prompt-marker"]
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "engine_update_required",
+    "message": "Update Ellmgate on this device",
+    "status": 409
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalEnv": ["CI"],
+  "globalPassThroughEnv": ["CI"],
+  "tasks": {
+    "build": {
+      "outputs": ["dist/**"],
+      "dependsOn": ["^build"]
+    },
+    "typecheck": {},
+    "test": {
+      "outputs": [],
+      "passThroughEnv": [
+        "HOME",
+        "USERPROFILE",
+        "TMP",
+        "TEMP",
+        "TMPDIR",
+        "XDG_RUNTIME_DIR",
+        "DOCKER_HOST",
+        "DOCKER_CONFIG"
+      ]
+    },
+    "@ellmgate-ai/desktop-ui#test": {
+      "outputs": [],
+      "dependsOn": ["^build"]
+    }
+  }
+}

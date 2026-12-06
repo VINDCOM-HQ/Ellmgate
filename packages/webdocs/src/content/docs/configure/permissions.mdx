@@ -1,0 +1,149 @@
+---
+title: Permissions
+description: How the engine decides whether a tool call runs, waits for your approval or is refused, and how your organisation's policy rules are written.
+---
+
+Before any tool runs, the engine looks up a decision for it:
+
+| Decision          | What happens                                                                                             |
+| ----------------- | -------------------------------------------------------------------------------------------------------- |
+| `allow`           | The call runs straight away.                                                                             |
+| `askAllowSession` | The call waits for you. You can approve it once, or approve matching calls for the rest of this session. |
+| `ask`             | The call waits for you every time. You can approve it once or reject it.                                 |
+| `deny`            | The call is refused and the agent is told why.                                                           |
+
+When no rule matches, the decision is `ask`.
+
+---
+
+## Rules Come from Your Organisation
+
+Permission rules are set only in the admin console, on the [Policies](/admin-console/policies) page and in each [persona's](/configure/agents#agents-your-organisation-manages) own rules. They reach the engine in its signed configuration; there are no rule files on your device. The `ELLMGATE_PERMISSION` environment variable is read only by development builds of the engine; installed builds ignore it.
+
+A rule names a permission, a pattern and an action:
+
+| Field                                                                     | Meaning                                                                                                     |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `permission`                                                              | A name from the [permission table](#permission-names); `*` stands for every permission.                     |
+| `pattern`                                                                 | What the tool is acting on: the file path, the shell command, the URL, as the table lists. `*` matches all. |
+| `action`                                                                  | `allow`, `ask`, `askAllowSession` or `deny`.                                                                |
+| `intent`, `pathPattern`, `recursive`, `force`, `urlPattern`, `envPattern` | Optional matchers for what a shell command does, such as deleting files under a path.                       |
+
+`ask` asks every time and offers no **Always** answer. `askAllowSession` asks too and offers **Always**, which lasts for the current session only.
+
+For example, a policy for a team that runs tests freely but must never publish packages:
+
+| Permission | Pattern        | Action  |
+| ---------- | -------------- | ------- |
+| `bash`     | `*`            | `ask`   |
+| `bash`     | `npm test*`    | `allow` |
+| `bash`     | `npm publish*` | `deny`  |
+| `edit`     | `migrations/*` | `deny`  |
+
+### How a pattern is chosen
+
+Rules are read in order and the **last rule that matches decides**. Write the broad rule first and the exceptions after it; in the example above, `npm publish` is refused even though `*` would have asked. When a persona's rule and your organisation's policy both cover the same permission and pattern, the stricter action wins.
+
+- `*` matches any run of characters, including an empty one; `?` matches exactly one character. Everything else is literal.
+- A pattern ending in a space followed by `*`, such as `"git log *"`, also matches the command with no arguments (`git log`).
+- A leading `~` or `$HOME` is replaced by your home directory, so `~/notes/*` matches files in your notes folder.
+- For `read`, `edit`, `list` and `external_directory`, a path containing a `.` or `..` segment never matches an `allow` rule, so a pattern cannot be widened by walking out of a folder.
+
+### Files outside the project
+
+`external_directory` is checked whenever a tool reaches a path outside the project folder, in addition to the tool's own permission. Unless a rule says otherwise it asks. A policy can open up one shared folder for reading while keeping it read-only, with `external_directory` `~/work/shared-config/*` `allow` and `edit` `~/work/shared-config/*` `deny`.
+
+Your skill folders and the engine's own output-truncation folder are always reachable without asking.
+
+---
+
+## Permission Names
+
+| Permission                                                                            | Checked when                                                                         | Pattern is matched against |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------- |
+| `read`                                                                                | A file is read                                                                       | File path                  |
+| `list`                                                                                | A folder is listed                                                                   | Folder path                |
+| `glob`                                                                                | Files are found by pattern                                                           | The glob                   |
+| `grep`                                                                                | File contents are searched                                                           | The search expression      |
+| `edit`                                                                                | Any file change: `edit`, `write`, `apply_patch`, `office_write`                      | File path                  |
+| `bash`                                                                                | A shell command with no risk category runs                                           | The command                |
+| `bash:<category>`                                                                     | A risky shell command runs (see [Tools](/configure/tools#risky-shell-commands)) | The command                |
+| `task`                                                                                | A subagent is started, by `task` or `teammate`                                       | Subagent name              |
+| `todowrite`                                                                           | The task list changes                                                                | --                         |
+| `webfetch`                                                                            | A URL is fetched                                                                     | The URL                    |
+| `websearch`                                                                           | The web is searched                                                                  | The query                  |
+| `remember`, `recall`                                                                  | A memory is saved or looked up                                                       | Memory hall                |
+| `external_directory`                                                                  | A path outside the project is touched                                                | The path                   |
+| `doom_loop`                                                                           | The agent repeats itself (see [Repeated calls](#repeated-calls))                     | Tool name                  |
+| `plan_enter`, `plan_exit`, `spec_enter`, `spec_exit`, `harness_enter`, `harness_exit` | The agent asks to switch to or from the `plan`, `spec` or `harness` agent            | --                         |
+
+MCP tools and plugin tools are checked under their own tool names.
+
+---
+
+## Starting Point
+
+Before your organisation's rules are applied, the engine starts from these:
+
+| Permission                                                                              | Default                                                                        |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `read`                                                                                  | `allow`, except `*.env` and `*.env.*`, which `ask`; `*.env.example` is allowed |
+| `glob`, `grep`, `list`, `todowrite`, `webfetch`, `websearch`, `recall`, `task`, `skill` | `allow`                                                                        |
+| `edit`, `bash`, `doom_loop`, `external_directory`                                       | `ask`                                                                          |
+| `question` and the mode switches (`plan_enter` and the others)                          | `deny`; the built-in primary agents allow `question` and the switches they use |
+| Anything not listed                                                                     | `ask`                                                                          |
+
+Built-in agents then apply their own limits; `plan`, for example, refuses edits outside its plan folder. See [Agents](/configure/agents#built-in-agents).
+
+---
+
+## Answering a Request
+
+When a call needs approval, the client shows what the agent wants to do and waits. The labels differ a little between clients, but the choices are the same:
+
+| Answer     | Effect                                                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Once**   | Run this call only.                                                                                                         |
+| **Always** | Run this call and later ones in this session that match the pattern shown. Offered only when the rule is `askAllowSession`. |
+| **Reject** | Refuse the call. You can add a note telling the agent what to do instead.                                                   |
+
+| Client  | Where the request appears                                                                                                      |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| TUI     | A permission box above the prompt. See [Tools and Permissions](/tui/tools-and-permissions#answering-a-permission-request) |
+| Desktop | An **Approval needed** card above the prompt box. See [Approvals](/desktop/features-overview#approvals)                   |
+| VS Code | A notification, with a diff for file edits. See [Approving Tools and Edits](/vscode/chat-panel#approving-tools-and-edits) |
+
+The WebUI runs no tools on your machine, so it never asks.
+
+**Always** covers the session you answered in, and ends when that session is deleted or your organisation's policy is refreshed. Other sessions, in the same app or another one, ask again. It is narrower in a few cases: for risky shell command categories, MCP tools and `webfetch` it covers only the exact pattern you approved, and a destructive command is approved for that one call only. When the rule is `ask`, the engine refuses an **Always** answer and the request keeps waiting for **Once** or **Reject**. VS Code answers **Once** for you in that case and tells you so.
+
+---
+
+## Repeated Calls
+
+An agent that is stuck sometimes calls the same tool with the same input over and over, or cycles through the same short sequence of calls. The engine watches the calls in a turn and checks the `doom_loop` permission, by tool name, when either of these happens:
+
+- the same call, with the same input, is made four times in a row;
+- the same sequence of two or three calls, with the same inputs, runs twice in a row.
+
+| Rule            | Effect                                                                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ask` (default) | You decide whether the repeated call may run. The approval covers this call only, so the next loop asks again; **Always** is not offered. **Reject** ends the turn. |
+| `deny`          | The call does not run. The agent is told it was repeating itself and should change approach or ask you.                                                             |
+| `allow`         | Repeated calls run without asking.                                                                                                                                  |
+
+Changing the input, or making a different call in between, breaks the pattern.
+
+---
+
+## Rules for One Agent
+
+A persona's own rules apply to that agent only, on top of your organisation's policy. Where both cover the same permission and pattern, the stricter action wins. See [Agents](/configure/agents#agents-your-organisation-manages).
+
+---
+
+## See Also
+
+- [Tools](/configure/tools)
+- [Sandbox](/configure/sandbox)
+- [Policies](/admin-console/policies), for administrators

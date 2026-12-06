@@ -1,0 +1,7 @@
+{
+  "event": "turn.failed",
+  "data": {
+    "code": "provider_timeout",
+    "message": "The AI provider did not respond in time. Please try again, or choose a different model."
+  }
+}

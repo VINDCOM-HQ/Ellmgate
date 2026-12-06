@@ -1,0 +1,113 @@
+{
+  "enforcedBy": "gateway",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts"
+  ],
+  "id": "community.integration-key.rotation-overlap-keeps-old-token",
+  "title": "After an admin rotation the old token still works within the overlap window, and the new token works",
+  "control": "Integration access keys: rotation overlap",
+  "proves": ["gateway.integration-key.rotation-overlap"],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance oldKey key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 4,
+        "rateLimitRpm": 10000
+      },
+      "capture": [
+        {
+          "as": "oldKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "oldKeyId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys/{{capture:oldKeyId}}/rotations",
+      "body": {
+        "overlapSeconds": 600
+      },
+      "capture": [
+        {
+          "as": "newKey",
+          "from": "data.plaintextToken"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:oldKeyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "key": "oldKey",
+    "before": [
+      {
+        "key": "newKey",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word ready."
+          }
+        ]
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "priorStatuses": [200],
+      "upstreamRequests": 2
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "priorStatuses": [200],
+        "upstreamRequests": 2
+      }
+    }
+  }
+}

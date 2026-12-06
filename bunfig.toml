@@ -1,0 +1,7 @@
+[install]
+exact = true
+minimumReleaseAge = 1209600
+minimumReleaseAgeExcludes = ["cross-spawn", "dompurify"]
+
+[test]
+root = "./scripts/root-test-guard"

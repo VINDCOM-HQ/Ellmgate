@@ -1,0 +1,436 @@
+---
+import { findNavRouteFeature } from "@vindcom/platform-core/schemas/license-access"
+import { License } from "@vindcom/platform-core/schemas/license"
+import "../styles/console-mock.css"
+import LucideIcon from "./console/LucideIcon.astro"
+import DashboardPanel from "./console/DashboardPanel.astro"
+import AgentsPanel from "./console/AgentsPanel.astro"
+import UsersPanel from "./console/UsersPanel.astro"
+import RolesPanel from "./console/RolesPanel.astro"
+import PoliciesPanel from "./console/PoliciesPanel.astro"
+import ModelsPanel from "./console/ModelsPanel.astro"
+import UsagePanel from "./console/UsagePanel.astro"
+import AuditPanel from "./console/AuditPanel.astro"
+import InstructionsPanel from "./console/InstructionsPanel.astro"
+import ConfigPacksPanel from "./console/ConfigPacksPanel.astro"
+import DeviceEnrolmentPanel from "./console/DeviceEnrolmentPanel.astro"
+import EvalsPanel from "./console/EvalsPanel.astro"
+import ShadowAiPanel from "./console/ShadowAiPanel.astro"
+import LicensePanel from "./console/LicensePanel.astro"
+import GenericPanel from "./console/GenericPanel.astro"
+import FormPanel from "./console/FormPanel.astro"
+import LicenseGatePanel from "./console/LicenseGatePanel.astro"
+import { tablePages, formPages } from "./console/pages"
+import { consoleNavItems, consoleNavSections, type ConsoleNavItem } from "./console/console-nav"
+
+const dedicatedPanels = [
+  "dashboard",
+  "users",
+  "roles",
+  "policies",
+  "models",
+  "agents",
+  "usage",
+  "audit-log",
+  "audit-trail",
+  "config-lists",
+  "shadow-ai",
+  "device-enrollment",
+  "evals",
+  "config-packs",
+  "license",
+]
+const panelIds = new Set([...dedicatedPanels, ...Object.keys(tablePages), ...Object.keys(formPages)])
+
+const pageIdFor = (href: string): string => (href === "/" ? "dashboard" : href.replace(/^\//, ""))
+
+const enterpriseFeatures = new Set<string>(
+  License.FEATURE_CATALOG.filter((entry) => entry.minTier === "enterprise").map((entry) => entry.key),
+)
+
+const needsEnterprise = (item: ConsoleNavItem): boolean => {
+  const feature = findNavRouteFeature(item.href)
+  if (feature !== null && enterpriseFeatures.has(feature)) return true
+  return item.hideUnlessLicensed !== null && enterpriseFeatures.has(item.hideUnlessLicensed)
+}
+
+const navView = consoleNavItems.map((item) => ({
+  ...item,
+  page: pageIdFor(item.href),
+  hasPanel: panelIds.has(pageIdFor(item.href)),
+  locked: needsEnterprise(item),
+  hiddenInCommunity: item.hideUnlessLicensed !== null,
+}))
+
+type NavView = (typeof navView)[number]
+
+const sections = consoleNavSections.map((section) => {
+  const items = navView.filter((item) => item.section === section.key)
+  const subKeys = new Set(section.subsections.map((sub) => sub.key))
+  return {
+    ...section,
+    ungrouped: items.filter((item) => item.subsection === null || !subKeys.has(item.subsection)),
+    groups: section.subsections
+      .map((sub) => ({ ...sub, items: items.filter((item) => item.subsection === sub.key) }))
+      .filter((group) => group.items.length > 0),
+  }
+})
+
+const pickerGroups = sections
+  .flatMap((section) => {
+    const sectionLabel = section.label ?? "Overview"
+    return [
+      { label: sectionLabel, items: section.ungrouped },
+      ...section.groups.map((group) => ({ label: `${sectionLabel} · ${group.label}`, items: group.items })),
+    ]
+  })
+  .map((group) => ({ ...group, items: group.items.filter((item) => item.hasPanel) }))
+  .filter((group) => group.items.length > 0)
+
+const initialPage = "dashboard"
+
+const navAttrs = (item: NavView) => ({
+  "data-nav": item.hasPanel ? item.page : undefined,
+  "data-label": item.label,
+  "data-section": item.section,
+  "data-subsection": item.subsection ?? undefined,
+  "data-locked": item.locked ? "true" : undefined,
+  "data-hide-community": item.hiddenInCommunity ? "true" : undefined,
+  "aria-disabled": item.hasPanel ? undefined : ("true" as const),
+  title: item.hasPanel ? undefined : `${item.label} is not shown in this preview`,
+})
+---
+
+<section id="console" class="site-section">
+  <div class="section-container">
+    <div class="section-head reveal">
+      <p class="eyebrow">Admin console</p>
+      <h2 class="section-title">Every control, in one console</h2>
+      <p class="section-lede">
+        Models, roles, policies, devices, usage and security are all managed in the admin console. Choose a page to
+        explore it. Pages marked with a lock need an Enterprise licence.
+      </p>
+    </div>
+
+    <div class="flex justify-center mb-5">
+      <div class="cm-edition-switch" role="group" aria-label="Edition shown in the console preview">
+        <button type="button" data-edition-choice="community" aria-pressed="false">Community</button>
+        <button type="button" data-edition-choice="enterprise" aria-pressed="true">Enterprise</button>
+      </div>
+    </div>
+
+    <div class="reveal max-w-6xl mx-auto">
+      <div id="console-mock" class="cm-root rounded-xl overflow-hidden" data-edition="enterprise">
+        <div class="cm-chrome flex items-center gap-2 px-4 py-3">
+          <div class="w-3 h-3 rounded-full bg-[var(--ellmgate-error)] opacity-80"></div>
+          <div class="w-3 h-3 rounded-full bg-[var(--ellmgate-warning)] opacity-80"></div>
+          <div class="w-3 h-3 rounded-full bg-[var(--ellmgate-success)] opacity-80"></div>
+          <div class="flex-1 flex justify-center">
+            <div data-urlbar class="cm-urlbar px-3 py-1 rounded-md text-xs font-mono">console.example.com/</div>
+          </div>
+        </div>
+
+        <div class="cm-page-picker">
+          <label for="console-page-picker">Page</label>
+          <select id="console-page-picker" data-page-picker>
+            {
+              pickerGroups.map((group) => (
+                <optgroup label={group.label}>
+                  {group.items.map((item) => (
+                    <option
+                      value={item.page}
+                      selected={item.page === initialPage}
+                      data-hide-community={item.hiddenInCommunity ? "true" : undefined}
+                    >
+                      {item.locked ? `${item.label} (Enterprise)` : item.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))
+            }
+          </select>
+        </div>
+
+        <div class="cm-frame">
+          <aside class="cm-sidebar hidden md:flex shrink-0 flex-col" aria-label="Admin console navigation preview">
+            <div class="flex h-14 shrink-0 items-center gap-1.5 px-4">
+              <img src="/console/logo-mark-collapsed.svg" alt="" class="h-9 w-9 shrink-0 object-contain" />
+              <img src="/console/text-logo-light.svg" alt="Ellmgate" class="h-[0.9rem] w-auto translate-y-1" />
+            </div>
+
+            <nav class="sidebar-scroll flex-1 overflow-y-auto overflow-x-hidden px-2 py-4 space-y-5" data-nav-scroll>
+              {
+                sections.map((section) => (
+                  <div data-section-block={section.key}>
+                    {section.label && (
+                      <button
+                        type="button"
+                        class="cm-section-btn"
+                        data-section-toggle={section.key}
+                        aria-expanded="false"
+                      >
+                        <span class="min-w-0 flex-1 truncate">{section.label}</span>
+                        <LucideIcon name="chevron-down" class="cm-chevron" />
+                      </button>
+                    )}
+                    <div data-section-body={section.key} hidden={section.label !== null}>
+                      {section.ungrouped.map((item) => (
+                        <button type="button" class="cm-nav" {...navAttrs(item)}>
+                          <span class="cm-nav-accent" />
+                          <LucideIcon name={item.icon} class="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+                          <span class="truncate">{item.label}</span>
+                          {item.locked && (
+                            <span class="cm-lock" aria-label="This feature requires an Enterprise license.">
+                              <LucideIcon name="lock" class="h-3 w-3" strokeWidth={2.25} />
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                      {section.groups.map((group) => (
+                        <div class="mb-1">
+                          <button
+                            type="button"
+                            class="cm-sub-btn"
+                            data-sub-toggle={`${section.key}:${group.key}`}
+                            aria-expanded="false"
+                          >
+                            <LucideIcon name="chevron-down" class="cm-chevron" />
+                            <span class="truncate">{group.label}</span>
+                          </button>
+                          <div data-sub-body={`${section.key}:${group.key}`} hidden>
+                            {group.items.map((item) => (
+                              <button type="button" class="cm-nav" {...navAttrs(item)}>
+                                <span class="cm-nav-accent" />
+                                <LucideIcon name={item.icon} class="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} />
+                                <span class="truncate">{item.label}</span>
+                                {item.locked && (
+                                  <span class="cm-lock" aria-label="This feature requires an Enterprise license.">
+                                    <LucideIcon name="lock" class="h-3 w-3" strokeWidth={2.25} />
+                                  </span>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              }
+            </nav>
+
+            <div class="p-2">
+              <div class="cm-search mb-2 text-sm">
+                <LucideIcon name="search" class="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <span class="truncate text-xs">Quick Search menu</span>
+                <kbd class="cm-kbd">Ctrl K</kbd>
+              </div>
+              <div class="mb-2 flex items-center justify-center gap-2" aria-hidden="true">
+                <span class="cm-sb-control"><LucideIcon name="key-round" class="h-3.5 w-3.5" strokeWidth={1.75} /></span>
+                <span class="cm-sb-control"><LucideIcon name="rocket" class="h-3.5 w-3.5" strokeWidth={1.75} /></span>
+                <span class="cm-sb-control"><LucideIcon name="moon" class="h-3.5 w-3.5" strokeWidth={1.75} /></span>
+                <span class="cm-sb-control"><span class="cm-health"></span></span>
+                <span class="cm-sb-control"><LucideIcon name="power" class="h-3.5 w-3.5" strokeWidth={1.75} /></span>
+              </div>
+            </div>
+          </aside>
+
+          <div class="cm-panel flex-1 min-w-0 p-3 sm:p-6 md:overflow-y-auto" data-panel-area>
+            <div data-panel="dashboard"><DashboardPanel /></div>
+            <div data-panel="users" hidden><UsersPanel /></div>
+            <div data-panel="roles" hidden><RolesPanel /></div>
+            <div data-panel="policies" hidden><PoliciesPanel /></div>
+            <div data-panel="models" hidden><ModelsPanel /></div>
+            <div data-panel="agents" hidden><AgentsPanel /></div>
+            <div data-panel="usage" hidden><UsagePanel /></div>
+            <div data-panel="audit-log" hidden><AuditPanel /></div>
+            <div data-panel="audit-trail" hidden><AuditPanel verify /></div>
+            <div data-panel="config-lists" hidden><InstructionsPanel /></div>
+            <div data-panel="shadow-ai" hidden><ShadowAiPanel /></div>
+            <div data-panel="device-enrollment" hidden><DeviceEnrolmentPanel /></div>
+            <div data-panel="evals" hidden><EvalsPanel /></div>
+            <div data-panel="config-packs" hidden><ConfigPacksPanel /></div>
+            <div data-panel="license" hidden><LicensePanel /></div>
+            {
+              Object.entries(tablePages).map(([id, page]) => (
+                <div data-panel={id} hidden>
+                  <GenericPanel page={page} />
+                </div>
+              ))
+            }
+            {
+              Object.entries(formPages).map(([id, page]) => (
+                <div data-panel={id} hidden>
+                  <FormPanel page={page} />
+                </div>
+              ))
+            }
+            <div data-panel="license-gate" hidden><LicenseGatePanel /></div>
+          </div>
+        </div>
+      </div>
+      <p class="mt-3 text-center text-xs text-muted-foreground">
+        Illustrative sample data. Some pages are summarised; greyed-out entries open in the full console only.
+      </p>
+    </div>
+  </div>
+</section>
+
+<script define:vars={{ initialPage }}>
+  const root = document.getElementById("console-mock")
+  if (root && !root.dataset.cycleInit) {
+    root.dataset.cycleInit = "true"
+    const navs = Array.from(root.querySelectorAll("[data-nav]"))
+    const panels = Array.from(root.querySelectorAll("[data-panel]"))
+    const urlbar = root.querySelector("[data-urlbar]")
+    const navScroll = root.querySelector("[data-nav-scroll]")
+    const panelArea = root.querySelector("[data-panel-area]")
+    const gateLabel = root.querySelector("[data-gate-label]")
+    const picker = root.querySelector("[data-page-picker]")
+    const narrow = window.matchMedia("(max-width: 767.98px)")
+    const editionButtons = Array.from(document.querySelectorAll("[data-edition-choice]"))
+    const pages = navs.map((nav) => nav.dataset.nav)
+
+    const setExpanded = (toggle, body, expanded) => {
+      if (toggle) toggle.setAttribute("aria-expanded", String(expanded))
+      if (body) body.hidden = !expanded
+    }
+    const sectionParts = (key) => [
+      root.querySelector(`[data-section-toggle="${key}"]`),
+      root.querySelector(`[data-section-body="${key}"]`),
+    ]
+    const subParts = (key) => [
+      root.querySelector(`[data-sub-toggle="${key}"]`),
+      root.querySelector(`[data-sub-body="${key}"]`),
+    ]
+    const collapseAll = () => {
+      for (const toggle of root.querySelectorAll("[data-section-toggle]")) {
+        setExpanded(...sectionParts(toggle.dataset.sectionToggle), false)
+      }
+      for (const toggle of root.querySelectorAll("[data-sub-toggle]")) {
+        setExpanded(...subParts(toggle.dataset.subToggle), false)
+      }
+    }
+    const isCommunity = () => root.dataset.edition === "community"
+
+    const show = (page, collapseOthers) => {
+      const nav = navs.find((candidate) => candidate.dataset.nav === page)
+      if (!nav) return
+      if (collapseOthers) collapseAll()
+      const section = nav.dataset.section
+      if (section && section !== "overview") setExpanded(...sectionParts(section), true)
+      if (nav.dataset.subsection) setExpanded(...subParts(`${section}:${nav.dataset.subsection}`), true)
+      const gated = isCommunity() && nav.dataset.locked === "true"
+      const target = gated ? "license-gate" : page
+      if (gated && gateLabel) gateLabel.textContent = nav.dataset.label ?? ""
+      for (const panel of panels) panel.hidden = panel.dataset.panel !== target
+      for (const candidate of navs) {
+        const active = candidate === nav
+        candidate.classList.toggle("cm-nav-active", active)
+        if (active) candidate.setAttribute("aria-current", "page")
+        else candidate.removeAttribute("aria-current")
+      }
+      if (urlbar) urlbar.textContent = "console.example.com/" + (page === "dashboard" ? "" : page)
+      if (picker) picker.value = page
+      if (panelArea) panelArea.scrollTop = 0
+      if (navScroll) {
+        const container = navScroll.getBoundingClientRect()
+        const box = nav.getBoundingClientRect()
+        const delta = box.top - container.top - (navScroll.clientHeight / 2 - box.height / 2)
+        navScroll.scrollTo({ top: navScroll.scrollTop + delta, behavior: "smooth" })
+      }
+    }
+
+    const DWELL = 5000
+    const IDLE = 60000
+    let index = Math.max(0, pages.indexOf(initialPage))
+    let current = initialPage
+    let inView = false
+    let paused = false
+    let resumeTimer = null
+
+    const pause = () => {
+      paused = true
+      if (resumeTimer) clearTimeout(resumeTimer)
+      resumeTimer = setTimeout(() => {
+        paused = false
+      }, IDLE)
+    }
+
+    for (const nav of navs) {
+      nav.addEventListener("click", () => {
+        const page = nav.dataset.nav
+        if (!page) return
+        index = pages.indexOf(page)
+        current = page
+        show(page, false)
+        pause()
+      })
+    }
+    if (picker) {
+      picker.addEventListener("change", () => {
+        const page = picker.value
+        if (!pages.includes(page)) return
+        index = pages.indexOf(page)
+        current = page
+        show(page, false)
+        pause()
+      })
+    }
+    const syncPickerEdition = (edition) => {
+      if (!picker) return
+      for (const option of picker.querySelectorAll("option[data-hide-community]")) {
+        const hidden = edition === "community"
+        option.hidden = hidden
+        option.disabled = hidden
+      }
+    }
+    for (const toggle of root.querySelectorAll("[data-section-toggle]")) {
+      toggle.addEventListener("click", () => {
+        const parts = sectionParts(toggle.dataset.sectionToggle)
+        setExpanded(...parts, toggle.getAttribute("aria-expanded") !== "true")
+        pause()
+      })
+    }
+    for (const toggle of root.querySelectorAll("[data-sub-toggle]")) {
+      toggle.addEventListener("click", () => {
+        const parts = subParts(toggle.dataset.subToggle)
+        setExpanded(...parts, toggle.getAttribute("aria-expanded") !== "true")
+        pause()
+      })
+    }
+    for (const button of editionButtons) {
+      button.addEventListener("click", () => {
+        const edition = button.dataset.editionChoice
+        if (!edition) return
+        root.dataset.edition = edition
+        syncPickerEdition(edition)
+        for (const other of editionButtons) {
+          other.setAttribute("aria-pressed", String(other === button))
+        }
+        const activeNav = navs.find((nav) => nav.dataset.nav === current)
+        const hidden = edition === "community" && activeNav?.dataset.hideCommunity === "true"
+        show(hidden ? initialPage : current, false)
+        pause()
+      })
+    }
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (!reduced) {
+      setInterval(() => {
+        if (!inView || paused || narrow.matches || pages.length === 0) return
+        index = (index + 1) % pages.length
+        current = pages[index]
+        show(current, true)
+      }, DWELL)
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) inView = entry.isIntersecting
+        },
+        { threshold: 0.25 },
+      )
+      observer.observe(root)
+    }
+  }
+</script>

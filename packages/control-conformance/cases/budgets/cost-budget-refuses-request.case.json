@@ -1,0 +1,132 @@
+{
+  "id": "community.budgets.cost-budget-refuses-request",
+  "title": "A hard estimated cost budget refuses a request whose estimated cost at the console's model pricing would exceed it",
+  "control": "Usage and limits: cost budget",
+  "proves": ["gateway.budgets.cost-limit-blocks", "gateway.models.pricing-drives-cost"],
+  "enforcedBy": "gateway",
+  "surfaces": ["integration", "webui", "engine"],
+  "covers": [
+    "packages/gateway/src/integration_budget.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/quota.rs",
+    "packages/gateway/crates/core/src/admin/budget.rs",
+    "packages/admin-console/src/routes/api/v1/token-limits/**",
+    "packages/admin-console/src/routes/api/v1/gateway-budget-policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/token-limit-*.ts",
+    "packages/admin-console/src/lib/server/gateway-budget-*.ts",
+    "packages/admin-console/src/lib/server/budget-cost.ts",
+    "packages/platform-core/src/schemas/token-limit.ts",
+    "packages/gateway/src/routes/models*.rs",
+    "packages/gateway/src/providers/**",
+    "packages/admin-console/src/routes/api/v1/models/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/models/**",
+    "packages/admin-console/src/lib/server/model-*.ts"
+  ],
+  "principals": {
+    "member": {}
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "pricing": {
+          "inputPerMillion": 1,
+          "outputPerMillion": 1
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/gateway-budget-policies",
+      "body": {
+        "periodType": "daily",
+        "hardLimitEnabled": true,
+        "scopeType": "user",
+        "userId": "{{principal:member.id}}",
+        "estimatedCostLimitMicroCents": 1
+      },
+      "capture": [
+        {
+          "as": "budgetId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/gateway-budget-policies/{{capture:budgetId}}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/models/{{capture:advisorModelConfigId}}",
+      "body": {
+        "pricing": null
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "advisor",
+      "repeat": true,
+      "text": "Quota reply ready."
+    }
+  ],
+  "request": {
+    "as": "member",
+    "model": "advisor",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [429],
+      "errorCode": "budget_exceeded",
+      "upstreamRequests": 0
+    },
+    "*@webui": {
+      "errorCode": "budget_exceeded",
+      "upstreamRequests": 0
+    },
+    "*@engine": {
+      "errorCode": "budget_exceeded",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [429],
+        "errorCode": "budget_exceeded",
+        "upstreamRequests": 0
+      },
+      "*@webui": {
+        "errorCode": "budget_exceeded",
+        "upstreamRequests": 0
+      },
+      "*@engine": {
+        "errorCode": "budget_exceeded",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

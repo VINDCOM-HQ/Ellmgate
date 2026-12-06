@@ -1,0 +1,18 @@
+[package]
+name = "ellmgate-logdir-sys"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license-file = "../../../licence.md"
+description = "The system calls ellmgate-logdir makes, behind safe functions"
+
+[lib]
+path = "src/lib.rs"
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.191"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"

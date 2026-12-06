@@ -1,0 +1,94 @@
+{
+  "id": "community.persona.disabled-persona-refused-engine",
+  "title": "An engine turn under a persona disabled after provisioning is refused by the gateway before the provider",
+  "control": "Personas: disabled persona",
+  "proves": ["gateway.persona.disabled-or-hidden"],
+  "enforcedBy": "gateway",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/src/routes/chat/system_context.rs",
+    "packages/gateway/src/routes/chat/organisation_policy.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/admin-console/src/routes/api/v1/config-lists/**",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/**",
+    "packages/admin-console/src/lib/server/persona-*.ts",
+    "packages/admin-console/src/lib/server/default-persona.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/gateway.rs"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-engine-off-persona",
+        "description": "Conformance persona",
+        "mode": "primary",
+        "prompt": "conformance-engine-off-persona-prompt-marker: you answer as the conformance persona.",
+        "permission": {}
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "steps": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/personas/{{capture:personaId}}",
+      "body": {
+        "enabled": false
+      }
+    },
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "agent": "conformance-engine-off-persona",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "errorCode": "agent_not_available",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "errorCode": "agent_not_available",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

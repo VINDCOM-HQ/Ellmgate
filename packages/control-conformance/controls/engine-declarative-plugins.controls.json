@@ -1,0 +1,33 @@
+{
+  "area": "engine-declarative-plugins",
+  "controls": [
+    {
+      "id": "engine.plugins.declarative-tool-delivered",
+      "title": "A console declarative plugin adds its tools to the device; local plugins are ignored",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/declarative-plugins",
+        "PATCH/DELETE /api/v1/declarative-plugins/[id]",
+        "page /declarative-plugins"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.plugins.allowed-hosts",
+      "title": "A declarative plugin can only reach its allowed hosts",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": ["POST/PATCH /api/v1/declarative-plugins (allowedHosts)", "page /declarative-plugins"],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.plugins.secrets-kept-off-config",
+      "title": "Declarative plugin secrets never reach the device config: the console delivers plugins without their secret values and the gateway runs the tools",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["POST/PATCH /api/v1/declarative-plugins (secrets)", "page /declarative-plugins"],
+      "surfaces": ["engine"]
+    }
+  ]
+}

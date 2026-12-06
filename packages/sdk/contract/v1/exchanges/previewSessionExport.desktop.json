@@ -1,0 +1,45 @@
+{
+  "operationId": "previewSessionExport",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001"
+    },
+    "body": {
+      "surface": "desktop"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "previewId": "0123456789abcdef0123456789abcdef",
+        "expiresAt": "2024-11-14T02:11:40.000Z",
+        "title": "Fix the login redirect",
+        "bytes": 48213,
+        "stats": {
+          "messages": 2,
+          "parts": 7,
+          "toolCalls": 1,
+          "diffs": 1,
+          "durationMs": 2000
+        },
+        "redaction": {
+          "scanner": "ellmgate-secrets",
+          "version": "3",
+          "counts": {
+            "aws_access_key": 1
+          },
+          "total": 1
+        },
+        "includesReasoning": false,
+        "toolOutput": "truncated",
+        "truncatedToolOutputs": 0,
+        "omittedAttachments": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,104 @@
+---
+title: "Engine API and JavaScript SDK"
+description: "The local engine API v1 that the TUI, Desktop and VS Code use, how it is secured, and the MIT-licensed TypeScript SDK generated from its OpenAPI contract."
+---
+
+The Ellmgate engine runs on each person's machine. The TUI, Desktop and VS Code start it in the background and talk to it over a local HTTP API, version 1. This page is for developers who build or test a client against that API. Operators do not need it to run a deployment.
+
+The engine API is local and internal. It is not a network service, and it is not the gateway's API; for calling models from another tool, use the [Gateway API](/reference/gateway-api).
+
+---
+
+## Contract
+
+| Item             | Value                                                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Contract file    | `packages/sdk/openapi.v1.json` (OpenAPI 3.1)                                                                                           |
+| API version      | `1`, revision `1`, from `release/version.json`                                                                                         |
+| Default address  | `http://127.0.0.1:4096`, or a private Unix socket                                                                                      |
+| Success envelope | `{"data": …}`, or `{"data": …, "nextCursor": …}` for lists                                                                             |
+| Error envelope   | `{"error": {"code", "message", "status", "details", "retryAfterSeconds", "requestId"}}`, with the code also in `x-ellmgate-error-code` |
+| Streaming        | Server-sent events on the events routes; a WebSocket only for attaching to a terminal                                                  |
+
+The contract lists every engine error code under `x-ellmgate-error-codes`.
+
+### Route Groups
+
+| Group                                                      | Covers                                                                            |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Sessions                                                   | Sessions, turns, messages, forks, compaction, checkpoints, rewind, shell commands |
+| Workspaces                                                 | Worktrees, changes and search in the open folder                                  |
+| Events                                                     | Server-sent event streams                                                         |
+| Approvals, questions                                       | Tool approvals and questions the agent asks                                       |
+| Device enrolment, sign-in, provisioning                    | Binding the device and receiving the signed configuration                         |
+| MCP servers, tools, skills, slash commands, agent profiles | What the agent can use                                                            |
+| Session exports                                            | Sharing a session with colleagues                                                 |
+| System                                                     | Version and health                                                                |
+
+---
+
+## Security
+
+- The engine listens on loopback only. It refuses a non-loopback address unless both `ELLMGATE_ALLOW_NONLOOPBACK=1` and a password are set.
+- Over TCP every request needs HTTP Basic authentication as user `ellmgate` with the per-launch password, and the `Host` header must be a loopback address. A Unix socket is created with mode `0600` and needs no password.
+- Requests from a browser origin are refused with `403 origin_forbidden`.
+- Every request carries `x-ellmgate-client` (client type, version and API revision) and `x-ellmgate-workspace`. A client and engine with different API versions get `409 client_api_unsupported` or `engine_update_required`.
+- Signing in is a separate step: the client passes the identity provider token to the engine, which only the local transport may do.
+
+### Running an Engine by Hand
+
+From a checkout, `bun run serve:agent` starts an engine on `http://127.0.0.1:4096`. With no password configured it generates one and writes `{url, username, password}` to `serve-credential.json` in the engine's state folder (`%LOCALAPPDATA%\Ellmgate\state`, `~/Library/Application Support/ellmgate/state` or `~/.local/share/ellmgate/state`), with mode `0600`. The file is deleted when the engine stops. The SDK, the WebUI development proxy and the VS Code extension's development setting read it.
+
+The `ellmgate-tui attach` command connects the TUI to an engine that is already running; see [CLI](/cli).
+
+---
+
+## JavaScript SDK
+
+`@ellmgate-ai/sdk` is a TypeScript client generated from the contract. It is licensed under MIT, unlike the rest of the Community codebase.
+
+| Import                                                              | What it gives you                                             |
+| ------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `@ellmgate-ai/sdk`                                                  | `connectEngine()`, the generated API, the refusal helpers     |
+| `@ellmgate-ai/sdk/contract`                                         | Generated types and the error code registry                   |
+| `@ellmgate-ai/sdk/engine-launch`, `@ellmgate-ai/sdk/engine-process` | Starting an engine process with a fresh password              |
+| `@ellmgate-ai/sdk/serve-credential`                                 | Reading `serve-credential.json` and building the Basic header |
+| `@ellmgate-ai/sdk/handshake`, `@ellmgate-ai/sdk/request-id`         | Handshake headers and request IDs                             |
+| `@ellmgate-ai/sdk/testing`                                          | A fake engine for tests                                       |
+
+### Connect
+
+```ts title="example.ts"
+import { connectEngine } from "@ellmgate-ai/sdk"
+import { readServeCredential, serveCredentialAuthorization } from "@ellmgate-ai/sdk/serve-credential"
+
+const engineUrl = "http://127.0.0.1:4096"
+const credential = readServeCredential(engineUrl)
+if (!credential) throw new Error("No running engine found for " + engineUrl)
+
+const engine = connectEngine({
+  baseUrl: engineUrl,
+  workspace: "/path/to/project",
+  headers: { authorization: serveCredentialAuthorization(credential) },
+})
+```
+
+`connectEngine` always sets the handshake and workspace headers and a fresh `x-request-id` for each request; callers cannot override them. The other options are those of the generated HTTP client. `readServeCredential` returns `undefined` when no credential file matches the address.
+
+### Refusals
+
+`engineRefusalOf(body, status)` turns an error response into a typed refusal, or `unexpected_reply` when the body does not match the contract. `renderEngineRefusal` gives text fit to show a person; for version mismatches it tells them to update the extension or Ellmgate on the device. `checkEngineCompatibility` checks the engine's version route before you start.
+
+`@ellmgate-ai/sdk/refusal-text` has the helpers for text a policy or a person chose. `toolRefusalOf` reads a failed tool call and says whether a policy blocked it, the person rejected it or the person dismissed a question, with the reason to show. `renderTurnRefusal` gives the text for a failed turn: the engine's message, or fixed wording for a rate limit, usage limit, budget, model, tool, data protection or content policy refusal. `plainRefusalText` cleans any reason before you show it: it removes terminal escape sequences, control characters and text direction overrides and caps the text at 400 characters. Render the result as plain text, never as HTML or Markdown.
+
+### Testing
+
+`createFakeEngine()` from `@ellmgate-ai/sdk/testing` serves recorded exchanges from the contract on `http://127.0.0.1:4096`. It enforces the handshake and workspace checks, echoes `x-request-id` and records what it received. It does not serve the terminal WebSocket.
+
+---
+
+## See Also
+
+- [CLI](/cli) -- `ellmgate-engine` and `ellmgate-tui attach`
+- [Gateway API](/reference/gateway-api) -- Calling models from external tools
+- [Error Codes](/reference/error-codes) -- Engine and gateway codes

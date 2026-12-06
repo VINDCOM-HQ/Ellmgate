@@ -1,0 +1,41 @@
+{
+  "rules": [
+    {
+      "tld": "xxx",
+      "category": "adult",
+      "registry": "ICM Registry (GoDaddy Registry)",
+      "use": "Sponsored TLD for the adult entertainment industry"
+    },
+    {
+      "tld": "porn",
+      "category": "adult",
+      "registry": "ICM Registry (GoDaddy Registry)",
+      "use": "Adult entertainment TLD operated alongside .xxx"
+    },
+    {
+      "tld": "adult",
+      "category": "adult",
+      "registry": "ICM Registry (GoDaddy Registry)",
+      "use": "Adult entertainment TLD operated alongside .xxx"
+    },
+    {
+      "tld": "sex",
+      "category": "adult",
+      "registry": "ICM Registry (GoDaddy Registry)",
+      "use": "Adult entertainment TLD operated alongside .xxx"
+    },
+    {
+      "tld": "casino",
+      "category": "gambling",
+      "registry": "Identity Digital (Binky Moon)",
+      "use": "Generic TLD for casinos and online gaming"
+    },
+    {
+      "tld": "bet",
+      "category": "gambling",
+      "registry": "Identity Digital (Afilias)",
+      "use": "Generic TLD for betting and wagering"
+    },
+    { "tld": "poker", "category": "gambling", "registry": "Identity Digital (Afilias)", "use": "Generic TLD for poker" }
+  ]
+}

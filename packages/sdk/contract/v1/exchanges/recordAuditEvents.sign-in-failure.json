@@ -1,0 +1,30 @@
+{
+  "operationId": "recordAuditEvents",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1"
+    },
+    "body": {
+      "events": [
+        {
+          "kind": "login_failure",
+          "occurredAt": "2026-12-05T01:02:03.000Z",
+          "reason": "sign_in_rejected"
+        },
+        {
+          "kind": "login_success",
+          "occurredAt": "2026-12-05T01:03:04.000Z",
+          "reason": "interactive"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 202,
+    "body": {
+      "data": {
+        "accepted": 2
+      }
+    }
+  }
+}

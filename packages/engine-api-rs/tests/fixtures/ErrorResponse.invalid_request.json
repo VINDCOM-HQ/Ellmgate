@@ -1,0 +1,15 @@
+{
+  "error": {
+    "code": "invalid_request",
+    "message": "Invalid request",
+    "status": 400,
+    "details": {
+      "issues": [
+        {
+          "path": "/title",
+          "message": "too long"
+        }
+      ]
+    }
+  }
+}

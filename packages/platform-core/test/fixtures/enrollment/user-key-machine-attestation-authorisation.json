@@ -1,0 +1,147 @@
+{
+  "context": {
+    "consoleUrl": "https://console.example.com",
+    "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+    "proofNonce": "cHFyc3R1dnd4eXp7fH1-fw",
+    "deviceKeyPub": "Kay64UG8yvCyLhqU000LxzYeUm0L_hLIl5S8kyKWbdc",
+    "deviceKeyThumbprint": "AkXIZFzonb59ZmGwyKgi3H3BwMi6amevqdKQiLZhdtc"
+  },
+  "cases": [
+    {
+      "name": "the vector request",
+      "request": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw"
+      },
+      "possession": true,
+      "authorised": true
+    },
+    {
+      "name": "a replacement authorised by the device key",
+      "request": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "SLYSqC0KGlonRwarBF2S6EZzxLz_aw78_9ldEiSjSopIUAIaWdtvfVXZbsT8QF_pfEVYlh-3rMvnRBNYppmPDQ",
+        "replace": true
+      },
+      "possession": true,
+      "authorised": true
+    },
+    {
+      "name": "explicit replace false with the same authorisation",
+      "request": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw",
+        "replace": false
+      },
+      "possession": true,
+      "authorised": true
+    },
+    {
+      "name": "an on-path party swaps in its own MAK and re-signs possession",
+      "request": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "c6VuztNDiWuK3uodCiaxlvTg67QgnGAaRu9qJ8VHdFE",
+            "y": "8TuIQZr_ZcDBESMQ8eblvxuoJYn4ifDyKOHOye2I-L0"
+          },
+          "protection": "tpm"
+        },
+        "possession": "wYvMv70TQF1hdohYa_SUyafPz8w9PRyodFlZlwuQIXOKZ9SVJQK7UL23681RuDEWUm-eOLgxHZfNjlzkScp46w",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw"
+      },
+      "possession": true,
+      "authorised": false
+    },
+    {
+      "name": "replace flipped to true",
+      "request": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw",
+        "replace": true
+      },
+      "possession": true,
+      "authorised": false
+    },
+    {
+      "name": "protection flipped to software",
+      "request": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "software"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw"
+      },
+      "possession": true,
+      "authorised": false
+    },
+    {
+      "name": "authorisation by another Ed25519 key",
+      "request": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "LLmIq8CxgxpAfAADK-49WdzCVfBHUfWYKrOoaY1g33nwDDI-DoNo-4EfNAp9lAY8mrJ9w2fTsS9soiW6Vkw8Dg"
+      },
+      "possession": true,
+      "authorised": false
+    }
+  ]
+}

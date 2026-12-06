@@ -1,0 +1,1265 @@
+{
+  "rule": "banned-rust",
+  "entries": [
+    {
+      "path": "packages/engine-store-rs/src/windows_security.rs",
+      "match": {
+        "literal": "let status = unsafe {"
+      },
+      "lines": {
+        "from": 37,
+        "to": 37
+      },
+      "reason": "Win32 GetTokenInformation FFI on the current-process pseudo-handle, writing into a stack buffer whose exact byte capacity is passed with the pointer; the returned length is bounds-checked before parsing",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-16",
+      "expires": "2027-05-16"
+    },
+    {
+      "path": "packages/engine-store-rs/src/windows_security.rs",
+      "match": {
+        "literal": "let status = unsafe {"
+      },
+      "lines": {
+        "from": 59,
+        "to": 59
+      },
+      "reason": "Win32 SetSecurityInfo FFI on a handle borrowed from an open File, with an owner-only DACL that lives for the whole call; the status code is checked and surfaced as a store error",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-16",
+      "expires": "2027-05-16"
+    },
+    {
+      "path": "packages/local-storage-rs/src/in_use_lock.rs",
+      "match": {
+        "literal": "if unsafe { libc::flock(file.as_raw_fd(), mode | libc::LOCK_NB) } == 0 {"
+      },
+      "lines": {
+        "from": 63,
+        "to": 63
+      },
+      "reason": "flock FFI on the raw descriptor of a File that stays open for the whole call; non-blocking advisory lock whose failure is read from errno and mapped to a Result",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-24",
+      "expires": "2027-05-24"
+    },
+    {
+      "path": "packages/local-storage-rs/src/in_use_lock.rs",
+      "match": {
+        "literal": "let mut overlapped: windows_sys::Win32::System::IO::OVERLAPPED = unsafe { std::mem::zeroed() };"
+      },
+      "lines": {
+        "from": 85,
+        "to": 85
+      },
+      "reason": "OVERLAPPED is a plain C struct of integers and a handle for which all-zero bytes is the documented initial value LockFileEx expects for a lock at offset zero",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-24",
+      "expires": "2027-05-24"
+    },
+    {
+      "path": "packages/local-storage-rs/src/in_use_lock.rs",
+      "match": {
+        "literal": "if unsafe {"
+      },
+      "lines": {
+        "from": 86,
+        "to": 86
+      },
+      "reason": "LockFileEx FFI on the raw handle of a File that stays open for the whole call, with a stack OVERLAPPED that outlives it; failure is read from GetLastError and mapped to a Result",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-24",
+      "expires": "2027-05-24"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "let ours = unsafe {"
+      },
+      "lines": {
+        "from": 119,
+        "to": 119
+      },
+      "reason": "IsWindow, GetParent and GetClassLongPtrW only query by handle; a stale or foreign HWND fails or returns a value and is never dereferenced",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "let _ = unsafe { ShowWindow(target, SW_HIDE) };"
+      },
+      "lines": {
+        "from": 128,
+        "to": 128
+      },
+      "reason": "ShowWindow on an HWND that live_target validated or create just made only hides it; an invalid handle returns an error, never undefined behaviour",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "let placed = unsafe { SetWindowPos(target, Some(HWND_TOP), x, y, width, height, flags) };"
+      },
+      "lines": {
+        "from": 143,
+        "to": 143
+      },
+      "reason": "SetWindowPos on a handle owned by the main thread with plain integers already range-checked by checked_bounds; no pointer is passed",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "let module = unsafe { GetModuleHandleW(None) }?;"
+      },
+      "lines": {
+        "from": 148,
+        "to": 148
+      },
+      "reason": "GetModuleHandleW(None) returns the running executable's own module handle, which stays valid for the life of the process",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "let atom = unsafe {"
+      },
+      "lines": {
+        "from": 162,
+        "to": 162
+      },
+      "reason": "RegisterClassW copies a fully built WNDCLASSW with a static class name, the module instance, an extern system procedure and pointer-sized extra bytes",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "let created = unsafe {"
+      },
+      "lines": {
+        "from": 188,
+        "to": 188
+      },
+      "reason": "CreateWindowExW on the main thread with static wide strings, a live parent HWND and an Rc::into_raw pointer whose ownership is tracked by the PENDING thread-local",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "drop(unsafe { Rc::from_raw(state) });"
+      },
+      "lines": {
+        "from": 206,
+        "to": 206
+      },
+      "reason": "Creation failed and WM_NCCREATE never claimed the pointer (PENDING still held it), so create holds the only strong count and frees it exactly once",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "let claimed = unsafe {"
+      },
+      "lines": {
+        "from": 217,
+        "to": 217
+      },
+      "reason": "Reads the system CREATESTRUCTW (null-checked) and stores lpCreateParams only when it equals the pointer create is waiting on and the slot is empty, so a forged WM_NCCREATE is ignored",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 232,
+        "to": 232
+      },
+      "reason": "The extra-bytes slot holds 0 or the claimed Rc pointer, which owns one strong count until release clears it; incrementing before from_raw gives the caller its own reference",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 243,
+        "to": 243
+      },
+      "reason": "SetWindowLongPtrW takes the state pointer out and writes 0 in one call on the owner thread, so the slot's single strong count is dropped at most once",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "unsafe { TrackMouseEvent(&mut request) }.is_ok()"
+      },
+      "lines": {
+        "from": 258,
+        "to": 258
+      },
+      "reason": "TrackMouseEvent reads a correctly sized TRACKMOUSEEVENT that lives on the stack for the whole call",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 262,
+        "to": 262
+      },
+      "reason": "GetAncestor, IsZoomed and PostMessageW take handles and integers only, and a null root returns early before anything is posted",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/window_chrome/snap_target.rs",
+      "match": {
+        "literal": "unsafe { DefWindowProcW(hwnd, message, wparam, lparam) }"
+      },
+      "lines": {
+        "from": 311,
+        "to": 311
+      },
+      "reason": "The window procedure passes its own arguments unchanged to DefWindowProcW, as the Win32 contract requires",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-11-25",
+      "expires": "2027-05-25"
+    },
+    {
+      "path": "packages/sandbox-win/src/account_install.rs",
+      "match": {
+        "literal": "let rc = unsafe { NetLocalGroupAdd(PCWSTR::null(), 1, std::ptr::from_ref(&info).cast(), None) };"
+      },
+      "lines": {
+        "from": 120,
+        "to": 120
+      },
+      "reason": "NetLocalGroupAdd FFI at level 1 with a LOCALGROUP_INFO_1 whose name and comment point at NUL-terminated UTF-16 buffers that stay alive for the call; no out-parameter is requested and the status is checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/account_install.rs",
+      "match": {
+        "literal": "let rc = unsafe { NetUserAdd(PCWSTR::null(), 1, std::ptr::from_ref(&info).cast(), None) };"
+      },
+      "lines": {
+        "from": 142,
+        "to": 142
+      },
+      "reason": "NetUserAdd FFI at level 1 with a USER_INFO_1 whose name, password and comment point at live NUL-terminated UTF-16 buffers; the password buffer is zeroed after the call and the status is checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/account_install.rs",
+      "match": {
+        "literal": "let rc = unsafe {"
+      },
+      "lines": {
+        "from": 147,
+        "to": 147
+      },
+      "reason": "NetUserSetInfo FFI at level 1003 with a USER_INFO_1003 pointing at the live NUL-terminated password buffer and an HSTRING user name that outlives the call; the status is checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/account_install.rs",
+      "match": {
+        "literal": "let rc = unsafe {"
+      },
+      "lines": {
+        "from": 169,
+        "to": 169
+      },
+      "reason": "NetLocalGroupAddMembers FFI at level 3 with exactly one LOCALGROUP_MEMBERS_INFO_3 (totalentries 1) pointing at a live NUL-terminated qualified account name",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/account_install.rs",
+      "match": {
+        "literal": "let rc = unsafe {"
+      },
+      "lines": {
+        "from": 183,
+        "to": 183
+      },
+      "reason": "NetUserGetInfo FFI at level 0 whose NetApi-allocated output buffer is released with NetApiBufferFree in the same block whenever it is non-null, so it never leaks or is freed twice",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/account_install.rs",
+      "match": {
+        "literal": "let outcome = unsafe {"
+      },
+      "lines": {
+        "from": 222,
+        "to": 222
+      },
+      "reason": "LookupAccountNameW FFI where each size argument is the capacity of the slice passed with it and an empty slice is passed as a NULL pointer, so the call never writes past either buffer",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/account_install.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 304,
+        "to": 304
+      },
+      "reason": "FwpmFilterDeleteByKey0 FFI on an engine handle borrowed from a live open engine session and a stack GUID key; the result is deliberately ignored because a missing filter is the goal state",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/account_install.rs",
+      "match": {
+        "literal": "let rc = unsafe { FwpmFilterAdd0(handle, &filter, None, None) };"
+      },
+      "lines": {
+        "from": 350,
+        "to": 350
+      },
+      "reason": "FwpmFilterAdd0 FFI with an FWPM_FILTER0 whose condition, security descriptor blob and display name all point at locals or an owned descriptor that live until the call returns; the status is checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/account_install.rs",
+      "match": {
+        "literal": "let rc = unsafe { NetUserDel(PCWSTR::null(), &HSTRING::from(kind.user_name())) };"
+      },
+      "lines": {
+        "from": 393,
+        "to": 393
+      },
+      "reason": "NetUserDel FFI with an HSTRING user name that lives for the whole statement; only a status code is returned and it is checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/account_install.rs",
+      "match": {
+        "literal": "let rc = unsafe { NetLocalGroupDel(PCWSTR::null(), &HSTRING::from(GROUP_NAME)) };"
+      },
+      "lines": {
+        "from": 396,
+        "to": 396
+      },
+      "reason": "NetLocalGroupDel FFI with an HSTRING group name that lives for the whole statement; only a status code is returned and it is checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/account_launch.rs",
+      "match": {
+        "literal": "[STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE].map(|which| unsafe {"
+      },
+      "lines": {
+        "from": 119,
+        "to": 119
+      },
+      "reason": "GetStdHandle returns a borrowed process standard handle that is never closed here, and SetHandleInformation only changes its inherit flag after the invalid-handle check",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/account_launch.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 161,
+        "to": 161
+      },
+      "reason": "CreateProcessWithLogonW FFI with NUL-terminated user, password, application and directory strings, a mutable command-line buffer as the API requires and a sized STARTUPINFOW; all outlive the call and the returned handles are owned by ChildHandles",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/self_image.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 14,
+        "to": 14
+      },
+      "reason": "QueryFullProcessImageNameW FFI on the current-process pseudo-handle, writing into a heap buffer whose exact UTF-16 capacity is passed with the pointer; the returned length is bounds-checked before the path is built and validated",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/write_grant.rs",
+      "match": {
+        "literal": "let copied = unsafe {"
+      },
+      "lines": {
+        "from": 90,
+        "to": 90
+      },
+      "reason": "Reads element 0 of the OS-allocated SID array only after checking the array is non-null with a count above zero and the element is non-null, copies GetLengthSid bytes and re-validates the copy as a SID",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/write_grant.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 107,
+        "to": 107
+      },
+      "reason": "Drop frees each non-null SID of the DeriveCapabilitySidsFromName array and then the array itself, each exactly once, iterating only up to the count the API returned",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/write_grant.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 122,
+        "to": 122
+      },
+      "reason": "DeriveCapabilitySidsFromName FFI writing its four out-parameters straight into LocalSidArray fields, whose Drop frees whatever was allocated on every return path",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/token.rs",
+      "match": {
+        "literal": "unsafe impl Send for TokenHandle {}"
+      },
+      "lines": {
+        "from": 20,
+        "to": 20
+      },
+      "reason": "A kernel token handle is not tied to the thread that opened it, and TokenHandle owns it exclusively, so moving it to another thread is sound",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/token.rs",
+      "match": {
+        "literal": "unsafe impl Sync for TokenHandle {}"
+      },
+      "lines": {
+        "from": 21,
+        "to": 21
+      },
+      "reason": "TokenHandle exposes only the raw handle value by copy; the token APIs used with it are thread-safe kernel calls, so sharing references across threads is sound",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/token.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 31,
+        "to": 31
+      },
+      "reason": "Drop closes the token handle owned by TokenHandle exactly once; every TokenHandle is built from a handle the OS just returned and checked as valid",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/token.rs",
+      "match": {
+        "literal": "unsafe { OpenProcessToken(GetCurrentProcess(), access, &mut token) }"
+      },
+      "lines": {
+        "from": 39,
+        "to": 39
+      },
+      "reason": "OpenProcessToken FFI on the current-process pseudo-handle with a stack HANDLE out-parameter; the result and handle validity are checked before TokenHandle takes ownership",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/token.rs",
+      "match": {
+        "literal": "let _ = unsafe { CreateWellKnownSid(sid_type, None, PSID::default(), &mut size) };"
+      },
+      "lines": {
+        "from": 53,
+        "to": 53
+      },
+      "reason": "CreateWellKnownSid size probe with a NULL buffer and a zero size: the API only writes the required size into a stack u32",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/token.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 58,
+        "to": 58
+      },
+      "reason": "CreateWellKnownSid FFI into a Vec whose length is exactly the size reported by the probe and passed with the pointer; the result is checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/token.rs",
+      "match": {
+        "literal": "Ok(unsafe { std::ptr::read_unaligned(buffer.as_ptr().cast::<T>()) })"
+      },
+      "lines": {
+        "from": 84,
+        "to": 84
+      },
+      "reason": "read_unaligned of a sealed integer-and-pointer-only Win32 record (any bit pattern is valid) after checking the buffer holds at least size_of the record, so alignment and length cannot be violated",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/token.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 170,
+        "to": 170
+      },
+      "reason": "CreateRestrictedToken FFI with SID_AND_ATTRIBUTES arrays whose SID pointers borrow Vec buffers and WriteSids that all outlive the call; the new handle is checked before TokenHandle owns it",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/token.rs",
+      "match": {
+        "literal": "let _ = unsafe { GetTokenInformation(token.raw(), class, None, 0, &mut size) };"
+      },
+      "lines": {
+        "from": 201,
+        "to": 201
+      },
+      "reason": "GetTokenInformation size probe with no buffer and a zero length: the API only writes the required size into a stack u32",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/token.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 206,
+        "to": 206
+      },
+      "reason": "GetTokenInformation FFI into a Vec whose length is exactly the size passed with the pointer; the result is checked and the buffer is only parsed through bounds-checked readers",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/token.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 243,
+        "to": 243
+      },
+      "reason": "SetTokenInformation FFI with a stack TOKEN_DEFAULT_DACL whose ACL is owned by a LocalAcl that lives past the call; the size is that of the struct and the kernel copies the DACL",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "pub unsafe fn adopt(raw: *mut core::ffi::c_void) -> Self {"
+      },
+      "lines": {
+        "from": 24,
+        "to": 24
+      },
+      "reason": "Constructor contract: the caller must pass NULL or memory from LocalAlloc that nothing else frees; every call site passes the out-parameter of a Win32 API documented to return LocalAlloc memory",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "let _ = unsafe { LocalFree(HLOCAL(self.raw)) };"
+      },
+      "lines": {
+        "from": 36,
+        "to": 36
+      },
+      "reason": "Drop calls LocalFree once on a non-null pointer that LocalAllocation owns exclusively under its adopt contract, so it is never freed twice or used after free",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "let filled = unsafe {"
+      },
+      "lines": {
+        "from": 43,
+        "to": 43
+      },
+      "reason": "RtlGenRandom FFI on a mutable slice with its exact length converted to u32 with a checked conversion; the success flag is checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "let memory = unsafe {"
+      },
+      "lines": {
+        "from": 62,
+        "to": 62
+      },
+      "reason": "ConvertStringSecurityDescriptorToSecurityDescriptorW FFI; the LocalAlloc output is adopted only after the call succeeds and is checked as non-null before use",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "unsafe { GetSecurityDescriptorLength(self.raw()) }"
+      },
+      "lines": {
+        "from": 83,
+        "to": 83
+      },
+      "reason": "GetSecurityDescriptorLength on the self-relative descriptor this wrapper owns, which is non-null by construction and alive for the borrow",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "unsafe { GetSecurityDescriptorDacl(self.raw(), &mut present, &mut dacl, &mut defaulted) }"
+      },
+      "lines": {
+        "from": 90,
+        "to": 90
+      },
+      "reason": "GetSecurityDescriptorDacl on the owned non-null descriptor with stack out-parameters; the DACL pointer points inside that descriptor and NULL or absent is rejected",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "let memory = unsafe {"
+      },
+      "lines": {
+        "from": 106,
+        "to": 106
+      },
+      "reason": "ConvertStringSidToSidW FFI; the LocalAlloc SID is adopted only after the call succeeds so LocalSid frees it exactly once",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "let _ = unsafe { LocalFree(HLOCAL(self.raw.cast())) };"
+      },
+      "lines": {
+        "from": 138,
+        "to": 138
+      },
+      "reason": "Drop calls LocalFree once on the ACL returned by SetEntriesInAclW, which LocalAcl owns and which from_raw has already checked is non-null",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "unsafe { SetEntriesInAclW(Some(&entries), base.map(|dacl| dacl.raw), &mut merged) }"
+      },
+      "lines": {
+        "from": 172,
+        "to": 172
+      },
+      "reason": "SetEntriesInAclW FFI with EXPLICIT_ACCESS_W entries built only from SID slices validated by sid_length and alive for the call, and a base DACL borrowed from a live FileSecurity",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 186,
+        "to": 186
+      },
+      "reason": "DaclRef is only made by FileSecurity for a non-null DACL inside the descriptor it owns, so reading the ACL header unaligned and viewing AclSize bytes stays inside that allocation for the borrow",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "let descriptor = unsafe {"
+      },
+      "lines": {
+        "from": 205,
+        "to": 205
+      },
+      "reason": "GetNamedSecurityInfoW FFI on a path checked to be NUL-terminated; the LocalAlloc descriptor is adopted only on success, checked non-null, and the DACL pointer lives inside it",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 236,
+        "to": 236
+      },
+      "reason": "GetSecurityDescriptorControl on the owned descriptor, which is non-null by construction, with stack out-parameters",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 260,
+        "to": 260
+      },
+      "reason": "SetNamedSecurityInfoW FFI on a path checked to be NUL-terminated with an ACL owned by a live LocalAcl; owner and group are not changed",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "let (_memory, converted) = unsafe {"
+      },
+      "lines": {
+        "from": 280,
+        "to": 280
+      },
+      "reason": "ConvertSidToStringSidW on bytes validated as a whole SID by sid_length; the LocalAlloc string is adopted on success and read only after a NULL check",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/win_security.rs",
+      "match": {
+        "literal": "let (_memory, converted) = unsafe {"
+      },
+      "lines": {
+        "from": 298,
+        "to": 298
+      },
+      "reason": "ConvertSecurityDescriptorToStringSecurityDescriptorW on a descriptor checked non-null; the LocalAlloc string is adopted on success and read only after a NULL check",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/registry.rs",
+      "match": {
+        "literal": "let _ = unsafe { RegCloseKey(self.0) };"
+      },
+      "lines": {
+        "from": 16,
+        "to": 16
+      },
+      "reason": "Drop closes the registry key MachineKey owns exclusively; every MachineKey is built only from a key that RegCreateKeyExW or RegOpenKeyExW just returned with success",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/registry.rs",
+      "match": {
+        "literal": "let rc = unsafe {"
+      },
+      "lines": {
+        "from": 29,
+        "to": 29
+      },
+      "reason": "RegCreateKeyExW FFI under HKEY_LOCAL_MACHINE with an HSTRING path that outlives the call and a stack HKEY out-parameter; the key is wrapped only on success",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/registry.rs",
+      "match": {
+        "literal": "let rc = unsafe {"
+      },
+      "lines": {
+        "from": 50,
+        "to": 50
+      },
+      "reason": "RegOpenKeyExW FFI under HKEY_LOCAL_MACHINE with an HSTRING path that outlives the call and a stack HKEY out-parameter; the key is wrapped only on success",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/registry.rs",
+      "match": {
+        "literal": "unsafe { RegSetValueExW(self.0, &HSTRING::from(name), 0, kind, Some(data)) }"
+      },
+      "lines": {
+        "from": 63,
+        "to": 63
+      },
+      "reason": "RegSetValueExW FFI on the owned open key with a borrowed data slice whose length the binding passes with its pointer",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/registry.rs",
+      "match": {
+        "literal": "unsafe { RegDeleteValueW(self.0, &HSTRING::from(name)) }"
+      },
+      "lines": {
+        "from": 67,
+        "to": 67
+      },
+      "reason": "RegDeleteValueW FFI on the owned open key with an HSTRING value name that lives for the call; only a status code is returned",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/registry.rs",
+      "match": {
+        "literal": "unsafe { RegSetKeySecurity(self.0, information, descriptor.raw()) }"
+      },
+      "lines": {
+        "from": 75,
+        "to": 75
+      },
+      "reason": "RegSetKeySecurity FFI on the owned open key with a security descriptor borrowed from a live LocalSecurityDescriptor",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/registry.rs",
+      "match": {
+        "literal": "let status = unsafe {"
+      },
+      "lines": {
+        "from": 83,
+        "to": 83
+      },
+      "reason": "RegQueryValueExW FFI where the size argument is the capacity of the slice passed with it (NULL and zero when probing), so the call never writes past the buffer",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/registry.rs",
+      "match": {
+        "literal": "unsafe { RegDeleteTreeW(HKEY_LOCAL_MACHINE, &HSTRING::from(path)) }"
+      },
+      "lines": {
+        "from": 122,
+        "to": 122
+      },
+      "reason": "RegDeleteTreeW FFI under HKEY_LOCAL_MACHINE with an HSTRING path that lives for the call; only a status code is returned",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/dpapi.rs",
+      "match": {
+        "literal": "unsafe { std::slice::from_raw_parts_mut(self.0.pbData, self.0.cbData as usize) }"
+      },
+      "lines": {
+        "from": 16,
+        "to": 16
+      },
+      "reason": "WipedLocalBlob is only built from the output blob of a successful CryptProtectData or CryptUnprotectData call, so a non-null pbData is valid for cbData bytes and owned exclusively",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/dpapi.rs",
+      "match": {
+        "literal": "let _ = unsafe { LocalFree(HLOCAL(self.0.pbData.cast())) };"
+      },
+      "lines": {
+        "from": 24,
+        "to": 24
+      },
+      "reason": "Drop wipes and then frees the DPAPI output blob with LocalFree exactly once, as the DPAPI contract requires, and only when it is non-null",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/dpapi.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 39,
+        "to": 39
+      },
+      "reason": "CryptProtectData FFI whose input blob borrows the caller slice for the call (the API only reads it) and whose output is owned by WipedLocalBlob only on success",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/sandbox-win/src/dpapi.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 58,
+        "to": 58
+      },
+      "reason": "CryptUnprotectData FFI whose input blob borrows the caller slice for the call (the API only reads it) and whose plaintext output is wiped and freed by WipedLocalBlob",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/process-self-rs/src/image.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 55,
+        "to": 55
+      },
+      "reason": "proc_pidpath FFI for this process id, writing into a heap buffer of PROC_PIDPATHINFO_MAXSIZE bytes whose exact capacity is passed with the pointer; a non-positive return is an error and the returned length truncates the buffer before the path is built and validated",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/process-self-rs/src/image.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 81,
+        "to": 81
+      },
+      "reason": "QueryFullProcessImageNameW FFI on the current-process pseudo-handle, writing into a heap buffer whose exact UTF-16 capacity is passed with the pointer; failure is checked and the returned length is bounds-checked before the path is built and validated",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-01",
+      "expires": "2027-06-01"
+    },
+    {
+      "path": "packages/local-storage-rs/src/layout.rs",
+      "match": {
+        "literal": "same_account(unsafe { libc::getuid() }, unsafe { libc::geteuid() })"
+      },
+      "lines": {
+        "from": 244,
+        "to": 244
+      },
+      "reason": "getuid and geteuid FFI take no arguments, cannot fail and have no memory effects; the account id is the effective uid and is refused when it differs from the real uid, so the log folder name and its owner check use one id",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-05",
+      "expires": "2027-06-05"
+    },
+    {
+      "path": "packages/local-storage-rs/src/windows_acl.rs",
+      "match": {
+        "literal": "if unsafe { GetSecurityDescriptorOwner(security, &mut owner, &mut defaulted) } == 0"
+      },
+      "lines": {
+        "from": 217,
+        "to": 217
+      },
+      "reason": "Win32 GetSecurityDescriptorOwner FFI on a descriptor allocated by ConvertStringSecurityDescriptorToSecurityDescriptorW that is freed only after SetSecurityInfo; the result and a null owner are both checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-05",
+      "expires": "2027-06-05"
+    },
+    {
+      "path": "packages/local-storage-rs/src/windows_acl.rs",
+      "match": {
+        "literal": "let status = unsafe {"
+      },
+      "lines": {
+        "from": 250,
+        "to": 250
+      },
+      "reason": "Win32 GetSecurityInfo FFI on a handle borrowed from an open File, reading the owner into a descriptor that LocalAllocation frees after the SID is copied to a String; the status code is checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-05",
+      "expires": "2027-06-05"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/sandbox/linux_backend.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 146,
+        "to": 146
+      },
+      "reason": "landlock_create_ruleset FFI with a null attribute pointer, size 0 and the version flag only queries the kernel's Landlock ABI; it reads and writes no memory and a negative result means Landlock is unavailable",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-05",
+      "expires": "2027-06-05"
+    },
+    {
+      "path": "packages/logdir-rs/sys/src/lib.rs",
+      "match": {
+        "literal": "unsafe { libc::getuid() }"
+      },
+      "lines": {
+        "from": 14,
+        "to": 14
+      },
+      "reason": "getuid takes no arguments, cannot fail and only reads the calling process's real user id",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-06",
+      "expires": "2027-06-06"
+    },
+    {
+      "path": "packages/logdir-rs/sys/src/lib.rs",
+      "match": {
+        "literal": "unsafe { libc::getgid() }"
+      },
+      "lines": {
+        "from": 18,
+        "to": 18
+      },
+      "reason": "getgid takes no arguments, cannot fail and only reads the calling process's real group id",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-06",
+      "expires": "2027-06-06"
+    },
+    {
+      "path": "packages/logdir-rs/sys/src/lib.rs",
+      "match": {
+        "literal": "unsafe { libc::geteuid() }"
+      },
+      "lines": {
+        "from": 22,
+        "to": 22
+      },
+      "reason": "geteuid takes no arguments, cannot fail and only reads the calling process's effective user id",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-06",
+      "expires": "2027-06-06"
+    },
+    {
+      "path": "packages/logdir-rs/sys/src/lib.rs",
+      "match": {
+        "literal": "let fd = unsafe { libc::open("
+      },
+      "lines": {
+        "from": 26,
+        "to": 26
+      },
+      "reason": "open of the static NUL-terminated C string literal \"/\" with O_RDONLY, O_DIRECTORY, O_NOFOLLOW and O_CLOEXEC; a negative result is turned into the OS error before any use",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-06",
+      "expires": "2027-06-06"
+    },
+    {
+      "path": "packages/logdir-rs/sys/src/lib.rs",
+      "match": {
+        "literal": "let fd = unsafe { libc::openat("
+      },
+      "lines": {
+        "from": 31,
+        "to": 31
+      },
+      "reason": "openat relative to a directory descriptor borrowed for the call, with a name from a CStr that outlives the call and O_RDONLY, O_DIRECTORY, O_NOFOLLOW and O_CLOEXEC; a negative result is turned into the OS error",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-06",
+      "expires": "2027-06-06"
+    },
+    {
+      "path": "packages/logdir-rs/sys/src/lib.rs",
+      "match": {
+        "literal": "let fd = unsafe { libc::openat(parent.as_raw_fd(), name.as_ptr(), FILE_FLAGS) };"
+      },
+      "lines": {
+        "from": 36,
+        "to": 36
+      },
+      "reason": "openat of the machine log marker relative to a directory descriptor borrowed for the call, with a name from a CStr that outlives the call and O_RDONLY, O_NOFOLLOW, O_NONBLOCK, O_NOCTTY and O_CLOEXEC; a negative result is turned into the OS error",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-06",
+      "expires": "2027-06-06"
+    },
+    {
+      "path": "packages/logdir-rs/sys/src/lib.rs",
+      "match": {
+        "literal": "unsafe { libc::mkdirat("
+      },
+      "lines": {
+        "from": 42,
+        "to": 42
+      },
+      "reason": "mkdirat relative to a directory descriptor borrowed for the call, with a name from a CStr that outlives the call and the fixed mode 0700; the status is checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-06",
+      "expires": "2027-06-06"
+    },
+    {
+      "path": "packages/logdir-rs/sys/src/lib.rs",
+      "match": {
+        "literal": "let status = unsafe { libc::unlinkat("
+      },
+      "lines": {
+        "from": 47,
+        "to": 47
+      },
+      "reason": "unlinkat with AT_REMOVEDIR relative to a directory descriptor borrowed for the call, with a name from a CStr that outlives the call; removes only an empty folder the helper itself just created, and the status is checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-06",
+      "expires": "2027-06-06"
+    },
+    {
+      "path": "packages/logdir-rs/sys/src/lib.rs",
+      "match": {
+        "literal": "let status = unsafe { libc::setuid(uid) };"
+      },
+      "lines": {
+        "from": 52,
+        "to": 52
+      },
+      "reason": "setuid to the caller's own real uid to drop the set-user-ID privilege; the status is checked and the real and effective ids are verified afterwards",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-06",
+      "expires": "2027-06-06"
+    },
+    {
+      "path": "packages/logdir-rs/sys/src/lib.rs",
+      "match": {
+        "literal": "unsafe { std::env::remove_var(&name) };"
+      },
+      "lines": {
+        "from": 70,
+        "to": 70
+      },
+      "reason": "clears the inherited environment at the start of the single-threaded set-user-ID helper, before any other code runs; names that are empty or contain '=' or NUL are skipped so remove_var cannot panic",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-06",
+      "expires": "2027-06-06"
+    },
+    {
+      "path": "packages/logdir-rs/sys/src/lib.rs",
+      "match": {
+        "literal": "Ok(unsafe { OwnedFd::from_raw_fd(fd) })"
+      },
+      "lines": {
+        "from": 83,
+        "to": 83
+      },
+      "reason": "takes ownership of a descriptor that open or openat has just returned and that nothing else holds; negative values are rejected on the line before",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-06",
+      "expires": "2027-06-06"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/launch_env.rs",
+      "match": {
+        "literal": "unsafe { std::env::remove_var(key) };"
+      },
+      "lines": {
+        "from": 79,
+        "to": 79
+      },
+      "reason": "removes the fixed WebKit sandbox bypass variables (never empty, '=' or NUL, so remove_var cannot panic) from prepare_launch_environment, the first statement of main, before logging, Tauri, GTK or WebKit can start any thread; launch_env_tests.rs pins that order so the process is still single-threaded when the environment changes",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-06",
+      "expires": "2027-06-06"
+    }
+  ]
+}

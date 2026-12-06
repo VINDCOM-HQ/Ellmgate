@@ -1,0 +1,67 @@
+---
+title: "Agent Skills"
+description: "Reusable instructions in SKILL.md files: where they come from, how to run one, and how they are written."
+---
+
+A skill is a written procedure the agent can follow on request: how your team prepares a hotfix, how to add a feature flag, what to check before a schema change. It lives in a `SKILL.md` file. When you run a skill, its instructions become the prompt, followed by anything you add.
+
+Skills reach you only from your administrator, who manages them on **Configuration → AI → Skills** ([Skills and Commands](/admin-console/skills-and-commands)).
+
+---
+
+## Running a Skill
+
+Type `/` and the skill's name, for example `/hotfix`, and add anything the skill should know after it. The skill's instructions become the prompt, followed by your text.
+
+| Client  | How                                                                                                                                                                                      |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TUI     | `/` and the name runs it. `/skills` opens a picker that puts the skill into your draft so you can add to it. See [Slash Commands and Skills](/tui/slash-commands-and-skills#skills) |
+| Desktop | Type `/`; skills are marked `skill` in the list. See [Commands and skills](/desktop/features-overview#commands-and-skills)                                                          |
+| VS Code | Run skills in the TUI terminal; the chat panel runs plugin commands only. See [Chat Panel](/vscode/chat-panel#slash-commands-and-skills)                                            |
+| WebUI   | Type `/` at the start of the message box. See [Commands, skills and plugin tools](/webui/chat#commands-skills-and-plugin-tools)                                                     |
+
+The agent can also load a skill by itself with the `skill` tool when your request matches the skill's description, and may read files in skill folders without asking.
+
+---
+
+## No Local Skill Folders
+
+The engine never reads skills from folders on your device, such as `~/.config/ellmgate/skills/`, `.ellmgate/skills/` in a project or other tools' skill folders. Only the skills your Admin Console delivers are offered. To share a procedure with your team, ask your administrator to add it as a skill.
+
+---
+
+## Writing SKILL.md
+
+A skill your administrator adds starts with YAML front matter giving a `name` and a `description`, closed by a `---` line, followed by the instructions.
+
+```markdown title="hotfix/SKILL.md"
+---
+name: hotfix
+description: Prepare a hotfix branch from the latest release tag and open it for review
+---
+
+1. Find the newest tag that matches `v*` and create `hotfix/<short-name>` from it.
+2. Make the smallest change that fixes the reported problem. Do not refactor.
+3. Add a regression test that fails without the fix.
+4. Bump the patch version in `VERSION` and add a line to `CHANGELOG.md` under "Fixed".
+5. Print the `git push` command for the branch, but do not run it.
+```
+
+- `name` becomes the command, so use lower-case letters, digits and hyphens.
+- `description` appears in the picker and helps the agent decide when the skill applies.
+- Any other front matter field is ignored.
+
+A file without both fields, or without the closing `---` line, is skipped.
+
+---
+
+## When Two Skills Share a Name
+
+If two organisation skills have the same `name`, the one delivered later is used. A built-in or organisation command with the same name as a skill is used instead of the skill.
+
+---
+
+## See Also
+
+- [Commands](/configure/commands)
+- [Skills and Commands](/admin-console/skills-and-commands), for administrators

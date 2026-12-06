@@ -1,0 +1,37 @@
+[package]
+name = "ellmgate-platform-log"
+edition = "2021"
+version = "0.0.0"
+publish = false
+license-file = "../../licence.md"
+
+[features]
+default = []
+http-sink = [
+    "dep:tokio",
+    "dep:reqwest",
+    "dep:serde_json",
+    "dep:secrecy",
+    "dep:getrandom",
+    "dep:ellmgate-engine-api",
+]
+
+[dependencies]
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "registry"] }
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["rt", "sync", "time", "macros"], optional = true }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"], optional = true }
+serde_json = { version = "1", optional = true }
+secrecy = { version = "0.10", optional = true }
+getrandom = { version = "0.2", optional = true }
+ellmgate-engine-api = { path = "../engine-api-rs", default-features = false, optional = true }
+
+[dev-dependencies]
+secrecy = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

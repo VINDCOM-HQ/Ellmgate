@@ -1,0 +1,26 @@
+{
+  "operationId": "startMcpServerAuthorization",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "serverName": "jira"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "location": "/api/v1/mcp-servers/jira/authorizations/0a4b1c2d-3e4f-4a5b-8c9d-0e1f2a3b4c5d"
+    },
+    "body": {
+      "data": {
+        "flowId": "0a4b1c2d-3e4f-4a5b-8c9d-0e1f2a3b4c5d",
+        "serverName": "jira",
+        "launchUrl": "https://gateway.example.internal/mcp/oauth/launch/0a4b1c2d-3e4f-4a5b-8c9d-0e1f2a3b4c5d?lt=opaque-launch-token",
+        "expiresAt": "2024-11-14T02:16:40.000Z"
+      }
+    }
+  }
+}

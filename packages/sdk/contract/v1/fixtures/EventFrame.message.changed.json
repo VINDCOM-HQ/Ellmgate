@@ -1,0 +1,32 @@
+{
+  "event": "message.changed",
+  "workspace": "/home/dev/projects/atlas",
+  "data": {
+    "message": {
+      "id": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "role": "assistant",
+      "order": 2,
+      "createdAt": "2024-11-14T02:06:40.050Z",
+      "completedAt": "2024-11-14T02:06:42.000Z",
+      "parentId": "mg_01jcz8k3m5n6p7q8r9s0t00001",
+      "providerId": "anthropic",
+      "modelId": "claude-sonnet",
+      "mode": "build",
+      "agent": "build",
+      "workingDirectory": {
+        "cwd": "/home/dev/projects/atlas",
+        "root": "/home/dev/projects/atlas"
+      },
+      "cost": 0.0042,
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 340,
+        "reasoningTokens": 80,
+        "cacheReadTokens": 900,
+        "cacheWriteTokens": 0
+      },
+      "finishReason": "stop"
+    }
+  }
+}

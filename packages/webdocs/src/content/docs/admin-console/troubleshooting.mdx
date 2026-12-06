@@ -1,0 +1,218 @@
+---
+title: "Troubleshooting"
+description: "Fixes for common problems when running the Ellmgate Admin Console: health checks, sign-in, page access, devices, configuration changes, models, usage limits and licences."
+---
+
+This page lists common problems, their likely causes and how to fix them. Find the symptom, work through the checks in order, and follow the links for detail. If nothing here helps, see [Where to Get Help](#where-to-get-help).
+
+---
+
+## Health and Readiness Checks
+
+The console answers two addresses without sign-in, for load balancers and container orchestrators. Neither is cached.
+
+| Address   | Answers                                                                                                                                          | Use it for                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| `/health` | Always `{"status":"ok"}` with 200 while the console process is running                                                                           | Liveness: restart the container if it fails |
+| `/ready`  | `{"status":"ok"}` with 200 when the database answers; otherwise 503 with `{"status":"unavailable","dependency":"database"}` and `Retry-After: 5` | Readiness: send traffic only when it passes |
+
+`/ready` checks the database only. To check Redis as well, sign in and open **System → Settings → General**: the **Infrastructure** card shows **Database** and **Redis** as **Connected** or **Disconnected**, with the latency. See [Settings](/admin-console/settings#infrastructure-status).
+
+| Card shows                 | What stops working                                                           | Fix                                                 |
+| -------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------- |
+| **Database: Disconnected** | The console cannot load or save anything; most pages show errors             | Check `DATABASE_URL` and that PostgreSQL is running |
+| **Redis: Disconnected**    | Console sign-in sessions, and change notifications to the gateway and agents | Check `REDIS_URL` and that Redis is running         |
+
+The console carries on by itself once the service is back.
+
+---
+
+## Console Sign-In
+
+### Locked out after failed attempts
+
+After 10 failed local sign-ins, the account is locked for 30 minutes. Sign-in is also rate limited to 10 attempts per 5 minutes for each email address and each network address. See [Sign-in and Passwords](/admin-console/sign-in-and-passwords). Wait for the lock to pass, or ask someone with **Manage users** to reset the password on [Users and Roles](/admin-console/users-and-roles). Every failed sign-in, rate-limited attempt and lockout is in the [audit trail](/admin-console/audit-trail) as `auth_failure`.
+
+Community local sign-in has no multi-factor authentication. Multi-factor authentication comes from your identity provider with Enterprise single sign-on.
+
+### "You don't have access to this page"
+
+The person's roles do not include a permission that page needs. Each page lists its permissions under **Who Can Open and Change It**. Add the permission to one of their roles, or give them another role, on [Users and Roles](/admin-console/users-and-roles). A person whose roles lack **Sign in to the management console** cannot use the console at all, whatever else their roles hold.
+
+### Signed out sooner than expected
+
+The **Admin Console Idle Timeout** and **Admin Console Session Duration** on **System → Settings → General** end console sessions. With **PCI mode** on, the idle timeout is at most 15 minutes. See [Settings](/admin-console/settings#session-timeouts).
+
+### Single sign-on problems (Enterprise)
+
+Single sign-on needs an Enterprise licence. Set-up, redirect addresses, group mapping and provider errors are covered in [Identity and SSO](/platform/identity-and-sso#troubleshooting). Two checks first:
+
+- The **Single sign-on** card on **System → Settings → General** should read **Configured**.
+- If the licence lapses, the console falls back to local sign-in. Keep a local owner password so someone can still sign in.
+
+---
+
+## Devices Not Connecting
+
+### Enrolment
+
+**Symptom:** A person cannot enrol their device, or an enrolled device does not appear on the Agents page.
+
+| Check                                                                                | Fix                                                                                                                                    |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Single-device token expired                                                          | Single-device tokens expire 10 minutes after creation. Create a new one on the **Device enrolment** page and send it straight away     |
+| Bulk token used up, expired or revoked                                               | Check the token's status on the **Device enrolment** page and create a new bulk token for the next rollout wave                        |
+| Token shows as **Retired**                                                           | Retired tokens cannot enrol devices. Create a new token                                                                                |
+| Deployment fingerprint does not match                                                | Do not continue. Confirm the person is enrolling against your console and compare with the fingerprint on the **This deployment** card |
+| Device is **Revoked**                                                                | A revoked device must be enrolled again with a new token                                                                               |
+| Agent listed under **Agents without device proofs** on **Fleet adoption**            | The engine is too old to send device proofs. Upgrade the Desktop app, VS Code extension or TUI                                         |
+| "This device is enrolled to a different Ellmgate deployment" (`deployment_mismatch`) | The console was rebuilt without the recovery key. See [Disaster Recovery](/admin-console/disaster-recovery#without-the-recovery-key)   |
+
+See [Device Enrolment](/admin-console/device-enrollment) for token types and device states, and [MDM Deployment](/admin-console/mdm-deployment#exit-codes) for machine enrolment exit codes.
+
+### Network
+
+**Symptom:** The app reports that it cannot reach the Admin Console.
+
+- Check the device can reach the Admin Console address over HTTPS.
+- Check no firewall blocks outbound connections to the console and the gateway.
+- Release apps ignore `HTTPS_PROXY` and similar variables. Set the corporate proxy on **System → Settings → Network Proxy**, and for the very first sign-in set the first-contact proxy in machine policy. See [Settings](/admin-console/settings#network-proxy) and [MDM Deployment](/admin-console/mdm-deployment#corporate-proxy).
+- If a proxy inspects TLS, add its certificate authority under **Trusted Certificate Authorities** on the same tab. Devices never turn certificate checking off.
+
+---
+
+## Every AI Request Is Refused
+
+| Refusal           | Cause                                               | Fix                                                                       |
+| ----------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
+| `tenant_disabled` | **Tenant Enabled** is off                           | Turn it on in **System → Settings → General** and click **Save Settings** |
+| `quota_exceeded`  | A token limit or gateway budget is used up          | See [Usage limit questions](#usage-limit-questions)                       |
+| Licence refusal   | No activated licence, or the licence is out of date | See [Licence problems](#licence-problems)                                 |
+| Account suspended | The person's account is suspended or disabled       | Check them on [Users and Roles](/admin-console/users-and-roles)           |
+
+---
+
+## Configuration Changes Not Reaching Apps
+
+**Symptom:** You change something in the console (a model, policy, persona and so on) but people's apps do not reflect it.
+
+| Check         | Fix                                                                                                                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Redis         | On **System → Settings → General**, check **Redis** is **Connected**. Change notifications depend on it.                                                                                     |
+| Device online | Devices fetch configuration when they connect. A device that is offline picks up changes when it reconnects.                                                                                 |
+| Restart       | Ask the person to restart their app if a change has not appeared after a few minutes.                                                                                                        |
+| Gateway-side  | [Instructions](/admin-console/instructions), [Language & Style](/admin-console/language-and-style) and usage limits are applied by the gateway on each request, so they need no app refresh. |
+
+---
+
+## Web Categories Not Applied on Some Devices
+
+**Symptom:** Blocked categories or threat feeds stop searches and page fetches, but some people's shell commands (such as `curl`) still reach sites in those categories.
+
+| Check       | Fix                                                                                                                                                                                                                                          |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Device data | A current client that cannot download the category list or threat feed blocks hosts it cannot check and reports **Category list unavailable** or **Threat feed unavailable** in the activity log. Check that it can reach the Admin Console. |
+
+See [Web Search Policy](/admin-console/web-search-policy) for how requests are decided.
+
+---
+
+## Web Searches "Temporarily Unavailable" While Threat Feeds Are On
+
+**Symptom:** With Enterprise threat feeds in use, web searches and page fetches briefly answer "temporarily unavailable", and the Admin Console log shows `threat feed licence lookup failed` or `threat feed pack reference unavailable`.
+
+| Check          | Fix                                                                                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Database       | The Admin Console could not read the licence or the active threat feed, so it refuses rather than sending a policy without the feed. Check the Admin Console's database connection; requests recover on their own. |
+| Users' devices | Devices keep their last configuration while this lasts. A device that starts during the outage uses its cached configuration if it has a recent one.                                                               |
+| Activation     | An activation that would put more than 2,500,000 domains in use is refused with a message giving the count. Switch off another feed or use a smaller list. Nothing is changed when this happens.                   |
+
+---
+
+## People Not Appearing on the Users Page
+
+- With local sign-in, people appear once someone with **Manage users** adds them. See [Users and Roles](/admin-console/users-and-roles).
+- With Enterprise single sign-on, people are added the first time they sign in. Someone who has not signed in yet does not appear.
+- If a person appears but has the wrong roles, check how identity provider groups map to roles, and that the provider sends group claims. After a group change in the provider, the person may need to sign out and in again. See [Identity and SSO](/platform/identity-and-sso#group-based-role-mapping).
+
+---
+
+## Models Missing for Some People
+
+**Symptom:** A person sees no models, or fewer than expected, in their app.
+
+| Check            | Fix                                                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Model enabled    | On [Models](/admin-console/models), check the model is turned on. Disabled models are not delivered.                                |
+| Credentials      | Check the provider's API key is valid and not expired.                                                                              |
+| Role restriction | A model limited to certain roles is offered only to people who hold one of them. A model with no role limit is offered to everyone. |
+| Persona routing  | A persona with a fixed or routed model strategy decides the model for that persona. See [Personas](/admin-console/personas).        |
+| Just added       | Ask the person to restart their app.                                                                                                |
+
+---
+
+## Usage Limit Questions
+
+### Why was a request refused?
+
+The gateway checks token limits and gateway budgets on every request. A token limit applies to everyone, to one role, or to a department and the departments below it; a gateway budget applies to one integration key. When the allowance for the period is used up, the gateway refuses with `quota_exceeded` and a message naming the limit and when it resets. Open **Operations → Usage & fleet → Usage & Limits**: **Usage Analytics** shows consumption, **Token Limits** lists the limits and **Gateway budgets** lists the budgets.
+
+### How do I raise a limit?
+
+On the **Token Limits** tab, click **Edit** on the limit and raise its cap, or clear **Enabled** to pause it. Gateway budgets are saved again with new values on the **Gateway budgets** tab. Both need **Manage usage limits**. See [Usage and Limits](/admin-console/usage-and-limits).
+
+### When do limits reset?
+
+Daily limits reset at midnight UTC. Monthly limits reset at midnight UTC on the first day of the month. A limit with an end date stops at that time.
+
+---
+
+## Licence Problems
+
+### Expired licence
+
+A banner warns when the licence has expired. Open **System → License** to see the details. An expired licence has a 7-day grace period in which apps keep working. After it, AI requests are refused until a new licence is activated; the Admin Console stays available. See [Licensing and Activation](/platform/licensing-and-activation).
+
+### Activation server unreachable
+
+The console checks its licence with the activation server at start-up and then every three days. Check the console host has outbound internet access to the activation server. If the licence has not been confirmed for 48 hours, licence enforcement starts: licensed features are refused and AI requests are blocked until the next successful check. Everything resumes on its own once the check succeeds; restarting the console makes it check at once.
+
+---
+
+## Bot Connectivity (Enterprise)
+
+If you run a [bot host](/admin-console/bot-hosts) for Teams, Slack or Discord:
+
+| Issue                                                          | Likely cause                                                                                               | Fix                                                                                                                                               |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every Slack message is refused                                 | The Slack workspace SSO attestation is not ticked                                                          | On **Bot Hosts**, tick **I attest this workspace enforces SSO with our identity provider**                                                        |
+| Discord bot does not answer                                    | Discord is off (the default), or the person is not in a listed guild or role, or has not connected Discord | Turn Discord on in the **Platforms** card, check the host's guild and role IDs, and ask the person to connect Discord from **Connected accounts** |
+| A person sees "Sign in to Ellmgate once to keep using the bot" | They are outside the sign-in freshness window, suspended, disabled, a guest or not an SSO account          | Check the `bot_delegate_refuse` event in the audit trail for the reason; usually the person just needs to sign in to Ellmgate once                |
+| No replica answers                                             | No replica holds the leader lease, or the host is suspended                                                | Check the host card for the leader and epoch; resume the host or enrol a replica with a new registration token                                    |
+| Teams bot only says to message it directly                     | The message was sent in a channel or group chat                                                            | Use a one-to-one chat with the bot                                                                                                                |
+
+---
+
+## Where to Get Help
+
+1. **Check the Audit Trail.** The [Audit Trail](/admin-console/audit-trail) may show a recent change that caused the problem.
+2. **Read the app's logs.** On each device the installer creates a machine log folder: `%ProgramData%\Ellmgate\logs` on Windows, `/Library/Logs/Ellmgate` on macOS and `/var/log/ellmgate` on Linux. Every user's engine, TUI and Desktop write daily log files (`ellmgate-engine.log.<date>`, `ellmgate-tui.log.<date>`, `ellmgate-desktop.log.<date>`, the last 14 days kept) to a private subfolder named after the account's ID: the numeric uid on macOS and Linux, the SID on Windows, never the user name. Administrators can open every subfolder; users can open only their own. To find whose folder an ID is, run `id -nu <uid>` on macOS or Linux, or `[System.Security.Principal.SecurityIdentifier]::new('<SID>').Translate([System.Security.Principal.NTAccount])` in PowerShell on Windows. A subfolder owned by an account other than the one its name identifies was created by someone else: that user's app refuses it and writes no logs until you delete it.
+3. **Ask your infrastructure team** about database, Redis or network problems.
+4. **Contact support** at support@vindcom.com.au with:
+   - the Admin Console version
+   - the exact error message or symptom
+   - when it started
+   - what you have already tried
+   - screenshots of the console where useful
+
+---
+
+## See Also
+
+- [Getting Started](/admin-console/getting-started) -- First-run set-up and navigation
+- [Settings](/admin-console/settings) -- Infrastructure status, timeouts and the network proxy
+- [Users and Roles](/admin-console/users-and-roles) -- Accounts, roles and permissions
+- [Sign-in and Passwords](/admin-console/sign-in-and-passwords) -- Lockout, rate limits and password rules
+- [Usage and Limits](/admin-console/usage-and-limits) -- Token limits and gateway budgets
+- [Disaster Recovery](/admin-console/disaster-recovery) -- Backups and rebuilding a console
+- [Audit Trail](/admin-console/audit-trail) -- Reviewing what changed

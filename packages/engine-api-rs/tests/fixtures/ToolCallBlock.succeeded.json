@@ -1,0 +1,50 @@
+{
+  "id": "bk_01",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 3,
+  "type": "tool_call",
+  "callId": "call_2",
+  "toolName": "task",
+  "executor": "engine",
+  "progress": {
+    "status": "succeeded",
+    "input": {
+      "prompt": "x"
+    },
+    "output": "done",
+    "title": "Delegated",
+    "metadata": {
+      "kind": "task",
+      "sessionId": "sn_child",
+      "model": {
+        "providerId": "anthropic",
+        "modelId": "claude-sonnet-4-6"
+      }
+    },
+    "startedAt": "2024-11-14T02:06:40.000Z",
+    "endedAt": "2024-11-14T02:06:41.000Z",
+    "compactedAt": "2024-11-14T02:06:42.000Z",
+    "attachments": [
+      {
+        "id": "bk_01",
+        "sessionId": "sn_01",
+        "messageId": "mg_01",
+        "order": 3,
+        "type": "attachment",
+        "mediaType": "image/png",
+        "fileName": "shot.png",
+        "url": "data:image/png;base64,AAAA",
+        "origin": {
+          "type": "file",
+          "path": "docs/shot.png",
+          "excerpt": {
+            "value": "shot",
+            "start": 0,
+            "end": 4
+          }
+        }
+      }
+    ]
+  }
+}

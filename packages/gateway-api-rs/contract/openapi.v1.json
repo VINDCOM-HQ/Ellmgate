@@ -1,0 +1,5907 @@
+{
+  "components": {
+    "schemas": {
+      "AttachmentView": {
+        "additionalProperties": false,
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "sealedContentUnavailable": {
+            "type": "boolean"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "mime",
+          "sizeBytes"
+        ],
+        "type": "object"
+      },
+      "AudienceDepartment": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code"
+        ],
+        "type": "object"
+      },
+      "AudienceKinds": {
+        "additionalProperties": false,
+        "properties": {
+          "departments": {
+            "type": "boolean"
+          },
+          "includeSubDepartments": {
+            "type": "boolean"
+          },
+          "roles": {
+            "type": "boolean"
+          },
+          "users": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "users",
+          "roles",
+          "departments",
+          "includeSubDepartments"
+        ],
+        "type": "object"
+      },
+      "AudienceRole": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "AudienceUser": {
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "email"
+        ],
+        "type": "object"
+      },
+      "AuthorizationStatus": {
+        "enum": [
+          "initiated",
+          "launched",
+          "completed",
+          "failed"
+        ],
+        "type": "string"
+      },
+      "AuthorizationStatusPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "authorizationId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AuthorizationStatus"
+          }
+        },
+        "required": [
+          "authorizationId",
+          "status"
+        ],
+        "type": "object"
+      },
+      "BeginAuthorizationResult": {
+        "additionalProperties": false,
+        "properties": {
+          "authorizationId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "launchUrl": {
+            "type": "string"
+          },
+          "server": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorizationId",
+          "server",
+          "launchUrl",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "BudgetLimitKind": {
+        "enum": [
+          "requests",
+          "tokens",
+          "cost"
+        ],
+        "type": "string"
+      },
+      "BudgetPeriod": {
+        "enum": [
+          "daily",
+          "monthly"
+        ],
+        "type": "string"
+      },
+      "BudgetScope": {
+        "enum": [
+          "tenant",
+          "integration_key",
+          "user",
+          "role",
+          "department"
+        ],
+        "type": "string"
+      },
+      "BudgetWarned": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "$ref": "#/components/schemas/BudgetLimitKind"
+          },
+          "period": {
+            "$ref": "#/components/schemas/BudgetPeriod"
+          },
+          "periodStart": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/BudgetScope"
+          }
+        },
+        "required": [
+          "scope",
+          "period",
+          "limit",
+          "periodStart"
+        ],
+        "type": "object"
+      },
+      "ChatProvider": {
+        "additionalProperties": false,
+        "properties": {
+          "authType": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderAuthType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "defaultModelId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "models": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ChatProviderModel"
+            },
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "models",
+          "defaultModelId",
+          "authType"
+        ],
+        "type": "object"
+      },
+      "ChatProviderModel": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "inputModalities": {
+            "items": {
+              "$ref": "#/components/schemas/ModelInputModality"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "limit": {
+            "$ref": "#/components/schemas/ModelLimit"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "limit"
+        ],
+        "type": "object"
+      },
+      "ClientEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "clientVersion": {
+            "pattern": "^[A-Za-z0-9.+-]{1,64}$",
+            "type": "string"
+          },
+          "code": {
+            "$ref": "#/components/schemas/ClientEventCode"
+          },
+          "errorCode": {
+            "pattern": "^[a-z_]{1,64}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "requestId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "route": {
+            "$ref": "#/components/schemas/ClientEventRoute"
+          }
+        },
+        "required": [
+          "code",
+          "route",
+          "clientVersion",
+          "occurredAt"
+        ],
+        "type": "object"
+      },
+      "ClientEventCode": {
+        "enum": [
+          "sign_in_failed_client",
+          "gateway_unreachable",
+          "provider_refused",
+          "boundary_error",
+          "bootstrap_failed",
+          "fetch_failed"
+        ],
+        "type": "string"
+      },
+      "ClientEventRoute": {
+        "maxLength": 64,
+        "pattern": "^(?:other|/|(?:/(?:[a-z]+(?:-[a-z]+)*|:[a-z][A-Za-z]*))+)$",
+        "type": "string"
+      },
+      "ClientEventsAccepted": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "type": "object"
+      },
+      "ClientEventsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ClientEvent"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "type": "object"
+      },
+      "ContextCompacted": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "CreateSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "modelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "personaId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "providerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "CreateShareRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "grants": {
+            "$ref": "#/components/schemas/ShareGrants"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SharePurpose"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ttlDays": {
+            "format": "uint32",
+            "maximum": 3650,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "grants"
+        ],
+        "type": "object"
+      },
+      "DeclarativePluginSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/DeclarativePluginTool"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "enabled",
+          "tools"
+        ],
+        "type": "object"
+      },
+      "DeclarativePluginTool": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description"
+        ],
+        "type": "object"
+      },
+      "DeclarativeToolCallRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "arguments": {
+            "default": "",
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool"
+        ],
+        "type": "object"
+      },
+      "DeclarativeToolCallResult": {
+        "additionalProperties": false,
+        "properties": {
+          "result": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object"
+      },
+      "DepartmentGrant": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "includeSubDepartments": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "EditTurnRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "type": "object"
+      },
+      "EligibleDepartmentView": {
+        "additionalProperties": false,
+        "properties": {
+          "departmentId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "departmentId",
+          "displayName"
+        ],
+        "type": "object"
+      },
+      "EligibleProjectView": {
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectId",
+          "displayName"
+        ],
+        "type": "object"
+      },
+      "EligibleTeamView": {
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "displayName"
+        ],
+        "type": "object"
+      },
+      "FetchFormat": {
+        "enum": [
+          "markdown",
+          "text",
+          "html"
+        ],
+        "type": "string"
+      },
+      "FolderRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "FolderView": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sealedContentUnavailable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "IntegrationKeyRotationDue": {
+        "additionalProperties": false,
+        "properties": {
+          "due": {
+            "type": "boolean"
+          },
+          "dueAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "due",
+          "dueAt"
+        ],
+        "type": "object"
+      },
+      "ManagedCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "template",
+          "description",
+          "agent",
+          "model"
+        ],
+        "type": "object"
+      },
+      "McpAudienceBinding": {
+        "enum": [
+          "provider_asserted",
+          "gateway_only"
+        ],
+        "type": "string"
+      },
+      "McpCallPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "gate": {
+            "type": "string"
+          },
+          "generation": {
+            "type": "string"
+          },
+          "generationStale": {
+            "type": "boolean"
+          },
+          "isError": {
+            "type": "boolean"
+          },
+          "policyName": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "policyName",
+          "result",
+          "isError",
+          "generation",
+          "generationStale",
+          "gate"
+        ],
+        "type": "object"
+      },
+      "McpCredentialMode": {
+        "enum": [
+          "none",
+          "tenant_shared",
+          "per_user_oauth",
+          "ema",
+          "identity_forward"
+        ],
+        "type": "string"
+      },
+      "McpCredentialState": {
+        "enum": [
+          "active",
+          "reauthentication_required",
+          "revoked"
+        ],
+        "type": "string"
+      },
+      "McpCredentialStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "accessTokenExpiresAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "audience": {
+            "type": "string"
+          },
+          "audienceBinding": {
+            "$ref": "#/components/schemas/McpAudienceBinding"
+          },
+          "connectedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "issuer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mcpServerId": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "refreshable": {
+            "type": "boolean"
+          },
+          "revokedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rotationGeneration": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/McpCredentialState"
+          },
+          "tokenType": {
+            "$ref": "#/components/schemas/McpTokenType"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mcpServerId",
+          "purpose",
+          "audience",
+          "issuer",
+          "audienceBinding",
+          "state",
+          "tokenType",
+          "scope",
+          "accessTokenExpiresAt",
+          "refreshable",
+          "rotationGeneration",
+          "connectedAt",
+          "updatedAt",
+          "revokedAt"
+        ],
+        "type": "object"
+      },
+      "McpGateRequirementValue": {
+        "enum": [
+          "none",
+          "human_gate"
+        ],
+        "type": "string"
+      },
+      "McpGovernanceMode": {
+        "enum": [
+          "observe",
+          "enforce"
+        ],
+        "type": "string"
+      },
+      "McpInventoryFunction": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "parameters"
+        ],
+        "type": "object"
+      },
+      "McpInventoryPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "type": "string"
+          },
+          "governanceMode": {
+            "$ref": "#/components/schemas/McpGovernanceMode"
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "servers": {
+            "items": {
+              "$ref": "#/components/schemas/McpInventoryServer"
+            },
+            "type": "array"
+          },
+          "serversPendingAuthorization": {
+            "items": {
+              "$ref": "#/components/schemas/McpPendingServer"
+            },
+            "type": "array"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/McpInventoryTool"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "generation",
+          "policyVersion",
+          "governanceMode",
+          "servers",
+          "tools",
+          "serversPendingAuthorization"
+        ],
+        "type": "object"
+      },
+      "McpInventoryServer": {
+        "additionalProperties": false,
+        "properties": {
+          "gateRequirement": {
+            "$ref": "#/components/schemas/McpGateRequirementValue"
+          },
+          "generation": {
+            "type": "string"
+          },
+          "serverName": {
+            "type": "string"
+          },
+          "toolCount": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "serverName",
+          "gateRequirement",
+          "toolCount",
+          "generation"
+        ],
+        "type": "object"
+      },
+      "McpInventoryTool": {
+        "additionalProperties": false,
+        "properties": {
+          "definitionHash": {
+            "type": "string"
+          },
+          "function": {
+            "$ref": "#/components/schemas/McpInventoryFunction"
+          },
+          "gateRequirement": {
+            "$ref": "#/components/schemas/McpGateRequirementValue"
+          },
+          "policyName": {
+            "type": "string"
+          },
+          "serverName": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/McpToolSeverity"
+          },
+          "wireName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "wireName",
+          "policyName",
+          "serverName",
+          "severity",
+          "definitionHash",
+          "gateRequirement",
+          "function"
+        ],
+        "type": "object"
+      },
+      "McpPendingServer": {
+        "additionalProperties": false,
+        "properties": {
+          "credentialMode": {
+            "$ref": "#/components/schemas/McpCredentialMode"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/McpUnavailableReason"
+          },
+          "serverName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "serverName",
+          "credentialMode",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "McpTokenType": {
+        "enum": [
+          "bearer"
+        ],
+        "type": "string"
+      },
+      "McpToolCallRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "arguments": {
+            "default": "",
+            "type": "string"
+          },
+          "gate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "generation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "persona": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool"
+        ],
+        "type": "object"
+      },
+      "McpToolSeverity": {
+        "enum": [
+          "read",
+          "unknown",
+          "destructive",
+          "forced"
+        ],
+        "type": "string"
+      },
+      "McpUnavailableReason": {
+        "enum": [
+          "user_authorization_required",
+          "credential_unavailable",
+          "server_misconfigured",
+          "server_unreachable",
+          "excluded_by_governance"
+        ],
+        "type": "string"
+      },
+      "MemoryDestination": {
+        "enum": [
+          "user",
+          "team",
+          "department",
+          "project",
+          "enterprise"
+        ],
+        "type": "string"
+      },
+      "MessageRole": {
+        "enum": [
+          "user",
+          "assistant",
+          "system"
+        ],
+        "type": "string"
+      },
+      "MessageView": {
+        "additionalProperties": false,
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentView"
+            },
+            "type": "array"
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "modelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parentId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "providerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/MessageRole"
+          },
+          "sealedContentUnavailable": {
+            "type": "boolean"
+          },
+          "tokensCompletion": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tokensPrompt": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "toolEvents": {
+            "items": {
+              "$ref": "#/components/schemas/ToolEventView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "parentId",
+          "role",
+          "content",
+          "modelId",
+          "providerId",
+          "tokensPrompt",
+          "tokensCompletion",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "ModelInputModality": {
+        "enum": [
+          "text",
+          "image",
+          "pdf",
+          "audio",
+          "video"
+        ],
+        "type": "string"
+      },
+      "ModelLimit": {
+        "additionalProperties": false,
+        "properties": {
+          "context": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "output": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "context",
+          "output"
+        ],
+        "type": "object"
+      },
+      "PersonaPermissionRule": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        ]
+      },
+      "ProviderAuthType": {
+        "enum": [
+          "api_key",
+          "local"
+        ],
+        "type": "string"
+      },
+      "ProviderRetried": {
+        "additionalProperties": false,
+        "properties": {
+          "stage": {
+            "$ref": "#/components/schemas/ProviderRetryStage"
+          }
+        },
+        "required": [
+          "stage"
+        ],
+        "type": "object"
+      },
+      "ProviderRetryStage": {
+        "enum": [
+          "waiting",
+          "reopened"
+        ],
+        "type": "string"
+      },
+      "PurgeUnavailableRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "purgeAllUnavailable": {
+            "default": false,
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sessionIds": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "QuotaLimit": {
+        "additionalProperties": false,
+        "properties": {
+          "blockedUntil": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/QuotaLimitKind"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "blockedUntil"
+        ],
+        "type": "object"
+      },
+      "QuotaLimitKind": {
+        "enum": [
+          "tokens",
+          "cost"
+        ],
+        "type": "string"
+      },
+      "RateLimitSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "limitTokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "remainingTokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "resetTokensMs": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "remainingTokens",
+          "limitTokens",
+          "resetTokensMs"
+        ],
+        "type": "object"
+      },
+      "ReasoningDelta": {
+        "additionalProperties": false,
+        "properties": {
+          "thinking": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "thinking"
+        ],
+        "type": "object"
+      },
+      "ReasoningEffort": {
+        "enum": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ],
+        "type": "string"
+      },
+      "ResealTitleRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "RetryTurnRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "RotateIntegrationKeyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "overlapSeconds": {
+            "default": 0,
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "RotatedIntegrationKey": {
+        "additionalProperties": false,
+        "properties": {
+          "plaintextToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "plaintextToken"
+        ],
+        "type": "object"
+      },
+      "SealedContentPurgeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "purgedSessionIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sessionIdsTruncated": {
+            "type": "boolean"
+          },
+          "sessionsPurged": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sessionsPurged",
+          "purgedSessionIds",
+          "sessionIdsTruncated"
+        ],
+        "type": "object"
+      },
+      "SealedContentReport": {
+        "additionalProperties": false,
+        "properties": {
+          "affectedSessionIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "attachmentsUnavailable": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "foldersAffected": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "foldersScanned": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "messagesUnavailable": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "scannedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sessionIdsTruncated": {
+            "type": "boolean"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SealedContentSessionStatus"
+            },
+            "type": "array"
+          },
+          "sessionsAffected": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sessionsScanned": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scannedAt",
+          "sessionsScanned",
+          "foldersScanned",
+          "sessionsAffected",
+          "foldersAffected",
+          "messagesUnavailable",
+          "attachmentsUnavailable",
+          "affectedSessionIds",
+          "sessionIdsTruncated",
+          "sessions"
+        ],
+        "type": "object"
+      },
+      "SealedContentSessionStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "tagsUnavailable": {
+            "type": "boolean"
+          },
+          "titleUnavailable": {
+            "type": "boolean"
+          },
+          "unavailableAttachmentCount": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unavailableMessageCount": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sessionId",
+          "titleUnavailable",
+          "tagsUnavailable",
+          "unavailableMessageCount",
+          "unavailableAttachmentCount"
+        ],
+        "type": "object"
+      },
+      "SealedTitle": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "SearchCategory": {
+        "enum": [
+          "general",
+          "news",
+          "science",
+          "it"
+        ],
+        "type": "string"
+      },
+      "SelectablePersona": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "permission": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PersonaPermissionRule"
+            },
+            "default": {},
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "mode",
+          "hidden",
+          "enabled",
+          "permission",
+          "color"
+        ],
+        "type": "object"
+      },
+      "SessionMemoryConsentView": {
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryDestination"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destinationDepartmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destinationProjectId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destinationTeamId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eligibleDepartments": {
+            "items": {
+              "$ref": "#/components/schemas/EligibleDepartmentView"
+            },
+            "type": "array"
+          },
+          "eligibleProjects": {
+            "items": {
+              "$ref": "#/components/schemas/EligibleProjectView"
+            },
+            "type": "array"
+          },
+          "eligibleTeams": {
+            "items": {
+              "$ref": "#/components/schemas/EligibleTeamView"
+            },
+            "type": "array"
+          },
+          "memoryAllowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "memoryAllowed",
+          "eligibleDepartments",
+          "eligibleTeams",
+          "eligibleProjects"
+        ],
+        "type": "object"
+      },
+      "SessionSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "activeLeafId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "archivedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "folderId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "modelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "providerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sealedContentUnavailable": {
+            "type": "boolean"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "tags",
+          "modelId",
+          "providerId",
+          "activeLeafId",
+          "archivedAt",
+          "folderId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "SetSessionMemoryConsentRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "destinationDepartmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destinationProjectId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "destinationTeamId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "memoryAllowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "memoryAllowed"
+        ],
+        "type": "object"
+      },
+      "ShareAudienceResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/AudienceDepartment"
+            },
+            "type": "array"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/SharePolicySummary"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/AudienceRole"
+            },
+            "type": "array"
+          },
+          "supportRoles": {
+            "items": {
+              "$ref": "#/components/schemas/AudienceRole"
+            },
+            "type": "array"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/AudienceUser"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "users",
+          "roles",
+          "departments",
+          "supportRoles",
+          "policy"
+        ],
+        "type": "object"
+      },
+      "ShareGrants": {
+        "additionalProperties": false,
+        "properties": {
+          "departments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DepartmentGrant"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "roles": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "users": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ShareInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "exportId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/SharePurpose"
+          },
+          "shareId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shareId",
+          "exportId",
+          "purpose",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "SharePolicySummary": {
+        "additionalProperties": false,
+        "properties": {
+          "allowedPurposes": {
+            "items": {
+              "$ref": "#/components/schemas/SharePurpose"
+            },
+            "type": "array"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/AudienceKinds"
+          },
+          "defaultTtlDays": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "maxTtlDays": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "supportRoleIds": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "defaultTtlDays",
+          "maxTtlDays",
+          "allowedPurposes",
+          "audience",
+          "supportRoleIds"
+        ],
+        "type": "object"
+      },
+      "ShareProvenance": {
+        "additionalProperties": false,
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ownerDisplayName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/SharePurpose"
+          },
+          "sharedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "via": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ownerDisplayName",
+          "purpose",
+          "sharedAt",
+          "expiresAt",
+          "via"
+        ],
+        "type": "object"
+      },
+      "SharePurpose": {
+        "enum": [
+          "colleague",
+          "support",
+          "archive"
+        ],
+        "type": "string"
+      },
+      "SharedMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MessageRole"
+          },
+          "sealedContentUnavailable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role",
+          "content",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "SharedView": {
+        "additionalProperties": false,
+        "properties": {
+          "provenance": {
+            "$ref": "#/components/schemas/ShareProvenance"
+          },
+          "sealedContentUnavailable": {
+            "type": "boolean"
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "shared",
+          "provenance"
+        ],
+        "type": "object"
+      },
+      "SkillSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "disabled"
+        ],
+        "type": "object"
+      },
+      "SubagentDelta": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "content"
+        ],
+        "type": "object"
+      },
+      "SubagentDone": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ToolRunStatus"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SubagentFailed": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/SubagentFailureCode"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "missingFields": {
+            "items": {
+              "$ref": "#/components/schemas/TaskArgumentField"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "SubagentFailureCode": {
+        "enum": [
+          "invalid_arguments",
+          "subagent_failed",
+          "console_unavailable"
+        ],
+        "type": "string"
+      },
+      "SubagentStarted": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "subagentType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subagentType",
+          "description",
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "SummarizeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "compacted": {
+            "type": "boolean"
+          },
+          "promptTokensAfter": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "compacted"
+        ],
+        "type": "object"
+      },
+      "SummarizeSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "auto": {
+            "type": "boolean"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "providerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId",
+          "modelId"
+        ],
+        "type": "object"
+      },
+      "TaskArgumentField": {
+        "enum": [
+          "description",
+          "subagent_type",
+          "prompt"
+        ],
+        "type": "string"
+      },
+      "TextDelta": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "type": "object"
+      },
+      "TimeRange": {
+        "enum": [
+          "day",
+          "week",
+          "month",
+          "year"
+        ],
+        "type": "string"
+      },
+      "ToolApprovalDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/ToolApprovalDecisionKind"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "type": "object"
+      },
+      "ToolApprovalDecisionKind": {
+        "enum": [
+          "allow_once",
+          "allow_always",
+          "deny"
+        ],
+        "type": "string"
+      },
+      "ToolApprovalOutcome": {
+        "enum": [
+          "allowed_once",
+          "allowed_for_session",
+          "denied",
+          "timed_out"
+        ],
+        "type": "string"
+      },
+      "ToolApprovalRequested": {
+        "additionalProperties": false,
+        "properties": {
+          "argumentsSummary": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "serverName": {
+            "type": "string"
+          },
+          "sessionApproval": {
+            "type": "boolean"
+          },
+          "toolName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "toolName",
+          "serverName",
+          "argumentsSummary",
+          "sessionApproval",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "ToolApprovalResolved": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ToolApprovalOutcome"
+          }
+        },
+        "required": [
+          "id",
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "ToolCallRequested": {
+        "additionalProperties": false,
+        "properties": {
+          "arguments": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "arguments"
+        ],
+        "type": "object"
+      },
+      "ToolEnded": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ToolRunStatus"
+          },
+          "toolName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "toolName",
+          "status"
+        ],
+        "type": "object"
+      },
+      "ToolEventStatus": {
+        "enum": [
+          "done",
+          "error"
+        ],
+        "type": "string"
+      },
+      "ToolEventView": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "prompt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sealedContentUnavailable": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ToolEventStatus"
+          },
+          "subagentType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toolCallId": {
+            "type": "string"
+          },
+          "toolName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "toolCallId",
+          "toolName",
+          "content",
+          "status",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "ToolRunStatus": {
+        "enum": [
+          "done",
+          "error"
+        ],
+        "type": "string"
+      },
+      "ToolStarted": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "toolName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "toolName"
+        ],
+        "type": "object"
+      },
+      "TurnAttachment": {
+        "additionalProperties": false,
+        "properties": {
+          "dataBase64": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "mimeType",
+          "dataBase64"
+        ],
+        "type": "object"
+      },
+      "TurnCompaction": {
+        "enum": [
+          "gateway",
+          "client"
+        ],
+        "type": "string"
+      },
+      "TurnEvent": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TextDelta"
+              },
+              "event": {
+                "const": "turn.text.appended",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ReasoningDelta"
+              },
+              "event": {
+                "const": "turn.reasoning.appended",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ToolCallRequested"
+              },
+              "event": {
+                "const": "turn.tool_call.requested",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TurnUsage"
+              },
+              "event": {
+                "const": "turn.usage.reported",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/RateLimitSnapshot"
+              },
+              "event": {
+                "const": "turn.rate_limit.reported",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TurnFinished"
+              },
+              "event": {
+                "const": "turn.finished",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TurnFailed"
+              },
+              "event": {
+                "const": "turn.failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ContextCompacted"
+              },
+              "event": {
+                "const": "session.context.compacted",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ProviderRetried"
+              },
+              "event": {
+                "const": "turn.provider.retried",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ToolStarted"
+              },
+              "event": {
+                "const": "turn.tool.started",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ToolEnded"
+              },
+              "event": {
+                "const": "turn.tool.finished",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SubagentStarted"
+              },
+              "event": {
+                "const": "subagent.started",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SubagentDelta"
+              },
+              "event": {
+                "const": "subagent.text.appended",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SubagentDone"
+              },
+              "event": {
+                "const": "subagent.finished",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SubagentFailed"
+              },
+              "event": {
+                "const": "subagent.failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/BudgetWarned"
+              },
+              "event": {
+                "const": "turn.budget.warned",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ToolApprovalRequested"
+              },
+              "event": {
+                "const": "turn.approval.requested",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ToolApprovalResolved"
+              },
+              "event": {
+                "const": "turn.approval.resolved",
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "data"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "TurnFailed": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/TurnFailureCode"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuotaLimit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "TurnFailureCode": {
+        "enum": [
+          "provider_rejected",
+          "provider_unauthorized",
+          "provider_rate_limited",
+          "provider_unavailable",
+          "provider_timeout",
+          "provider_not_configured",
+          "provider_credential_required",
+          "upstream_failed",
+          "context_length_exceeded",
+          "model_not_available",
+          "prompt_too_large_for_policy",
+          "content_policy_blocked",
+          "dlp_blocked",
+          "dlp_reply_withheld",
+          "attachment_refused",
+          "quota_exceeded",
+          "budget_exceeded",
+          "rate_limited",
+          "account_suspended",
+          "license_required",
+          "forbidden",
+          "device_refused",
+          "mandatory_retrieval_unavailable",
+          "tool_denied",
+          "tool_not_allowed",
+          "advisor_blocked",
+          "advisor_unavailable",
+          "mcp_authorization_required",
+          "mcp_server_unavailable",
+          "mcp_tool_timeout",
+          "approval_required",
+          "console_unavailable",
+          "accounting_unavailable",
+          "unauthorized",
+          "turn_failed"
+        ],
+        "type": "string"
+      },
+      "TurnFinishReason": {
+        "enum": [
+          "stop",
+          "length",
+          "tool_calls",
+          "content_filter"
+        ],
+        "type": "string"
+      },
+      "TurnFinished": {
+        "additionalProperties": false,
+        "properties": {
+          "finishReason": {
+            "$ref": "#/components/schemas/TurnFinishReason"
+          }
+        },
+        "required": [
+          "finishReason"
+        ],
+        "type": "object"
+      },
+      "TurnMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/TurnAttachment"
+            },
+            "type": "array"
+          },
+          "content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/TurnRole"
+          },
+          "toolCallId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toolCalls": {
+            "items": {
+              "$ref": "#/components/schemas/TurnToolCall"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "type": "object"
+      },
+      "TurnRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/TurnAttachment"
+            },
+            "type": "array"
+          },
+          "compaction": {
+            "$ref": "#/components/schemas/TurnCompaction"
+          },
+          "declarativePluginNames": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxTokens": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "mcpNames": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/TurnMessage"
+            },
+            "type": "array"
+          },
+          "model": {
+            "type": "string"
+          },
+          "omittedAttachments": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "personaId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "personaName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "providerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reasoningEffort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasoningEffort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skillNames": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "systemOverride": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "temperature": {
+            "format": "float",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "toolChoice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnToolChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "toolPreferences": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/TurnToolDefinition"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "topP": {
+            "format": "float",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "model",
+          "messages"
+        ],
+        "type": "object"
+      },
+      "TurnRole": {
+        "enum": [
+          "user",
+          "assistant",
+          "system",
+          "tool"
+        ],
+        "type": "string"
+      },
+      "TurnToolCall": {
+        "additionalProperties": false,
+        "properties": {
+          "function": {
+            "$ref": "#/components/schemas/TurnToolCallFunction"
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TurnToolKind"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "function"
+        ],
+        "type": "object"
+      },
+      "TurnToolCallFunction": {
+        "additionalProperties": false,
+        "properties": {
+          "arguments": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "arguments"
+        ],
+        "type": "object"
+      },
+      "TurnToolChoice": {
+        "enum": [
+          "auto",
+          "none",
+          "required"
+        ],
+        "type": "string"
+      },
+      "TurnToolDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "function": {
+            "$ref": "#/components/schemas/TurnToolFunction"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TurnToolKind"
+          }
+        },
+        "required": [
+          "type",
+          "function"
+        ],
+        "type": "object"
+      },
+      "TurnToolFunction": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "parameters"
+        ],
+        "type": "object"
+      },
+      "TurnToolKind": {
+        "enum": [
+          "function"
+        ],
+        "type": "string"
+      },
+      "TurnUsage": {
+        "additionalProperties": false,
+        "properties": {
+          "cacheReadTokens": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cacheWriteTokens": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "completionTokens": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "promptTokens": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reasoningTokens": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "promptTokens",
+          "completionTokens"
+        ],
+        "type": "object"
+      },
+      "UpdateSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "activeLeafId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "archived": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "folderId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "WebClientEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "categoryId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebEgressDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "host": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WebClientEventKind"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/WebClientEventOutcome"
+          }
+        },
+        "required": [
+          "kind",
+          "outcome",
+          "host"
+        ],
+        "type": "object"
+      },
+      "WebClientEventKind": {
+        "enum": [
+          "shell_egress"
+        ],
+        "type": "string"
+      },
+      "WebClientEventOutcome": {
+        "enum": [
+          "blocked",
+          "would_block"
+        ],
+        "type": "string"
+      },
+      "WebClientEventsAccepted": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "type": "object"
+      },
+      "WebClientEventsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/WebClientEvent"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "type": "object"
+      },
+      "WebEgressDetail": {
+        "enum": [
+          "policy",
+          "category",
+          "threat_feed",
+          "unrecognised_host",
+          "categories_unavailable",
+          "threat_feed_unavailable"
+        ],
+        "type": "string"
+      },
+      "WebFetchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FetchFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maxChars": {
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "timeoutSeconds": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "WebFetchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "contentType",
+          "content",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "WebSearchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SearchCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "includeContent": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "numResults": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "page": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "query": {
+            "type": "string"
+          },
+          "timeRange": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "WebSearchResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/WebSearchResult"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "withheld": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query",
+          "results",
+          "withheld",
+          "text"
+        ],
+        "type": "object"
+      },
+      "WebSearchResult": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "publishedDate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "snippet": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "url",
+          "snippet",
+          "engines"
+        ],
+        "type": "object"
+      },
+      "WikiClassification": {
+        "enum": [
+          "public",
+          "internal",
+          "confidential",
+          "restricted"
+        ],
+        "type": "string"
+      },
+      "WikiLibrarianMode": {
+        "enum": [
+          "deterministic",
+          "ellmgate_model"
+        ],
+        "type": "string"
+      },
+      "WikiMaturity": {
+        "enum": [
+          "observed",
+          "emerging",
+          "established",
+          "canonical",
+          "deprecated",
+          "quarantined",
+          "rejected",
+          "superseded"
+        ],
+        "type": "string"
+      },
+      "WikiRetrieval": {
+        "additionalProperties": false,
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/WikiRetrievedSection"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "sections"
+        ],
+        "type": "object"
+      },
+      "WikiRetrievedSection": {
+        "additionalProperties": false,
+        "properties": {
+          "classification": {
+            "$ref": "#/components/schemas/WikiClassification"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "maturity": {
+            "$ref": "#/components/schemas/WikiMaturity"
+          },
+          "sectionKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sectionKey",
+          "heading",
+          "classification",
+          "maturity"
+        ],
+        "type": "object"
+      },
+      "WikiRevisionAuthorKind": {
+        "enum": [
+          "librarian",
+          "human"
+        ],
+        "type": "string"
+      },
+      "WikiSectionSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "authorKind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WikiRevisionAuthorKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bodyMd": {
+            "type": "string"
+          },
+          "classification": {
+            "$ref": "#/components/schemas/WikiClassification"
+          },
+          "escalated": {
+            "type": "boolean"
+          },
+          "evidenceCount": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "librarianMode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WikiLibrarianMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "librarianModelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "librarianPromptVersion": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "maturity": {
+            "$ref": "#/components/schemas/WikiMaturity"
+          },
+          "ownerGroup": {
+            "type": "string"
+          },
+          "pageDomain": {
+            "type": "string"
+          },
+          "pageSlug": {
+            "type": "string"
+          },
+          "relatedHeadings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "revisionNo": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sectionId": {
+            "type": "string"
+          },
+          "sectionKey": {
+            "type": "string"
+          },
+          "trustDecision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WikiTrustDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trustRationale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WikiTrustRationale"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sectionId",
+          "sectionKey",
+          "heading",
+          "pageSlug",
+          "pageDomain",
+          "bodyMd",
+          "classification",
+          "maturity",
+          "ownerGroup",
+          "evidenceCount",
+          "updatedAt",
+          "revisionNo",
+          "authorKind",
+          "librarianMode",
+          "librarianModelId",
+          "librarianPromptVersion",
+          "trustDecision",
+          "trustRationale",
+          "escalated",
+          "relatedHeadings"
+        ],
+        "type": "object"
+      },
+      "WikiTrustDecision": {
+        "enum": [
+          "admit",
+          "reject",
+          "quarantine",
+          "escalate",
+          "auto_apply",
+          "promote",
+          "demote",
+          "supersede",
+          "skip"
+        ],
+        "type": "string"
+      },
+      "WikiTrustRationale": {
+        "enum": [
+          "secret_material",
+          "no_secret_material",
+          "already_admitted",
+          "ambiguous_intake_metadata",
+          "ambiguous_authority_metadata",
+          "visibility_mismatch",
+          "department_mismatch",
+          "empty_source_body",
+          "external_authority",
+          "restricted_source",
+          "trusted_source",
+          "missing_classification_context",
+          "untrusted_maturity",
+          "classification_downgrade",
+          "contradiction",
+          "low_reusable_value",
+          "canonical_section",
+          "low_confidence",
+          "uncorroborated_sensitive",
+          "policy_satisfied",
+          "no_further_promotion",
+          "below_corroboration_threshold",
+          "canonical_promotion",
+          "promoted",
+          "human_approved",
+          "proposal_pending_approval",
+          "proposal_skipped",
+          "librarian_proposal_failed",
+          "wiki_conflict",
+          "raw_conversation_heading",
+          "transcript_like_wiki_body",
+          "non_reusable_chatter",
+          "unsafe_transcript_content",
+          "destination_target_mismatch",
+          "promotion_review_required"
+        ],
+        "type": "string"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "deviceProof": {
+        "in": "header",
+        "name": "x-ellmgate-device-proof",
+        "type": "apiKey"
+      },
+      "dpop": {
+        "scheme": "dpop",
+        "type": "http"
+      },
+      "integrationKey": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "Ellmgate gateway native API",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/client-events": {
+      "post": {
+        "operationId": "clientEvents.create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientEventsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ClientEventsAccepted"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        }
+      }
+    },
+    "/api/v1/commands": {
+      "get": {
+        "operationId": "commands.list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/ManagedCommand"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK, the whole collection"
+          }
+        }
+      }
+    },
+    "/api/v1/declarative-plugins": {
+      "get": {
+        "operationId": "declarativePlugins.list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/DeclarativePluginSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK, the whole collection"
+          }
+        }
+      }
+    },
+    "/api/v1/declarative-plugins/{pluginName}/calls": {
+      "post": {
+        "operationId": "declarativePlugins.calls.create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pluginName",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclarativeToolCallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DeclarativeToolCallResult"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused), or its first request is still running (idempotency_key_in_progress, with Retry-After)"
+          }
+        }
+      }
+    },
+    "/api/v1/folders": {
+      "get": {
+        "operationId": "folders.list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "format": "uint32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/FolderView"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK, one page; nextCursor is null on the last page"
+          }
+        }
+      },
+      "post": {
+        "operationId": "folders.create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FolderView"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A replay of an earlier request with the same Idempotency-Key and body; the original response"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FolderView"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused), or its first request is still running (idempotency_key_in_progress, with Retry-After)"
+          }
+        }
+      }
+    },
+    "/api/v1/folders/{folderId}": {
+      "delete": {
+        "operationId": "folders.delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "folderId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "folders.rename",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "folderId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FolderView"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/integration-access-keys/current/rotation-status": {
+      "get": {
+        "operationId": "integrationAccessKeys.current.rotationStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/IntegrationKeyRotationDue"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/integration-access-keys/current/rotations": {
+      "post": {
+        "operationId": "integrationAccessKeys.current.rotations.create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RotateIntegrationKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RotatedIntegrationKey"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Done; a replay with the same Idempotency-Key and body answers the original response"
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused)"
+          }
+        }
+      }
+    },
+    "/api/v1/mcp-credentials": {
+      "get": {
+        "operationId": "mcpCredentials.list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/McpCredentialStatus"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK, the whole collection"
+          }
+        }
+      }
+    },
+    "/api/v1/mcp-inventory": {
+      "get": {
+        "operationId": "mcpInventory.get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "persona",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "servers",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/McpInventoryPayload"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/mcp-servers/{serverId}/credential": {
+      "delete": {
+        "operationId": "mcpServers.credential.delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serverId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          }
+        }
+      }
+    },
+    "/api/v1/mcp-servers/{serverName}/authorizations": {
+      "post": {
+        "operationId": "mcpServers.authorizations.create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serverName",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/BeginAuthorizationResult"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mcp-servers/{serverName}/authorizations/{authorizationId}": {
+      "get": {
+        "operationId": "mcpServers.authorizations.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serverName",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "authorizationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AuthorizationStatusPayload"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/mcp-servers/{serverName}/tool-calls": {
+      "post": {
+        "operationId": "mcpServers.toolCalls.create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serverName",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpToolCallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/McpCallPayload"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused), or its first request is still running (idempotency_key_in_progress, with Retry-After)"
+          }
+        }
+      }
+    },
+    "/api/v1/personas": {
+      "get": {
+        "operationId": "personas.list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/SelectablePersona"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK, the whole collection"
+          }
+        }
+      }
+    },
+    "/api/v1/providers": {
+      "get": {
+        "operationId": "providers.list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/ChatProvider"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK, the whole collection"
+          }
+        }
+      }
+    },
+    "/api/v1/sealed-content/purges": {
+      "post": {
+        "operationId": "sealedContent.purges.create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurgeUnavailableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SealedContentPurgeResult"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/sealed-content/report": {
+      "get": {
+        "operationId": "sealedContent.report",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SealedContentReport"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions": {
+      "delete": {
+        "operationId": "sessions.deleteAll",
+        "responses": {
+          "204": {
+            "description": "No content"
+          }
+        }
+      },
+      "get": {
+        "operationId": "sessions.list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "format": "uint32",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/SessionSummary"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK, one page; nextCursor is null on the last page"
+          }
+        }
+      },
+      "post": {
+        "operationId": "sessions.create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SessionSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A replay of an earlier request with the same Idempotency-Key and body; the original response"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SessionSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused), or its first request is still running (idempotency_key_in_progress, with Retry-After)"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}": {
+      "delete": {
+        "operationId": "sessions.delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          }
+        }
+      },
+      "get": {
+        "operationId": "sessions.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SessionSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "sessions.update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SessionSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/approvals/{approvalId}/decision": {
+      "post": {
+        "operationId": "sessions.approvals.decide",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "approvalId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolApprovalDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/memory-consent": {
+      "get": {
+        "operationId": "sessions.memoryConsent.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SessionMemoryConsentView"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "operationId": "sessions.memoryConsent.set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSessionMemoryConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SessionMemoryConsentView"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/messages": {
+      "get": {
+        "operationId": "sessions.messages.list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "format": "uint32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/MessageView"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK, one page; nextCursor is null on the last page"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/messages/{messageId}": {
+      "delete": {
+        "operationId": "sessions.messages.delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "messageId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/messages/{messageId}/attachments/{attachmentId}": {
+      "get": {
+        "operationId": "sessions.messages.attachments.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "messageId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The attachment bytes with their stored media type"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/messages/{messageId}/edits": {
+      "post": {
+        "operationId": "turns.edit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "messageId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditTurnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnEvent"
+                }
+              }
+            },
+            "description": "Turn events, one TurnEvent per SSE frame: the frame's event field is the variant's event name and its data field is the variant's data"
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused), or its first request is still running (idempotency_key_in_progress, with Retry-After)"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/messages/{messageId}/retries": {
+      "post": {
+        "operationId": "turns.retry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "messageId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetryTurnRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnEvent"
+                }
+              }
+            },
+            "description": "Turn events, one TurnEvent per SSE frame: the frame's event field is the variant's event name and its data field is the variant's data"
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused), or its first request is still running (idempotency_key_in_progress, with Retry-After)"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/sealed-title": {
+      "put": {
+        "operationId": "sessions.sealedTitle.replace",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResealTitleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SealedTitle"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/shares": {
+      "delete": {
+        "operationId": "sessions.shares.delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          }
+        }
+      },
+      "post": {
+        "operationId": "sessions.shares.create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ShareInfo"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A replay of an earlier request with the same Idempotency-Key and body; the original response"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ShareInfo"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused), or its first request is still running (idempotency_key_in_progress, with Retry-After)"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/summaries": {
+      "post": {
+        "operationId": "sessions.summaries.create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SummarizeSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SummarizeResult"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused), or its first request is still running (idempotency_key_in_progress, with Retry-After)"
+          }
+        }
+      }
+    },
+    "/api/v1/sessions/{sessionId}/turns": {
+      "post": {
+        "operationId": "turns.create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/TurnEvent"
+                }
+              }
+            },
+            "description": "Turn events, one TurnEvent per SSE frame: the frame's event field is the variant's event name and its data field is the variant's data"
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused), or its first request is still running (idempotency_key_in_progress, with Retry-After)"
+          }
+        }
+      }
+    },
+    "/api/v1/share-audience": {
+      "get": {
+        "operationId": "shareAudience.list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ShareAudienceResponse"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/shares/{shareId}": {
+      "get": {
+        "operationId": "shares.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shareId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SharedView"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/shares/{shareId}/messages": {
+      "get": {
+        "operationId": "shares.messages.list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shareId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "format": "uint32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/SharedMessage"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK, one page; nextCursor is null on the last page"
+          }
+        }
+      }
+    },
+    "/api/v1/skills": {
+      "get": {
+        "operationId": "skills.list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/SkillSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK, the whole collection"
+          }
+        }
+      }
+    },
+    "/api/v1/web-access-events": {
+      "post": {
+        "operationId": "webAccessEvents.create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebClientEventsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WebClientEventsAccepted"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A replay of an earlier request with the same Idempotency-Key and body; the original response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WebClientEventsAccepted"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused), or its first request is still running (idempotency_key_in_progress, with Retry-After)"
+          }
+        }
+      }
+    },
+    "/api/v1/web-fetches": {
+      "post": {
+        "operationId": "webFetches.create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebFetchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WebFetchResponse"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused), or its first request is still running (idempotency_key_in_progress, with Retry-After)"
+          }
+        }
+      }
+    },
+    "/api/v1/web-searches": {
+      "post": {
+        "operationId": "webSearches.create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{16,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WebSearchResponse"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "409": {
+            "description": "The Idempotency-Key was already used with a different body (idempotency_key_reused), or its first request is still running (idempotency_key_in_progress, with Retry-After)"
+          }
+        }
+      }
+    },
+    "/api/v1/wiki/retrieval": {
+      "get": {
+        "operationId": "wiki.retrieval.get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "persona",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/WikiRetrieval"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/wiki/sections": {
+      "get": {
+        "operationId": "wiki.sections.list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSlug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/WikiSectionSummary"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK, one page; nextCursor is null on the last page"
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": [],
+      "deviceProof": []
+    },
+    {
+      "integrationKey": []
+    },
+    {
+      "dpop": []
+    }
+  ],
+  "x-ellmgate-turn-events": [
+    "turn.text.appended",
+    "turn.reasoning.appended",
+    "turn.tool_call.requested",
+    "turn.usage.reported",
+    "turn.rate_limit.reported",
+    "turn.finished",
+    "turn.failed",
+    "session.context.compacted",
+    "turn.provider.retried",
+    "turn.tool.started",
+    "turn.tool.finished",
+    "subagent.started",
+    "subagent.text.appended",
+    "subagent.finished",
+    "subagent.failed",
+    "turn.budget.warned",
+    "turn.approval.requested",
+    "turn.approval.resolved"
+  ],
+  "x-ellmgate-turn-notice-suffix": ".warned"
+}

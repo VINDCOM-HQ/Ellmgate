@@ -1,0 +1,25 @@
+{
+  "operationId": "getSession",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "error": {
+        "code": "session_expired",
+        "message": "Your session has expired. Sign in again to continue.",
+        "status": 401,
+        "details": {
+          "reason": "absolute"
+        }
+      }
+    }
+  }
+}

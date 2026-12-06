@@ -1,0 +1,136 @@
+---
+title: "MCP Servers"
+description: "See the MCP servers and tools your organisation offers in the Ellmgate Desktop App, sign in to a server with your own account, revoke that sign-in, and read the status messages."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import desktopSettingsMcpLight from "../../../assets/screenshots/desktop/settings-mcp-light.webp"
+import desktopSettingsMcpDark from "../../../assets/screenshots/desktop/settings-mcp-dark.webp"
+
+MCP servers give the agent extra tools, such as access to a ticket system or a document store. Your administrator chooses them in the admin console and the gateway runs them; you cannot add your own. [MCP Servers](/configure/mcp-servers) explains how they work for every client. This page shows where to find them in the Desktop App.
+
+---
+
+## See Your Servers
+
+Open the MCP list in any of these ways:
+
+<Screenshot
+  light={desktopSettingsMcpLight}
+  dark={desktopSettingsMcpDark}
+  alt="Desktop MCP settings with one server ready and one waiting for you to sign in."
+/>
+
+- press **Ctrl+;** (**Cmd+;**), or run `/mcp`;
+- choose **Status** in the title bar, then the **MCP** tab, then **Manage MCP**;
+- open **Settings** and choose **MCP** under **Server**.
+
+**Settings → MCP** shows "The servers the gateway offers this device, the tools they carry, and what each tool is allowed to do." Choose **Refresh** to ask again. A line under the heading gives the policy version and generation.
+
+Each server shows its name, its state and the number of tools. Choose **Show tools** to list them.
+
+### Server states
+
+| State                   | Meaning                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| **ready**               | Offered to the model                                                             |
+| **needs authorisation** | The gateway will not run this server's tools until you sign in to it. See below. |
+| **unavailable**         | The gateway is not offering this server                                          |
+| **withheld here**       | Withheld from the model on this device                                           |
+| **policy stale**        | The MCP policy must be refreshed before this server can be used again            |
+| **status unknown**      | The engine did not answer. Choose **Refresh**.                                   |
+
+A server the gateway is holding back shows a line with how it signs in and why it is not ready yet, for example **Per-user OAuth · You need to sign in to this server**.
+
+- How it signs in: **No sign-in**, **Shared API key**, **Per-user OAuth**, **Enterprise-managed agent** or **Forwarded identity**.
+- Why it is not ready: **You need to sign in to this server**, **Its credential is not available**, **The server is set up incorrectly**, **The server cannot be reached** or **Excluded by your organisation's policy**.
+
+A value this version of the app does not know is shown with its code, such as **Reason given: "…"**.
+
+### Tool labels
+
+| Label           | Meaning                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| **read**        | The tool only reads                                                                                           |
+| **destructive** | The tool can change or delete data. Approving it covers that call only; **Always allow** does not carry over. |
+| **unknown**     | The server did not say                                                                                        |
+| **forced**      | Every call asks for your approval, even where a rule would allow it                                           |
+| **human gate**  | Your organisation requires a person to approve every call, as for **forced**                                  |
+
+When the agent calls an MCP tool that needs approval, an **Approval needed** card appears in the conversation, as for any other tool. See [Approvals](/desktop/features-overview#approvals).
+
+---
+
+## Sign In to a Server
+
+Some servers act as you, with your own account at the service they connect to. They show **needs authorisation** until you sign in.
+
+1. Open **Settings → MCP** and find the server.
+2. Under **Sign in to this server**, choose **Sign in with your browser**.
+3. Your browser opens the service's own sign-in page. The link works once and expires a few minutes later; the panel shows when.
+4. Sign in and approve the access the service asks for.
+5. Back in Ellmgate, choose **Refresh**. The server shows **ready**.
+
+Your sign-in is held by your organisation's Ellmgate deployment, not on the device, so it works in every Ellmgate client you use. If the browser did not open, or the time has passed, choose **Start again** for a new link.
+
+### Revoke your sign-in
+
+1. Under **Your stored sign-in**, choose **Revoke my sign-in**.
+2. Confirm with **Revoke it**, or keep it with **Keep it**.
+
+Revoking deletes the stored sign-in for every client you use. The server returns to **needs authorisation** until you sign in again.
+
+---
+
+## Messages
+
+### Banners at the top of the list
+
+Local tools such as file editing and shell commands keep working in every case below; only MCP tools are affected.
+
+| Message                                                                                        | What to do                                                 |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| "MCP policy has never loaded. MCP calls are refused until it does."                            | Choose **Refresh**. If it persists, check your connection. |
+| "MCP policy is stale (…). MCP calls are refused until it refreshes."                           | Choose **Refresh**.                                        |
+| "MCP status is unknown because the engine has not answered."                                   | Choose **Refresh**, or restart Ellmgate.                   |
+| "MCP status is unknown because the gateway could not be reached. Refresh to try again."        | Check your connection, then **Refresh**.                   |
+| "MCP access was refused. Sign in again."                                                       | Sign out and sign in again.                                |
+| "MCP access was refused. Ask your administrator."                                              | Ask your administrator.                                    |
+| "MCP access was refused because no agent persona is available to you. Ask your administrator." | Your role has no persona; ask your administrator.          |
+| "No MCP servers are offered to this device."                                                   | Your organisation has not given you any servers.           |
+
+### Signing in to a server
+
+| Message                                                                                                       | What to do                                                   |
+| ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| "This server has no per-user sign-in configured. Ask your administrator to configure it."                     | Ask your administrator.                                      |
+| "You are not permitted to authorise this server."                                                             | Your role may not use it; ask your administrator.            |
+| "Too many sign-in attempts for this server. Wait a minute, then try again."                                   | Wait a minute.                                               |
+| "Your gateway session has expired. Sign in to Ellmgate again, then start this sign-in."                       | Sign out and in, then start again.                           |
+| "The gateway could not be reached to start sign-in. Check your connection, then try again."                   | Check your connection.                                       |
+| "The provider could not be reached to start sign-in. Try again shortly."                                      | The service is down; try later.                              |
+| "The sign-in link could not be opened in your browser. It may have been blocked. Start again for a new link." | Choose **Start again**; check that a default browser is set. |
+| "This server no longer needs sign-in. Refresh to see the state it is in now."                                 | Choose **Refresh**.                                          |
+| "The gateway refused this sign-in request. Report this to your administrator."                                | Tell your administrator.                                     |
+
+### Revoking
+
+| Message                                                                                 | What to do                                        |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| "Nothing was revoked: Ellmgate held no stored sign-in for this server."                 | Nothing to do.                                    |
+| "The credential store could not be reached, so nothing was revoked. Try again shortly." | Try again later.                                  |
+| "Ellmgate did not confirm what it revoked, so treat this sign-in as still stored."      | Try again; tell your administrator if it repeats. |
+
+---
+
+## Plugins
+
+Plugins are installed by your organisation. **Status → Plugins** says "Your Admin Console manages plugins". Commands a plugin adds appear in the `/` list with a `plugin` badge.
+
+---
+
+## See Also
+
+- [MCP Servers](/configure/mcp-servers): how MCP works in Ellmgate
+- [Permissions](/configure/permissions): approval rules for MCP tools
+- [Settings](/desktop/settings): the rest of the Settings dialog

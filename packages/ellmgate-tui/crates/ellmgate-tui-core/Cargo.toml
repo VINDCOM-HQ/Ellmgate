@@ -1,0 +1,36 @@
+[package]
+name = "ellmgate-tui-core"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[features]
+testing = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+anyhow.workspace = true
+async-trait = "0.1"
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+desktop-oidc = { path = "../../../desktop-oidc" }
+ellmgate-engine-api = { path = "../../../engine-api-rs" }
+getrandom = "0.2"
+ellmgate-local-storage = { path = "../../../local-storage-rs", features = ["test-support"] }
+ellmgate-keychain-helper-client = { path = "../../../keychain-helper/rust" }
+
+[dev-dependencies]
+ellmgate-local-storage = { path = "../../../local-storage-rs", features = ["deny-real-data"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

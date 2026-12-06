@@ -1,0 +1,140 @@
+{
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/session_compaction.rs",
+    "packages/gateway/src/session_compaction/**",
+    "packages/gateway/src/context_policy/**",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/memory/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/**",
+    "packages/platform-core/src/schemas/memory-config.ts"
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": {
+        "autoCompaction": true,
+        "compactionThresholdPercent": null,
+        "compactionModel": null
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions",
+      "body": {
+        "modelId": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}"
+      },
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "model": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}",
+        "maxTokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "conformance-compaction-turn 1: reply with ready."
+          }
+        ]
+      }
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "model": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}",
+        "maxTokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "conformance-compaction-turn 2: reply with ready."
+          }
+        ]
+      }
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "model": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}",
+        "maxTokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "conformance-compaction-turn 3: reply with ready."
+          }
+        ]
+      }
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/turns",
+      "body": {
+        "model": "{{model:primary.modelId}}",
+        "providerId": "{{model:primary.providerId}}",
+        "maxTokens": 64,
+        "messages": [
+          {
+            "role": "user",
+            "content": "conformance-compaction-turn 4: reply with ready."
+          }
+        ]
+      }
+    }
+  ],
+  "id": "community.context.auto-compaction-off-never-summarises",
+  "title": "With automatic compaction off, a WebUI session near the model's context window is never summarised",
+  "control": "Memory: automatic compaction",
+  "proves": ["gateway.context.auto-compaction"],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": {
+        "autoCompaction": false
+      }
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "Summarise this conversation for context compaction",
+      "repeat": true,
+      "text": "## Compaction Summary\n\n### Session goal\n- conformance-compacted"
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "ready",
+      "usage": {
+        "input": 110000,
+        "output": 4
+      }
+    }
+  ],
+  "cells": {
+    "*": {
+      "upstreamIncludes": ["conformance-compaction-turn 4: reply with ready."],
+      "upstreamExcludes": ["Summarise this conversation for context compaction"]
+    }
+  }
+}

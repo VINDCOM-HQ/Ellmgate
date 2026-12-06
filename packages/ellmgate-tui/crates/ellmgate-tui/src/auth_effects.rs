@@ -1,0 +1,260 @@
+use std::sync::{Mutex, PoisonError};
+
+use desktop_oidc::bearer_for;
+use desktop_oidc::refresh::RefreshNext;
+use ellmgate_client::Client;
+use ellmgate_tui_core::enterprise::{SignInPrompt, SignInPromptCallback};
+use tokio::sync::mpsc;
+use tokio::task::AbortHandle;
+
+use crate::session_end;
+use crate::startup_guidance;
+use crate::state::{AppEvent, AppState};
+
+pub(crate) fn forget_stored_sign_in(app: &AppState) {
+    if let (Ok(dir), Some(config)) = (
+        ellmgate_tui_core::managed_dir::user_state_dir(),
+        app.auth_config.as_ref(),
+    ) {
+        let _ = ellmgate_tui_core::tokens::clear(&dir, &config.admin_console_url);
+    }
+}
+
+pub(crate) fn resolve_auth(client: &Client, tx: &mpsc::Sender<AppEvent>) {
+    let tx = tx.clone();
+    let client = client.clone();
+    tokio::spawn(async move {
+        let event = match client.sign_in_settings().await {
+            Ok(settings) => match ellmgate_tui_core::config::from_settings(settings) {
+                Some(config) => AppEvent::AuthConfigResolved(Some(Box::new(config))),
+                None => AppEvent::ConfigUnavailable(startup_guidance::message(
+                    &startup_guidance::Cause::Unusable,
+                    startup_guidance::BuildKind::current(),
+                )),
+            },
+            Err(error) => {
+                let code = error
+                    .downcast_ref::<ellmgate_client::EngineError>()
+                    .map(|refusal| refusal.code.clone());
+                AppEvent::ConfigUnavailable(resolve_failure_message(&client, code.as_deref()).await)
+            }
+        };
+        let _ = tx.send(event).await;
+    });
+}
+
+pub(crate) async fn resolve_failure_message(client: &Client, code: Option<&str>) -> String {
+    let enrolment = if startup_guidance::needs_enrolment_status(code) {
+        client.enrollment_status().await.ok()
+    } else {
+        None
+    };
+    startup_guidance::message(
+        &startup_guidance::cause(code, enrolment.as_ref()),
+        startup_guidance::BuildKind::current(),
+    )
+}
+
+pub(crate) fn start_enterprise_login(app: &AppState, client: &Client, tx: &mpsc::Sender<AppEvent>) {
+    let Some(config) = app.auth_config.clone() else {
+        return;
+    };
+    let provider = ellmgate_tui_core::oidc_sign_in::provider_for(&config, &app.enterprise_auth);
+    let freshness = if app.fresh_sign_in_required {
+        ellmgate_tui_core::enterprise::LoginFreshness::Fresh
+    } else {
+        ellmgate_tui_core::enterprise::LoginFreshness::Standard
+    };
+    let tx = tx.clone();
+    let runtime_client = client.clone();
+    let prompt_tx = tx.clone();
+    let on_prompt: SignInPromptCallback = std::sync::Arc::new(move |prompt| {
+        let _ = prompt_tx.try_send(prompt_event(prompt));
+    });
+    let task = tokio::spawn(async move {
+        match provider.login(&config, freshness, on_prompt).await {
+            Ok(tokens) => {
+                if let Err(message) = persist(&config.admin_console_url, &tokens) {
+                    let _ = tx.send(AppEvent::AuthFailed(message)).await;
+                    return;
+                }
+                if let Err(error) = runtime_client
+                    .set_session_bearer(
+                        bearer_for(&tokens),
+                        true,
+                        desktop_oidc::authenticated_at(&tokens),
+                    )
+                    .await
+                {
+                    let _ = tx.send(runtime_bearer_failure(error)).await;
+                    return;
+                }
+                let _ = tx.send(AppEvent::AuthSucceeded(Box::new(tokens))).await;
+            }
+            Err(message) => {
+                let _ = tx.send(AppEvent::AuthFailed(message)).await;
+            }
+        }
+    });
+    track_enterprise_login(task.abort_handle());
+}
+
+static ENTERPRISE_LOGIN: Mutex<Option<AbortHandle>> = Mutex::new(None);
+
+fn prompt_event(prompt: SignInPrompt) -> AppEvent {
+    match prompt {
+        SignInPrompt::Browser { url } => AppEvent::AuthUrl(url),
+        SignInPrompt::DeviceCode(code) => AppEvent::DeviceCodePrompt(code),
+    }
+}
+
+pub(crate) fn track_enterprise_login(handle: AbortHandle) {
+    let previous = ENTERPRISE_LOGIN
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .replace(handle);
+    if let Some(previous) = previous {
+        previous.abort();
+    }
+}
+
+pub(crate) fn cancel_enterprise_login() {
+    let running = ENTERPRISE_LOGIN
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take();
+    if let Some(running) = running {
+        running.abort();
+    }
+}
+
+pub(crate) fn refresh_tokens(app: &AppState, client: &Client, tx: &mpsc::Sender<AppEvent>) {
+    let Some(config) = app.auth_config.clone() else {
+        return;
+    };
+    let provider = ellmgate_tui_core::oidc_sign_in::provider_for(&config, &app.enterprise_auth);
+    let tx = tx.clone();
+    let runtime_client = client.clone();
+    tokio::spawn(async move {
+        let Ok(dir) = ellmgate_tui_core::managed_dir::user_state_dir() else {
+            return;
+        };
+        let existing = match ellmgate_tui_core::tokens::read(&dir, &config.admin_console_url) {
+            Ok(Some(tokens)) => tokens,
+            Ok(None) => return,
+            Err(_) => {
+                let _ = tx
+                    .send(AppEvent::Toast(
+                        "secure credential store is unavailable".to_string(),
+                    ))
+                    .await;
+                return;
+            }
+        };
+        if !existing.needs_refresh(now_ms()) {
+            return;
+        }
+        match provider.refresh(&config, &existing).await {
+            Ok(tokens) => {
+                if ellmgate_tui_core::tokens::write(&dir, &config.admin_console_url, &tokens)
+                    .is_err()
+                {
+                    let _ = tx
+                        .send(AppEvent::Toast(
+                            "could not save the refreshed session".to_string(),
+                        ))
+                        .await;
+                    return;
+                }
+                if let Err(error) = runtime_client
+                    .set_session_bearer(
+                        bearer_for(&tokens),
+                        false,
+                        desktop_oidc::authenticated_at(&tokens),
+                    )
+                    .await
+                {
+                    let _ = tx.send(runtime_bearer_failure(error)).await;
+                }
+            }
+            Err(error) => {
+                let next = session_end::next_after_refresh_failure(&config, &error);
+                if next == RefreshNext::RetryLater {
+                    return;
+                }
+                let _ = ellmgate_tui_core::tokens::clear(&dir, &config.admin_console_url);
+                if next == RefreshNext::AccountRefused {
+                    session_end::end_after_refusal(&runtime_client).await;
+                }
+                let _ = tx.send(AppEvent::ReauthRequired).await;
+            }
+        }
+    });
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
+pub(crate) fn runtime_bearer_failure(error: ellmgate_client::SessionBearerError) -> AppEvent {
+    if matches!(
+        error,
+        ellmgate_client::SessionBearerError::ReauthenticationRequired
+    ) {
+        AppEvent::RuntimeReauthenticationRequired
+    } else if error.requires_sign_in() {
+        AppEvent::RuntimeSessionExpired(ellmgate_client::ExpiryReason::Unknown)
+    } else {
+        AppEvent::ConfigUnavailable(error.message())
+    }
+}
+
+pub(crate) fn persist(
+    deployment: &str,
+    tokens: &ellmgate_tui_core::tokens::UserTokens,
+) -> Result<(), String> {
+    let dir =
+        ellmgate_tui_core::managed_dir::user_state_dir().map_err(|error| error.to_string())?;
+    ellmgate_tui_core::tokens::write(&dir, deployment, tokens).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod sign_in_task_tests {
+    use super::*;
+    use ellmgate_tui_core::enterprise::DeviceCodePrompt;
+
+    #[test]
+    fn each_prompt_becomes_its_own_event() {
+        assert!(matches!(
+            prompt_event(SignInPrompt::Browser { url: "https://idp.example/a".to_string() }),
+            AppEvent::AuthUrl(url) if url == "https://idp.example/a"
+        ));
+        let code = DeviceCodePrompt {
+            verification_uri: "https://idp.example/device".to_string(),
+            verification_uri_complete: None,
+            user_code: "WDJB-MJHT".to_string(),
+            idp_host: "idp.example".to_string(),
+            expires_at_ms: 1,
+            reason: String::new(),
+        };
+        assert!(matches!(
+            prompt_event(SignInPrompt::DeviceCode(code.clone())),
+            AppEvent::DeviceCodePrompt(shown) if shown == code
+        ));
+    }
+
+    #[tokio::test]
+    async fn cancelling_and_restarting_abort_the_running_sign_in() {
+        let first = tokio::spawn(std::future::pending::<()>());
+        track_enterprise_login(first.abort_handle());
+        let second = tokio::spawn(std::future::pending::<()>());
+        track_enterprise_login(second.abort_handle());
+        assert!(first.await.is_err_and(|error| error.is_cancelled()));
+        cancel_enterprise_login();
+        assert!(second.await.is_err_and(|error| error.is_cancelled()));
+        cancel_enterprise_login();
+    }
+}

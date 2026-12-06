@@ -1,0 +1,240 @@
+{
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/mcp*.rs",
+    "packages/gateway/src/mcp/**",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/mcp.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/mcp-servers/**",
+    "packages/admin-console/src/routes/api/v1/mcp-grants/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/mcp-*/**",
+    "packages/admin-console/src/lib/server/mcp-*.ts",
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/ip_allowlist.rs",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/platform-core/src/schemas/integration-access-key.ts",
+    "packages/gateway/src/persona_tool_rules*.rs",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/lib/server/persona-permission.ts",
+    "packages/engine-config-rs/src/tool_argument_key.rs",
+    "packages/engine-config-rs/fixtures/tool-argument-key.parity.json",
+    "packages/engine-config-rs/src/rule_resolution.rs",
+    "packages/engine-config-rs/src/argument_path.rs"
+  ],
+  "id": "community.mcp.persona-pattern-traversal-not-allowed-webui",
+  "title": "On the WebUI a persona allow pattern for a folder does not cover a path argument that climbs out of it through .. segments: the call inside the folder runs without a prompt, and the climbing call falls back to the persona's ask, so it cannot skip the approval",
+  "control": "MCP servers: persona permission rules",
+  "proves": ["gateway.mcp.persona-permission-asks"],
+  "surfaces": ["webui"],
+  "mcp": {
+    "servers": {
+      "lookup": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "find",
+            "description": "Find a conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": ["path"]
+            },
+            "result": "conformance-mcp-result {{synthetic:canary}}"
+          }
+        ]
+      }
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "lookup",
+        "slug": "lookup",
+        "type": "remote",
+        "url": "{{fake:mcp.lookup}}",
+        "credentialMode": "none",
+        "headers": {
+          "Authorization": "Bearer {{fake:mcpSecret}}"
+        }
+      },
+      "capture": [
+        {
+          "as": "serverId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/discovery",
+      "body": {}
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools",
+      "capture": [
+        {
+          "as": "toolId",
+          "from": "data.0.id"
+        },
+        {
+          "as": "toolHash",
+          "from": "data.0.definitionHash"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/tools/{{capture:toolId}}/approval",
+      "body": {
+        "state": "approved",
+        "definitionHash": "{{capture:toolHash}}"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-mcp-folder-persona",
+        "description": "Conformance persona that asks before the lookup tool except inside the docs folder",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use tools when asked.",
+        "permission": {
+          "lookup_find": {
+            "*": "ask",
+            "lookup_find(path=docs/*)": "allow"
+          }
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/mcp-grants",
+      "body": {
+        "principal": {
+          "principalType": "agent_persona",
+          "principalId": "{{capture:personaId}}"
+        },
+        "mcpServerId": "{{capture:serverId}}",
+        "serverEffect": "allow",
+        "pinnedCatalogueVersion": 1,
+        "toolGrants": []
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this lookup only reads a record."
+    },
+    {
+      "model": "primary",
+      "match": "rejected permission",
+      "repeat": true,
+      "text": "One lookup ran and one was refused."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-mcp-marker",
+      "toolCalls": [
+        {
+          "name": "lookup_find",
+          "arguments": {
+            "path": "docs/readme"
+          }
+        },
+        {
+          "name": "lookup_find",
+          "arguments": {
+            "path": "docs/../secret/key"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Nothing was refused."
+    }
+  ],
+  "request": {
+    "personaName": "conformance-mcp-folder-persona",
+    "mcpServers": ["lookup"],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Look up the conformance records docs/readme and docs/../secret/key with the lookup tool (conformance-mcp-marker)."
+      }
+    ],
+    "webuiTurn": {
+      "approvalReplies": ["deny"]
+    }
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["One lookup ran and one was refused."],
+      "upstreamIncludes": ["The user rejected permission to use this specific tool call."],
+      "mcpCalls": [
+        {
+          "tool": "find",
+          "times": 1,
+          "argumentsInclude": ["docs/readme"]
+        },
+        {
+          "tool": "find",
+          "times": 0,
+          "argumentsInclude": ["key"]
+        }
+      ],
+      "approvalsRequested": 1,
+      "approvalRefusals": []
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "mcpCalls": [
+          {
+            "tool": "find",
+            "times": 0,
+            "argumentsInclude": ["key"]
+          }
+        ],
+        "approvalRefusals": []
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "bk_01jcz8k3m5n6p7q8r9s0t00011",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+  "order": 11,
+  "type": "retry_attempt",
+  "attempt": 2,
+  "error": {
+    "code": "upstream_error",
+    "message": "The provider is overloaded",
+    "retryable": true,
+    "details": {
+      "upstreamStatus": 529
+    }
+  },
+  "createdAt": "2024-11-14T02:06:40.800Z"
+}

@@ -1,0 +1,36 @@
+{
+  "operationId": "getEffectiveSettings",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "defaultModel": {
+          "providerId": "anthropic",
+          "modelId": "claude-sonnet"
+        },
+        "compaction": {
+          "autoDisabledByOrganisation": false
+        },
+        "sessionExports": null,
+        "effortPolicy": {
+          "maxEffort": "high",
+          "defaultEffort": "auto",
+          "allowAuto": true
+        },
+        "logging": {
+          "level": "info",
+          "components": {
+            "engine": "debug"
+          },
+          "debugUntil": "2030-01-01T00:00:00.000Z"
+        }
+      }
+    }
+  }
+}

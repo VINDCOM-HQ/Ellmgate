@@ -1,0 +1,294 @@
+name: mdm-packaging
+run-name: "MDM packaging ${{ github.ref_name }}"
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - "packaging/mdm/**"
+      - ".github/workflows/mdm-packaging.yml"
+      - "packages/platform-core/src/schemas/enrollment-lifecycle.ts"
+      - "packages/platform-core/test/fixtures/enrollment/**"
+      - "packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/policy.rs"
+      - "packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/acl.rs"
+  push:
+    branches: [develop]
+    tags: ["mdm-v*"]
+    paths:
+      - "packaging/mdm/**"
+      - ".github/workflows/mdm-packaging.yml"
+      - "packages/platform-core/src/schemas/enrollment-lifecycle.ts"
+      - "packages/platform-core/test/fixtures/enrollment/**"
+      - "packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/policy.rs"
+      - "packages/ellmgate-engine/crates/ellmgate-engine/src/enrollment/acl.rs"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a draft release of the unsigned MDM artifacts"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  WIX_VERSION: "5.0.2"
+
+jobs:
+  version:
+    name: Resolve version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve version
+        id: v
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/mdm-v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/mdm-v}"
+          else
+            VERSION="$(node -p "require('./packages/desktop/package.json').version")"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version '$VERSION' is not MAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+  validate:
+    name: Validate templates
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare-toolchain
+
+      - name: Install validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxml2-utils shellcheck
+
+      - name: Well-formed XML
+        run: |
+          xmllint --noout \
+            packaging/mdm/windows/admx/Ellmgate.admx \
+            packaging/mdm/windows/admx/en-US/Ellmgate.adml \
+            packaging/mdm/windows/wix/EllmgateEnrollmentPolicy.wxs \
+            packaging/mdm/macos/com.ellmgate.enrollment.mobileconfig \
+            packaging/mdm/macos/jamf/com.ellmgate.enrollment.plist
+
+      - name: Template and schema tests (includes shellcheck)
+        working-directory: packaging/mdm
+        run: bun test
+
+  windows-msi:
+    name: Windows policy MSI
+    needs: [version, validate]
+    runs-on: windows-2022
+    env:
+      MDM_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install WiX
+        shell: bash
+        run: |
+          dotnet tool install --global wix --version "$WIX_VERSION"
+          wix extension add --global "WixToolset.Util.wixext/$WIX_VERSION"
+
+      - name: Build MSI
+        shell: bash
+        run: |
+          mkdir -p out
+          wix build packaging/mdm/windows/wix/EllmgateEnrollmentPolicy.wxs \
+            -arch x64 \
+            -ext WixToolset.Util.wixext \
+            -d "ProductVersion=${MDM_VERSION}" \
+            -o "out/EllmgateEnrollmentPolicy-${MDM_VERSION}-x64.msi"
+
+      - name: Stage Windows artifacts
+        shell: bash
+        run: |
+          mkdir -p out/admx/en-US
+          cp packaging/mdm/windows/admx/Ellmgate.admx out/admx/
+          cp packaging/mdm/windows/admx/en-US/Ellmgate.adml out/admx/en-US/
+          mkdir -p out/intune
+          cp packaging/mdm/windows/intune/*.ps1 out/intune/
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mdm-windows
+          path: out/
+          if-no-files-found: error
+
+  macos-pkg:
+    name: macOS profile templates
+    needs: [version, validate]
+    runs-on: macos-26
+    env:
+      MDM_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint property lists
+        run: |
+          plutil -lint packaging/mdm/macos/com.ellmgate.enrollment.mobileconfig
+          plutil -lint packaging/mdm/macos/jamf/com.ellmgate.enrollment.plist
+
+      - name: Stage profile templates
+        shell: bash
+        run: |
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT/templates/jamf"
+          cp packaging/mdm/macos/com.ellmgate.enrollment.mobileconfig "$OUT/templates/"
+          cp packaging/mdm/macos/lint-mobileconfig.sh "$OUT/templates/"
+          cp packaging/mdm/macos/enrollment.json packaging/mdm/macos/enrollment-policy.conf.example "$OUT/templates/"
+          cp packaging/mdm/macos/jamf/* "$OUT/templates/jamf/"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mdm-macos
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+
+  linux-scripts:
+    name: Linux enrolment helper and Salt states
+    needs: [validate]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Exercise the helper as root
+        run: |
+          export ELLMGATE_CONSOLE_URL=https://ellmgate.example.com
+          export ELLMGATE_DEPLOYMENT_ID=11111111-1111-4111-8111-111111111111
+          sudo --preserve-env=ELLMGATE_CONSOLE_URL,ELLMGATE_DEPLOYMENT_ID sh packaging/mdm/common/ellmgate-enrollment-policy.sh install /etc/ellmgate root
+          test "$(stat -c '%U:%G %a' /etc/ellmgate)" = "root:root 755"
+          test "$(stat -c '%U:%G %a' /etc/ellmgate/enrollment.json)" = "root:root 644"
+          sudo --preserve-env=ELLMGATE_CONSOLE_URL sh packaging/mdm/common/ellmgate-enrollment-policy.sh install /etc/ellmgate root
+          test -z "$(sudo find /etc/ellmgate -name '.enrollment.json.*')"
+          sudo rm -f /etc/ellmgate/enrollment.json
+          sudo ln -s /tmp /etc/ellmgate/enrollment.json
+          if sudo --preserve-env=ELLMGATE_CONSOLE_URL sh packaging/mdm/common/ellmgate-enrollment-policy.sh install /etc/ellmgate root; then
+            echo "::error::the helper followed a symbolic link"
+            exit 1
+          fi
+          sudo rm -f /etc/ellmgate/enrollment.json
+          sudo sh packaging/mdm/common/ellmgate-enrollment-policy.sh remove /etc/ellmgate
+          sudo rmdir /etc/ellmgate
+
+      - name: Stage Linux helper and Salt states
+        run: |
+          mkdir -p out/linux
+          cp -R packaging/mdm/linux/. out/linux/
+          cp packaging/mdm/common/ellmgate-enrollment-policy.sh out/linux/ellmgate-enrollment-policy
+          mkdir -p out/linux/salt/ellmgate/files
+          cp packaging/mdm/common/ellmgate-enrollment-policy.sh out/linux/salt/ellmgate/files/ellmgate-enrollment-policy
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mdm-linux
+          path: out/
+          if-no-files-found: error
+
+  sbom:
+    name: CycloneDX SBOM
+    needs: [version, validate]
+    runs-on: ubuntu-24.04
+    env:
+      MDM_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Generate SBOM
+        shell: bash
+        run: |
+          mkdir -p out/sbom
+          cat > out/sbom/mdm-packaging.cdx.json <<EOF
+          {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.5",
+            "version": 1,
+            "metadata": {
+              "component": {
+                "type": "application",
+                "name": "ellmgate-enrollment-policy",
+                "version": "${MDM_VERSION}"
+              }
+            },
+            "components": [
+              {
+                "type": "library",
+                "name": "WixToolset.Util.wixext",
+                "version": "${WIX_VERSION}",
+                "purl": "pkg:nuget/WixToolset.Util.wixext@${WIX_VERSION}",
+                "description": "WixQuietExec custom action DLL embedded in the policy MSI"
+              }
+            ]
+          }
+          EOF
+          node -e "JSON.parse(require('fs').readFileSync('out/sbom/mdm-packaging.cdx.json','utf8'))"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mdm-sbom
+          path: out/sbom/
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    needs: [version, windows-msi, macos-pkg, linux-scripts, sbom]
+    if: startsWith(github.ref, 'refs/tags/mdm-v') || (github.event_name == 'workflow_dispatch' && inputs.release)
+    runs-on: ubuntu-24.04
+    env:
+      MDM_VERSION: ${{ needs.version.outputs.version }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+
+      - name: Package and checksum
+        shell: bash
+        run: |
+          VERSION="${MDM_VERSION}"
+          mkdir -p release
+          cp dist/mdm-windows/*.msi release/
+          (cd dist/mdm-windows && zip -qr "../../release/ellmgate-admx-${VERSION}.zip" admx)
+          (cd dist/mdm-macos && zip -qr "../../release/ellmgate-macos-templates-${VERSION}.zip" templates)
+          (cd dist/mdm-linux && zip -qr "../../release/ellmgate-linux-examples-${VERSION}.zip" linux)
+          cp dist/mdm-sbom/*.cdx.json release/
+          (cd release && sha256sum -- * > SHA256SUMS)
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${MDM_VERSION}"
+          gh release create "mdm-v${VERSION}" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "MDM packaging v${VERSION}" \
+            --notes "Unsigned Ellmgate enrolment policy MSI, ADMX/ADML, macOS profile templates, the Linux enrolment helper and Salt states, CycloneDX SBOM and SHA256SUMS. The engine, terminal client and Desktop ship in the Desktop release packages."

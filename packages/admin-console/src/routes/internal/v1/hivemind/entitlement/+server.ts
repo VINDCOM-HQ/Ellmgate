@@ -1,0 +1,23 @@
+import { handleError } from "#lib/server/api-utils.ts"
+import { requireHiveMindService } from "#lib/server/hivemind-service-auth.ts"
+import { gatewayDeploymentTenantId } from "#lib/server/gateway-tenant.ts"
+import { loadInternalLicenseEntitlement } from "#lib/server/internal-license-entitlement.ts"
+import { internalData } from "#lib/server/internal-reply.ts"
+import type { RequestHandler } from "./$types"
+
+export const GET: RequestHandler = async ({ request }) => {
+  try {
+    requireHiveMindService(request)
+    const tenantId = await gatewayDeploymentTenantId()
+    const entitlement = await loadInternalLicenseEntitlement(tenantId)
+    return internalData("hivemind.entitlement", {
+      status: entitlement.status,
+      licensed: entitlement.licensed,
+      tier: entitlement.tier,
+      expiresAt: entitlement.expiresAt,
+      entitlementToken: entitlement.entitlementToken,
+    })
+  } catch (e) {
+    return handleError(e)
+  }
+}

@@ -1,0 +1,181 @@
+---
+title: "Troubleshooting"
+description: "The messages the Ellmgate Desktop App shows when it cannot start, enrol, sign in, load its configuration or send a prompt, what each one means and how to fix it."
+---
+
+Find the message you see in the tables below. Messages are quoted exactly as the app shows them in English. Problems shared by every client, and the folders Ellmgate uses, are in [General Troubleshooting](/getting-started/troubleshooting).
+
+---
+
+## The App Does Not Start
+
+| What you see                                                                                                                              | Cause and fix                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Nothing happens, or a blank window (Windows)                                                                                              | The Microsoft Edge WebView2 Runtime is missing or damaged. Ask IT to install or repair it.                                                                                                                                                                                                                                                                                                      |
+| Blank window or crash (Linux)                                                                                                             | Install or update your distribution's WebKitGTK 4.1 package. Some Wayland sessions misbehave; try an X11 session.                                                                                                                                                                                                                                                                               |
+| "Ellmgate cannot show its window on this computer: …" ending in `linux_sandbox_unavailable: CAUSE` (Linux)                                | The window's content runs only inside WebKit's bubblewrap sandbox, and it could not start, so no window content is loaded. The message names the host setting. `not_enforced`: install the current WebKitGTK 4.1 updates (2.46 or later). `flatpak` or `container_unsupported`: run Ellmgate from its package on the host. Any other cause: ask IT to allow user namespaces for Ellmgate users. |
+| macOS blocks the app                                                                                                                      | Ask IT to reinstall it from the managed package.                                                                                                                                                                                                                                                                                                                                                |
+| **Ellmgate hit a problem** "The app could not finish loading."                                                                            | Choose **What happened** for the details, then **Restart**. If it happens again, send the details to your administrator.                                                                                                                                                                                                                                                                        |
+| "The Ellmgate engine is missing or not protected by an administrator, so it was not started. Reinstall Ellmgate from your administrator." | The engine, or the folder it is in, can be changed by a non-administrator, so Ellmgate refuses to run it. Ask IT to reinstall Ellmgate.                                                                                                                                                                                                                                                         |
+| "The Ellmgate engine is not running. Restart Ellmgate and try again."                                                                     | The engine stopped. Quit Ellmgate (tray menu, **Quit Ellmgate**) and start it again.                                                                                                                                                                                                                                                                                                            |
+| **The server is out of reach** "Ellmgate cannot reach its server. Ask your administrator for help."                                       | The window cannot reach its own engine. Choose **Try again**; if that fails, restart Ellmgate.                                                                                                                                                                                                                                                                                                  |
+
+---
+
+## Enrolment
+
+| Message                                                                                | Cause and fix                                                                                    |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| "Paste an enrolment link, or enter both the admin console address and the token."      | A field is empty. Fill in the link, or both the address and the token.                           |
+| "This is not a valid enrolment link. Ask IT for a new one."                            | The link was cut short or changed. Copy it again in full, or ask IT.                             |
+| "The enrolment token or link is not valid. Ask IT for a new one."                      | The token is wrong, used or expired. Ask IT for a new one.                                       |
+| "The admin console refused the enrolment token. Ask IT for a new one."                 | The console turned the token down. Ask IT for a new one.                                         |
+| "The admin console address must use HTTPS."                                            | Use the `https://` address IT gave you.                                                          |
+| "The deployment fingerprint did not match. Nothing was saved."                         | You chose **They do not match, cancel**. Ask IT to confirm the console address and fingerprint.  |
+| "The enrolment expired or was replaced. Start again."                                  | You waited too long, or started a second enrolment. Start again.                                 |
+| "Another enrolment is already waiting for your answer."                                | Answer or cancel the open prompt first.                                                          |
+| "Your organisation does not allow users to enrol this device."                         | IT must enrol it. Ask IT.                                                                        |
+| "Your organisation does not allow users to unenrol this device. Ask IT."               | The device's policy forbids it. Ask IT.                                                          |
+| "This device is managed by a different admin console."                                 | The device is enrolled elsewhere. Ask IT whether to re-enrol it.                                 |
+| "The admin console could not be reached or is busy. Try again later."                  | Check your network and proxy, then try again.                                                    |
+| "The admin console response could not be verified. Nothing was saved."                 | The reply could not be checked against the console's keys. Tell IT before trying again.          |
+| "Protected local storage is unavailable."                                              | The credential store is locked or unavailable. Unlock it (on Linux, your keyring) and try again. |
+| "This Ellmgate app is older than the Ellmgate engine on this device. Update Ellmgate." | The app and the engine come from different versions. Ask IT to update Ellmgate.                  |
+| "Machine enrolment changes need administrator rights."                                 | Only IT can change a machine enrolment.                                                          |
+
+---
+
+## Sign-in
+
+| Message                                                                                                                                                                                | Cause and fix                                                                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "This device is not enrolled with an admin console."                                                                                                                                   | Enrol the device. See [Enrolling This Device](/desktop/enterprise-login#enrolling-this-device).                                                                                          |
+| "This device's enrolment was revoked by your administrator. Ask IT to re-enrol it."                                                                                                    | Your organisation removed the device. Ask IT for a new enrolment link.                                                                                                                   |
+| "This organisation requires an enrolled device. Ask IT to enrol this device."                                                                                                          | Ask IT to enrol the device.                                                                                                                                                              |
+| "This device's local trust data could not be opened and was set aside, so Ellmgate no longer trusts the admin console. Enrol this device with the admin console again, or ask IT."     | The device's encrypted trust data was set aside earlier, for example after a credential store reset, and the device has not been enrolled with this admin console since. Enrol it again. |
+| "This device is enrolled with a different admin console than the one Ellmgate is set to use. Enrol this device with that admin console, or ask IT to check the admin console address." | The device is enrolled with a different console address than the one Ellmgate uses, or IT moved the device. Enrol it with the console Ellmgate uses, or ask IT.                          |
+| "The admin console's sign-in settings name a different admin console address. Ask IT to check the admin console's public address."                                                     | The admin console's public address setting does not match the address this device uses. Your administrator fixes the console's public address; enrolling again does not help.            |
+| "The machine enrolment policy on this device cannot be used. Ask IT."                                                                                                                  | The policy file IT deployed is unreadable or malformed. IT repairs it.                                                                                                                   |
+| "Sign-in is not set up for this organisation. Contact your administrator."                                                                                                             | The admin console has no sign-in method set for desktop clients. Your administrator fixes this.                                                                                          |
+| "Could not reach the admin console to sign in. Check that it is running, then try again."                                                                                              | Check your network and proxy. If others have the same problem, tell your administrator.                                                                                                  |
+| "Every local sign-in port (19284 to 19286) is in use. Close other Ellmgate sign-ins and try again."                                                                                    | Another Ellmgate client is signing in, or another program uses these ports. Finish or close the other sign-in, then **Try again**.                                                       |
+| "Your browser could not be opened for sign-in."                                                                                                                                        | Set a default browser in your system settings, then **Try again**.                                                                                                                       |
+| "Sign-in was cancelled or did not finish. Try again."                                                                                                                                  | You closed the browser page, or took longer than five minutes. Choose **Try again**.                                                                                                     |
+| "Your organisation's sign-in provider did not accept this sign-in. Try again."                                                                                                         | Your identity provider refused. If it repeats, tell your administrator; a redirect address mismatch at the provider is the usual cause (see below).                                      |
+| "The admin console signing key is not trusted on this device."                                                                                                                         | The console's signed settings do not match the key the device trusted at enrolment. Ask IT; the device may need to be re-enrolled.                                                       |
+| "This device is enrolled to a different Ellmgate deployment. Ask IT to re-enrol it."                                                                                                   | Ask IT to re-enrol the device.                                                                                                                                                           |
+| "The secure credential store is unavailable."                                                                                                                                          | Unlock Credential Manager, Keychain or your Linux keyring, then try again.                                                                                                               |
+| "Restart Ellmgate to sign in with a different account."                                                                                                                                | You signed in as someone else in the browser. Quit Ellmgate and start it again.                                                                                                          |
+| "Ellmgate still can't accept your sign-in after you signed in again. Ask IT to check your organisation's sign-in provider settings for Ellmgate."                                      | The identity provider's settings for Ellmgate are wrong. Your administrator fixes them.                                                                                                  |
+| The identity provider reports a redirect URI mismatch                                                                                                                                  | Your administrator must register `http://127.0.0.1:19284/auth/callback`, `:19285` and `:19286`, with the literal `127.0.0.1`, not `localhost`.                                           |
+
+### Community Edition password sign-in
+
+| Message                                                                    | Cause and fix                                                      |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| "Enter your email and password."                                           | A field is empty.                                                  |
+| "Invalid credentials."                                                     | The email address or password is wrong. Check **Caps Lock is on**. |
+| "Too many attempts. Try again in N seconds."                               | Wait the number of seconds shown.                                  |
+| "Your temporary password has expired. Ask an administrator for a new one." | Ask your administrator to reset your password.                     |
+| "The two passwords do not match."                                          | Type the same new password in both fields.                         |
+| "The sign-in took too long. Sign in again."                                | Start again.                                                       |
+| "Signing in with a password is not available on this server."              | The deployment uses single sign-on. Restart Ellmgate.              |
+| "Sign in with your email and password."                                    | Your session ended; sign in again.                                 |
+
+---
+
+## Loading Your Organisation's Configuration
+
+These appear after sign-in, while the app shows **Applying your organisation's settings…**.
+
+| Message                                                                                                                               | Cause and fix                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| "This deployment is not activated. An administrator must activate a licence in the Admin Console."                                    | An administrator activates a licence on **System → License**.               |
+| "This deployment's licence has expired. An administrator must renew it in the Admin Console."                                         | An administrator renews the licence.                                        |
+| "No AI providers or models are configured. An administrator must configure at least one model in the Admin Console."                  | An administrator adds a provider and a model.                               |
+| "The admin console could not be reached and no cached configuration exists on this device. Check the network, then restart Ellmgate." | The first configuration has not arrived yet. Check the network and restart. |
+| "Your organisation revoked this device's enrolment. Ask IT for a new enrolment link, then enrol again in Settings."                   | Ask IT for a new link.                                                      |
+| "This Ellmgate app and the Ellmgate engine on this device do not match. Update Ellmgate."                                             | Ask IT to update Ellmgate.                                                  |
+| "Ellmgate could not apply your organisation's configuration. Restart Ellmgate, and contact IT if it persists."                        | Restart; if it persists, tell IT and include the [logs](#logs).             |
+| **Using saved settings** "Admin console unreachable. Using the cached configuration; the agent may not have the latest settings."     | A notice only. Work continues with the last verified configuration.         |
+
+---
+
+## Sending Prompts and Replies
+
+| Message                                                                                                       | Cause and fix                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Configuration still loading**                                                                               | Wait until your organisation's configuration is applied.                                                                                 |
+| **Model not offered** "This deployment does not offer the model you picked. Pick another one and send again." | The model was withdrawn, or your role cannot use it. Pick another.                                                                       |
+| **Pick an agent and a model**                                                                                 | Choose an agent and a model under the prompt box. If the model list is empty, no model is enabled for your role; ask your administrator. |
+| "This conversation is too long for the selected model. Compact it or start a new session."                    | Run `/compact`, start a new session, or pick a model with a larger context window.                                                       |
+| "The security policy could not be read, so this message was not sent."                                        | Restart Ellmgate. If it persists, tell your administrator.                                                                               |
+| **Ellmgate is paused**                                                                                        | A usage limit, suspension or licence problem. See [When Ellmgate Is Paused](/desktop/enterprise-login#when-ellmgate-is-paused).          |
+| **Your session has ended**                                                                                    | Sign in again. See [Staying Signed In](/desktop/enterprise-login#staying-signed-in).                                                     |
+| "This conversation could not be loaded"                                                                       | Choose **Try again**, or start a new chat.                                                                                               |
+| "Only files inside the current workspace can be opened."                                                      | A reply linked a file outside the session's folder. Open it yourself if you trust it.                                                    |
+
+### Device key not available
+
+On macOS the engine uses a keychain helper installed with Ellmgate to check your organisation's configuration. If it cannot, prompts are refused with one of these:
+
+| Message begins                                                                             | Fix                                       |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| "The keychain helper is missing from this Ellmgate install…"                               | Ask IT to reinstall the Ellmgate package. |
+| "The keychain helper failed its file checks (owner or permissions)…"                       | Ask IT to reinstall the Ellmgate package. |
+| "The keychain helper on this Mac is not signed with your organisation's release identity…" | Ask your administrator.                   |
+| "This device's key is not available…"                                                      | Ask your administrator.                   |
+
+---
+
+## MCP Servers
+
+Messages about MCP servers, signing in to them and revoking are listed in [MCP Servers](/desktop/mcp-servers#messages).
+
+---
+
+## Display
+
+| Symptom                     | Fix                                                                                                                                                |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Text too small or too large | **Ctrl+=** and **Ctrl+-** zoom; **Ctrl+0** resets (**Cmd** on macOS).                                                                              |
+| Blurry text on Windows      | Check the display scaling in Windows settings. Ellmgate follows it.                                                                                |
+| Tray icon missing           | Your desktop may hide tray icons; check the notification area or menu bar settings. **Ctrl+Shift+Space** still brings the window forward.          |
+| No microphone buttons       | The system's web view does not support speech input on this machine.                                                                               |
+| No desktop notifications    | Turn them on in **Settings → General**, and allow Ellmgate in your system's notification settings. They appear only when Ellmgate is not in front. |
+
+---
+
+## Starting Afresh
+
+To clear your sign-in and start again:
+
+1. Choose your initials at the bottom of the sidebar, then **Sign out**.
+2. Quit Ellmgate.
+3. Start it again and sign in.
+
+If the app cannot reach the sign-out step, quit it and remove the Ellmgate entries from Credential Manager (Windows), Keychain Access (macOS) or your keyring (Linux), then start it again.
+
+---
+
+## Logs
+
+Desktop and the engine write daily log files (`ellmgate-desktop.log.<date>`, `ellmgate-engine.log.<date>`), keep the last 14 days and redact secrets:
+
+| Platform | Folder                              |
+| -------- | ----------------------------------- |
+| Windows  | `%ProgramData%\Ellmgate\logs\<SID>` |
+| macOS    | `/Library/Logs/Ellmgate/<uid>`      |
+| Linux    | `/var/log/ellmgate/<uid>`           |
+
+The last part is your account's ID (`whoami /user` on Windows, `id -u` on macOS and Linux). Only you and the device's administrators can open the folder; open it by its full path. [General Troubleshooting](/getting-started/troubleshooting#logs) lists every log file and where logs go when the device has no Ellmgate log folder.
+
+When you report a problem, give your administrator the time it happened, the exact message, the app version (shown at the bottom left of **Settings** and on the sign-in screen) and your operating system. The **Help** button at the bottom of the sidebar opens an email to Ellmgate support.
+
+---
+
+## See Also
+
+- [General Troubleshooting](/getting-started/troubleshooting): logs, local data and problems every client shares
+- [Enrolment and Sign-in](/desktop/enterprise-login): how sign-in works
+- [Network](/getting-started/network): proxies and certificates

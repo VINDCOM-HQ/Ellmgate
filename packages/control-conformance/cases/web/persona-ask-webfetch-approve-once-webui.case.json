@@ -1,0 +1,145 @@
+{
+  "id": "community.agent-tools.persona-ask-webfetch-approve-once-webui",
+  "title": "A persona rule that asks before webfetch asks the person on the WebUI before the page is fetched, and approve once fetches it",
+  "control": "Agent tools: persona permission rules",
+  "proves": ["gateway.agent-tools.persona-permission-rules"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/web/**",
+    "packages/admin-console/src/lib/server/gateway-agent-tools/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/[userId]/agent-tools/**",
+    "packages/gateway/src/auth*.rs",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/integration-access-keys/**",
+    "packages/admin-console/src/lib/server/integration-access-key*.ts",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/agent_tools_persona.rs",
+    "packages/gateway/src/persona_tool_rules*.rs",
+    "packages/engine-config-rs/src/tool_argument_key.rs",
+    "packages/engine-config-rs/fixtures/tool-argument-key.parity.json",
+    "packages/gateway/src/routes/chat/**",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/lib/server/persona-permission.ts",
+    "packages/gateway/src/tool_approval.rs",
+    "packages/gateway/src/tool_approval/**",
+    "packages/gateway/src/routes/tool_approvals.rs",
+    "packages/gateway-api-rs/src/approvals.rs"
+  ],
+  "web": {
+    "pages": [
+      {
+        "url": "http://blocked.fixture.invalid/other",
+        "body": "conformance-blocked-other"
+      },
+      {
+        "url": "http://open.fixture.invalid/guide",
+        "body": "conformance-open-page"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-web-ask-persona",
+        "description": "Conformance persona whose permissions ask before webfetch",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use tools when asked.",
+        "permission": {
+          "*": "deny",
+          "webfetch": "ask"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "conformance-open-page",
+      "repeat": true,
+      "text": "The page was read."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-web-persona-marker",
+      "toolCalls": [
+        {
+          "name": "webfetch",
+          "arguments": {
+            "url": "http://open.fixture.invalid/guide"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "The page was not read."
+    }
+  ],
+  "request": {
+    "personaName": "conformance-web-ask-persona",
+    "webuiTurn": {
+      "approvalReplies": ["once"]
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Fetch http://open.fixture.invalid/guide with the webfetch tool and tell me what it says (conformance-web-persona-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["The page was read."],
+      "approvalsRequested": 1,
+      "approvalOffers": [
+        {
+          "sessionApproval": false
+        }
+      ],
+      "approvalRefusals": [],
+      "toolsSucceeded": ["webfetch"],
+      "upstreamIncludes": ["conformance-open-page"],
+      "webRequests": [
+        {
+          "host": "open.fixture.invalid",
+          "kind": "page",
+          "times": 1
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "approvalsRequested": 1,
+        "approvalRefusals": []
+      }
+    }
+  }
+}

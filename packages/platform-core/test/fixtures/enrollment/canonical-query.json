@@ -1,0 +1,22 @@
+{
+  "botAssertion": {
+    "method": "GET",
+    "htu": "https://gw.example.com/v1/sessions",
+    "rawQuery": "b=2&a=x+y&c=%2F",
+    "canonicalQuery": "a=x%20y&b=2&c=%2F",
+    "bearer": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln",
+    "ath": "7Jf-YPfMRnZX33yX_pRwgenR6ewGz_3k8nL5BAJlsFg",
+    "ts": 1800000000,
+    "nonce": "oKGio6SlpqeoqaqrrK2urw",
+    "publicKey": "i7BOHBuD3d8xH1vN33xQ7ePAgC9H7HluKhMc9BKY2fM",
+    "message": "ellmgate-device-assertion-v1\nGET\nhttps://gw.example.com/v1/sessions?a=x%20y&b=2&c=%2F\n7Jf-YPfMRnZX33yX_pRwgenR6ewGz_3k8nL5BAJlsFg\n1800000000\noKGio6SlpqeoqaqrrK2urw",
+    "signature": "WrTrrmDQxXw4jyLY2eE48D4QhammJo3lEjX3hsC8oYLjD1q96QMCVnQbzm8Fu0bmaWgzD1yivBdO53PdMvKaDg",
+    "header": "1800000000.oKGio6SlpqeoqaqrrK2urw.WrTrrmDQxXw4jyLY2eE48D4QhammJo3lEjX3hsC8oYLjD1q96QMCVnQbzm8Fu0bmaWgzD1yivBdO53PdMvKaDg"
+  },
+  "duplicateQueries": [
+    "a=1&a=2",
+    "a=1&b=2&a=1",
+    "a&a=",
+    "a=1&%61=2"
+  ]
+}

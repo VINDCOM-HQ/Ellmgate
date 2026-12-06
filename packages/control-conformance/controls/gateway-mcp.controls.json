@@ -1,0 +1,201 @@
+{
+  "area": "gateway-mcp",
+  "controls": [
+    {
+      "id": "gateway.mcp.grant-allows",
+      "title": "An allow grant on an approved MCP server makes its approved tools available",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "PATCH /api/v1/mcp-grants (effect allow, server or tool level, principal)",
+        "DELETE /api/v1/mcp-grants/{id}",
+        "/mcp-servers"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.no-grant-denied",
+      "title": "Without a grant an MCP tool is neither offered nor callable",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["DELETE /api/v1/mcp-grants/{id}", "/mcp-servers"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.explicit-deny",
+      "title": "A deny grant (tool or server level) beats any allow",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/mcp-grants (effect deny)", "/mcp-servers"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.principal-scopes",
+      "title": "MCP grants apply per principal: user, persona, integration key, department, role, tenant default (most specific allow wins)",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "PATCH /api/v1/mcp-grants (principalType user|agent_persona|integration_access_key|department|role|tenant_default)",
+        "/mcp-servers"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.persona-narrowing",
+      "title": "A persona's MCP grants narrow what the caller may use under that persona",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/mcp-grants (principalType agent_persona)", "/mcp-servers", "/personas"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.persona-permission-denies",
+      "title": "A persona's permission rules govern MCP tools on every surface: a blanket deny or a deny rule for the tool refuses the call before it reaches the MCP server, on WebUI and integration turns as on the engine; inside one persona map the last matching rule in stored order decides, as on the engine, so a specific allow stored after a blanket deny wins, and a deny pattern for a folder also matches a path argument that reaches the folder through .. segments, backslashes or percent-encoding",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/personas", "PATCH /api/v1/personas/[id]", "persona permission", "/personas"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.persona-permission-asks",
+      "title": "A persona permission rule that sets an MCP tool to ask or ask_allow_session asks the person before the call reaches the MCP server, wherever the client can ask (including a call an allow pattern does not cover because its path argument climbs out of the allowed folder): the WebUI shows the gateway's approval prompt and the engine its own; approve once runs the tool, deny refuses it, allow for this session (ask_allow_session only) covers the same call in that session only and a policy change revokes it, and an unanswered request times out as a deny",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/personas",
+        "PATCH /api/v1/personas/[id]",
+        "persona permission",
+        "/personas",
+        "POST /api/v1/sessions/{sessionId}/approvals/{approvalId}/decision (gateway)"
+      ],
+      "surfaces": ["webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.persona-permission-ask-fails-closed",
+      "title": "Where no person can be asked (integration keys, bot delegated tokens, service and console assistant callers, a person's token on the OpenAI or Responses wire), a persona rule that asks before an MCP tool refuses the gateway-run call with 403 approval_required before it reaches the MCP server",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/personas", "PATCH /api/v1/personas/[id]", "persona permission", "/personas"],
+      "surfaces": ["integration", "bot"],
+      "proofs": [
+        {
+          "surface": "bot",
+          "test": "packages/gateway/src/routes/chat/tool_approvals_tests.rs",
+          "name": "callers_without_a_prompt_cannot_be_asked"
+        }
+      ]
+    },
+    {
+      "id": "gateway.mcp.persona-approval-audited",
+      "title": "Every gateway tool approval decision and every call made under a session approval is written to the console audit trail before the call runs, and a call whose approval cannot be audited is refused rather than run unrecorded",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/personas", "PATCH /api/v1/personas/[id]", "persona permission", "/audit-trail"],
+      "surfaces": ["webui"]
+    },
+    {
+      "id": "gateway.mcp.tool-approval",
+      "title": "A discovered but unapproved MCP tool is refused",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/mcp-servers/{id}/tools/{toolId}/approval",
+        "POST /api/v1/mcp-servers/{id}/discovery",
+        "/mcp-servers"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.definition-drift",
+      "title": "A tool whose definition changed after approval is blocked pending review",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["POST /api/v1/mcp-servers/{id}/tools/{toolId}/approval", "/mcp-servers"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.catalogue-pin",
+      "title": "A server-level grant pins the catalogue version; tools first seen later are not allowed",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/mcp-grants (server level, pinnedCatalogueVersion)", "/mcp-servers"],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.server-disabled",
+      "title": "A disabled MCP server offers nothing",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "PATCH /api/v1/mcp-servers/{id} (enabled false)",
+        "DELETE /api/v1/mcp-servers/{id}",
+        "/mcp-servers"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.tenant-shared-credential",
+      "title": "An MCP server in tenant_shared mode is called with the stored shared credential",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST|PATCH /api/v1/mcp-servers (credentialMode tenant_shared, tenantCredential)",
+        "/mcp-servers"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.per-user-oauth",
+      "title": "A per-user OAuth MCP server needs each user's own authorisation",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST /api/v1/mcp-oauth-clients",
+        "POST|PATCH /api/v1/mcp-servers (credentialMode per_user_oauth, oauthClientId, requestedScopes, resourceIndicator)",
+        "/mcp-servers"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.credential-purge",
+      "title": "Deleting an MCP server or changing its credential mode purges stored user credentials",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "DELETE /api/v1/mcp-servers/{id}",
+        "PATCH /api/v1/mcp-servers/{id} (credentialMode)",
+        "/mcp-servers"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "gateway.mcp.server-call-settings",
+      "title": "MCP server tool-call timeout, annotation trust and payload capture settings take effect",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST|PATCH /api/v1/mcp-servers (toolCallTimeoutMs, annotationTrust, capturePayloads)",
+        "/mcp-servers"
+      ],
+      "surfaces": ["integration", "webui", "engine"]
+    },
+    {
+      "id": "console.mcp.server-call-settings-form",
+      "title": "The MCP server form and API set the connect and tool call timeouts (1 to 300 seconds), annotation trust and payload capture; only AI managers change them and every change is audited with its old and new value",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": [
+        "PATCH /api/v1/mcp-servers/{id} (connectTimeoutMs, toolCallTimeoutMs, annotationTrust, capturePayloads)",
+        "/mcp-servers"
+      ],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/components/mcp-servers/mcp-server-form-payload.test.ts",
+          "name": "sends the timeouts in milliseconds with the annotation trust and payload capture, on create and on edit"
+        }
+      ]
+    }
+  ]
+}

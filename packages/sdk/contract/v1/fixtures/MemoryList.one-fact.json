@@ -1,0 +1,14 @@
+{
+  "data": [
+    {
+      "id": "mem_0123456789abcdef",
+      "workspacePath": "/home/dev/projects/atlas",
+      "hall": "decisions",
+      "text": "Tests use SQLite",
+      "sourceSessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "createdAt": "2024-11-14T02:06:40.000Z",
+      "updatedAt": "2024-11-14T02:06:40.000Z"
+    }
+  ],
+  "nextCursor": null
+}

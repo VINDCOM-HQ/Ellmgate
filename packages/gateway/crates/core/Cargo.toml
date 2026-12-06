@@ -1,0 +1,57 @@
+[package]
+name = "gateway-core"
+version = "0.0.0"
+edition = "2024"
+license-file = "../../../../licence.md"
+publish = false
+
+[lib]
+name = "gateway_core"
+path = "src/lib.rs"
+
+[features]
+testing = []
+test-clock = []
+
+[dependencies]
+ellmgate-engine-api = { path = "../../../engine-api-rs", default-features = false }
+ellmgate-gateway-api = { path = "../../../gateway-api-rs" }
+ellmgate-declarative = { path = "../../../declarative-rs" }
+axum = { version = "0.8", features = ["macros", "http2"] }
+sqlx = { version = "0.8", default-features = false, features = [
+    "runtime-tokio",
+    "tls-rustls",
+    "postgres",
+    "uuid",
+    "chrono",
+    "json",
+    "migrate",
+    "macros",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "v5", "v7", "serde"] }
+chrono = { version = "0.4", default-features = false, features = ["serde", "clock"] }
+secrecy = { version = "0.10", features = ["serde"] }
+async-trait = "0.1"
+futures = "0.3"
+thiserror = "2"
+anyhow = "1"
+tokio = { version = "1.40", features = ["full"] }
+regex = "1"
+zeroize = { version = "1", features = ["derive"] }
+tracing = "0.1"
+sha2 = "0.10"
+aes-gcm = { version = "0.10", features = ["std"] }
+hkdf = "0.12"
+rand = "0.8"
+base64 = "0.22"
+ed25519-dalek = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"

@@ -1,0 +1,19 @@
+---
+import Default from "@astrojs/starlight/components/PageTitle.astro"
+import { currentTrail } from "../lib/sidebar-trail"
+
+const trail = currentTrail(Astro.locals.starlightRoute.sidebar)
+---
+
+{
+  trail.length > 0 && (
+    <div class="ellmgate-trail">
+      <ol>
+        {trail.map((label) => (
+          <li>{label}</li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+<Default {...Astro.props} />

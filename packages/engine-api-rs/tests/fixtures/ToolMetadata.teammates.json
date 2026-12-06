@@ -1,0 +1,19 @@
+{
+  "kind": "teammates",
+  "teammates": [
+    {
+      "description": "Review",
+      "agentName": "reviewer",
+      "sessionId": "sn_child",
+      "status": "completed",
+      "failure": null
+    },
+    {
+      "description": "Docs",
+      "agentName": "general",
+      "sessionId": null,
+      "status": "skipped",
+      "failure": "teammate_failed"
+    }
+  ]
+}

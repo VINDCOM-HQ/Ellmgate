@@ -1,0 +1,15 @@
+{
+  "operationId": "deleteWorktree",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "worktreeName": "atlas-fix-login"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

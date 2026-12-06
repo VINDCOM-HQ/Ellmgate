@@ -1,0 +1,234 @@
+name: admin-console-db-tests
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - packages/admin-console/**
+      - packages/admin-console-core/**
+      - packages/platform-core/**
+      - packages/enterprise-core/**
+      - .github/workflows/admin-console-db-tests.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-tests:
+    name: admin console database tests (Postgres + Redis)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: packages/admin-console
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: admin_console_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d admin_console_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/admin_console_test
+      DB_TEST_ADMIN_URL: postgresql://test:test@localhost:5432/admin_console_test
+      ADMIN_CONSOLE_DOTENV_DISABLED: "1"
+      ADMIN_CONSOLE_URL: http://127.0.0.1:5173
+      GATEWAY_URL: http://127.0.0.1:8787
+      REDIS_URL: redis://127.0.0.1:6379
+      REQUIRE_REDIS_TLS: "false"
+      SECURE_COOKIES: "false"
+      ENCRYPTION_KEY: "ci-admin-console-db-tests-encryption-key"
+      GATEWAY_TO_CONSOLE_TOKEN: "ci-admin-console-db-tests-gateway-to-console-token"
+      CONSOLE_TO_GATEWAY_TOKEN: "ci-admin-console-db-tests-console-to-gateway-token"
+      ELLMGATE_REQUIRE_PLUGIN_DB_TEST: "1"
+      ELLMGATE_REQUIRE_INTEGRATION_KEY_DB_TEST: "1"
+      ELLMGATE_REQUIRE_MCP_RLS_TEST: "1"
+      ELLMGATE_REQUIRE_RETIRED_FEATURE_DB_TEST: "1"
+      ELLMGATE_REQUIRE_SCHEMA_DRIFT_DB_TEST: "1"
+      ELLMGATE_REQUIRE_WEB_SEARCH_DB_TEST: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare toolchain
+        uses: ./.github/actions/prepare-toolchain
+
+      - name: Generate SvelteKit path aliases
+        run: bun run sync
+
+      - name: Schema proofs (*.postgres.test.ts)
+        run: |
+          mapfile -t proofs < <(find src -name '*.postgres.test.ts' | sort)
+          if [[ ${#proofs[@]} -eq 0 ]]; then
+            echo "::error::no *.postgres.test.ts files found"
+            exit 1
+          fi
+          printf 'Running %s\n' "${proofs[@]}"
+          bun test --isolate "${proofs[@]}"
+
+      - name: Apply admin-console migrations
+        run: bun run db:migrate
+
+      - name: Agent bootstrap and config route integration
+        run: |
+          log="$RUNNER_TEMP/route-integration.log"
+          set +e
+          bun test --isolate \
+            src/routes/api/v1/device/bootstrap/server.integration.test.ts \
+            src/routes/api/v1/device/config/server.integration.test.ts 2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if grep -q '\] skipped' "$log"; then
+            echo "::error::a route integration test skipped instead of running against Postgres"
+            exit 1
+          fi
+          exit "$status"
+
+      - name: Database-gated migration, scratch and integration suites
+        run: bash scripts/ci-run-db-tests.sh database-gated
+
+      - name: Dedicated throwaway-database suites
+        run: bash scripts/ci-run-db-tests.sh dedicated
+
+      - name: Upload database test logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: admin-console-db-test-logs
+          retention-days: 7
+          path: ${{ runner.temp }}/db-test-logs
+
+  web-access-e2e:
+    name: web access Playwright (manual)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7@sha256:2e3eb11462c4e3759e6972678dd051d150ff54b1e60714b3c33b701260172a90
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://console:console@127.0.0.1:5432/admin_console_e2e_web_test
+      ADMIN_CONSOLE_DOTENV_DISABLED: "1"
+      REDIS_URL: redis://127.0.0.1:6379
+      REQUIRE_REDIS_TLS: "false"
+      SECURE_COOKIES: "false"
+      ENCRYPTION_KEY: "ci-web-access-e2e-encryption-key-32bytes"
+      GATEWAY_TO_CONSOLE_TOKEN: "ci-web-access-e2e-gateway-to-console-token"
+      CONSOLE_TO_GATEWAY_TOKEN: "ci-web-access-e2e-console-to-gateway-token"
+      ADMIN_CONSOLE_URL: http://127.0.0.1:5513
+      GATEWAY_URL: http://127.0.0.1:8787
+      E2E_WIKI_FIXTURE: "1"
+      PLAYWRIGHT_PORT: "5513"
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:5513
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare toolchain
+        uses: ./.github/actions/prepare-toolchain
+
+      - name: Console database role (no superuser, no BYPASSRLS)
+        env:
+          PGPASSWORD: test
+        run: |
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          bash packages/enrollment-conformance/ci/provision-databases.sh 127.0.0.1 5432 test admin_console_e2e_web_test
+
+      - name: Apply admin-console migrations
+        working-directory: packages/admin-console
+        run: bun run db:migrate
+
+      - name: Install Playwright Chromium
+        run: bun run test:playwright:install --with-deps
+
+      - name: Start the admin console
+        working-directory: packages/admin-console
+        run: |
+          nohup bash -c "bun run scripts/startup.ts && bun run sync:branding && bunx vite dev --port $PLAYWRIGHT_PORT --strictPort" \
+            > "$RUNNER_TEMP/admin-console.log" 2>&1 &
+          for _ in $(seq 1 90); do
+            if curl -fsS -o /dev/null "$PLAYWRIGHT_BASE_URL/login"; then
+              echo "admin console is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          tail -n 100 "$RUNNER_TEMP/admin-console.log"
+          echo "::error::the admin console did not start"
+          exit 1
+
+      - name: Mint a fixture admin session
+        run: |
+          session="$(curl -fsS -X POST "$PLAYWRIGHT_BASE_URL/__e2e/wiki-fixture/sessions" \
+            -H 'content-type: application/json' \
+            -d '{"role":"enterprise"}' | jq -r '.data.sessionId // empty')"
+          if [[ -z "$session" ]]; then
+            echo "::error::could not mint a fixture admin session"
+            exit 1
+          fi
+          echo "::add-mask::$session"
+          echo "E2E_ADMIN_SESSION=$session" >> "$GITHUB_ENV"
+
+      - name: Web Access Playwright
+        run: bun run --cwd packages/admin-console test:e2e -- e2e/web-search-index.e2e.ts
+
+      - name: Admin console log on failure
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/admin-console.log" || true
+
+      - name: Upload Playwright artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-access-e2e-${{ github.run_attempt }}
+          path: packages/admin-console/e2e/test-results
+          if-no-files-found: ignore

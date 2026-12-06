@@ -1,0 +1,43 @@
+{
+  "name": "@ellmgate-ai/control-conformance",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN ../../licence.md",
+  "description": "Control conformance: proves each admin console control is enforced on real traffic through the console and gateway, against a scripted fake model provider and against live OpenAI and Anthropic models",
+  "bin": {
+    "control-conformance": "./src/cli.ts"
+  },
+  "exports": {
+    "./pack": "./src/case/pack.ts",
+    "./schema": "./src/case/schema.ts",
+    "./gate": "./src/catalogue/gate.ts",
+    "./build-jobs": "./src/stack/build-jobs.ts",
+    "./spawn": "./src/stack/hidden-spawn.ts",
+    "./lane": "./src/bot/lane.ts",
+    "./extension": "./src/extension/hook.ts",
+    "./checks": "./src/console/checks.ts",
+    "./render": "./src/case/render.ts"
+  },
+  "scripts": {
+    "typecheck": "tsgo --noEmit",
+    "test": "bun test --isolate src",
+    "up": "bun src/cli.ts up",
+    "down": "bun src/cli.ts down",
+    "status": "bun src/cli.ts status",
+    "run:deterministic": "bun src/cli.ts run --lane deterministic",
+    "run:live": "bun src/cli.ts run --lane live"
+  },
+  "dependencies": {
+    "@ellmgate-ai/sdk": "workspace:*",
+    "postgres": "3.4.7",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript/native-preview": "catalog:",
+    "@vindcom/platform-core": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

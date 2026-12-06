@@ -1,0 +1,13 @@
+{
+  "area": "gateway-ce-guardrails",
+  "controls": [
+    {
+      "id": "gateway.guardrail-essentials.refuses-high-risk-shape",
+      "title": "With guardrail essentials on, a non-streamed OpenAI chat with tools, tool messages or attachments is refused",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["GATEWAY_CE_GUARDRAIL_ESSENTIALS_ENABLED (deployment env, not console)"],
+      "surfaces": ["integration"]
+    }
+  ]
+}

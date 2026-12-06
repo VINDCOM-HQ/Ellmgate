@@ -1,0 +1,21 @@
+{
+  "id": "ap_01",
+  "sessionId": "sn_01",
+  "permission": "bash",
+  "patterns": [
+    "rm -rf build"
+  ],
+  "metadata": {
+    "mcp": false,
+    "severity": "normal",
+    "sessionApproval": true
+  },
+  "alwaysPatterns": [
+    "rm *"
+  ],
+  "forced": false,
+  "toolCall": {
+    "messageId": "mg_02",
+    "callId": "call_1"
+  }
+}

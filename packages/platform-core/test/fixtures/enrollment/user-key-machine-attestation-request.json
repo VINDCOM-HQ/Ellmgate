@@ -1,0 +1,230 @@
+{
+  "valid": [
+    {
+      "name": "first attestation",
+      "value": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw"
+      }
+    },
+    {
+      "name": "replacement",
+      "value": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw",
+        "replace": true
+      }
+    },
+    {
+      "name": "explicit no replacement",
+      "value": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw",
+        "replace": false
+      }
+    },
+    {
+      "name": "software MAK",
+      "value": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "software"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "version 2",
+      "value": {
+        "v": 2,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw"
+      }
+    },
+    {
+      "name": "missing possession",
+      "value": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw"
+      }
+    },
+    {
+      "name": "missing device-key authorisation",
+      "value": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A"
+      }
+    },
+    {
+      "name": "authorisation of 63 bytes",
+      "value": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "xDqEvs4SaZnN2Z3azPdugUbPIXdk8xEcgS1UezzRQQ_RqEy9SAcaMPGgRgcgk8izIUaKjZUKRBr8LXRy5pwD"
+      }
+    },
+    {
+      "name": "possession inside the MAK",
+      "value": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm",
+          "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw"
+      }
+    },
+    {
+      "name": "off-curve MAK",
+      "value": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwurs"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw"
+      }
+    },
+    {
+      "name": "DER possession",
+      "value": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "MEUCIQDO2lI6z7R3HR7gKA8JZo63clru3JBRPxi22Aaoj47Y2AIgGkbDzIWgLj_xx1hqhyfcvJjHwuZJ0hbNiDRlaBd4RuQ",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw"
+      }
+    },
+    {
+      "name": "replace as a string",
+      "value": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw",
+        "replace": "true"
+      }
+    },
+    {
+      "name": "unknown field",
+      "value": {
+        "v": 1,
+        "mak": {
+          "pub": {
+            "kty": "EC",
+            "crv": "P-256",
+            "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+            "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+          },
+          "protection": "tpm"
+        },
+        "possession": "ztpSOs-0dx0e4CgPCWaOt3Ja7tyQUT8YttgGqI-O2NgaRsPMhaAuP_HHWGqHJ9y8mMfC5knSFs2INGVoF3hG5A",
+        "authorisation": "7MQ6hL7OEmmZzdmd2sz3boFGzyF3ZPMRHIEtVHs80UEP0ahMvUgHGjDxoEYHIJPIsyFGio2VCkQa_C10cuacAw",
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f"
+      }
+    }
+  ]
+}

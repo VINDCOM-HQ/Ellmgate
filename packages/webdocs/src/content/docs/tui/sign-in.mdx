@@ -1,0 +1,108 @@
+---
+title: "Signing In and Out"
+description: "The ellmgate-tui sign-in screens for Community Edition and enterprise single sign-on, what happens when a sign-in lapses, and how to sign out."
+---
+
+The TUI signs you in to your organisation's Ellmgate deployment before it shows anything else. The device must be enrolled first; see [Managed Deployment](/tui/enterprise-mode#enrolling-this-device). [Enrolment and Sign-in](/getting-started/enrol-and-sign-in) explains how sign-in works across every client.
+
+---
+
+## What You See at Start
+
+| Screen                                            | Meaning                                                                    |
+| ------------------------------------------------- | -------------------------------------------------------------------------- |
+| **Connecting to the admin console…**              | The TUI is asking your admin console how this deployment signs people in.  |
+| **Checking your saved sign-in…**                  | A sign-in from an earlier start is being renewed. No action is needed.     |
+| **Sign in**                                       | You need to sign in. What follows depends on your deployment, shown below. |
+| **Applying your organisation's configuration...** | You are signed in and the engine is fetching your configuration.           |
+
+Your sign-in is kept in the operating system's credential store and renewed in the background, so most starts go straight to your sessions.
+
+---
+
+## Community Edition: Email and Password
+
+A Community Edition deployment signs you in with your Ellmgate account. The TUI shows its own form and never opens a browser.
+
+1. Type your email address.
+2. Press **Tab**, **Enter** or **Down** to move to **Password**, and type it. It is shown only as dots.
+3. Press **Enter**. The form shows **Signing in…**; **Esc** cancels.
+4. If your administrator gave you a temporary password, the form says "Your administrator gave you a temporary password. Choose your own to finish signing in." Type a **New password**, press **Tab**, type it again in **Confirm password** and press **Enter**. **Esc** goes back to the first step.
+
+The TUI talks to the admin console's sign-in API directly, so it works even when the console's web pages are not reachable from your machine. Community sign-in has no second factor; organisations that need one use enterprise single sign-on.
+
+You can also sign in from a shell before starting the TUI:
+
+```bash
+ellmgate-tui sign-in
+```
+
+It asks for your email, then for your password without showing it, and for a new password when needed. It prints `Signed in as <email>.` and the next `ellmgate-tui` start uses that sign-in. A password is never read from an argument, a file or piped input. See [CLI](/cli#sign-in).
+
+---
+
+## Enterprise Single Sign-On
+
+With an Enterprise licence your administrator connects Ellmgate to your identity provider, and the TUI signs you in there.
+
+### In your browser
+
+1. The TUI opens your default browser at your identity provider and shows **We opened your browser to sign in.**, with the address to open yourself if the browser did not appear.
+2. Sign in as you normally do. If you are already signed in, the page returns straight away.
+3. The browser hands the result back to a short-lived listener on `127.0.0.1`, port 19284, 19285 or 19286, and the TUI carries on.
+
+While it waits, the TUI shows **Waiting for sign-in to complete…**. **Esc** cancels and **Ctrl+C** quits. If sign-in fails, the error is shown with **Enter / r retry**.
+
+### With a one-time code
+
+When the browser flow cannot work, the TUI switches to a one-time code and says why:
+
+| Reason shown                                                         | When                                             |
+| -------------------------------------------------------------------- | ------------------------------------------------ |
+| This is an SSH session, so a browser on this machine cannot be used. | You are connected over SSH.                      |
+| No display or browser was found on this machine.                     | A server, container or terminal with no desktop. |
+| The local sign-in ports are all in use.                              | Ports 19284 to 19286 are taken.                  |
+| The browser could not be opened on this machine.                     | Starting the browser failed.                     |
+
+The screen reads **On a phone or another computer, go to:** with an address, then **and enter this code:** with the code.
+
+1. Open the address on any device and enter the code.
+2. Check the page is your organisation's sign-in page: the TUI names its host ("Only enter it at …").
+3. Sign in. The TUI continues by itself.
+
+The code expires; the screen counts down (**Code expires in 4:59**). When it reaches zero, press **r** for a new code. **c** copies the link or address, **Esc** cancels.
+
+:::caution
+Never enter a code that someone else sent you. Only use a code you started yourself in the TUI.
+:::
+
+---
+
+## When a Sign-In Lapses
+
+Your organisation sets idle and absolute timeouts. When one is reached, or your sign-in is refused, the TUI locks the session and shows a panel with the reason:
+
+| Label                      | Explanation shown                                                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **IDLE TIMEOUT**           | Your organisation signs you out after a period of inactivity, and this session was idle for longer than that limit.                |
+| **ABSOLUTE TIMEOUT**       | Your session reached its maximum length. Your organisation requires a fresh sign-in after a fixed time, even while you are active. |
+| **FRESH SIGN-IN REQUIRED** | Your organisation requires a fresh interactive sign-in before Ellmgate can continue.                                               |
+| **SESSION ENDED**          | Your sign-in is no longer valid, so Ellmgate locked this session.                                                                  |
+
+Your draft and open session are kept. Sign in again and the TUI says "Signed in again. Your draft and session are as you left them." A prompt you tried to send while locked is put back in the prompt box with "Not sent. Your message is back in the composer."
+
+---
+
+## Signing Out
+
+Type `/logout`. The TUI ends your session with the admin console, removes the saved sign-in from the credential store, clears the screen and shows the sign-in screen again. Your sessions, history and drafts stay on the device, encrypted, and come back when you sign in again as the same person.
+
+Signing out does not unenrol the device. To take the device out of your organisation, see [Unenrolling](/tui/enterprise-mode#enrolling-this-device).
+
+---
+
+## See Also
+
+- [Enrolment and Sign-in](/getting-started/enrol-and-sign-in)
+- [Managed Deployment](/tui/enterprise-mode)
+- [Troubleshooting: Sign-in](/tui/troubleshooting#sign-in)

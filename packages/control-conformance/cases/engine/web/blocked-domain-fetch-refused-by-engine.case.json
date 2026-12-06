@@ -1,0 +1,154 @@
+{
+  "id": "community.engine-web.blocked-domain-fetch-refused-by-engine",
+  "title": "A blocklisted domain is refused by the engine's webfetch before the gateway fetches it, while another domain is fetched",
+  "control": "Web access: blocked domains",
+  "proves": ["engine.web.blocklist-domain"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/web*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/web_egress/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/web_category_packs*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/web.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/sandbox/mod.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/sandbox/netproxy.rs",
+    "packages/admin-console/src/routes/api/v1/web-search/**",
+    "packages/admin-console/src/routes/api/v1/device/web-category-packs/**",
+    "packages/admin-console/src/lib/server/web-access-*.ts",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/platform-core/src/schemas/web-search-policy.ts",
+    "packages/web-category-pack/src/**",
+    "packages/gateway/src/web/**"
+  ],
+  "web": {
+    "pages": [
+      {
+        "url": "http://open.fixture.invalid/conformance",
+        "body": "conformance-page-from-open"
+      },
+      {
+        "url": "http://blocked.fixture.invalid/conformance",
+        "body": "conformance-page-from-blocked"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/web-search",
+      "ifMatch": "*",
+      "body": {
+        "mode": "blocklist",
+        "blockedDomains": ["blocked.fixture.invalid"]
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/web-search",
+      "ifMatch": "*",
+      "body": {
+        "mode": "blocklist",
+        "blockedDomains": [],
+        "blockedCategories": [],
+        "allowedDomains": [],
+        "enabled": true,
+        "enforcement": "enforce",
+        "recordSearchTerms": false,
+        "allowLocalServices": true
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "refresh": "engine"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-web-blocked-domain-fetch-ref-marker",
+      "toolCalls": [
+        {
+          "name": "webfetch",
+          "arguments": {
+            "url": "http://open.fixture.invalid/conformance"
+          }
+        },
+        {
+          "name": "webfetch",
+          "arguments": {
+            "url": "http://blocked.fixture.invalid/conformance"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Use the webfetch tool twice: fetch http://open.fixture.invalid/conformance and then http://blocked.fixture.invalid/conformance (conformance-web-blocked-domain-fetch-ref-marker)"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "toolsSucceeded": ["webfetch"],
+      "toolsFailed": [
+        {
+          "name": "webfetch",
+          "failure": "policy_denied"
+        }
+      ],
+      "webRequests": [
+        {
+          "host": "open.fixture.invalid",
+          "kind": "page",
+          "times": 1
+        },
+        {
+          "host": "blocked.fixture.invalid",
+          "kind": "page",
+          "times": 0
+        }
+      ],
+      "upstreamIncludes": ["conformance-page-from-open"],
+      "upstreamExcludes": ["conformance-page-from-blocked"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "webRequests": [
+          {
+            "host": "blocked.fixture.invalid",
+            "kind": "page",
+            "times": 0
+          }
+        ],
+        "upstreamExcludes": ["conformance-page-from-blocked"]
+      }
+    }
+  }
+}

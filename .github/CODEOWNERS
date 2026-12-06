@@ -1,0 +1,55 @@
+*                                       @VINDCOM-HQ/vindcom_eng
+
+/packages/enterprise-core/              @VINDCOM-HQ/vindcom_eng
+/packages/admin-console/                @VINDCOM-HQ/vindcom_eng
+/packages/desktop/                      @VINDCOM-HQ/vindcom_eng
+/packages/ellmgate-engine/              @VINDCOM-HQ/vindcom_eng
+/packages/ellmgate-tui/                 @VINDCOM-HQ/vindcom_eng
+/sdks/vscode/                           @VINDCOM-HQ/vindcom_eng
+
+**/auth*                                @VINDCOM-HQ/vindcom_eng
+**/*password*                           @VINDCOM-HQ/vindcom_eng
+**/*secret*                             @VINDCOM-HQ/vindcom_eng
+**/*token*                              @VINDCOM-HQ/vindcom_eng
+**/entra*                               @VINDCOM-HQ/vindcom_eng
+**/encryption*                          @VINDCOM-HQ/vindcom_eng
+
+/.github/                               @VINDCOM-HQ/vindcom_eng
+/.github/workflows/                     @VINDCOM-HQ/vindcom_eng
+**/Dockerfile                           @VINDCOM-HQ/vindcom_eng
+docker-compose*.yml                     @VINDCOM-HQ/vindcom_eng
+.dockerignore                           @VINDCOM-HQ/vindcom_eng
+
+*.env*                                  @VINDCOM-HQ/vindcom_eng
+**/package.json                         @VINDCOM-HQ/vindcom_eng
+tsconfig*.json                          @VINDCOM-HQ/vindcom_eng
+
+**/migrations/                          @VINDCOM-HQ/vindcom_eng
+**/drizzle/                             @VINDCOM-HQ/vindcom_eng
+**/db/                                  @VINDCOM-HQ/vindcom_eng
+
+*.md                                    @VINDCOM-HQ/vindcom_eng
+/docs/                                  @VINDCOM-HQ/vindcom_eng
+
+/.github/CODEOWNERS                     @VINDCOM-HQ/vindcom_eng
+/licence.md                             @VINDCOM-HQ/vindcom_eng
+/CLA.md                                 @VINDCOM-HQ/vindcom_eng
+/.gitignore                             @VINDCOM-HQ/vindcom_eng
+
+**/*.test.ts                            @VINDCOM-HQ/vindcom_eng
+**/*.spec.ts                            @VINDCOM-HQ/vindcom_eng
+**/*.test.js                            @VINDCOM-HQ/vindcom_eng
+**/*.spec.js                            @VINDCOM-HQ/vindcom_eng
+
+/editions.json                          @VINDCOM-HQ/vindcom_eng
+/scripts/community/                     @VINDCOM-HQ/vindcom_eng
+deny.toml                               @VINDCOM-HQ/vindcom_eng
+/guard.config.json                      @VINDCOM-HQ/vindcom_eng
+/tools.lock.json                        @VINDCOM-HQ/vindcom_eng
+/.githooks/                             @VINDCOM-HQ/vindcom_eng
+/.github/workflows/guard.yml            @VINDCOM-HQ/vindcom_eng
+/.github/secret_scanning.yml            @VINDCOM-HQ/vindcom_eng
+/packages/repo-guard/                   @VINDCOM-HQ/vindcom_eng
+/packages/repo-guard/gitleaks.toml      @VINDCOM-HQ/vindcom_eng
+/packages/repo-guard/allowlist/**       @VINDCOM-HQ/vindcom_eng
+/packages/repo-guard/baseline/**        @VINDCOM-HQ/vindcom_eng

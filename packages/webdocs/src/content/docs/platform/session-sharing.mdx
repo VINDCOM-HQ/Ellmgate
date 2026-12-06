@@ -1,0 +1,127 @@
+---
+title: "Session Sharing"
+description: "Share AI coding sessions with your team for review, knowledge transfer, and collaboration."
+---
+
+## What is Session Sharing?
+
+Session Sharing (Session Exports) lets you share a frozen snapshot of an AI conversation, including its messages, tool calls and code changes, with the people, roles or departments you choose, for a limited time. The people you share with can read it in the Admin Console. Sharing is view only: nobody can import a shared session into the TUI, Desktop, VS Code or the WebUI as a session of their own. Your administrator must turn session exports on before the share commands appear.
+
+Think of it as a "replay" of an AI coding session that others can read and learn from.
+
+---
+
+## Sharing a Session
+
+### From the TUI
+
+1. Open the session you want to share and type `/share`.
+2. Pick a **purpose**: **Colleagues** (the default), **Support team** (goes only to the support roles your administrator has set up) or **Archive** (Enterprise Edition, where allowed). Use the arrow keys and Enter.
+3. Type to search for **people, roles or departments**, and press Space to add each one. Everyone you add can view the share; there is no import access to give.
+4. Enter the number of days until the share **expires**. You cannot go past the maximum your administrator allows.
+5. Review the **redacted preview**: it shows the size, message and tool call counts, and how many secrets were redacted. Nothing is uploaded until you press `y` or Enter.
+6. The receipt shows the **export id** (a UUID). Press `c` to copy it and send it to the people you chose. There is no public link.
+
+Type `/exports` to see the sessions you have shared (Mine) and those shared with you (Shared with me). Press Tab to switch lists, `r` to revoke one of yours, and `g` to refresh. To read a session shared with you, open it in the Admin Console.
+
+### From the WebUI
+
+1. In the chat list, open the menu on the chat you want to share and choose **Share…**.
+2. Pick a **purpose**: **Colleagues** (the default), **Support team** (goes only to the support roles your administrator has set up) or **Archive** (Enterprise Edition, where allowed).
+3. Search for and add the **people, roles or departments** who may open the chat. For a department you can also include its sub-departments, if your administrator allows it. A colleague share needs at least one entry.
+4. Choose when the link **expires**. The choices stop at the maximum your administrator allows.
+5. Select **Create link**, then **Copy**. Send the link to the people you chose.
+
+What the WebUI share contains and how it behaves:
+
+- **A frozen snapshot.** The link shows the conversation up to the moment you shared it. Messages you add afterwards are not included. To share the newer messages, share the chat again.
+- **One link per chat.** Sharing the same chat again replaces the old link, and the old link stops working.
+- **Stop sharing at any time.** Choose **Unshare** in the chat menu, or **Stop sharing** in the share dialog. The link stops working straight away.
+- **Your administrator stays in control.** Sharing follows your organisation's Session Exports policy. An administrator can revoke a share from the Admin Console, and the link stops working on the next view.
+
+### What Gets Shared
+
+| Included                                       | Not Included                         |
+| ---------------------------------------------- | ------------------------------------ |
+| All messages (user and AI)                     | Your local environment variables     |
+| Tool calls and their results                   | Files outside the session transcript |
+| Code changes made during the session           | Your authentication credentials      |
+| Session metadata (title, duration, timestamps) | Other sessions on your machine       |
+
+---
+
+## Browsing Shared Sessions
+
+Your organisation's shared sessions are available in the **Admin Console**.
+
+1. Log in to the Admin Console.
+2. Open **Operations → Session Exports**.
+3. Browse the list of shared sessions.
+
+### Available Information
+
+| Column   | Description                                          |
+| -------- | ---------------------------------------------------- |
+| Title    | The session title                                    |
+| Owner    | The person who shared it                             |
+| Purpose  | Colleagues, Support team or Archive                  |
+| Audience | The people, roles and departments it was shared with |
+| Status   | Live, Expired or Revoked                             |
+| Expires  | When the share stops working                         |
+| Messages | Number of messages in the snapshot                   |
+
+Click any session to view its full conversation history, including every message, tool call, and code change.
+
+---
+
+## Opening a Chat Shared from the WebUI
+
+Open the link while signed in to the WebUI. If you are in the audience, you see a read-only copy of the chat with who shared it, its purpose and when the link expires.
+
+If you see **"This shared chat isn't available"**, the link has expired or been revoked, or it was not shared with you. Ask the person who shared it to add you. Ellmgate shows the same message in every case, so a link never reveals whether a chat exists.
+
+If you see **"This shared chat couldn't be loaded"**, Ellmgate could not confirm your access at that moment (for example, the Admin Console was unavailable), so nothing is shown. Try again shortly.
+
+---
+
+## Building on a Shared Session
+
+A shared session cannot be imported. To build on someone else's work, read the shared session in the Admin Console, then start a new session of your own and describe the approach you want to follow. The original shared session never changes.
+
+---
+
+## Use Cases
+
+- **Knowledge sharing** -- A developer discovers a tricky debugging approach and shares the session so the whole team can learn from it.
+- **Code review** -- Share the AI's reasoning alongside the code changes so reviewers understand the intent behind each edit.
+- **Onboarding** -- Provide new team members with example sessions that demonstrate coding standards, project conventions, and common workflows.
+- **Compliance and audit** -- Archive sessions that document how AI-assisted changes were made, for regulatory or internal review.
+- **Handoff** -- When you need to pass work to a colleague, share the session so they have full context instead of a brief summary.
+
+---
+
+## Security
+
+- **Named audience only.** A share is visible only to the people, roles and departments it was shared with, plus its owner and your administrators. Being in the same organisation is not enough, and there are no public links: a link on its own grants nothing.
+- **Checked on every view.** Each time a WebUI share is opened, the Admin Console checks the viewer against the audience, the expiry and any revocation. If the Admin Console cannot be reached, nothing is shown.
+- **View only.** Recipients can read a shared session but cannot import it or continue it in their own app.
+- **Time limited.** Every share expires. Your administrator sets the default and the maximum.
+- **Audited.** Every view and every refused view is recorded in the Admin Console audit log. Titles and message content are never written to the audit log.
+- **Sealed by the Admin Console.** Your app does not sign the snapshot. The Admin Console checks it for secrets again when it arrives (redacting or refusing it, depending on your organisation's policy), encrypts it and records a fingerprint of its content. A share cannot be changed after it is created.
+- **Administrator control.** Administrators can view and delete any shared session from the Admin Console.
+- **Read-only after sharing.** Once uploaded, the shared session cannot be modified. You can share a new version by sharing the session again.
+
+---
+
+## Limitations
+
+- A maximum session size applies. If your session exceeds the configured limit, you will be prompted to trim it before sharing. Your administrator controls this limit.
+- Shared sessions cannot be edited after upload. To update a shared session, share it again as a new entry.
+
+---
+
+## See Also
+
+- [Session Exports](/admin-console/shared-sessions) -- How administrators govern session exports
+- [Platform Overview](/platform/platform-overview) -- What Ellmgate is and how the pieces fit together
+- [Glossary](/platform/glossary) -- Key terms defined

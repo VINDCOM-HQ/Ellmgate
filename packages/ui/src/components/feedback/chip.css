@@ -1,0 +1,21 @@
+[data-component="chip"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding-inline: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--secondary);
+  color: var(--foreground);
+  font-family: var(--type-sans);
+  font-size: var(--type-sm);
+  font-weight: var(--weight-medium);
+  user-select: none;
+
+  &[data-size="lg"] {
+    height: 22px;
+    padding-inline: 8px;
+    font-size: var(--type-md);
+  }
+}

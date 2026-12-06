@@ -1,0 +1,104 @@
+---
+title: Tools
+description: Every tool built into the Ellmgate engine, the permission that governs each one, and how risky shell commands are classified.
+---
+
+The agent acts through tools: it reads and changes files, runs commands, looks things up and hands work to subagents. The engine has a fixed set of built-in tools. Your administrator can add more with [MCP servers](/configure/mcp-servers) and [declarative plugins](/admin-console/plugins), which then appear next to the built-in ones.
+
+Each call goes through the [permission rules](/configure/permissions) first and either runs, waits for you, or is refused.
+
+Shell commands then run inside the [sandbox](/configure/sandbox) your organisation set. The WebUI has no engine on your machine: it offers only the tools that run on the gateway, such as web search, MCP and plugin tools.
+
+---
+
+## Files
+
+| Tool           | What it does                                                                             | Permission                   |
+| -------------- | ---------------------------------------------------------------------------------------- | ---------------------------- |
+| `read`         | Opens a file, or part of it by line range: up to 800 lines and 32 KiB per call.          | `read`, by path              |
+| `list`         | Lists a folder, up to 300 files, shallowest first.                                       | `list`, by path              |
+| `glob`         | Finds files matching a pattern such as `src/**/*.rs`; returns the 200 most recent.       | `glob`, by pattern           |
+| `grep`         | Searches file contents with a regular expression, optionally limited to some file names. | `grep`, by expression        |
+| `edit`         | Replaces an exact piece of text in an existing file.                                     | `edit`, by path              |
+| `write`        | Creates a file, or replaces its whole content.                                           | `edit`, by path              |
+| `apply_patch`  | Applies one patch that changes several files.                                            | `edit`, for each path        |
+| `office_write` | Creates or edits Word, Excel, PowerPoint and PDF files.                                  | `edit`, for each output path |
+
+## Commands and Web
+
+| Tool        | What it does                                                     | Permission                                                               |
+| ----------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `bash`      | Runs a shell command in the session folder, with a time limit.   | `bash`, or `bash:<category>` for [risky commands](#risky-shell-commands) |
+| `webfetch`  | Downloads a page. Your organisation's web access policy applies. | `webfetch`, by URL                                                       |
+| `websearch` | Searches the web through your deployment's gateway.              | `websearch`, by query                                                    |
+
+## Working with You and Other Agents
+
+| Tool        | What it does                                                                                                                                                                                                | Permission               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `question`  | Asks you one or more multiple-choice questions and waits. You can also type your own answer. Offered in Desktop, the TUI and VS Code; the built-in primary agents may use it by default, subagents may not. | `question`               |
+| `todowrite` | Keeps a task list for multi-step work. Not available to subagents.                                                                                                                                          | `todowrite`              |
+| `task`      | Hands one piece of work to a [subagent](/configure/agents#two-kinds-of-agent).                                                                                                                         | `task`, by subagent name |
+| `teammate`  | Starts several subagents together, in parallel or in order.                                                                                                                                                 | `task`                   |
+| `skill`     | Loads a [skill's](/configure/skills) instructions into the conversation.                                                                                                                               | `skill`                  |
+
+## Memory and Knowledge
+
+| Tool                 | What it does                                                                    | When it is available                    |
+| -------------------- | ------------------------------------------------------------------------------- | --------------------------------------- |
+| `session_search`     | Searches your earlier session transcripts.                                      | Always                                  |
+| `remember`, `recall` | Save and look up memories. Governed by the `remember` and `recall` permissions. | When your administrator turns memory on |
+
+In Desktop, the TUI and VS Code the agent also has tools to move between the `build`, `plan`, `spec` and `harness` modes, governed by `plan_enter`, `plan_exit`, `spec_enter`, `spec_exit`, `harness_enter` and `harness_exit`. Each one asks you first, and the interface follows the agent you accept. Every interface gets the same tools; what an agent may use is decided only by its permissions.
+
+---
+
+## Risky Shell Commands
+
+The engine classifies every shell command before it runs. When a command falls into one of these categories, it is checked against `bash:<category>` rather than plain `bash`, so you can treat it differently:
+
+| Category                               | Examples of what it covers                |
+| -------------------------------------- | ----------------------------------------- |
+| `file_delete`                          | Deleting files                            |
+| `file_permission`                      | Changing owners or permissions            |
+| `network_outbound`, `network_listen`   | Opening connections, listening on ports   |
+| `process_control`                      | Killing or signalling processes           |
+| `package_install`                      | Installing packages                       |
+| `system_admin`, `privilege_escalation` | System administration, `sudo` and similar |
+| `arbitrary_code`                       | Running an interpreter on arbitrary code  |
+| `container_exec`                       | Running commands in containers            |
+| `git_destructive`                      | Rewriting or discarding Git history       |
+| `destructive_io`, `disk_write_bulk`    | Overwriting devices, bulk disk writes     |
+
+For example, a policy can let tests run but make every deletion ask, with `bash` `cargo test*` `allow`, `bash:file_delete` `*` `ask` and `bash:git_destructive` `*` `deny`. Policies are set in the admin console; see [Permissions](/configure/permissions).
+
+Approving a risky command with **Always** covers only that exact command shape, never the whole category.
+
+---
+
+## What the Search Tools Skip
+
+`glob`, `grep` and `list` honour `.gitignore`, `.ignore` and `.rgignore` files and never descend into `.git`. Hidden files are searched. To bring back a folder that `.gitignore` excludes, re-include it in a `.ignore` file at the project root:
+
+```text title=".ignore"
+!fixtures/generated/
+```
+
+`list` also leaves out common dependency and build folders, such as `node_modules/`, `dist/`, `build/`, `target/` and `vendor/`, whatever your ignore files say.
+
+---
+
+## Adding Tools
+
+The agent does not load JavaScript tool files or JavaScript plugins. To give it a new capability:
+
+- ask your administrator for an [MCP server](/configure/mcp-servers) that offers it, or
+- ask for a [declarative plugin](/admin-console/plugins), which turns an HTTP API into tools without running any code. Each plugin tool can also be run as a slash command.
+
+---
+
+## See Also
+
+- [Permissions](/configure/permissions)
+- [Sandbox](/configure/sandbox)
+- [MCP servers](/configure/mcp-servers)

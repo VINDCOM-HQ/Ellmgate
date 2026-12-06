@@ -1,0 +1,19 @@
+{
+  "kind": "apply_patch",
+  "diff": "--- a\n+++ b\n",
+  "files": [
+    {
+      "filePath": "/work/app/old.rs",
+      "relativePath": "new.rs",
+      "change": "move",
+      "diff": "--- a\n+++ b\n",
+      "before": "a\n",
+      "after": "b\n",
+      "diffStats": {
+        "additions": 1,
+        "deletions": 1
+      },
+      "movePath": "/work/app/new.rs"
+    }
+  ]
+}

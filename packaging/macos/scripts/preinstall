@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+SCRIPTS_DIRECTORY=$(cd "$(dirname "$0")" && pwd -P)
+HELPER="$SCRIPTS_DIRECTORY/ellmgate-enrollment-policy.sh"
+TARGET_VOLUME=${3:-/}
+DIRECTORY="${TARGET_VOLUME%/}/Library/Application Support/ellmgate"
+
+. "$SCRIPTS_DIRECTORY/stop-engines.sh"
+
+stop_ellmgate_engines "$DIRECTORY/bin/ellmgate-engine"
+/bin/sh "$HELPER" prepare "$DIRECTORY" wheel
+/bin/sh "$HELPER" prepare "$DIRECTORY/bin" wheel
+
+exit 0

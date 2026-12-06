@@ -1,0 +1,96 @@
+---
+title: "Platform Overview"
+description: "What Ellmgate is, which parts make up a deployment, and which capabilities each edition includes."
+---
+
+## What Ellmgate Is
+
+Ellmgate is a fair-code, self-hosted platform for using AI agents at work under your organisation's control. You run it on your own infrastructure. One deployment serves one organisation: it is a single-tenant deployment for one configured enterprise tenant, not a shared service.
+
+Administrators decide which models people can use, what agents may do, and how much they may spend. People use those models through clients that receive the administrator's configuration and send every model request through your own gateway. Provider API keys stay on the server side.
+
+Community Edition is the baseline. Enterprise Edition capabilities become available when you activate an Enterprise licence. See [Licensing and Activation](/platform/licensing-and-activation).
+
+---
+
+## The Parts of a Deployment
+
+| Part                  | What it does                                                                                                                                                                                                                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Admin Console**     | The web console where administrators configure models, roles, departments, policies, MCP servers, plugins and device enrolment. It is the configuration source of truth, and it signs the configuration it sends to devices.                 |
+| **Gateway**           | The service every model request goes through. It holds the provider credentials and applies sign-in checks, quotas, budgets and content policy before a request reaches a provider. WebUI chats and integration access keys use it directly. |
+| **Ellmgate engine**   | The agent core that runs on each person's machine. It reads the project, runs tools under the policies it received, and sends model requests to the gateway. The TUI, Desktop and VS Code all start it in the background.                    |
+| **Clients**           | The [TUI](/tui) (terminal), [Desktop](/desktop/installation) (Windows, macOS and Linux), the [VS Code extension](/vscode) and the browser-based [WebUI](/webui/getting-started).                                         |
+| **Bots** (Enterprise) | Teams, Slack and Discord bots that run each message as the person who sent it. Administrators set them up on [Bot Hosts](/admin-console/bot-hosts).                                                                                     |
+| **Data services**     | PostgreSQL holds the console's and the gateway's databases. Redis holds sign-in sessions, rate limits and short-lived caches. SearXNG is the search index behind AI web search; only the gateway uses it.                                    |
+
+How a request flows:
+
+1. An administrator configures models, roles and policies in the Admin Console.
+2. The administrator enrols devices with a one-time token or link, or through MDM, or shares the WebUI address.
+3. A person signs in, picks one of the models they are allowed to use, and starts working.
+4. The engine applies the person's tool policies on the device. The gateway checks the person's identity, quota and budget, then calls the provider.
+5. Administrative actions and agent events are recorded in the deployment's audit trail.
+
+Every TUI, Desktop and VS Code install is managed. It takes its configuration only from your Admin Console, signed by your deployment, and there is no unmanaged mode in which a client runs without it.
+
+---
+
+## What Each Edition Includes
+
+**Community Edition** includes the Admin Console, the gateway, all four clients, local accounts with the Admin Console as the sign-in issuer, roles and departments, tool and sandbox policies, models and personas, instructions, AGENTS.md templates, commands and skills, MCP servers and plugins, web search policy, integration access keys, device enrolment and MDM deployment, quotas and budgets, session exports, config packs, the console assistant, encryption key management, and recording of audit events.
+
+**Enterprise Edition** is launching soon. It adds, once the licence is activated:
+
+- Sign-in through your own identity provider (Entra ID, Okta, Auth0, Keycloak, Google Workspace or another OIDC provider). See [Identity and SSO](/platform/identity-and-sso).
+- The **Security** page: secret scanning, prompt injection detection, PCI and PII protection, term masking, custom patterns and the export settings. See [Security Scanning](/admin-console/security-scanning).
+- The [Audit Trail](/admin-console/audit-trail) viewer, session activity, Explore, service logs and alerts. See [Session Observability](/admin-console/session-observability).
+- [Advisor](/admin-console/advisor), [Shadow AI](/admin-console/shadow-ai), [Evaluations](/admin-console/evaluations), [Gateway Ops](/admin-console/gateway-ops), the HiveMind Wiki (coming soon) and [Bot Hosts](/admin-console/bot-hosts).
+
+Activating an Enterprise licence adds capabilities. It never replaces or weakens the security controls Community Edition already enforces: authentication, sessions and CSRF protection, authorisation at user, department, project and enterprise scope, device enrolment controls, quota and budget enforcement, and audit recording.
+
+---
+
+## Access Scopes
+
+Inside the single tenant, Ellmgate checks access at four scopes: **user**, **department**, **project** and **enterprise**. They apply to sessions, wiki content, memory, activity and audit data. Departments are described in [Departments](/admin-console/departments), roles in [Users and Roles](/admin-console/users-and-roles).
+
+---
+
+## Getting Started
+
+### Administrators
+
+1. Install the Admin Console, its database and the gateway. See [Install Ellmgate](/platform/getting-started).
+2. Open `/setup` on the console, enter the setup code from the console log and create the owner account.
+3. Activate a licence on **System → License**.
+4. Add providers and models on **Configuration → AI → Models**.
+5. Create roles on **Identity & Access → Roles** and policies on **Configuration → Security → Policies**.
+6. Create enrolment tokens on **System → Device enrolment**, or roll devices out through [MDM](/admin-console/mdm-deployment).
+
+### People using Ellmgate
+
+1. Enrol your device with the link or token your administrator sent, or use a device IT already enrolled, or open the WebUI address.
+2. Sign in with your Ellmgate account, or through your organisation's identity provider on Enterprise Edition.
+3. Pick a model and start working. You do not add provider API keys yourself.
+
+---
+
+## Running a Deployment
+
+| Task                                                   | Page                                                                                                                                                                                                                 |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Size the host and plan names, certificates and secrets | [Requirements](/deploy/requirements)                                                                                                                                                                            |
+| Install with Docker Compose                            | [Install with Docker Compose](/deploy/docker-compose)                                                                                                                                                           |
+| Publish over HTTPS                                     | [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls)                                                                                                                                                          |
+| Open the right ports and outbound connections          | [Networking](/deploy/networking)                                                                                                                                                                                |
+| Back up, upgrade, monitor and troubleshoot             | [Backup and Restore](/deploy/backup-and-restore), [Upgrades](/deploy/upgrades), [Monitoring](/deploy/monitoring), [Deployment Troubleshooting](/deploy/troubleshooting)                          |
+| Look up a setting, port, error code or audit event     | [Environment Variables](/reference/environment-variables), [Ports and Endpoints](/reference/ports-and-endpoints), [Error Codes](/reference/error-codes), [Audit Events](/reference/audit-events) |
+
+---
+
+## See Also
+
+- [Security Overview](/platform/security-overview) -- How the platform protects your data
+- [Glossary](/platform/glossary) -- Terms used across these docs
+- [Admin Console: Getting Started](/admin-console/getting-started) -- The console's menus and a recommended setup order

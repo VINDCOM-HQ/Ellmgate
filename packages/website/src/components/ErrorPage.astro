@@ -1,0 +1,26 @@
+---
+import type { HttpErrorPage } from "@vindcom/platform-core/web/error-pages"
+import { errorPageTitle } from "@vindcom/platform-core/web/error-pages"
+import BaseLayout from "@/layouts/BaseLayout.astro"
+import Nav from "@/components/Nav.astro"
+import Footer from "@/components/Footer.astro"
+import ErrorPanel from "@/components/ErrorPanel.astro"
+
+interface Props {
+  page: HttpErrorPage
+}
+
+const { page } = Astro.props
+---
+
+<BaseLayout title={`${errorPageTitle(page)} | Ellmgate`} description={page.message} noindex>
+  <header>
+    <Nav />
+  </header>
+
+  <main id="main" class="pt-14">
+    <ErrorPanel page={page} />
+  </main>
+
+  <Footer />
+</BaseLayout>

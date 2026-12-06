@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["**/*.ts", "../src/i18n/en.ts", "../src/i18n/de.ts"],
+  "exclude": ["harness"],
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["bun", "node"]
+  }
+}

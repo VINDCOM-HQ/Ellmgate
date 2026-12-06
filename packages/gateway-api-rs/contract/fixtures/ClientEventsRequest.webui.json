@@ -1,0 +1,19 @@
+{
+  "events": [
+    {
+      "code": "sign_in_failed_client",
+      "route": "/login",
+      "errorCode": "invalid_input",
+      "clientVersion": "0.1.0",
+      "occurredAt": "2026-11-24T10:00:00Z"
+    },
+    {
+      "code": "provider_refused",
+      "route": "/",
+      "requestId": "0193a4f2-7c1e-7b3a-9d4e-5f6a7b8c9d0e",
+      "errorCode": "provider_request_rejected",
+      "clientVersion": "0.1.0",
+      "occurredAt": "2026-11-24T10:00:05.250Z"
+    }
+  ]
+}

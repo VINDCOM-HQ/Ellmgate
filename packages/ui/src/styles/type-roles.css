@@ -1,0 +1,50 @@
+.type-body-sm,
+.type-label-sm,
+.type-code-sm {
+  font-size: var(--type-sm);
+  line-height: var(--line-normal);
+}
+
+.type-body,
+.type-label,
+.type-code {
+  font-size: var(--type-md);
+  line-height: var(--line-normal);
+}
+
+.type-body-sm,
+.type-body {
+  font-family: var(--type-sans);
+  font-weight: var(--weight-regular);
+}
+
+.type-label-sm,
+.type-label,
+.type-title,
+.type-heading {
+  font-family: var(--type-sans);
+  font-weight: var(--weight-medium);
+}
+
+.type-code-sm,
+.type-code {
+  font-family: var(--type-mono);
+  font-weight: var(--weight-regular);
+  font-variant-ligatures: none;
+}
+
+.type-body {
+  line-height: var(--line-relaxed);
+}
+
+.type-title {
+  font-size: var(--type-lg);
+  line-height: var(--line-relaxed);
+  letter-spacing: -0.01em;
+}
+
+.type-heading {
+  font-size: var(--type-xl);
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+}

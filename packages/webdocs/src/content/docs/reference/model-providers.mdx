@@ -1,0 +1,75 @@
+---
+title: "Model Providers"
+description: "The model providers the Ellmgate gateway supports, their provider IDs, and the credential and base URL each one needs."
+---
+
+Administrators add providers and models on **Configuration → AI → Models**. The gateway holds the credentials and makes every call; people's devices never see a provider key. See [Models](/admin-console/models).
+
+The provider ID is the first part of every model ID, for example `anthropic/<model>`. Integration tools use the same IDs on the [Gateway API](/reference/gateway-api).
+
+---
+
+## Supported Providers
+
+| Provider ID         | Provider                        | On the Models page | Credential                                                                                            | Base URL                                                          |
+| ------------------- | ------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `anthropic`         | Anthropic (Claude)              | Yes                | API key                                                                                               | Optional                                                          |
+| `openai`            | OpenAI                          | Yes                | API key                                                                                               | Optional, default `https://api.openai.com/v1`                     |
+| `google`            | Google AI (Gemini)              | Yes                | API key                                                                                               | Optional                                                          |
+| `google-vertex`     | Google Vertex AI                | Yes                | The full service account JSON                                                                         | Required: the regional host, `<region>-aiplatform.googleapis.com` |
+| `amazon-bedrock`    | AWS Bedrock                     | Yes                | Access key JSON (`access_key_id`, `secret_access_key`, optional `session_token`) or a Bedrock API key | Required: the AWS region                                          |
+| `azure`             | Azure AI Foundry / Azure OpenAI | Yes                | API key                                                                                               | Required: your resource endpoint                                  |
+| `mistral`           | Mistral                         | Yes                | API key                                                                                               | Optional                                                          |
+| `cohere`            | Cohere                          | Yes                | API key                                                                                               | Optional                                                          |
+| `xai`               | xAI (Grok)                      | Yes                | API key                                                                                               | Optional                                                          |
+| `groq`              | Groq                            | Yes                | API key                                                                                               | Optional                                                          |
+| `deepseek`          | DeepSeek                        | Yes                | API key                                                                                               | Optional                                                          |
+| `openrouter`        | OpenRouter                      | Yes                | API key                                                                                               | Optional                                                          |
+| `perplexity`        | Perplexity                      | Yes                | API key                                                                                               | Optional                                                          |
+| `togetherai`        | Together AI                     | Yes                | API key                                                                                               | Optional                                                          |
+| `deepinfra`         | DeepInfra                       | Yes                | API key                                                                                               | Optional                                                          |
+| `fireworks-ai`      | Fireworks AI                    | Yes                | API key                                                                                               | Optional                                                          |
+| `ollama`            | Ollama (self-hosted)            | Yes                | Key                                                                                                   | Required                                                          |
+| `cerebras`          | Cerebras                        | No                 | API key                                                                                               | Optional                                                          |
+| `vercel`            | Vercel AI Gateway               | No                 | API key                                                                                               | Optional                                                          |
+| `openai-compatible` | Any OpenAI-compatible endpoint  | No                 | Key                                                                                                   | Required                                                          |
+
+Providers marked "No" are accepted by the gateway but are not offered in the console's provider list.
+
+The gateway sends calls only to each vendor's own domains. A base URL on another host is refused unless that host is listed in `GATEWAY_ALLOWED_PROVIDER_HOSTS`.
+
+---
+
+## Self-Hosted and Private Endpoints
+
+`ollama` and `openai-compatible` have no vendor domain, so their hosts must always be allowed on the gateway:
+
+| Setting                                     | Needed when                                                      |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| `GATEWAY_ALLOWED_PROVIDER_HOSTS`            | Always, for these two; or for a vendor provider on a custom host |
+| `GATEWAY_ALLOW_PRIVATE_PROVIDER_HOSTS=true` | The host resolves to a private or loopback address               |
+| `GATEWAY_ALLOW_HTTP_PROVIDER_HOSTS=true`    | The URL is `http://` (allowed only to private addresses)         |
+
+The console checks base URLs too: list a private host in `ELLMGATE_OUTBOUND_ALLOWLIST` on the console. Cloud metadata addresses are always refused. If an `ollama` or `openai-compatible` base URL has no path, the gateway adds `/v1`.
+
+---
+
+## Embeddings
+
+Embedding models can come from `openai`, `azure`, `cohere`, `ollama` and `openai-compatible`.
+
+---
+
+## Not Supported
+
+- Consumer subscriptions, such as Claude Pro or ChatGPT Plus, cannot be used as a provider credential.
+- AWS SageMaker, and any other provider ID not in the table above, is refused when you save a model. Use `openai-compatible` with a Base URL for a service that speaks the OpenAI API.
+- Credentials are always explicit. The gateway does not use cloud instance roles or workload identity.
+
+---
+
+## See Also
+
+- [Models](/admin-console/models) -- Adding providers and models
+- [Gateway API](/reference/gateway-api) -- Using models from external tools
+- [Networking](/deploy/networking) -- Allowing the gateway to reach providers

@@ -1,0 +1,37 @@
+{
+  "name": "@vindcom/platform-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN ../../licence.md",
+  "description": "Shared platform core for Ellmgate - schemas, config-sync contracts, crypto/integrity, sandbox enforcement, and HTTP infra used by both community and enterprise editions",
+  "exports": {
+    "./testing/*": {
+      "types": "./src/testing/*.ts",
+      "bun": "./src/testing/*.ts",
+      "ellmgate-testing": "./src/testing/*.ts",
+      "default": null
+    },
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@ellmgate-ai/sdk": "workspace:*",
+    "@ellmgate-ai/web-categories": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@peculiar/x509": "catalog:",
+    "@tsconfig/bun": "catalog:",
+    "@types/bun": "catalog:",
+    "@typescript/native-preview": "catalog:",
+    "reflect-metadata": "catalog:",
+    "solid-js": "catalog:",
+    "svelte": "5.57.2",
+    "typescript": "catalog:"
+  }
+}

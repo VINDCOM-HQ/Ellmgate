@@ -1,0 +1,50 @@
+{
+  "data": [
+    {
+      "id": "7d1f2e3c-4b5a-4c6d-8e9f-0a1b2c3d4e5f",
+      "title": "Fix the parser",
+      "tag": null,
+      "purpose": "colleague",
+      "origin": "engine",
+      "owner": {
+        "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+        "email": "alex@example.com",
+        "displayName": "Alex Smith"
+      },
+      "status": "live",
+      "legalHold": false,
+      "injectionSuspected": false,
+      "createdAt": "2026-11-16T09:00:00.000Z",
+      "expiresAt": "2026-12-16T09:00:00.000Z",
+      "revokedAt": null,
+      "bundleBytes": 2048,
+      "stats": {
+        "messages": 3,
+        "parts": 9,
+        "toolCalls": 1,
+        "diffs": 0
+      },
+      "producer": {
+        "surface": "tui",
+        "version": "1.0.0"
+      },
+      "redactionCounts": {},
+      "audience": {
+        "users": 1,
+        "roles": 0,
+        "departments": 0,
+        "access": "view"
+      },
+      "permissions": {
+        "via": "owner",
+        "readContent": true,
+        "update": true,
+        "revoke": true,
+        "delete": true,
+        "legalHold": false,
+        "accessLog": true
+      }
+    }
+  ],
+  "nextCursor": null
+}

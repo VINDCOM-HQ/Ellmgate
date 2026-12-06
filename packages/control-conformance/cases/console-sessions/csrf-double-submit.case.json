@@ -1,0 +1,87 @@
+{
+  "id": "community.console-sessions.csrf-double-submit",
+  "title": "A cookie-authenticated write without the CSRF header is refused before it changes anything, and the same write with the header succeeds",
+  "control": "Sessions: CSRF double submit on cookie-authenticated writes",
+  "proves": ["console.session.csrf-double-submit"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/hooks.server.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/server/request-path.ts",
+    "packages/admin-console/src/routes/api/v1/departments/**"
+  ],
+  "principals": {
+    "deptadmin": {
+      "roles": [
+        {
+          "name": "Conformance department administrator",
+          "permissions": {
+            "console_access": true,
+            "manage_departments": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "deptadmin",
+      "csrf": false,
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "body": {
+        "name": "Conformance CSRF department",
+        "code": "{{synthetic:canary#csrf}}",
+        "costCentre": "CC-CSRF"
+      },
+      "expectStatus": [403]
+    },
+    {
+      "as": "deptadmin",
+      "method": "POST",
+      "path": "/api/v1/departments",
+      "body": {
+        "name": "Conformance CSRF department",
+        "code": "{{synthetic:canary#csrf}}",
+        "costCentre": "CC-CSRF"
+      },
+      "expectStatus": [201],
+      "capture": [
+        {
+          "as": "deptId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "as": "deptadmin",
+      "csrf": false,
+      "method": "POST",
+      "path": "/api/v1/departments/{{capture:deptId}}/archival",
+      "expectStatus": [403]
+    },
+    {
+      "as": "deptadmin",
+      "method": "POST",
+      "path": "/api/v1/departments/{{capture:deptId}}/archival",
+      "expectStatus": [200],
+      "expectBody": [
+        {
+          "path": "data.status",
+          "equals": "archived"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "POST",
+      "path": "/api/v1/departments/{{capture:deptId}}/archival",
+      "expectStatus": [200, 404, 409]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

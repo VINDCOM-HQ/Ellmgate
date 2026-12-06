@@ -1,0 +1,16 @@
+{
+  "product": "ellmgate",
+  "version": "0.1.0-dev",
+  "edition": "enterprise",
+  "build": {
+    "channel": "dev"
+  },
+  "api": {
+    "version": 1,
+    "revision": 3
+  },
+  "clientApi": {
+    "min": 1,
+    "max": 1
+  }
+}

@@ -1,0 +1,40 @@
+---
+import type { HttpErrorPage } from "@vindcom/platform-core/web/error-pages"
+import { CONTACT_URL, DOCS_URL } from "@/data/nav-items"
+
+interface Props {
+  page: HttpErrorPage
+}
+
+const { page } = Astro.props
+
+const links = [
+  { label: "Documentation", href: DOCS_URL },
+  { label: "Pricing", href: "/pricing/" },
+  { label: "Contact", href: CONTACT_URL },
+]
+---
+
+<section class="error-panel" aria-labelledby="error-title">
+  <div class="section-container">
+    <div class="card mx-auto max-w-xl px-6 py-12 text-center sm:px-12">
+      <h1 id="error-title" class="section-title">
+        <span class="error-code">Error {page.status}</span>
+        <span class="block">{page.title}</span>
+      </h1>
+      <p class="section-lede">{page.message}</p>
+      <div class="mt-8 flex justify-center">
+        <a href="/" class="btn-primary">Back to the home page</a>
+      </div>
+      <nav aria-label="Other pages" class="mt-8 border-t border-border pt-6">
+        <ul class="m-0 flex list-none flex-wrap items-center justify-center gap-x-6 gap-y-2 p-0 text-sm">
+          {links.map((link) => (
+            <li>
+              <a href={link.href} class="link-primary">{link.label}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  </div>
+</section>

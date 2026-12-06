@@ -1,0 +1,104 @@
+---
+title: TUI
+description: "The Ellmgate terminal client, ellmgate-tui, at a glance: starting it, the parts of the screen and where to find each task."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import tuiChatReplyDark from "../../../assets/screenshots/tui/chat-reply-dark.webp"
+
+`ellmgate-tui` is Ellmgate in a terminal window. It starts the Ellmgate engine beside it and talks to that engine over a private local connection. Desktop and the VS Code extension use the same engine, so a session behaves the same way in all three.
+
+---
+
+## Starting It
+
+```bash
+ellmgate-tui                    # the current folder
+ellmgate-tui ~/src/billing-api  # another folder
+ellmgate-tui --continue         # reopen the last session
+```
+
+Every command-line option is on the [CLI](/cli) page. The first start signs you in to your organisation's deployment; see [Signing In and Out](/tui/sign-in).
+
+---
+
+## The Screen
+
+| Area         | What it holds                                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Header       | The current agent and model, with a small face that shows whether the agent is working, waiting for approval or offline.             |
+| Session list | Your sessions for this folder. Open one with **Enter**.                                                                              |
+| Transcript   | The conversation: your prompts, replies, reasoning, tool calls and diffs. See [Chat Interface](/tui/chat-interface).            |
+| Sidebar      | The working folder, Git branch, the agent's plan, changed files, recent tools, subagents and context use. Toggle it with `/sidebar`. |
+| Prompt box   | Where you type. See [Writing Prompts](/tui/writing-prompts).                                                                    |
+| Status line  | The current state, pending approvals, queued prompts, context use, spend and a hint for the keys that apply now.                     |
+
+<Screenshot
+  light={tuiChatReplyDark}
+  alt="The Ellmgate TUI with a finished turn, the workspace sidebar and the prompt box."
+/>
+
+The sidebar opens by itself when the window is at least 120 columns wide. With no session open, the transcript area shows a short tip and the keys to get started.
+
+---
+
+## Where to Find Things
+
+| Task                                          | Page                                                                                 |
+| --------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Install, update or remove the client          | [Installation](/tui/installation)                                               |
+| Enrol the device                              | [Managed Deployment](/tui/enterprise-mode)                                      |
+| Sign in and out                               | [Signing In and Out](/tui/sign-in)                                              |
+| A guided first session                        | [Your First Session](/tui/first-session)                                        |
+| Mentions, images, shell commands, drafts      | [Writing Prompts](/tui/writing-prompts)                                         |
+| Choose a model                                | [Models](/tui/models-and-providers)                                             |
+| Switch agents and use plan mode               | [Personas and Agents](/tui/personas-and-agents)                                 |
+| Answer permission requests                    | [Tools and Permissions](/tui/tools-and-permissions)                             |
+| Resume, fork, undo, export and share sessions | [Sessions](/tui/sessions-management)                                            |
+| MCP servers and signing in to them            | [MCP Servers](/tui/mcp-and-extensions)                                          |
+| Every command and key                         | [Slash Commands](/tui/slash-commands-and-skills), [Keys](/tui/keybindings) |
+| Themes and display switches                   | [Themes](/tui/themes-and-customization)                                         |
+| Fix a problem                                 | [Troubleshooting](/tui/troubleshooting)                                         |
+
+---
+
+## Commands at a Glance
+
+| Command          | What it does                                                 | Shortcut                     |
+| ---------------- | ------------------------------------------------------------ | ---------------------------- |
+| `/new`           | Start a session                                              |                              |
+| `/resume`        | Switch session                                               |                              |
+| `/model`         | Pick a model                                                 |                              |
+| `/mode`          | Cycle mode: the primary agents your organisation allows      | **Shift+Tab**                |
+| `/undo`, `/redo` | Take back the last turn and its file changes, or put it back |                              |
+| `/compact`       | Summarise the session to free context                        |                              |
+| `/interrupt`     | Stop the running reply                                       | **Esc**                      |
+| `/history`       | Search your prompt history                                   | **Ctrl+R**                   |
+| `/editor`        | Write the prompt in your own editor                          | **Ctrl+G**                   |
+| `/export`        | Save the transcript as Markdown                              |                              |
+| `/mcp`           | MCP servers, tools and sign-in                               |                              |
+| `/status`        | Engine, sign-in, configuration and MCP status                |                              |
+| `/help`          | Help                                                         | **?** outside the prompt box |
+| `/exit`          | Quit                                                         | **Ctrl+C** twice             |
+
+**Ctrl+P** (or `/commands`) opens the command palette, which lists every command with its shortcut. The full list is on [Slash Commands and Skills](/tui/slash-commands-and-skills).
+
+---
+
+## Using Your Own Editor
+
+`/editor` or **Ctrl+G** opens the prompt in the editor named by `VISUAL` or `EDITOR`. [Writing Prompts](/tui/writing-prompts#using-your-own-editor) shows how to set it up.
+
+---
+
+## What You Cannot Change
+
+The TUI has five built-in themes and fixed shortcuts. Custom theme files are not loaded, and there is no configuration file to edit. Models, agents, MCP servers, commands, skills and permission policy come from your organisation's admin console; [Config](/getting-started/config) explains how they reach your device.
+
+---
+
+## See Also
+
+- [Installation](/tui/installation)
+- [Your First Session](/tui/first-session)
+- [CLI](/cli)

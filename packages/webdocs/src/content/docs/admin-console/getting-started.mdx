@@ -1,0 +1,261 @@
+---
+title: "Getting Started with the Admin Console"
+description: "Create the owner account at first-run setup, work through the setup checklist, and find your way around the console's menus."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleSetupDark from "../../../assets/screenshots/admin-console/setup-dark.webp"
+import adminConsoleGettingStartedLight from "../../../assets/screenshots/admin-console/getting-started-light.webp"
+import adminConsoleGettingStartedDark from "../../../assets/screenshots/admin-console/getting-started-dark.webp"
+
+The Admin Console is where you configure your Ellmgate deployment: which models people can use, what agents may do, how much they may spend, and which devices may connect. Each deployment is one organisation. Clients receive this configuration, signed by your deployment, and apply it.
+
+This page covers the first sign-in, the **Getting Started** checklist and a map of the console. For installing the console, database and gateway, see [Platform Getting Started](/platform/getting-started).
+
+---
+
+## First-run Setup
+
+A new Community deployment has no accounts. The first person to complete setup becomes the **owner**: the single account that owns the deployment and holds the **Global Administrator** role.
+
+Setup is open only while the deployment has no user accounts and no identity provider. Once the owner exists, `/setup` sends you to the sign-in page. If your deployment was configured with an Enterprise identity provider before anyone signed in, there is no `/setup`; see [Identity and SSO](/platform/identity-and-sso).
+
+### Find the Setup Code
+
+When the console starts and setup is still open, it writes a one-time setup code to its log:
+
+```text
+First-run setup code: XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX Enter it at /setup. It is valid until setup completes or the console restarts.
+```
+
+Read it with `docker logs <console container>`, or from wherever your platform collects container logs. The code is 32 characters in groups of four. Each restart replaces it, so always use the newest code in the log.
+
+To choose the code yourself, for example in an automated install, set `ADMIN_SETUP_TOKEN` on the console before it starts. The log then says "First-run setup is waiting for the code preset in ADMIN_SETUP_TOKEN." instead of printing a code.
+
+### How to Create the Owner Account
+
+1. Open `https://<console address>/setup`.
+2. Enter the **Setup code**. Letter case, spaces and hyphens do not matter, and the letters `O`, `I` and `L` are read as `0`, `1` and `1`.
+3. Enter your **Email** (3 to 320 characters).
+4. Enter a **Password** and the same value in **Confirm password**. It must meet the [password rules](/admin-console/sign-in-and-passwords#password-rules): 12 to 128 characters, not a common or breached password, not repetitive or sequential, and not containing your email.
+5. Click **Create owner account**. The console signs you in.
+6. The console shows the deployment **recovery key** once. Download it, print it, or both, and store it offline. Then click **Continue to the console**. See [Disaster Recovery](/admin-console/disaster-recovery).
+7. The console opens **Getting Started**.
+
+<Screenshot
+  light={adminConsoleSetupDark}
+  alt="First-run setup form for creating the owner account, with fields for the setup code, email and password."
+/>
+
+If the recovery key could not be generated, setup still creates the account and says "Your account was created, but the recovery key could not be generated. Generate it from the Encryption page before enrolling devices." Generate it on **Operations → Encryption & Keys** before you enrol any device. See [Encryption and Keys](/admin-console/encryption-and-keys).
+
+### Setup Errors
+
+| Message                             | Cause and fix                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Invalid setup code.                 | The code is wrong or out of date. Use the newest code in the console log; a restart replaces it.        |
+| Too many attempts. Try again later. | More than 10 attempts from your network address in 15 minutes. Wait and try again.                      |
+| Setup is not available.             | An account or identity provider already exists. Sign in at `/login` instead.                            |
+| A password rule message             | Choose a different password. See [Password Rules](/admin-console/sign-in-and-passwords#password-rules). |
+
+Every refused attempt is written to the audit trail as `auth_failure`, with reason `setup_code_invalid` or `setup_rate_limited`. The successful setup is recorded as a `login` with reason `first_run_setup`.
+
+After setup, add people on **Identity & Access → Users** and give them access on **Roles**. See [Users and Roles](/admin-console/users-and-roles) and [Sign-in and Passwords](/admin-console/sign-in-and-passwords).
+
+---
+
+## The Getting Started Checklist
+
+**Getting Started** (`/getting-started`) lists the steps that make a new deployment usable. Until every required step is complete:
+
+<Screenshot
+  light={adminConsoleGettingStartedLight}
+  dark={adminConsoleGettingStartedDark}
+  alt="The Getting Started checklist showing setup progress and the remaining configuration tasks."
+/>
+
+- Opening the **Dashboard** takes you to Getting Started instead.
+- The sidebar shows a **Setup N/M** entry that opens it, where M is the number of required steps you can carry out (7 for a Global Administrator).
+- The **Setup checklist** panel opens by itself on the Getting Started page. Click **Remind me later** to stop it opening for you; this is remembered per person and recorded as `getting_started.dismiss`. You can still open it with **View setup checklist**.
+
+Each step is checked against your configuration every time the page loads, so you do not tick anything by hand. If a step stops being true, it becomes pending again. Progress is shared by the whole deployment, but you see only the steps your roles let you carry out: each step needs the permission that changes the page it links to, and the counts include only the steps you see.
+
+| Step                            | Required | Shown to                                                    | Complete when                                                                                  | Where                                                                                                 |
+| ------------------------------- | -------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Activate Community license**  | Yes      | **Manage the platform**                                     | A Community or Enterprise licence is active. Without it, agents and the gateway stay disabled. | **System → License**. See [Licensing and Activation](/platform/licensing-and-activation).             |
+| **Configure LLM models**        | Yes      | **Manage AI configuration**                                 | At least one model is enabled.                                                                 | [Models](/admin-console/models)                                                                       |
+| **Set up agent personas**       | Yes      | **Manage AI configuration**                                 | At least one persona is enabled. The built-in personas count.                                  | [Personas](/admin-console/personas)                                                                   |
+| **Configure console assistant** | Yes      | **Manage the platform**                                     | An enabled persona that is not a sub-agent and uses a Fixed or Routed model is assigned.       | [Console Assistant](/admin-console/config-packs-and-console-assistant#console-assistant)              |
+| **Review roles & permissions**  | Yes      | **Manage administrator roles** or **Assign end-user roles** | At least one role exists. The built-in roles count.                                            | [Users and Roles](/admin-console/users-and-roles#roles)                                               |
+| **Set access policies**         | Yes      | **Manage security**                                         | At least one policy exists.                                                                    | [Policies](/admin-console/policies)                                                                   |
+| **Connect first agent**         | Yes      | **Manage devices**                                          | Any agent has sent a heartbeat. Once complete, this step stays complete.                       | [Device Enrolment](/admin-console/device-enrollment), then [Agents](/admin-console/agents-monitoring) |
+| **Add MCP servers**             | No       | **Manage AI configuration**                                 | At least one MCP server exists.                                                                | [MCP Servers](/admin-console/mcp-servers)                                                             |
+
+**View configuration** alone shows no steps, because it cannot change anything. Someone who sees no required step is treated as set up: the Dashboard opens normally for them, and Getting Started says "No setup steps need you".
+
+When every required step you can see is complete, **Go to dashboard** appears and the Dashboard opens normally. If the licence is later deactivated, the checklist panel opens again for everyone who had dismissed it.
+
+### When the Console Cannot Reach the Gateway
+
+Starting the gateway is deployment configuration, not a checklist step, so it never holds setup back or keeps you away from the Dashboard. Instead, if you have **Manage the platform**, the Dashboard, Getting Started and **System → Settings → Config Signing** show a notice when the console cannot reach the gateway, with a link to [Start the Gateway](/deploy/docker-compose#7-start-the-gateway). The notice never blocks a page.
+
+The console checks `GATEWAY_URL/ready` from its own host, and counts only an HTTP 200 with `{"status":"ok"}` as reachable. It does not follow redirects and waits at most 750 ms, and the answer is reused for 5 seconds. The notice appears when:
+
+- the gateway is not running, or is still loading its database, token trust or revocation feed
+- the gateway's `GATEWAY_CONFIG_TRUST_ANCHOR` does not hold this console's config-signing pin, so it cannot load token trust
+- `GATEWAY_URL` is not reachable from the console host (for example a name that resolves only outside your network). The console does not start at all when `GATEWAY_URL` is missing or invalid
+
+### Recommended Setup Order
+
+1. **Activate a licence** on **System → License**. A Community licence costs nothing but must be activated. Until it is active, the gateway refuses model traffic.
+2. **Start the gateway.** On **System → Settings → Config Signing** copy the pin into `GATEWAY_CONFIG_TRUST_ANCHOR` and start the gateway, as in [Start the Gateway](/deploy/docker-compose#7-start-the-gateway). This is not a checklist step; the notice above tells you if the console still cannot reach it.
+3. **Add models** on **Configuration → AI → Models**: add a provider with its credential, then enable the models you want to offer.
+4. **Review personas** on **Configuration → AI → Personas**. The built-in personas are ready to use. For the console assistant you need one that is enabled, not a sub-agent and set to a **Fixed** or **Routed** model; Inherit and User choice cannot run it.
+5. **Configure the console assistant** on **System → Console Assistant** and assign that persona.
+6. **Review roles** on **Identity & Access → Roles**. Decide who can sign in to the console, and which end-user roles your teams need.
+7. **Set policies** on **Configuration → Security → Policies**, for example to ask before shell commands or deny edits to `.env` files.
+8. **Connect the first agent.** On **System → Device enrolment**, create a token and enrol your own device, then check it appears on **Operations → Agents**. Use **Single device** for one machine (one device, valid for 10 minutes) or **Bulk (MDM rollout)** for a fleet. The token and link are shown once. See [Device Enrolment](/admin-console/device-enrollment) and [MDM Deployment](/admin-console/mdm-deployment).
+9. **Add MCP servers** on **Configuration → Integrations → MCP Servers** for the tools your teams need.
+10. **Add people** on **Identity & Access → Users**, and give them roles.
+
+---
+
+## The Sidebar
+
+The sidebar has the **Dashboard** entry and five sections. Pages marked _Enterprise_ show an upgrade notice until an Enterprise licence is activated. Pages that need a permission your roles do not grant are hidden. Press **Ctrl+\\** to collapse or expand the sidebar.
+
+### Identity & Access
+
+| Page                                          | What it is for                                                                                     |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [Users](/admin-console/users-and-roles)       | Add local accounts, disable, suspend and delete accounts, reset passwords                          |
+| [Departments](/admin-console/departments)     | The department tree used for usage reporting, chargeback and limits                                |
+| [Roles](/admin-console/users-and-roles#roles) | Console permissions and thinking-effort caps, assigned to everyone, to specific users or to groups |
+| IdP (_Enterprise_)                            | Connect an external OIDC identity provider. See [Identity and SSO](/platform/identity-and-sso)     |
+
+### Configuration
+
+**AI**
+
+| Page                                                  | What it is for                                                          |
+| ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| [Models](/admin-console/models)                       | Providers, credentials, models and pricing                              |
+| [Personas](/admin-console/personas)                   | Named agent configurations with their own prompt, model and permissions |
+| [Instructions](/admin-console/instructions)           | Organisation-wide instructions added to every request                   |
+| [AGENTS.md](/admin-console/agents-md)                 | Project guidance templates assigned to agents                           |
+| [Language & Style](/admin-console/language-and-style) | Response language, spelling, tone and wording rules                     |
+| [Commands](/admin-console/skills-and-commands)        | Slash commands delivered to every client                                |
+| [Skills](/admin-console/skills-and-commands)          | Reusable prompt templates, run as slash commands                        |
+
+**Integrations**
+
+| Page                                                       | What it is for                                                    |
+| ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| [MCP Servers](/admin-console/mcp-servers)                  | Remote MCP servers, their credentials and who may use which tools |
+| [Integration Keys](/admin-console/integration-access-keys) | Static keys for OpenAI-compatible tools such as n8n or LangChain  |
+| [Plugins](/admin-console/plugins)                          | Declarative YAML plugins that turn an HTTP API into agent tools   |
+| [Web Search](/admin-console/web-search-policy)             | Which sites agents may search and fetch                           |
+| [Bot Hosts](/admin-console/bot-hosts) (_Enterprise_)       | Teams, Slack and Discord bots                                     |
+
+**Security**
+
+| Page                                                        | What it is for                                                                                                         |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [Security](/admin-console/security-scanning) (_Enterprise_) | Secret scanning, prompt injection detection, PCI and PII protection, term masking, custom patterns and export settings |
+| [Policies](/admin-console/policies)                         | Ordered rules that allow, ask for or deny tools and file access                                                        |
+| [Sandbox Policies](/admin-console/sandbox-policies)         | Filesystem and network limits for commands the agent runs                                                              |
+| [Advisor](/admin-console/advisor) (_Enterprise_)            | A second model check before high-risk tool calls run                                                                   |
+
+**Customization**
+
+| Page                                                      | What it is for                                                                                                                         |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| [Context and sessions](/admin-console/memory-and-context) | Compaction and how long conversations are kept                                                                                         |
+| Connected Accounts (_Enterprise_)                         | Shown when bot hosts are licensed: link your Discord account. See [Bots and Connected Accounts](/platform/bots-and-connected-accounts) |
+
+### Operations
+
+**Usage & fleet**
+
+| Page                                                     | What it is for                                                          |
+| -------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [Usage & Limits](/admin-console/usage-and-limits)        | Token and cost reporting, token limits and gateway budgets              |
+| [Agents](/admin-console/agents-monitoring)               | Every registered client, its status, and revoking a device              |
+| [Gateway Ops](/admin-console/gateway-ops) (_Enterprise_) | Request counts, outcomes, latency and cost from the gateway request log |
+
+**Observability** (_Enterprise_)
+
+| Page                                                                                    | What it is for                                                                                   |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [Session Activity, Explore, Service Logs, Alerts](/admin-console/session-observability) | Conversation-level investigation, search across observability data, service logs and alert rules |
+| [Audit Trail](/admin-console/audit-trail)                                               | The hash-chained record of administrative and agent events                                       |
+
+**Quality**
+
+| Page                                                     | What it is for                                         |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| [Evaluations](/admin-console/evaluations) (_Enterprise_) | Evaluation suites, cases and scheduled runs            |
+| [Session Exports](/admin-console/shared-sessions)        | Sealed session snapshots people shared with colleagues |
+
+**Risk & compliance**
+
+| Page                                                    | What it is for                                                        |
+| ------------------------------------------------------- | --------------------------------------------------------------------- |
+| [Shadow AI](/admin-console/shadow-ai) (_Enterprise_)    | Unsanctioned AI tools found on enrolled machines                      |
+| [Encryption & Keys](/admin-console/encryption-and-keys) | The key provider, the tenant data key and the deployment recovery key |
+
+### Enterprise Intelligence (_Enterprise_)
+
+Coming soon: the HiveMind Wiki pages.
+
+### System
+
+| Page                                                                                     | What it is for                                                                              |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [Device enrolment](/admin-console/device-enrollment)                                     | Enrolment tokens, enrolled devices and fleet adoption                                       |
+| [Console Assistant](/admin-console/config-packs-and-console-assistant#console-assistant) | The persona behind the console's own AI panel. Needs an activated licence.                  |
+| [Config Packs](/admin-console/config-packs-and-console-assistant#config-packs)           | Export and import configuration as YAML                                                     |
+| [License](/platform/licensing-and-activation)                                            | Licence activation, seats and entitlements                                                  |
+| [Settings](/admin-console/settings)                                                      | Session timeouts, config signing, enrolled-device enforcement and other deployment settings |
+
+### The Sidebar Footer
+
+At the bottom of the sidebar:
+
+| Control             | What it does                                                               |
+| ------------------- | -------------------------------------------------------------------------- |
+| Search              | Opens the page search. Press **Ctrl+K** (**⌘K** on macOS) from anywhere.   |
+| Licence badge       | Shows the licence state and opens **License**.                             |
+| **Getting Started** | Opens the checklist. Shown as **Setup N/7** until setup is complete.       |
+| Theme               | Switches between light, dark and system themes.                            |
+| Health              | Shows "All systems operational", "Degraded performance" or "System error". |
+| **Sign Out**        | Ends your console session in every tab of this browser.                    |
+
+### Pages Not in the Sidebar
+
+| Page                | Address                      | Covered in                                                                           |
+| ------------------- | ---------------------------- | ------------------------------------------------------------------------------------ |
+| Branding            | `/branding`                  | [Branding](/admin-console/branding)                                                  |
+| Pricing             | `/pricing`                   | [Models](/admin-console/models)                                                      |
+| Market intelligence | `/market-intelligence`       | [Models](/admin-console/models)                                                      |
+| Trace               | `/observability/traces/<id>` | [Traces and Sealed Content](/admin-console/traces-and-sealed-content) (_Enterprise_) |
+
+---
+
+## What People Using Ellmgate See
+
+1. They enrol their device with the token or link you sent, use a device your MDM already enrolled, or open the WebUI address.
+2. They sign in with their Ellmgate account, or through your identity provider on Enterprise Edition.
+3. They see only the models, personas, commands, skills and MCP tools their roles allow, and the agent follows the policies you set.
+
+Clients pick up configuration changes at their next configuration refresh. Nobody adds provider API keys on their own machine.
+
+---
+
+## See Also
+
+- [Platform Getting Started](/platform/getting-started) -- Installing the console, database and gateway
+- [Sign-in and Passwords](/admin-console/sign-in-and-passwords) -- Console sign-in, password rules and sessions
+- [Dashboard](/admin-console/dashboard) -- The cards and charts on the home page
+- [Disaster Recovery](/admin-console/disaster-recovery) -- The recovery key and restoring a deployment
+- [Troubleshooting](/admin-console/troubleshooting) -- Common problems and fixes

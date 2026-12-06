@@ -1,0 +1,11 @@
+{
+  "operationId": "signOut",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

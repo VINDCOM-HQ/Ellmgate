@@ -1,0 +1,39 @@
+{
+  "users": [
+    {
+      "id": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0d",
+      "displayName": "Ann Owner",
+      "email": "ann@example.com"
+    }
+  ],
+  "roles": [
+    {
+      "id": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0e",
+      "name": "Engineering"
+    }
+  ],
+  "departments": [
+    {
+      "id": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0f",
+      "name": "Platform",
+      "code": null
+    }
+  ],
+  "supportRoles": [],
+  "policy": {
+    "enabled": true,
+    "defaultTtlDays": 30,
+    "maxTtlDays": 90,
+    "allowedPurposes": [
+      "colleague",
+      "support"
+    ],
+    "audience": {
+      "users": true,
+      "roles": true,
+      "departments": true,
+      "includeSubDepartments": false
+    },
+    "supportRoleIds": []
+  }
+}

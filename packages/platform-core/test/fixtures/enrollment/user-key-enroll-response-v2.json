@@ -1,0 +1,113 @@
+{
+  "valid": [
+    {
+      "name": "response that accepted the MAK",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_AzliGSN_daZPEq63",
+          "publicKey": "JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0"
+        },
+        "chain": [],
+        "issuedAt": "2027-01-15T08:00:00.000Z",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "serverProof": "XF8E206BOBf4dpEmXhfLbE97IR_jKZboJmbz6krJ2OM"
+      }
+    },
+    {
+      "name": "response to a request without a MAK",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_AzliGSN_daZPEq63",
+          "publicKey": "JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0"
+        },
+        "chain": [],
+        "issuedAt": "2027-01-15T08:00:00.000Z",
+        "makThumbprint": null,
+        "serverProof": "iodZw-lka7tSqZjmW1glDC3NQc4CLBOG-4KltFWy1Cg"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "version 1",
+      "value": {
+        "v": 1,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_AzliGSN_daZPEq63",
+          "publicKey": "JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0"
+        },
+        "chain": [],
+        "issuedAt": "2027-01-15T08:00:00.000Z",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "serverProof": "XF8E206BOBf4dpEmXhfLbE97IR_jKZboJmbz6krJ2OM"
+      }
+    },
+    {
+      "name": "missing makThumbprint",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_AzliGSN_daZPEq63",
+          "publicKey": "JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0"
+        },
+        "chain": [],
+        "issuedAt": "2027-01-15T08:00:00.000Z",
+        "serverProof": "XF8E206BOBf4dpEmXhfLbE97IR_jKZboJmbz6krJ2OM"
+      }
+    },
+    {
+      "name": "malformed makThumbprint",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_AzliGSN_daZPEq63",
+          "publicKey": "JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0"
+        },
+        "chain": [],
+        "issuedAt": "2027-01-15T08:00:00.000Z",
+        "makThumbprint": "short",
+        "serverProof": "XF8E206BOBf4dpEmXhfLbE97IR_jKZboJmbz6krJ2OM"
+      }
+    },
+    {
+      "name": "unknown field",
+      "value": {
+        "v": 2,
+        "enrollmentId": "6f1c2d3e-4b5a-4c6d-9e7f-8a9b0c1d2e3f",
+        "deploymentId": "11111111-1111-4111-8111-111111111111",
+        "consoleUrl": "https://console.example.com",
+        "signingKey": {
+          "kid": "k1_AzliGSN_daZPEq63",
+          "publicKey": "JUO5L_EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0"
+        },
+        "chain": [],
+        "issuedAt": "2027-01-15T08:00:00.000Z",
+        "makThumbprint": "KBdOy6PDqvn7WY3Se6l5XJdiASVPSrLehSpZS0gh6sg",
+        "serverProof": "XF8E206BOBf4dpEmXhfLbE97IR_jKZboJmbz6krJ2OM",
+        "mak": {
+          "kty": "EC",
+          "crv": "P-256",
+          "x": "DQkYoEGYR0YFYVtt-Q_cs0eR-z7Lgi9LJutuT8RRG50",
+          "y": "GbkMG4PAw1z7uzHq0yu1KuM2IvV-PMFjgJfOl_Qwuro"
+        }
+      }
+    }
+  ]
+}

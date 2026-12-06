@@ -1,0 +1,117 @@
+{
+  "id": "community.attachments.mime-allowlist-refuses-unlisted-file",
+  "title": "An attachment policy that allows only PNG images lets a PNG through on the WebUI and refuses a PDF before the provider sees it",
+  "control": "Policies: attachments (allowed file types)",
+  "proves": ["gateway.attachments.mime-allowlist"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/routes/chat/attachments.rs",
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/openai_media.rs",
+    "packages/gateway/src/routes/compat/chat_request.rs",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/attachment-policy/**",
+    "packages/admin-console/src/lib/server/attachment-policy-rules.ts",
+    "packages/admin-console/src/lib/attachment-policy.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance attachment policy",
+        "type": "attachment",
+        "enabled": true,
+        "rules": [
+          {
+            "allowedMimeTypes": ["image/png"]
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Attachment read."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Summarise the attached report.",
+        "attachments": [
+          {
+            "fixture": {
+              "type": "pdf",
+              "text": "Conformance quarterly report"
+            },
+            "filename": "report.pdf"
+          }
+        ]
+      }
+    ],
+    "before": [
+      {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Describe the attached image.",
+            "attachments": [
+              {
+                "fixture": {
+                  "type": "png",
+                  "width": 4,
+                  "height": 4,
+                  "colour": "#2a6fdb"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "errorCode": "attachment_type_not_allowed",
+      "priorStatuses": [200],
+      "upstreamRequests": 1,
+      "upstreamExcludes": ["Conformance quarterly report"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 2,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "errorCode": "attachment_type_not_allowed",
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

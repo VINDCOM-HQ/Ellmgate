@@ -1,0 +1,8 @@
+{
+  "suggestions": [
+    {
+      "providerId": "anthropic",
+      "modelId": "claude-sonnet"
+    }
+  ]
+}

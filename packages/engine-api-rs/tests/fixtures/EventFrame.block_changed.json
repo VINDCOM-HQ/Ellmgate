@@ -1,0 +1,19 @@
+{
+  "event": "message.block.changed",
+  "workspace": "/abs/path",
+  "data": {
+    "block": {
+      "id": "bk_01",
+      "sessionId": "sn_01",
+      "messageId": "mg_01",
+      "order": 3,
+      "type": "text",
+      "text": "Hello",
+      "synthetic": false,
+      "ignored": false,
+      "startedAt": "2024-11-14T02:06:40.000Z",
+      "endedAt": "2024-11-14T02:06:40.500Z"
+    },
+    "textDelta": "lo"
+  }
+}

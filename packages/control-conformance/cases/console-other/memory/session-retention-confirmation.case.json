@@ -1,0 +1,99 @@
+{
+  "id": "community.memory.session-retention-confirmation",
+  "title": "Turning on or shortening web app conversation retention is refused until the caller confirms it, while lengthening it or changing local retention needs no confirmation",
+  "control": "Memory: gateway session retention confirmation",
+  "proves": ["console.memory.session-retention-confirmation"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/memory/**",
+    "packages/admin-console/src/lib/server/memory-config-store.ts",
+    "packages/admin-console/src/lib/server/memory-config-audit.ts",
+    "packages/platform-core/src/schemas/memory-config.ts"
+  ],
+  "principals": {
+    "reader": {
+      "roles": [
+        {
+          "name": "Conformance retention reader",
+          "permissions": { "console_access": true, "view_configuration": true }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": { "gatewaySessionRetentionDays": null, "localSessionRetentionDays": null },
+      "expectBody": [{ "path": "data.gatewaySessionRetentionDays", "equals": null }]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": { "gatewaySessionRetentionDays": 3000 },
+      "expectStatus": [409],
+      "expectHeaders": [{ "name": "cache-control", "equals": "no-store" }]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/memory",
+      "expectBody": [{ "path": "data.gatewaySessionRetentionDays", "equals": null }]
+    },
+    {
+      "as": "reader",
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": { "gatewaySessionRetentionDays": 3000, "confirmGatewayRetention": true },
+      "expectStatus": [403]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": { "gatewaySessionRetentionDays": 3000, "confirmGatewayRetention": false },
+      "expectStatus": [400]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": { "gatewaySessionRetentionDays": 3000, "confirmGatewayRetention": true },
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.gatewaySessionRetentionDays", "equals": 3000 }],
+      "expectAudit": [{ "actor": "owner", "detailsInclude": { "gatewayRetentionConfirmed": true } }]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": { "gatewaySessionRetentionDays": 3650 },
+      "expectStatus": [200],
+      "expectBody": [{ "path": "data.gatewaySessionRetentionDays", "equals": 3650 }],
+      "expectAudit": [{ "actor": "owner", "detailsInclude": { "gatewayRetentionConfirmed": false } }]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": { "gatewaySessionRetentionDays": 2000 },
+      "expectStatus": [409]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": { "localSessionRetentionDays": 30 },
+      "expectStatus": [200],
+      "expectBody": [
+        { "path": "data.localSessionRetentionDays", "equals": 30 },
+        { "path": "data.gatewaySessionRetentionDays", "equals": 3650 }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/memory",
+      "body": { "gatewaySessionRetentionDays": null, "localSessionRetentionDays": null }
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

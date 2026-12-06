@@ -1,0 +1,57 @@
+{
+  "feedEntries": {
+    "valid": [
+      {
+        "kind": "bot_host",
+        "botHostId": "9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e",
+        "revokedAt": "2027-01-15T08:00:00.000Z"
+      },
+      {
+        "kind": "bot_replica",
+        "botHostId": "9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e",
+        "replicaId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        "keyThumbprint": "AKJg9FT9aEa_tp3JEmB2Rrde98yi5uzDatx09DlF7yM",
+        "revokedAt": "2027-01-15T08:00:00.000Z"
+      },
+      {
+        "kind": "bot_epoch",
+        "botHostId": "9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e",
+        "epoch": 7,
+        "revokedAt": "2027-01-15T08:00:00.000Z"
+      },
+      {
+        "kind": "user_offboarded",
+        "userId": "a1b2c3d4-0000-4000-8000-00000000a001",
+        "revokedAt": "2027-01-15T08:00:00.000Z"
+      }
+    ],
+    "invalid": [
+      {
+        "name": "epoch zero",
+        "value": {
+          "kind": "bot_epoch",
+          "botHostId": "9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e",
+          "epoch": 0,
+          "revokedAt": "2027-01-15T08:00:00.000Z"
+        }
+      },
+      {
+        "name": "extra field",
+        "value": {
+          "kind": "bot_host",
+          "botHostId": "9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e",
+          "revokedAt": "2027-01-15T08:00:00.000Z",
+          "wipe": true
+        }
+      },
+      {
+        "name": "kebab-case kind",
+        "value": {
+          "kind": "bot-host",
+          "botHostId": "9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e",
+          "revokedAt": "2027-01-15T08:00:00.000Z"
+        }
+      }
+    ]
+  }
+}

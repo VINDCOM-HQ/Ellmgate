@@ -1,0 +1,24 @@
+{
+  "operationId": "completeDeviceEnrollment",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "tui/0.1.0; api=1; rev=1"
+    },
+    "pathParams": {
+      "flowId": "p1"
+    },
+    "body": {
+      "deploymentFingerprint": "ffffffffffffffffffffffffffffffff"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "fingerprint_mismatch",
+        "message": "The deployment fingerprint does not match.",
+        "status": 409
+      }
+    }
+  }
+}

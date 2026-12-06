@@ -1,0 +1,105 @@
+{
+  "id": "community.engine.routed-persona-falls-back-to-persona-model",
+  "title": "A routed persona with no matching rule runs the engine turn on the persona's own model, which provisioning now sends, not the session model",
+  "control": "Personas: model strategy routed (engine)",
+  "proves": ["engine.agents.persona-routed-model"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/persona_routing*.rs",
+    "packages/engine-config-rs/src/routing*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/routed_model*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_request.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/agents.rs",
+    "packages/engine-config-rs/src/agents.rs",
+    "packages/platform-core/src/agent-persona/routing.ts",
+    "packages/platform-core/src/schemas/routing-rule.ts",
+    "packages/platform-core/src/config/managed-config-v2.ts",
+    "packages/admin-console/src/lib/server/persona-input.ts",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/lib/server/agent-config/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-routed-fallback-{{synthetic:canary}}",
+        "description": "Routed persona whose rule never matches, for engine control conformance traffic.",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Answer briefly.",
+        "modelStrategy": "routed",
+        "model": {
+          "providerId": "{{model:advisor.providerId}}",
+          "modelId": "{{model:advisor.modelId}}"
+        },
+        "routingRules": [
+          {
+            "label": "conformance route that never matches",
+            "priority": 0,
+            "conditions": [
+              {
+                "type": "keyword_match",
+                "operator": "matches",
+                "value": "conformance-route-marker-absent"
+              }
+            ],
+            "model": {
+              "providerId": "{{model:primary.providerId}}",
+              "modelId": "{{model:primary.modelId}}"
+            }
+          }
+        ]
+      },
+      "capture": [{ "as": "personaId", "from": "data.id" }]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "advisor",
+      "repeat": true,
+      "text": "conformance-persona-model-reply"
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-session-model-reply"
+    }
+  ],
+  "request": {
+    "model": "primary",
+    "agent": "conformance-routed-fallback-{{synthetic:canary}}",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with one word."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["conformance-persona-model-reply"],
+      "replyExcludes": ["conformance-session-model-reply"],
+      "upstreamIncludes": ["{{model:advisor.modelId}}"],
+      "upstreamExcludes": ["{{model:primary.modelId}}"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 64,
+    "cells": {
+      "*": {
+        "upstreamIncludes": ["{{model:advisor.modelId}}"]
+      }
+    }
+  }
+}

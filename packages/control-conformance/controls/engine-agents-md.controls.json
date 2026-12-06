@@ -1,0 +1,33 @@
+{
+  "area": "engine-agents-md",
+  "controls": [
+    {
+      "id": "engine.agents-md.template-materialised",
+      "title": "The assigned AGENTS.md template is written into the workspace before a turn",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "POST /api/v1/agents-md/templates",
+        "PATCH /api/v1/agents-md/templates/[id]",
+        "PATCH /api/v1/agents-md/default",
+        "PATCH /api/v1/agents-md/assignments/roles",
+        "PATCH /api/v1/agents-md/assignments/users/[userId]",
+        "page /agents-md"
+      ],
+      "surfaces": ["engine"]
+    },
+    {
+      "id": "engine.agents-md.assignment-precedence",
+      "title": "User assignment beats role assignment beats the default template",
+      "edition": "community",
+      "enforcedBy": "engine",
+      "configuredAt": [
+        "PATCH /api/v1/agents-md/assignments/users/[userId]",
+        "PATCH /api/v1/agents-md/assignments/roles",
+        "PATCH /api/v1/agents-md/default",
+        "GET /api/v1/agents-md/effective"
+      ],
+      "surfaces": ["engine"]
+    }
+  ]
+}

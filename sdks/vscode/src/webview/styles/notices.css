@@ -1,0 +1,102 @@
+[data-tone] {
+  --tone-accent: var(--info);
+}
+
+[data-tone="warning"] {
+  --tone-accent: var(--warning);
+}
+
+[data-tone="error"] {
+  --tone-accent: var(--destructive);
+}
+
+.eg-tone-badge {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  color: var(--tone-accent);
+  background: color-mix(in srgb, var(--tone-accent) 18%, transparent);
+  border-radius: var(--eg-panel-radius);
+}
+
+.eg-tone-badge--lg {
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: var(--radius-lg);
+}
+
+.eg-callout {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 12px 0;
+  padding: 8px 12px 8px 8px;
+  font-size: 12px;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--tone-accent) 8%, var(--card));
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--tone-accent) 32%, transparent),
+    var(--elevation-1);
+}
+
+.eg-callout-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.eg-toasts {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline: 10px;
+  z-index: 20;
+  display: flex;
+  flex-flow: column nowrap;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.eg-toast {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 6px 10px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--popover-foreground);
+  background: color-mix(in srgb, var(--tone-accent) 7%, var(--popover));
+  border-radius: var(--radius-lg);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--tone-accent) 30%, var(--overlay-border)),
+    var(--overlay-highlight),
+    var(--elevation-4);
+  pointer-events: auto;
+  animation: eg-toast-in 0.2s var(--eg-ease-out);
+}
+
+.eg-toast-text {
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+
+.eg-toast-close {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 0;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: none;
+  border-radius: var(--eg-control-radius);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--foreground);
+    background: var(--raised-hover);
+  }
+}

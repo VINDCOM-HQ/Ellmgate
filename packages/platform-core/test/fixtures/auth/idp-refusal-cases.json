@@ -1,0 +1,358 @@
+{
+  "description": "Shared cases for the IdP refusal classifiers (machine-user-keys-engine-and-gateway.md section 5.5). Only definitive refusals count (D12), and each case names its source: from an enterprise IdP only an Entra AADSTS50105, AADSTS50057, AADSTS50034 or AADSTS700016 code in error_description; from the Community issuer (the console) only access_denied with reason account_refused (a disabled, suspended or deleted account). Neither signal is honoured from the other source. A bare invalid_grant (expired, consumed or timed-out refresh token, Entra 700082, 70043, 700084, 50173, 50133), interaction_required, consent_required, login_required, server errors, malformed bodies and network failures are never refusals. TypeScript: packages/platform-core/src/auth/idp-refusal.ts. Rust: packages/ellmgate-tui/crates/ellmgate-client/src/idp_refusal.rs.",
+  "responses": [
+    {
+      "name": "invalid_grant without a description",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\"}",
+      "expected": "other"
+    },
+    {
+      "name": "Entra user not assigned to the application",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS50105: Your administrator has configured the application to block users unless they are specifically granted access. Trace ID: 0000\"}",
+      "expected": "idp_refused"
+    },
+    {
+      "name": "Entra account disabled",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS50057: The user account is disabled.\"}",
+      "expected": "idp_refused"
+    },
+    {
+      "name": "Entra account does not exist",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS50034: The user account does not exist in this directory.\"}",
+      "expected": "idp_refused"
+    },
+    {
+      "name": "Entra application not found in the directory",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"unauthorized_client\",\"error_description\":\"AADSTS700016: Application with identifier was not found in the directory.\"}",
+      "expected": "idp_refused"
+    },
+    {
+      "name": "refusal code under another error",
+      "source": "enterprise",
+      "status": 401,
+      "body": "{\"error\":\"invalid_request\",\"error_description\":\"AADSTS50105: not assigned\"}",
+      "expected": "idp_refused"
+    },
+    {
+      "name": "invalid_grant from the console local issuer",
+      "source": "community",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"The refresh token is not valid.\"}",
+      "expected": "other"
+    },
+    {
+      "name": "interaction required",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"interaction_required\",\"error_description\":\"AADSTS50076: Due to a configuration change you must use multi-factor authentication.\"}",
+      "expected": "other"
+    },
+    {
+      "name": "consent required",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"consent_required\",\"error_description\":\"AADSTS65001: The user or administrator has not consented.\"}",
+      "expected": "other"
+    },
+    {
+      "name": "login required",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"login_required\"}",
+      "expected": "other"
+    },
+    {
+      "name": "interaction required with a refusal code",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"interaction_required\",\"error_description\":\"AADSTS50105: not assigned\"}",
+      "expected": "other"
+    },
+    {
+      "name": "a longer code that starts with a refusal code",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_client\",\"error_description\":\"AADSTS501050: something else\"}",
+      "expected": "other"
+    },
+    {
+      "name": "a refusal code embedded in a word",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_client\",\"error_description\":\"XAADSTS50105 is not a code\"}",
+      "expected": "other"
+    },
+    {
+      "name": "invalid client",
+      "source": "enterprise",
+      "status": 401,
+      "body": "{\"error\":\"invalid_client\"}",
+      "expected": "other"
+    },
+    {
+      "name": "temporarily unavailable",
+      "source": "enterprise",
+      "status": 503,
+      "body": "{\"error\":\"temporarily_unavailable\"}",
+      "expected": "other"
+    },
+    {
+      "name": "server error carrying invalid_grant",
+      "source": "enterprise",
+      "status": 500,
+      "body": "{\"error\":\"invalid_grant\"}",
+      "expected": "other"
+    },
+    {
+      "name": "rate limited",
+      "source": "enterprise",
+      "status": 429,
+      "body": "{\"error\":\"invalid_grant\"}",
+      "expected": "other"
+    },
+    {
+      "name": "network failure",
+      "source": "enterprise",
+      "status": null,
+      "body": null,
+      "expected": "other"
+    },
+    {
+      "name": "body that is not JSON",
+      "source": "enterprise",
+      "status": 400,
+      "body": "Bad Request",
+      "expected": "other"
+    },
+    {
+      "name": "JSON array body",
+      "source": "enterprise",
+      "status": 400,
+      "body": "[\"invalid_grant\"]",
+      "expected": "other"
+    },
+    {
+      "name": "error that is not a string",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":7}",
+      "expected": "other"
+    },
+    {
+      "name": "error with unexpected characters",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\\n\"}",
+      "expected": "other"
+    },
+    {
+      "name": "description that is not a string",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_request\",\"error_description\":[\"AADSTS50105\"]}",
+      "expected": "other"
+    },
+    {
+      "name": "description that is null",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":null}",
+      "expected": "other"
+    },
+    {
+      "name": "missing body",
+      "source": "enterprise",
+      "status": 400,
+      "body": null,
+      "expected": "other"
+    },
+    {
+      "name": "console local issuer refusal for a disabled, suspended or deleted account",
+      "source": "community",
+      "status": 400,
+      "body": "{\"error\":\"access_denied\",\"error_description\":\"The account is disabled, suspended or deleted.\",\"reason\":\"account_refused\"}",
+      "expected": "idp_refused"
+    },
+    {
+      "name": "console refusal reason under another error",
+      "source": "community",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"reason\":\"account_refused\"}",
+      "expected": "other"
+    },
+    {
+      "name": "console refusal named only in the description",
+      "source": "community",
+      "status": 400,
+      "body": "{\"error\":\"access_denied\",\"error_description\":\"account_refused\"}",
+      "expected": "other"
+    },
+    {
+      "name": "console password change reason is not a refusal",
+      "source": "community",
+      "status": 400,
+      "body": "{\"error\":\"access_denied\",\"error_description\":\"The account must set a new password before it can sign in.\",\"reason\":\"password_change_required\"}",
+      "expected": "other"
+    },
+    {
+      "name": "Entra AADSTS700082 expiry asks for a new sign-in",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS700082: The refresh token has expired due to inactivity.\"}",
+      "expected": "other"
+    },
+    {
+      "name": "Entra AADSTS70043 expiry asks for a new sign-in",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS70043: The refresh token has expired or is invalid due to sign-in frequency checks.\"}",
+      "expected": "other"
+    },
+    {
+      "name": "Entra AADSTS700084 expiry asks for a new sign-in",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS700084: The refresh token was issued to a single page app and has expired.\"}",
+      "expected": "other"
+    },
+    {
+      "name": "Entra AADSTS50173 expiry asks for a new sign-in",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS50173: The provided grant has expired due to it being revoked, a fresh auth token is needed.\"}",
+      "expected": "other"
+    },
+    {
+      "name": "Entra AADSTS50133 expiry asks for a new sign-in",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS50133: Session is invalid due to expiration or recent password change.\"}",
+      "expected": "other"
+    },
+    {
+      "name": "invalid_grant asking for multi-factor authentication",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS50076: Due to a configuration change you must use multi-factor authentication.\"}",
+      "expected": "other"
+    },
+    {
+      "name": "invalid_grant without a description from the Community issuer",
+      "source": "community",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\"}",
+      "expected": "other"
+    },
+    {
+      "name": "an Entra refusal code is not honoured from the Community issuer",
+      "source": "community",
+      "status": 400,
+      "body": "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS50057: The user account is disabled.\"}",
+      "expected": "other"
+    },
+    {
+      "name": "the console refusal reason is not honoured from an enterprise IdP",
+      "source": "enterprise",
+      "status": 400,
+      "body": "{\"error\":\"access_denied\",\"error_description\":\"The account is disabled, suspended or deleted.\",\"reason\":\"account_refused\"}",
+      "expected": "other"
+    },
+    {
+      "name": "interaction required from the Community issuer",
+      "source": "community",
+      "status": 400,
+      "body": "{\"error\":\"interaction_required\",\"reason\":\"account_refused\"}",
+      "expected": "other"
+    }
+  ],
+  "messages": [
+    {
+      "name": "desktop refresh failure",
+      "source": "enterprise",
+      "message": "Token refresh failed (400): {\"error\":\"invalid_grant\",\"error_description\":\"AADSTS50057: The user account is disabled.\"}",
+      "expected": "idp_refused"
+    },
+    {
+      "name": "enterprise-core refresh failure",
+      "source": "enterprise",
+      "message": "Token refresh failed: 400 - {\"error\":\"invalid_grant\"}",
+      "expected": "other"
+    },
+    {
+      "name": "community refresh failure",
+      "source": "community",
+      "message": "Community token refresh failed: 400 - {\"error\":\"invalid_grant\"}",
+      "expected": "other"
+    },
+    {
+      "name": "desktop interaction required",
+      "source": "enterprise",
+      "message": "Token refresh failed (400): {\"error\":\"interaction_required\"}",
+      "expected": "other"
+    },
+    {
+      "name": "desktop server error",
+      "source": "enterprise",
+      "message": "Token refresh failed (502): {\"error\":\"invalid_grant\"}",
+      "expected": "other"
+    },
+    {
+      "name": "network failure",
+      "source": "enterprise",
+      "message": "Token refresh request failed",
+      "expected": "other"
+    },
+    {
+      "name": "status only",
+      "source": "community",
+      "message": "Community token refresh failed: 400",
+      "expected": "other"
+    },
+    {
+      "name": "unrelated error",
+      "source": "enterprise",
+      "message": "invalid_grant",
+      "expected": "other"
+    },
+    {
+      "name": "status that is not a number",
+      "source": "enterprise",
+      "message": "Token refresh failed (abc): {\"error\":\"invalid_grant\"}",
+      "expected": "other"
+    },
+    {
+      "name": "community refresh refused by the console",
+      "source": "community",
+      "message": "Community token refresh failed: 400 - {\"error\":\"access_denied\",\"error_description\":\"The account is disabled, suspended or deleted.\",\"reason\":\"account_refused\"}",
+      "expected": "idp_refused"
+    },
+    {
+      "name": "only the first failed marker is parsed",
+      "source": "enterprise",
+      "message": "Token failed (x) then failed (400): {\"error\":\"invalid_grant\",\"error_description\":\"AADSTS50057: disabled\"}",
+      "expected": "other"
+    },
+    {
+      "name": "a dashed form after a bracketed marker is not parsed",
+      "source": "enterprise",
+      "message": "Token failed (abc): Token failed: 400 - {\"error\":\"invalid_grant\",\"error_description\":\"AADSTS50057: disabled\"}",
+      "expected": "other"
+    },
+    {
+      "name": "an enterprise message carrying the console refusal code",
+      "source": "enterprise",
+      "message": "Token refresh failed: 400 - {\"error\":\"access_denied\",\"error_description\":\"The account is disabled, suspended or deleted.\",\"reason\":\"account_refused\"}",
+      "expected": "other"
+    }
+  ]
+}

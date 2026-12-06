@@ -1,0 +1,237 @@
+---
+title: "Integration Access Keys"
+description: "Give n8n, LangChain, agentic editors and other OpenAI-compatible tools governed access to models through the Ellmgate Gateway with a static key."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleIntegrationKeysLight from "../../../assets/screenshots/admin-console/integration-keys-light.webp"
+import adminConsoleIntegrationKeysDark from "../../../assets/screenshots/admin-console/integration-keys-dark.webp"
+
+An integration access key is a static Bearer token, starting `igk_`, that lets an external tool call your Ellmgate Gateway instead of a model provider. The tool never sees your provider API keys. The Gateway applies the key's roles, model list, IP allowlist, rate limit, budgets and MCP rules to every request, and records usage and audit events against the key's identity.
+
+Open **Configuration → Integrations → Integration Keys** in the Admin Console (`/integration-access-keys`). The page heading reads **Integration Access Keys**. Integration keys are part of Community Edition.
+
+Integration keys are different from device enrolment tokens, which register Ellmgate clients on people's machines. See [Device Enrolment](/admin-console/device-enrollment).
+
+<Screenshot
+  light={adminConsoleIntegrationKeysLight}
+  dark={adminConsoleIntegrationKeysDark}
+  alt="The Integration Keys page listing keys with their roles, models and rate limits."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action                                        | Permission needed                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the page, list keys and view usage       | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Create, edit, rotate or revoke a key          | **Manage AI configuration** (`manage_ai`)                                                  |
+| Set budgets for a key (on **Usage & Limits**) | **Manage usage** (`manage_usage`)                                                          |
+
+---
+
+## Before You Start
+
+The page shows the base URL external tools must call: `<GATEWAY_URL>/v1`, built from the Admin Console's required `GATEWAY_URL`, the URL users' devices use to reach the gateway. The console does not start without it, so the page always has a base URL. External tools must be able to reach that address too; internal DNS is fine when they run inside your network.
+
+---
+
+## The Keys List
+
+| Column           | What it shows                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Platform**     | The name you gave the key, when it was last rotated, and who created it                                                              |
+| **Assigned to**  | The person the key acts as, or **Service account**                                                                                   |
+| **Roles**        | The roles on the key                                                                                                                 |
+| **Models**       | **All allowed**, one model, or a count                                                                                               |
+| **IP allowlist** | **All**, or the first entry and a count                                                                                              |
+| **Rate limit**   | Requests per minute, or **Default** (120)                                                                                            |
+| **Expires**      | The expiry date and time, or **Never**                                                                                               |
+| **Status**       | **Active**, **Expired** or **Revoked**                                                                                               |
+| **Actions**      | **Usage**, **Budget policies**, **Edit**, **Rotate token** and **Revoke**. Revoked keys show only **Usage** and **Budget policies**. |
+
+Use the search box and the filters for status, role, assigned user, model restriction and IP allowlist, and sort by platform, assigned user, status, newest or soonest expiry. **Clear filters** resets them. Revoked keys are hidden until you click **Show revoked keys**.
+
+---
+
+## How to Create a Key
+
+1. Click **Create key**.
+2. Enter the **Platform** name, for example `n8n`.
+3. Leave **Acts as** on **Its own service account (recommended)** unless the traffic should be attributed to a person (see [Identity](#identity)).
+4. Tick at least one role under **Roles**.
+5. Under **Allowed models**, keep **Only the models listed below** and tick at least one model, or choose **All models allowed by the selected roles**.
+6. Fill in any optional fields: IP allowlist, automatic rotation, MCP servers, client-declared tools, expiry and rate limit.
+7. Click **Create key**.
+8. Copy the key from the **Integration key created** window and click **Done**. The key is shown only once.
+
+### Fields
+
+| Field                                                  | Rules and defaults                                                                                                                                                                                                                              |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Platform**                                           | Required, up to 255 characters. Shown on **Agents** and in usage reports.                                                                                                                                                                       |
+| **Acts as**                                            | **Its own service account (recommended)** (default), or an enabled person.                                                                                                                                                                      |
+| **Roles**                                              | At least one. The roles decide which models and policies apply, independently of the person's own roles.                                                                                                                                        |
+| **Allowed models**                                     | **Only the models listed below** (default) lists the enabled models the selected roles already allow; tick at least one. **All models allowed by the selected roles** follows the roles. A key can narrow the roles' access but never widen it. |
+| **IP allowlist (optional)**                            | One IPv4 or IPv6 address or CIDR range per line, each up to 64 characters. Empty allows every source address.                                                                                                                                   |
+| **Allow the application to rotate its own credential** | Off by default. See [Rotating a key](#rotating-a-key).                                                                                                                                                                                          |
+| **Rotation interval in hours**                         | Only when self-rotation is on. 24 to 8,760 hours. Blank means no schedule.                                                                                                                                                                      |
+| **MCP servers**                                        | Up to 25. Only enabled servers set to **None** or **Shared API key** are listed. See [MCP servers and tools](#mcp-servers-and-tools).                                                                                                           |
+| **Allow this integration to declare its own tools**    | Off by default. See [Client-declared tools](#client-declared-tools).                                                                                                                                                                            |
+| **Expires in hours**                                   | Optional, at least 1. Blank means the key never expires.                                                                                                                                                                                        |
+| **Rate limit (req/min)**                               | Optional, 1 to 10,000. Blank uses the Gateway default of 120 requests a minute.                                                                                                                                                                 |
+
+**Create key** stays disabled until the platform, a role and (for a listed model set) a model are filled in.
+
+---
+
+## Identity
+
+Every key acts as an identity, because the Gateway attributes usage, applies row-level security and writes the audit trail against one.
+
+- **Its own service account (recommended).** Creating the key also creates a non-human account named `Integration: <platform>` used by nothing else. Revoking the key disables it. Choose this for anything that runs unattended.
+- **A person.** The key acts as the person you pick, and stops working when their account is disabled. Their own roles do not apply; only the key's roles do, so assigning a key to an administrator does not give it administrative access.
+
+When you edit a key you can move it from its service account to a person; the old service account is then disabled. Moving a key from a person back to a service account has no effect, because it would change who past activity is attributed to. Create a new key instead.
+
+---
+
+## How to Edit a Key
+
+1. Click **Edit** on the key's row.
+2. Change what you need and click **Save changes**.
+
+Expiry is kept unless you change it. The form shows **Current expiry**. Enter a new number of hours to restart the expiry from now, or tick **Remove expiry** to make the key last until revoked.
+
+If the key lists a model that has since been removed from **Models**, the form shows it separately as no longer configured. Untick it, or requests for it keep failing.
+
+A revoked key cannot be edited.
+
+---
+
+## Rotating a Key
+
+Rotation replaces the secret but keeps the key's permissions, limits and usage history.
+
+1. Click **Rotate token** on the key's row. Expired keys cannot be rotated.
+2. Under **Keep the previous secret valid for**, choose **No overlap — immediate replacement**, **30 minutes** (default), **1 hour** or **24 hours**.
+3. Click **Rotate secret**.
+4. Copy the new key from the **Integration key rotated** window and update the external tool before the overlap ends.
+
+Another overlap rotation is refused while an earlier overlap is still running. An immediate replacement ends any overlap.
+
+With **Allow the application to rotate its own credential** on, an application running the Ellmgate rotation client can ask the Gateway for a replacement secret when the interval is due and store it itself. Setting the interval does not install that client in the external tool.
+
+---
+
+## How to Revoke a Key
+
+1. Click **Revoke** on the key's row.
+2. Confirm with **Revoke**.
+
+The Gateway rejects the key, and any overlapping previous secret, on the next request. Requests already in progress are not cancelled. A key acting as its own service account also has that account disabled. A key assigned to a person leaves the person's account untouched. Revocation cannot be undone; create a new key if you need access again.
+
+---
+
+## Connecting a Tool
+
+Expand **Connect an application** on the page for the base URL and ready-made examples: **Discover allowed models**, **Chat completion**, **Streaming chat**, **Streaming Responses** and **Embeddings**. The examples use environment variable placeholders; keep the key in the tool's own credential store.
+
+| Endpoint                    | What it does                                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GET /v1/models`            | Lists exactly the models this key may use, in OpenAI format, with `id` written `provider_id/model_id`.             |
+| `POST /v1/chat/completions` | OpenAI-compatible chat, with or without `stream`, including tool calling.                                          |
+| `POST /v1/responses`        | OpenAI Responses API, as JSON or streamed. `previous_response_id` continuation is not supported.                   |
+| `POST /v1/embeddings`       | Embeddings with the same key.                                                                                      |
+| `GET /api/v1/providers`     | Ellmgate's richer model listing, with context limits, capabilities and cost, which the OpenAI format cannot carry. |
+
+The path decides the format, not the credential. A tool that only speaks OpenAI will not read `/api/v1/providers`, so set its context window and maximum output tokens by hand from that endpoint or from **Configuration → AI → Models**.
+
+To group a workflow's calls into one session, send the same `x-ellmgate-session-id: <uuid>` header on each call. Without it, every request is a session of its own. `x-request-id` is for correlation only.
+
+### Example: n8n
+
+In n8n's **OpenAI Chat Model** credential (or any OpenAI-compatible credential):
+
+| Field    | Value                                                 |
+| -------- | ----------------------------------------------------- |
+| Base URL | `<GATEWAY_URL>/v1`, as shown on the page              |
+| API Key  | The `igk_` key                                        |
+| Model    | `provider_id/model_id`, as listed by `GET /v1/models` |
+
+Turn on **Use Responses API** on LangChain nodes to use `/v1/responses`.
+
+### Example: an agentic code editor
+
+Agentic editors send their own tool list on every request.
+
+1. On the key, turn on **Allow this integration to declare its own tools**. Without it, the Gateway refuses any request whose tool names are not all on the key's tool allowlist, with `403` and the code `tool_not_allowed`.
+2. Tick models that support tool calling.
+3. Keep **Acts as** on its own service account.
+4. In the editor, choose the OpenAI-compatible provider, and enter the base URL, the key, and the model as `provider_id/model_id`.
+
+The key's allowed-models list shows models with a colon, but on the wire they use a slash. `GET /v1/models` lists the exact strings.
+
+The Gateway still applies the key's models, roles, IP allowlist, rate limit, budgets and quotas, and, with an Enterprise licence, data protection scanning of prompts and tool arguments. Tools the editor runs on the person's machine are outside the Gateway's control.
+
+---
+
+## MCP Servers and Tools
+
+A key can use MCP tools without the client knowing anything about MCP. Tick servers under **MCP servers** and the Gateway offers their tools on every request made with the key, runs any tool calls itself, and returns the finished reply.
+
+All the usual MCP governance still applies: tool access, definition review and the key's tool allowlist on the **MCP Servers** page. Selecting a server never grants anything the access rules do not.
+
+The Gateway offers a key only the tools on its tool allowlist. That covers MCP tools and the tools the default persona brings, such as web search (`websearch`), web fetch (`webfetch`) and sub-agent tasks (`task`). A tool that is not on the list is left out and the request goes ahead without it; the client never sees an error for a tool it did not ask for. With an empty allowlist the key gets plain chat with no Gateway tools. If the model still asks for a tool that was not offered, the Gateway does not run it.
+
+Only enabled servers set to **None** or **Shared API key** can be selected. A **Per-user OAuth** server needs a person to sign in through a browser, which an automated tool cannot do, so the Gateway refuses it for a key whatever identity the key acts as.
+
+### Client-declared tools
+
+**Allow this integration to declare its own tools** lets a client send its own tool definitions. They pass through to the model, and the client runs them itself; the Gateway never runs them. Tools the Gateway does run, such as MCP tools and web search, stay governed either way: they are offered only when they are on the key's tool allowlist. The setting is off for every new key.
+
+With it off, a request that declares tools is refused with `403` and the code `tool_not_allowed` ("This integration key is not allowed to use one or more of the tools in this request.") unless every name is on the key's tool allowlist. Manage that list on the **Tool allowlist** tab of [MCP Servers](/admin-console/mcp-servers#tool-allowlist-for-integration-keys).
+
+---
+
+## Budgets and Usage
+
+- **Usage** opens a panel with request outcomes, tokens, the model breakdown, estimated cost and latency for the **Last 7 days**, **Last 30 days** (default) or **Last 90 days**.
+- **Budget policies** opens the **Gateway budgets** tab of [Usage & Limits](/admin-console/usage-and-limits) filtered to the key. Budgets can limit requests, tokens and estimated cost. The Gateway reserves budget before each chat, streaming, Responses or embeddings request. Cost limits need model pricing and are estimates.
+
+Response caching is not used for integration keys. Expand **Additional governance controls and coverage** on the page for a summary of what applies.
+
+---
+
+## Audit Events
+
+Creating, editing, rotating and revoking keys are recorded in the [audit trail](/admin-console/audit-trail) as `create`, `update` or `delete` actions on the `integration-access-keys` resource (rotations on `integration-access-keys.rotations`). An edit records the key's settings before and after. Every Gateway request made with a key is recorded against the key's identity.
+
+---
+
+## Troubleshooting
+
+| Symptom                                                                 | Cause and fix                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Select a role first** under **Allowed models**                        | Tick a role. The model list follows the roles.                                                                                                                                                                                    |
+| **None of the ... configured models are allowed by the selected roles** | Widen the roles, or choose **All models allowed by the selected roles**.                                                                                                                                                          |
+| **This deployment has no enabled chat model**                           | Add a model on [Models](/admin-console/models).                                                                                                                                                                              |
+| **cannot update a revoked integration access key**                      | Revoked keys cannot be changed. Create a new key.                                                                                                                                                                                 |
+| **your administrator account is not provisioned in this tenant**        | Sign in with an account that exists as a user in this deployment.                                                                                                                                                                 |
+| The tool gets 401 Unauthorized                                          | The key is wrong, expired or revoked, or the overlap after a rotation ended.                                                                                                                                                      |
+| The tool gets 403 Forbidden                                             | The source address is not on the IP allowlist, the model is not allowed, or (code `tool_not_allowed`) the request declares a tool that is not on the key's tool allowlist.                                                        |
+| Replies never use web search or an MCP tool                             | The Gateway offers a key only the tools on its tool allowlist. Add the tool's name, for example `websearch`, on the **Tool allowlist** tab of [MCP Servers](/admin-console/mcp-servers#tool-allowlist-for-integration-keys). |
+| The tool gets 429 Too Many Requests                                     | The key's rate limit was reached. Raise **Rate limit (req/min)** or slow the tool down.                                                                                                                                           |
+| Requests are refused for budget or quota                                | A gateway budget or token limit was reached. Check **Budget policies** for the key and [Usage & Limits](/admin-console/usage-and-limits).                                                                                    |
+| No MCP servers to tick                                                  | Only enabled **None** or **Shared API key** servers can be used by keys.                                                                                                                                                          |
+
+---
+
+## See Also
+
+- [MCP Servers](/admin-console/mcp-servers) -- Servers keys can use, and the per-key tool allowlist
+- [Usage & Limits](/admin-console/usage-and-limits) -- Gateway budgets and token limits
+- [Users and Roles](/admin-console/users-and-roles) -- The roles you assign to keys
+- [Models](/admin-console/models) -- The models a key can be given
+- [Device Enrolment](/admin-console/device-enrollment) -- Enrolment tokens for Ellmgate clients, which are different from integration keys

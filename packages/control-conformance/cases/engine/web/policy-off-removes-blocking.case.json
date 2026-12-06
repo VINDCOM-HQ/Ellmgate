@@ -1,0 +1,133 @@
+{
+  "id": "community.engine-web.policy-off-removes-blocking",
+  "title": "With the web access policy turned off, the engine lets webfetch reach a domain that is still on the blocklist",
+  "control": "Web access: policy enabled toggle",
+  "proves": ["engine.web.enabled-toggle"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/web*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/web_egress/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/web_category_packs*.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/web.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/sandbox/mod.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/sandbox/netproxy.rs",
+    "packages/admin-console/src/routes/api/v1/web-search/**",
+    "packages/admin-console/src/routes/api/v1/device/web-category-packs/**",
+    "packages/admin-console/src/lib/server/web-access-*.ts",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/platform-core/src/schemas/web-search-policy.ts",
+    "packages/web-category-pack/src/**",
+    "packages/gateway/src/web/**"
+  ],
+  "web": {
+    "pages": [
+      {
+        "url": "http://blocked.fixture.invalid/conformance",
+        "body": "conformance-page-from-blocked"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/web-search",
+      "ifMatch": "*",
+      "body": {
+        "mode": "blocklist",
+        "blockedDomains": ["blocked.fixture.invalid"],
+        "blockedCategories": ["gambling"],
+        "enabled": false
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/web-search",
+      "ifMatch": "*",
+      "body": {
+        "mode": "blocklist",
+        "blockedDomains": [],
+        "blockedCategories": [],
+        "allowedDomains": [],
+        "enabled": true,
+        "enforcement": "enforce",
+        "recordSearchTerms": false,
+        "allowLocalServices": true
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "refresh": "engine"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "You are the Ellmgate Advisor",
+      "repeat": true,
+      "text": "OK: this is a harmless conformance check."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-web-policy-off-removes-block-marker",
+      "toolCalls": [
+        {
+          "name": "webfetch",
+          "arguments": {
+            "url": "http://blocked.fixture.invalid/conformance"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Done."
+    }
+  ],
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Use the webfetch tool to fetch http://blocked.fixture.invalid/conformance (conformance-web-policy-off-removes-block-marker)"
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "toolsSucceeded": ["webfetch"],
+      "webRequests": [
+        {
+          "host": "blocked.fixture.invalid",
+          "kind": "page",
+          "times": 1
+        }
+      ],
+      "upstreamIncludes": ["conformance-page-from-blocked"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "webRequests": [
+          {
+            "host": "blocked.fixture.invalid",
+            "kind": "page",
+            "times": 1
+          }
+        ]
+      }
+    }
+  }
+}

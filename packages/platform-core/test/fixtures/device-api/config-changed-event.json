@@ -1,0 +1,25 @@
+{
+  "valid": [
+    { "name": "a policy change", "value": { "source": "policies", "changedAt": "2027-01-15T08:00:00.000Z" } },
+    {
+      "name": "a sandbox policy change",
+      "value": { "source": "sandbox_policy", "changedAt": "2027-01-15T08:00:00.500Z" }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "the retired timestamp field",
+      "value": { "source": "policies", "timestamp": "2027-01-15T08:00:00.000Z" }
+    },
+    { "name": "a missing source", "value": { "changedAt": "2027-01-15T08:00:00.000Z" } },
+    { "name": "a source with a space", "value": { "source": "a b", "changedAt": "2027-01-15T08:00:00.000Z" } },
+    { "name": "an empty source", "value": { "source": "", "changedAt": "2027-01-15T08:00:00.000Z" } },
+    {
+      "name": "an unknown field",
+      "value": { "source": "policies", "changedAt": "2027-01-15T08:00:00.000Z", "tenantId": "t" }
+    },
+    { "name": "epoch milliseconds", "value": { "source": "policies", "changedAt": 1800000000000 } },
+    { "name": "a non-UTC offset", "value": { "source": "policies", "changedAt": "2027-01-15T18:00:00+10:00" } },
+    { "name": "a date without a time", "value": { "source": "policies", "changedAt": "2027-01-15" } }
+  ]
+}

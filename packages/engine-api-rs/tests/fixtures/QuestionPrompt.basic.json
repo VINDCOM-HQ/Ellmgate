@@ -1,0 +1,22 @@
+{
+  "id": "qn_01",
+  "sessionId": "sn_01",
+  "items": [
+    {
+      "text": "Which?",
+      "heading": "Pick",
+      "choices": [
+        {
+          "label": "A",
+          "description": "First"
+        }
+      ],
+      "allowMultiple": true,
+      "allowCustom": false
+    }
+  ],
+  "toolCall": {
+    "messageId": "mg_02",
+    "callId": "call_9"
+  }
+}

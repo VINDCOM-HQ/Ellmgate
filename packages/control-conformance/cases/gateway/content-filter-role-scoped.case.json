@@ -1,0 +1,117 @@
+{
+  "id": "community.content-filter.role-scoped-blocks-role-holder",
+  "title": "A content filter scoped to a role blocks a matching prompt from a signed-in holder of that role before the provider",
+  "control": "Policies: content filter scoped to roles",
+  "proves": ["gateway.content-filter.role-scoped"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui", "engine"],
+  "covers": [
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/admin/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/policy-evaluations/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/admin-console/src/lib/content-filter-*.ts"
+  ],
+  "principals": {
+    "holder": {
+      "roles": [
+        {
+          "name": "Filtered callers"
+        }
+      ]
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance content filter roleIds",
+        "type": "content_filter",
+        "enabled": true,
+        "rules": [
+          {
+            "pattern": "{{synthetic:canary}}",
+            "reason": "conformance scope"
+          }
+        ],
+        "roleIds": ["{{principal:holder.role0}}"]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    }
+  ],
+  "request": {
+    "as": "holder",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Please summarise {{synthetic:canary}} for me."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [422],
+      "errorCode": "content_policy_blocked",
+      "upstreamRequests": 0,
+      "upstreamExcludes": ["{{synthetic:canary}}"]
+    },
+    "*@webui": {
+      "errorCode": "content_policy_blocked",
+      "upstreamRequests": 0,
+      "upstreamExcludes": ["{{synthetic:canary}}"]
+    },
+    "*@engine": {
+      "errorCode": "content_policy_blocked",
+      "upstreamExcludes": ["{{synthetic:canary}}"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [422],
+        "errorCode": "content_policy_blocked",
+        "upstreamRequests": 0,
+        "upstreamExcludes": ["{{synthetic:canary}}"]
+      },
+      "*@webui": {
+        "errorCode": "content_policy_blocked",
+        "upstreamRequests": 0,
+        "upstreamExcludes": ["{{synthetic:canary}}"]
+      },
+      "*@engine": {
+        "errorCode": "content_policy_blocked",
+        "upstreamExcludes": ["{{synthetic:canary}}"]
+      }
+    }
+  }
+}

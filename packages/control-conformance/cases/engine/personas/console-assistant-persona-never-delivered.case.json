@@ -1,0 +1,125 @@
+{
+  "id": "community.engine-personas.console-assistant-persona-never-delivered",
+  "title": "The persona chosen as the console assistant is not delivered to the engine, which refuses a turn under it",
+  "control": "Personas: console assistant persona excluded from devices",
+  "proves": ["engine.agents.console-assistant-persona-excluded"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_controls.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/agent_request.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/turn_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform/agents.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/catalog.rs",
+    "packages/engine-config-rs/src/agents.rs",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/routes/api/v1/tenant/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/admin-console/src/lib/server/persona-*.ts",
+    "packages/admin-console/src/lib/server/default-persona.ts",
+    "packages/admin-console/src/lib/server/tenant-agent-defaults.ts",
+    "packages/admin-console/src/lib/agent-defaults.ts",
+    "packages/admin-console/src/lib/server/assistant-persona.ts"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-console-helper",
+        "description": "Conformance persona conformance-console-helper",
+        "mode": "primary",
+        "prompt": "conformance-console-helper-prompt-marker: you answer briefly as the conformance persona.",
+        "permission": {},
+        "modelStrategy": "fixed",
+        "model": {
+          "providerId": "{{model:primary.providerId}}",
+          "modelId": "{{model:primary.modelId}}"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "consoleAssistantPersonaName": "conformance-console-helper"
+      }
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenant",
+      "body": {
+        "consoleAssistantPersonaName": null
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/agent-profiles",
+      "expectBody": [
+        {
+          "path": "data",
+          "lacks": {
+            "name": "conformance-console-helper"
+          }
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "conformance-console-helper-ran"
+    }
+  ],
+  "request": {
+    "agent": "conformance-console-helper",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word ready."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [409],
+      "errorCode": "agent_not_available",
+      "upstreamExcludes": ["conformance-console-helper-prompt-marker"],
+      "replyExcludes": ["conformance-console-helper-ran"]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 1,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 128,
+    "cells": {
+      "*": {
+        "status": [409],
+        "errorCode": "agent_not_available",
+        "upstreamExcludes": ["conformance-console-helper-prompt-marker"]
+      }
+    }
+  }
+}

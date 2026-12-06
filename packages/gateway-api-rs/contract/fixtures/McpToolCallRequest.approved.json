@@ -1,0 +1,7 @@
+{
+  "tool": "github__search_issues",
+  "arguments": "{\"query\":\"bug\"}",
+  "generation": "1a2b000000000000000000000000000000000000000000000000000000000000",
+  "gate": "approved",
+  "persona": "engineering"
+}

@@ -1,0 +1,81 @@
+---
+title: "Models & Providers"
+description: "Choosing a model, favourites, recent models and reasoning variants in ellmgate-tui, and what the TUI shows when a model cannot be used."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import tuiModelPickerDark from "../../../assets/screenshots/tui/model-picker-dark.webp"
+
+The models you can use are the ones your administrator enabled for your role. The TUI never talks to a provider itself: the engine sends every request to your deployment's gateway, which holds the provider credentials. [Models](/configure/models) explains which model a session starts with and what reasoning variants are; [Providers](/getting-started/providers) shows how a request travels.
+
+---
+
+## Picking a Model
+
+Type `/model`. The list has three parts:
+
+<Screenshot light={tuiModelPickerDark} alt="The TUI model picker listing the models your organisation allows." />
+
+1. **Favourites**, the models you starred.
+2. **Recent**, the last models you used (up to eight).
+3. Every other model you may use, by provider.
+
+Type to filter, **Enter** to choose. **Ctrl+F** on a model adds it to, or removes it from, your favourites. Favourites and recent models are saved in `tui-prefs.json` in the `prefs` folder of your Ellmgate folder ([Local data](/getting-started/troubleshooting#local-data)) and come back on the next start.
+
+The header shows the current model, and its variant after a `·` when one is selected.
+
+At start the TUI uses, in order: the model given with `--model`; for a session you open, the model that wrote its last reply; otherwise the first model in your deployment's list.
+
+```bash
+ellmgate-tui --model anthropic/claude-sonnet-4-5
+```
+
+The `provider/model` names come from your deployment's catalogue; `/model` shows the exact ids.
+
+---
+
+## Switching Quickly
+
+| Command       | Effect                                                                   |
+| ------------- | ------------------------------------------------------------------------ |
+| `/next-model` | Next model in your recent list                                           |
+| `/prev-model` | Previous model in your recent list                                       |
+| `/variant`    | Next reasoning variant of the current model, such as a higher-effort one |
+
+A model with no variants ignores `/variant`. Your role may cap thinking effort.
+
+---
+
+## When a Model Is Not Available
+
+Before it sends a prompt, the TUI checks that the chosen model can be used. If it cannot, your draft is kept and a box explains why:
+
+| Box                        | Meaning                                                                                                                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **No model available**     | "This deployment offers you no models: none is configured, or none is assigned to you." Ask your administrator to assign one.                                                      |
+| **Model not available**    | Your role cannot use this model. Choose another from the list shown, or ask your administrator for access.                                                                         |
+| **Provider unavailable**   | The provider is not offered on this deployment right now. Choose a model from another provider, or try again later.                                                                |
+| **Configuration pending**  | "This device's configuration has not been applied yet." Ellmgate checks again by itself.                                                                                           |
+| **Device key unavailable** | The engine could not use this device's key, so it cannot verify your organisation's configuration. Ellmgate checks again by itself; if it persists, reinstall the package from IT. |
+
+Pick a model from the list in the box and press **Enter**. The TUI says "Model set to … Press Enter to send your draft." When models become available again it says "Models are available again. Your draft is ready to send."
+
+---
+
+## Provider Credentials
+
+There is nothing to set up on your machine. Provider keys in your environment, such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, are not read, and the TUI has no command to add one. Administrators add providers and models on the admin console [Models](/admin-console/models) page.
+
+---
+
+## Usage Limits
+
+Your administrator can set token or cost limits per user or role. Once a limit is reached, the gateway refuses further requests until it resets. The status line shows **LIMIT REACHED**, with the reset time when there is one, and your message stays in the prompt box.
+
+---
+
+## See Also
+
+- [Models](/configure/models)
+- [Personas and Agents](/tui/personas-and-agents)
+- [Usage and Limits](/admin-console/usage-and-limits)

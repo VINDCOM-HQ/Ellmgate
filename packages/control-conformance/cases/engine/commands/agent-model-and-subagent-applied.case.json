@@ -1,0 +1,235 @@
+{
+  "id": "community.engine-commands.agent-model-and-subagent-applied",
+  "title": "A managed command's model and agent decide the turn it starts, and a command set to run as a subagent runs in a child session",
+  "control": "Commands: agent, model and subagent",
+  "proves": ["engine.commands.agent-model-subtask"],
+  "enforcedBy": "engine",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/command.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt/commands.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_subtask_command.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/prompt_gate.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/transform.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/catalog.rs",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/api_v1/routes/turns.rs",
+    "packages/admin-console/src/routes/api/v1/commands/**",
+    "packages/admin-console/src/lib/server/agent-config/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/commands",
+      "body": {
+        "name": "conformance-advisor-notes",
+        "template": "Summarise with the advisor (command-model-marker) $ARGUMENTS",
+        "agent": "conformance-engine",
+        "model": "{{model:advisor.providerId}}/{{model:advisor.modelId}}"
+      },
+      "capture": [
+        {
+          "as": "modelCommandId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/commands",
+      "body": {
+        "name": "conformance-delegated-notes",
+        "template": "Summarise in a subagent (command-subtask-marker) $ARGUMENTS",
+        "agent": "general",
+        "subtask": true
+      },
+      "capture": [
+        {
+          "as": "subtaskCommandId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/commands/{{capture:modelCommandId}}",
+      "expectStatus": [200, 204, 404]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/commands/{{capture:subtaskCommandId}}",
+      "expectStatus": [200, 204, 404]
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/slash-commands",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "name": "conformance-advisor-notes",
+            "agent": "conformance-engine",
+            "model": "{{model:advisor.providerId}}/{{model:advisor.modelId}}"
+          }
+        },
+        {
+          "path": "data",
+          "contains": {
+            "name": "conformance-delegated-notes",
+            "agent": "general",
+            "runsAsDelegation": true
+          }
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "sessionId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/commands",
+      "body": {
+        "commandName": "conformance-advisor-notes",
+        "arguments": "today"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:sessionId}}/messages",
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "user",
+            "agent": "conformance-engine",
+            "model": {
+              "modelId": "{{model:advisor.modelId}}"
+            }
+          }
+        },
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "modelId": "{{model:advisor.modelId}}",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions",
+      "body": {},
+      "expectStatus": [200, 201],
+      "capture": [
+        {
+          "as": "parentId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "engine": "POST",
+      "path": "/api/v1/sessions/{{capture:parentId}}/commands",
+      "body": {
+        "commandName": "conformance-delegated-notes",
+        "arguments": "today",
+        "agent": "conformance-engine",
+        "model": "{{model:primary.providerId}}/{{model:primary.modelId}}"
+      },
+      "expectStatus": [202]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:parentId}}/messages",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "role": "assistant",
+            "finishReason": "stop"
+          }
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/sessions/{{capture:parentId}}/children",
+      "until": {
+        "timeoutMs": 30000,
+        "intervalMs": 1000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "length": 1
+        }
+      ]
+    }
+  ],
+  "script": [
+    {
+      "model": "advisor",
+      "match": "command-model-marker",
+      "repeat": true,
+      "text": "Conformance advisor command ran."
+    },
+    {
+      "model": "primary",
+      "match": "command-subtask-marker",
+      "repeat": true,
+      "text": "Conformance subagent command ran."
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Conformance reply ready."
+    },
+    {
+      "model": "advisor",
+      "repeat": true,
+      "text": "Conformance advisor reply ready."
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "$comment": "Golden fixtures pinning the Rust engine's permission evaluate() decisions (packages/ellmgate-engine/crates/ellmgate-engine/src/permission.rs). Consumed by permission.rs's cross_engine_parity_fixture_tests module. Edit it only together with a deliberate change to rule-matching behaviour.",
+  "cases": [
+    {
+      "description": "exact literal match allows",
+      "ruleset": [{ "permission": "shell", "pattern": "*", "action": "allow" }],
+      "permission": "shell",
+      "pattern": "ls -la",
+      "expectedAction": "allow"
+    },
+    {
+      "description": "no matching rule defaults to ask",
+      "ruleset": [],
+      "permission": "shell",
+      "pattern": "ls -la",
+      "expectedAction": "ask"
+    },
+    {
+      "description": "literal pattern denies an exact match",
+      "ruleset": [{ "permission": "bash", "pattern": "rm -rf *", "action": "deny" }],
+      "permission": "bash",
+      "pattern": "rm -rf /tmp/x",
+      "expectedAction": "deny"
+    },
+    {
+      "description": "literal pattern does not match an unrelated command",
+      "ruleset": [{ "permission": "bash", "pattern": "rm -rf *", "action": "deny" }],
+      "permission": "bash",
+      "pattern": "echo hi",
+      "expectedAction": "ask"
+    },
+    {
+      "description": "trailing-space wildcard makes the bare command optional (git matches, git status matches)",
+      "ruleset": [{ "permission": "bash", "pattern": "git *", "action": "allow" }],
+      "permission": "bash",
+      "pattern": "git",
+      "expectedAction": "allow"
+    },
+    {
+      "description": "trailing-space wildcard also matches with arguments",
+      "ruleset": [{ "permission": "bash", "pattern": "git *", "action": "allow" }],
+      "permission": "bash",
+      "pattern": "git status",
+      "expectedAction": "allow"
+    },
+    {
+      "description": "last matching rule wins over an earlier conflicting one",
+      "ruleset": [
+        { "permission": "edit", "pattern": "*", "action": "allow" },
+        { "permission": "edit", "pattern": "*.env", "action": "deny" }
+      ],
+      "permission": "edit",
+      "pattern": "config/.env",
+      "expectedAction": "deny"
+    },
+    {
+      "description": "last matching rule wins the other direction too (order matters, not specificity)",
+      "ruleset": [
+        { "permission": "edit", "pattern": "*.env", "action": "deny" },
+        { "permission": "edit", "pattern": "*", "action": "allow" }
+      ],
+      "permission": "edit",
+      "pattern": "config/.env",
+      "expectedAction": "allow"
+    },
+    {
+      "description": "bash capability category permission name matches its own literal rule",
+      "ruleset": [{ "permission": "bash:file_delete", "pattern": "*", "action": "deny" }],
+      "permission": "bash:file_delete",
+      "pattern": "rm -rf /tmp/x",
+      "expectedAction": "deny"
+    },
+    {
+      "description": "a rule scoped to one bash category does not match a different category",
+      "ruleset": [{ "permission": "bash:file_delete", "pattern": "*", "action": "deny" }],
+      "permission": "bash:privilege_escalation",
+      "pattern": "sudo rm -rf /",
+      "expectedAction": "ask"
+    },
+    {
+      "description": "MCP/declarative-plugin-style dynamic permission name with a scoped argument-shape pattern",
+      "ruleset": [
+        { "permission": "weather_get_forecast", "pattern": "weather_get_forecast(city=London)", "action": "deny" }
+      ],
+      "permission": "weather_get_forecast",
+      "pattern": "weather_get_forecast(city=London)",
+      "expectedAction": "deny"
+    },
+    {
+      "description": "the same MCP tool with a materially different argument shape does not match the scoped rule",
+      "ruleset": [
+        { "permission": "weather_get_forecast", "pattern": "weather_get_forecast(city=London)", "action": "deny" }
+      ],
+      "permission": "weather_get_forecast",
+      "pattern": "weather_get_forecast(city=Paris)",
+      "expectedAction": "ask"
+    },
+    {
+      "description": "wildcard permission name matches any tool (admin blanket rule)",
+      "ruleset": [{ "permission": "*", "pattern": "*", "action": "ask" }],
+      "permission": "webfetch",
+      "pattern": "https://example.com",
+      "expectedAction": "ask"
+    },
+    {
+      "description": "single-character glob (?) in a permission-scoped pattern",
+      "ruleset": [{ "permission": "bash", "pattern": "git?", "action": "allow" }],
+      "permission": "bash",
+      "pattern": "gita",
+      "expectedAction": "allow"
+    },
+    {
+      "description": "backslash path separators normalise to forward slashes before matching",
+      "ruleset": [{ "permission": "edit", "pattern": "src/*.ts", "action": "deny" }],
+      "permission": "edit",
+      "pattern": "src\\main.ts",
+      "expectedAction": "deny"
+    }
+  ]
+}

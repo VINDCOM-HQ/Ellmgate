@@ -1,0 +1,53 @@
+[package]
+name = "ellmgate-tui"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[lib]
+name = "ellmgate_tui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ellmgate-tui"
+path = "src/main.rs"
+
+[features]
+testing = ["ellmgate-tui-core/testing", "ellmgate-app-core/testing"]
+
+[dependencies]
+ellmgate-app-core = { path = "../ellmgate-app-core" }
+ellmgate-client = { path = "../ellmgate-client" }
+ellmgate-tui-core = { path = "../ellmgate-tui-core" }
+desktop-oidc = { path = "../../../desktop-oidc" }
+ellmgate-local-storage = { path = "../../../local-storage-rs" }
+ellmgate-engine-api = { path = "../../../engine-api-rs" }
+ellmgate-safe-remove = { path = "../../../safe-remove-rs" }
+ellmgate-platform-log = { path = "../../../platform-log-rs" }
+ellmgate-product-version = { path = "../../../product-version-rs" }
+ellmgate-process-self = { path = "../../../process-self-rs", features = ["arguments"] }
+tracing = "0.1"
+tokio.workspace = true
+anyhow.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+ratatui = "0.29"
+crossterm = { version = "0.28", features = ["event-stream"] }
+getrandom = "0.2"
+zeroize = "1"
+dotenvy = "0.15"
+
+[build-dependencies]
+ellmgate-windows-resource = { path = "../../../windows-resource-rs" }
+
+[dev-dependencies]
+ellmgate-client = { path = "../ellmgate-client", features = ["testing"] }
+ellmgate-local-storage = { path = "../../../local-storage-rs", features = ["deny-real-data"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

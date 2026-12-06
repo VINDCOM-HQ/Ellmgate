@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+  compose=(docker compose)
+elif command -v podman >/dev/null 2>&1 && podman compose version >/dev/null 2>&1; then
+  compose=(podman compose)
+elif command -v podman-compose >/dev/null 2>&1; then
+  compose=(podman-compose)
+else
+  echo "docker compose or podman compose is required" >&2
+  exit 1
+fi
+args=("$@")
+no_build=()
+for arg in "${args[@]}"; do
+  if [[ "$arg" == "up" || "$arg" == "create" || "$arg" == "run" ]]; then
+    no_build=(--no-build)
+    break
+  fi
+done
+files=(-f "${root}/docker-compose.yml" -f "${root}/docker-compose.release.yml")
+if [[ -f "${root}/ee/deploy/compose.enterprise.yml" ]]; then
+  files+=(-f "${root}/ee/deploy/compose.enterprise.yml")
+fi
+if [[ -f "${root}/ee/deploy/compose.hivemind.yml" ]]; then
+  files+=(-f "${root}/ee/deploy/compose.hivemind.yml" -f "${root}/ee/deploy/compose.hivemind.release.yml")
+fi
+exec "${compose[@]}" "${files[@]}" "${args[@]}" "${no_build[@]}"

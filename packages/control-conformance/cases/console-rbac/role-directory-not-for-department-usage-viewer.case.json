@@ -1,0 +1,57 @@
+{
+  "id": "community.console-rbac.role-directory-not-for-department-usage-viewer",
+  "title": "A department usage viewer cannot list roles, while a configuration reader can",
+  "control": "Roles: the role directory is closed to view_department_usage alone",
+  "proves": ["console.rbac.role-directory-not-for-department-usage-viewer"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/roles/**",
+    "packages/admin-console/src/lib/server/role-*.ts",
+    "packages/admin-console/src/lib/server/console-access-holders.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/access-permissions.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "deptviewer": {
+      "roles": [
+        {
+          "name": "Conformance department usage viewer",
+          "permissions": {
+            "console_access": true,
+            "view_department_usage": true
+          }
+        }
+      ]
+    },
+    "reader": {
+      "roles": [
+        {
+          "name": "Conformance console reader",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "deptviewer",
+      "method": "GET",
+      "path": "/api/v1/roles",
+      "expectStatus": [403]
+    },
+    {
+      "as": "reader",
+      "method": "GET",
+      "path": "/api/v1/roles",
+      "expectStatus": [200]
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

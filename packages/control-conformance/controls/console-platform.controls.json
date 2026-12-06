@@ -1,0 +1,20 @@
+{
+  "area": "console-platform",
+  "controls": [
+    {
+      "id": "console.platform.system-diagnostics",
+      "title": "System diagnostics readable by manage_platform or view_configuration",
+      "edition": "community",
+      "enforcedBy": "console",
+      "configuredAt": ["GET /api/v1/system/diagnostics"],
+      "surfaces": ["console-api", "console-ui"],
+      "proofs": [
+        {
+          "surface": "console-ui",
+          "test": "packages/admin-console/src/lib/system-diagnostics-view.test.ts",
+          "name": "shows the diagnostics on the settings page to manage_platform or view_configuration only"
+        }
+      ]
+    }
+  ]
+}

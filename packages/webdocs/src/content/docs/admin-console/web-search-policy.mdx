@@ -1,0 +1,367 @@
+---
+title: "Web Search Policy"
+description: "Control which websites the AI can reach when it searches the web, fetches pages, runs shell commands or passes addresses to tools, and review what it accessed."
+---
+
+import Screenshot from "../../../components/Screenshot.astro"
+import adminConsoleWebSearchLight from "../../../assets/screenshots/admin-console/web-search-light.webp"
+import adminConsoleWebSearchDark from "../../../assets/screenshots/admin-console/web-search-dark.webp"
+
+Web Search Policy controls which domains the AI agent may reach when it searches the web or fetches a page. The same rules apply to addresses in AI shell commands and in arguments passed to MCP and plugin tools. You can allow everything except the domains and categories you block, or allow only the domains you approve. The policy is part of Community Edition; threat feeds need an Enterprise licence.
+
+Open **Configuration → Integrations → Web Search** in the Admin Console (`/web-search`). The page heading reads **Web Search Policy**.
+
+<Screenshot
+  light={adminConsoleWebSearchLight}
+  dark={adminConsoleWebSearchDark}
+  alt="The Web Search policy page with its enforcement settings."
+/>
+
+---
+
+## Who Can Open and Change It
+
+| Action                                                                                    | Permission needed                                                                          |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Open the page and read the policy                                                         | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
+| Save the policy                                                                           | **Manage AI configuration** (`manage_ai`)                                                  |
+| See and use **Test a domain**, **Threat feeds**, **Search index health** and **Activity** | **Manage AI configuration** (`manage_ai`)                                                  |
+
+People with only **View configuration** see a note in place of the last four sections. Every save is recorded in the audit trail as `web_search_policy.update`, with the settings before and after.
+
+---
+
+## Where searches go
+
+Every web search and every page fetch the AI makes runs on your Ellmgate gateway server. Users' machines never contact a search engine or fetch a page on the AI's behalf, and the TUI, Desktop, VS Code and WebUI never fall back to searching or fetching directly if the gateway refuses. Ellmgate never uses a model provider's built-in web search, because providers cannot enforce your domain rules, and it never sends queries to a paid third-party search service.
+
+Before it runs a search or a fetch, the gateway loads this policy from the admin console. If it cannot load the policy, it refuses the request rather than running it unfiltered.
+
+Searches use your organisation's Ellmgate search index, a search service bundled with Ellmgate that runs alongside the gateway and queries several public search engines on your behalf. It needs no API key, and only the search text is sent to those engines. The **Search index** section of the page states this; there is nothing to choose there. Whoever operates your Ellmgate deployment runs the index and, when needed, tunes which engines it uses (see [Platform Getting Started](/platform/getting-started)). The admin console cannot point Ellmgate at a different search index or search service. Config packs exported from older versions that name a search index still import; that part is ignored.
+
+Every result is checked against this policy before an agent sees it. If the index cannot be reached or fails, the agent is told the search is unavailable; it never receives an empty result list in place of an error.
+
+### Page fetches and redirects
+
+When the AI fetches a page, the gateway checks the address against this policy before making any request. If the site redirects, every redirect is checked again, so a permitted address cannot be used to reach a blocked one. Addresses on private or internal networks are always refused. For the top search results, the gateway also fetches the readable text of each page through the same checks, so the AI can answer without a separate fetch.
+
+### What the AI can ask for
+
+When it searches, the AI can narrow the search itself. You do not configure these; your domain rules apply to every result regardless.
+
+| Option     | Values                                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------- |
+| Category   | General web (default), news, science and academic sources, or IT and developer sources such as documentation and Q&A. |
+| Time range | Results from the past day, week, month or year. Omitted means all time.                                               |
+| Language   | A language code such as `en` or `en-AU`.                                                                              |
+| Results    | Up to 20 results per search, across up to five pages.                                                                 |
+
+---
+
+## Policy Modes
+
+| Mode                    | Behaviour                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| **Blocklist** (default) | The AI can access any website except domains you explicitly block.                    |
+| **Allowlist**           | The AI can only access domains you explicitly approve. All other domains are blocked. |
+
+Choose the mode that fits your organisation's security posture:
+
+- **Blocklist** works well when you want broad web access with a few restrictions (for example, blocking social media or competitor sites).
+- **Allowlist** works well in regulated environments where you need strict control over external data sources.
+
+---
+
+## Enforce or observe
+
+Under **Enforcement**, choose how the domain rules are applied:
+
+| Setting                                      | Behaviour                                                                                                                                                                                                 |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Enforce** (default)                        | Blocked sites are refused and blocked search results are withheld. Each block is recorded in the activity log.                                                                                            |
+| **Observe only (log what would be blocked)** | Nothing is blocked by the domain rules. Every search, fetch, shell command or MCP tool call the rules would have blocked goes ahead and is recorded in the activity log with the outcome **Would block**. |
+
+Observe only is for trying out a new or stricter policy before switching it on. Save the policy in observe mode, let people work normally for a few days, review the **Would block** entries in the activity log, adjust the lists, then switch back to **Enforce**.
+
+Observe mode only relaxes the domain rules. These protections stay on in both modes:
+
+- Addresses on private or internal networks are always refused.
+- Search text and fetch addresses that contain a credential or secret are refused. With an Enterprise licence, data protection scanning also applies.
+- Rate limits still apply.
+
+While observe mode is on, the page shows a warning, because agents can reach every site, including those your lists name as blocked.
+
+---
+
+## Local services for AI shell commands
+
+On Windows, macOS and Linux, when a [sandbox policy](/admin-console/sandbox-policies) applies to the machine and this policy is set to **Enforce**, the TUI, Desktop and VS Code run each AI shell command so that it can reach the network only through a policy proxy on the user's machine. The proxy applies these domain rules to every connection, including addresses a script builds at run time.
+
+Under **Enforcement**, the switch **Allow AI shell commands to reach local services** decides whether those commands can also reach services on the user's own computer.
+
+| Setting          | Behaviour                                                                                                                                                                                                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **On** (default) | Commands can connect directly to `localhost`, `127.0.0.1` and `::1` on any port, and to local sockets such as Docker's. Local development servers, databases, caches, Docker and test suites that start their own servers work as normal. Public internet traffic still goes only through the policy. |
+| **Off**          | Commands can reach only the policy proxy. Nothing on the user's computer can be reached, and the proxy refuses to pass traffic to the computer itself. This is the strictest setting.                                                                                                                 |
+
+**The risk of leaving it on.** A local service that forwards traffic can carry a command's traffic to the internet outside this policy. Examples are the Docker daemon (a command can start a container with its own network access), an SSH tunnel such as `ssh -D`, a local proxy, or a browser's remote debugging port. Turn the switch off if your policy must hold even against a command that uses such a service, and accept that local development servers, databases, Docker and test suites that use them stop working inside AI shell commands.
+
+The switch has no effect where the sandbox does not confine commands to the proxy: when no sandbox policy applies (mode **off**), in **Observe only** mode, in strict sandbox mode with network blocked, or when this policy has nothing to enforce.
+
+A config pack that does not set it imports it as on, the default.
+
+---
+
+## Blocked categories
+
+In blocklist mode, the **Blocked categories** card lets you block whole categories of websites. Tick a category to block it and select **Save Policy**.
+
+| Category                            | What it covers                                                                                                                     |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Adult content                       | Pornography and sexually explicit sites, including adult dating and NSFW AI companion services.                                    |
+| Gambling                            | Online casinos, sports betting, poker and lottery sites.                                                                           |
+| Social media                        | Social networks and their media domains. LinkedIn, messaging apps and mail portals are not included.                               |
+| Professional networking             | Professional networks such as LinkedIn and XING. Separate from Social media, so you can leave it allowed.                          |
+| Malware and phishing (baseline)     | A bundled baseline of malware, phishing and scam domains. It is refreshed with each Ellmgate release, so it ages between releases. |
+| Piracy and torrents                 | Well-known torrent indexes, warez and pirate streaming sites. Limited coverage.                                                    |
+| Extremist and hate sites (limited)  | Sites run by designated hate and extremist groups. General platforms are not included. Limited coverage.                           |
+| Illegal drug marketplaces (limited) | Darknet market directories and gateways. Harm reduction resources are not included. Limited coverage.                              |
+| Firearms retail (limited)           | Online firearm and ammunition retailers and marketplaces. Limited coverage.                                                        |
+
+- **Limited coverage.** Categories with a **Limited coverage** badge list only well-known sites. Treat them as a floor, not complete protection, and add anything else you need to **Custom blocked domains**.
+- **Where the list comes from.** The category list is owned by Ellmgate and built only from openly licensed sources and Ellmgate's own curation. It ships with each release, and the card shows the version in use. Domain names in the list are stored as one-way hashes, so the list itself never contains readable names of harmful sites.
+- **The safety net.** Business services that organisations rely on, such as identity providers, Microsoft, Google, Apple, code hosts, package registries, cloud consoles and AI providers, are on a safety net. A category never blocks them, so a mistake in the list cannot cut off sign-in or development tools. Your **Custom blocked domains** still apply to them, and allowlist mode still applies to them.
+
+### How a request is decided
+
+Every enforcement point (the gateway's search and fetch, MCP tool checks, and the TUI, Desktop and VS Code checks) applies the same order:
+
+1. A host on your **allowed domains** list is allowed.
+2. A host on your **custom blocked domains** list is blocked.
+3. While categories or threat feeds are in use, a host name that cannot be read well enough to check it (for example one with an empty label, such as `a..b.example`) is blocked.
+4. A host covered by the safety net skips the category check.
+5. A host in an enabled category is blocked, and the block names the category.
+6. A host listed by one of your active threat feeds (Enterprise) is blocked, even under the safety net, unless it is a safety net domain itself.
+7. In allowlist mode, any other host is blocked.
+
+Subdomains with unusual labels, such as `x_y.example.com` or `-x.example.com`, are checked like any other subdomain of `example.com`, so they cannot slip past a category or threat feed.
+
+In **Observe only** mode each of these blocks is recorded as **Would block** instead.
+
+---
+
+## Test a domain
+
+People with **Manage AI configuration** can check how the saved policy treats a site. Enter a host such as `docs.example.com` or a full address in **Test a domain** and select **Test**. The result shows:
+
+- whether the host is **Allowed**, **Blocked** or **Would be blocked (observe only)**;
+- which rule decided it: an allowed domain, a custom blocked domain, a category (by name), the safety net, allowlist mode, or no matching rule;
+- the categories the host is listed in, even ones you have not enabled, and the category list version.
+
+The test uses the policy as last saved, not unsaved changes on the page. If a host is blocked and should not be, select **Allow this domain** to add it to the allowed domains list straight away. If a host is in the wrong category, open **Report a wrong category**, copy the text, add the change you expect and send it to Ellmgate support. The console never sends anything itself.
+
+---
+
+## Threat feeds (Enterprise)
+
+The bundled **Malware and phishing** category is refreshed only with each Ellmgate release. With an Enterprise licence, the **Threat feeds** card lets you import live threat intelligence lists that your organisation subscribes to, so new malicious domains are blocked between releases. On Community Edition the card explains that threat feeds need an Enterprise licence.
+
+To add a feed, select **Add feed** and enter:
+
+| Field                          | What to enter                                                                                                                                             |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name                           | A label for the feed.                                                                                                                                     |
+| Feed address                   | An `https://` address. Plain `http://`, addresses with a user name or password, and addresses on private or internal networks are refused.                |
+| Format                         | **Domain list**: one domain per line. **Hosts file**: lines such as `0.0.0.0 example.test` or `127.0.0.1 example.test`, which block that exact host only. |
+| Check for updates              | From every hour to every week. The default is every day.                                                                                                  |
+| Activate updates automatically | Off by default. See below.                                                                                                                                |
+
+### Reviewing and activating
+
+A new feed does nothing until it has been fetched and activated. Select **Fetch now** (or wait for the scheduled check), then read the counts: how many domains the update adds and removes, how many lines could not be read and were skipped, and how many entries were ignored because they name a safety net business service. When the counts look right, select **Activate**. Only active feeds block anything, and changes reach the gateway and users' devices within about a minute.
+
+If you switch on **Activate updates automatically** for a feed, each successful download is used straight away without review. Leave it off for feeds you do not fully trust, so a mistaken update cannot block sites your staff need.
+
+A download that fails, or that contains no readable domains, is recorded as **Fetch failed** with the reason, and the feed's active list stays as it was. Switching a feed off or deleting it removes its domains from what is blocked.
+
+Each feed can list up to 1,000,000 domains, and all your active feeds together up to 2,500,000 different domains. If activating a feed, or switching one back on, would go over that total, the console says so, shows the count and the limit, and changes nothing: the update stays waiting for review and the feeds already in use keep working. Switch off another feed or use a smaller list, then try again. If this happens to an automatic activation, the feed shows "Fetched, but not activated" with the same reason.
+
+Large feeds are processed in the background, so the console stays responsive while a big list is read.
+
+### What is shown and recorded
+
+- The console shows domain counts only, never the domain names in a feed, so harmful names are not displayed to administrators. The review counts may include short one-way hashes, which cannot be turned back into names.
+- Feeds are downloaded by the admin console server, never by users' devices. Downloads are limited to 20 MB and 30 seconds, must be plain text, follow at most three redirects and are refused if any address involved is private or internal.
+- Adding, changing, deleting, fetching and activating a feed are all recorded in the audit trail, including scheduled fetches. A change of feed address records the old and new host names (not the full address), and an activation that could not be completed is recorded with the reason.
+- If the admin console cannot read the licence or the active feed for a moment, it does not quietly turn threat feeds off. The gateway refuses web searches and page fetches until it can read them again, and users' devices keep using their last configuration.
+- A request blocked by a threat feed appears in the activity log with the reason **Threat feed**, and **Test a domain** reports it.
+
+---
+
+## Activity log
+
+The **Activity** section lists recent web access across your organisation, newest first, 25 entries per page. Filter it by kind and by outcome.
+
+When more than 10,000 entries match the filters, the page count shows **10,000+** rather than an exact total, so the log stays quick to open however much activity has been recorded.
+
+| Column       | What it shows                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time         | When the gateway handled the request.                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| User         | The user identifier the request was made under.                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Kind         | **Search**, **Page fetch**, **Shell egress** (a command such as `curl` checked by the TUI, Desktop or VS Code) or **MCP tool**.                                                                                                                                                                                                                                                                                                                                  |
+| Outcome      | **Allowed**, **Blocked**, **Would block** (observe mode) or **Error** (for example, the search index was unavailable). Under the outcome, the reason is shown: **Domain policy** (a custom blocked domain or allowlist mode) or **Category:** followed by the category name. Entries marked **Reported by the user's device** came from the TUI, Desktop or VS Code rather than from the gateway's own checks, and carry the reason the device gave (see below). |
+| Host         | The site's hostname, such as `docs.example.com`.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Search terms | The text of the search, only if **Record search terms in the activity log** is on.                                                                                                                                                                                                                                                                                                                                                                               |
+| Results      | For a search, how many results were shown to the agent and how many were withheld by the policy. In observe mode nothing is withheld, so the column reads, for example, **8 shown, would have withheld 3**.                                                                                                                                                                                                                                                      |
+
+### What is recorded
+
+- **Hostnames only.** The log stores the hostname, never the full address. Paths and query strings can carry personal details or tokens, so they are not kept.
+- **Search terms only if you switch them on.** **Record search terms in the activity log** is off by default. When it is on, the text of each search is stored after data loss prevention has scanned it, up to 500 characters. Search terms can reveal what people are working on or personal details, so switch this on only if your organisation's privacy policy allows it and your staff have been told.
+- **One entry per request.** A search produces one entry with its result counts, not one entry per result. A page fetch produces one entry; if a redirect is blocked, the entry names the host that was refused.
+- **MCP tool calls** appear only when the tool call carried an address the policy blocks (or would block in observe mode).
+- **Kept for 90 days.** Entries older than 90 days are hidden from the log and are deleted the next time new entries are recorded for your organisation. There is no separate scheduled clean-up, so if nothing new is recorded, older rows stay in the database until the next entry arrives.
+- **Reported by the user's device.** Shell commands such as `curl` are checked on the user's machine by the TUI, Desktop or VS Code, which then report the result to the gateway. The gateway records who sent the report and when, but it cannot confirm what the device says, so these entries are labelled **Reported by the user's device**, followed by the reason the device gave, such as **Domain policy**, a category name, **Category list unavailable** or **Threat feed unavailable** when the device could not read that data, or **Host name could not be checked** when the host name could not be read well enough to check it.
+
+Recording never slows down a user's request. If the admin console cannot be reached, the gateway drops the entries rather than delaying or failing the search.
+
+The admin console checks each entry the gateway sends on its own. An entry that cannot be stored, for example because its host is a full address rather than a hostname, is skipped and the rest of the batch is still recorded, so one malformed entry never loses other users' blocked or would-block records. Hosts may be DNS names (including ones with an underscore), IPv4 addresses, or IPv6 addresses with or without square brackets; brackets are removed before the host is stored.
+
+---
+
+## Search index health
+
+The **Search index health** card shows whether the gateway can reach the search index and which public engines behind it are responding. The gateway checks the index directly; it never runs a real search to do so.
+
+| Status             | Meaning                                                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Healthy**        | The index is reachable and its engines are responding.                                                                       |
+| **Degraded**       | The index is reachable but some engines have recently stopped responding. Searches still work, with fewer sources.           |
+| **Down**           | The index cannot be reached, or every general engine has recently stopped responding. Agents are told search is unavailable. |
+| **Not configured** | The gateway has no search index address.                                                                                     |
+| **Unknown**        | The admin console could not ask the gateway, for example because the gateway is not running or is not configured.            |
+
+For each category (general, news, IT, science), the card shows how many engines are enabled and names any that have not responded in the last 30 minutes. **Last checked** shows when the gateway ran the check. Select the refresh button to check again.
+
+The admin console asks the gateway using the `GATEWAY_URL` and `CONSOLE_TO_GATEWAY_TOKEN` settings it already uses for other gateway administration. If `CONSOLE_TO_GATEWAY_TOKEN` is missing, the card shows **Unknown** and explains why. The admin console waits up to 10 seconds for the gateway's answer, longer than the gateway itself waits for the index, so a slow index is reported as such rather than as **Unknown**.
+
+---
+
+## Configuring the Policy
+
+1. Open **Configuration → Integrations → Web Search**.
+2. Make sure **Enable Web Search Policy** is switched on. When it is off, the other settings are hidden and no domain filtering applies.
+3. Under **Enforcement**, choose **Enforce** or **Observe only (log what would be blocked)**.
+4. Under **Filtering Mode**, choose **Blocklist** or **Allowlist**.
+5. Add domains:
+   - In **Blocklist** mode, tick any **Blocked categories** and type domains under **Custom Blocked Domains**, clicking **Add** (or pressing Enter) after each. Add exceptions under **Allowed Domains (Exceptions)**.
+   - In **Allowlist** mode, add every permitted domain under **Allowed Domains**.
+6. Click **Save Policy**.
+
+If someone else saved the policy after you opened the page, the save is refused with **The policy was changed since this page loaded.** Reload the page and make your change again.
+
+### Changes apply only after you save
+
+Selecting **Add**, removing a domain, ticking a category or changing any setting on this page changes only what you see. Nothing is enforced until you select **Save Policy**. While the page has changes that are not saved, it shows **Unsaved changes — Save to apply** at the top of the page and beside **Save Policy**. If you try to leave the page, reload it or close the tab with unsaved changes, the console asks you to confirm before your changes are discarded. Putting a domain back the way it was clears the warning. The one exception is **Allow this domain** in **Test a domain**, which saves the allowed domains list straight away.
+
+### Adding Domains
+
+Enter domain names without the protocol (for example, `example.com` rather than `https://example.com`). If you paste a full address, the protocol and anything after the domain are removed when you save. Domain matching includes all subdomains automatically: adding `example.com` also covers `docs.example.com`, `api.example.com`, and so on.
+
+### Removing Domains
+
+Click the remove button next to any domain in the list to delete it, then select **Save Policy**. The domain stays in force until you save.
+
+### Domain Matching Rules
+
+- Matching is suffix-based. Adding `example.com` matches `example.com` itself, `www.example.com`, `sub.example.com` and `deep.sub.example.com`.
+- A leading wildcard matches subdomains only. Adding `*.example.com` matches `docs.example.com` and `www.example.com` but not `example.com` itself. The wildcard is kept when the policy reaches the TUI, Desktop, VS Code and the gateway.
+- Adding a `www.` address such as `www.example.com` matches `www.example.com` and `example.com`, but not other subdomains such as `docs.example.com`. Add `example.com` instead if you want the whole site.
+- Matching ignores letter case and a trailing dot.
+- Internationalised domain names work in either form. Adding `bücher.de` also matches `xn--bcher-kva.de`, and the reverse. The console saves the `xn--` form.
+- In blocklist mode, the allowed domains list serves as an exception list. If a domain appears in both the blocked and allowed lists, it is allowed.
+
+---
+
+## How Developers Experience It
+
+The policy is enforced silently in the background:
+
+- **Blocked pages** -- If a developer asks the AI to fetch a blocked URL, or a permitted URL redirects to a blocked one, the AI receives an error and informs the developer that the domain is not accessible. No request is made to the blocked site.
+- **Filtered search results** -- When the AI performs a web search, results from blocked domains are removed before the AI sees them, and the AI is told how many were withheld so it does not conclude the information does not exist.
+- **Shell commands** -- In the TUI, Desktop and VS Code, a command such as `curl` or `wget` aimed at a blocked domain is refused before it runs. Local development traffic (`localhost`, private addresses, `.local`) is never treated as the public web. This check reads the command text, so it does not catch an address assembled at run time.
+- **Allowlist mode** -- Only results from approved domains appear. The developer does not see results from unapproved sources.
+
+Developers do not need to know which domains are blocked or allowed. The policy is enforced transparently.
+
+---
+
+## Common Configurations
+
+### Blocklist Examples
+
+Block a handful of domains while leaving everything else accessible:
+
+| Domain         | Reason                                   |
+| -------------- | ---------------------------------------- |
+| `reddit.com`   | Social media, high noise-to-signal ratio |
+| `facebook.com` | Social media, irrelevant to development  |
+| `pastebin.com` | Paste sites can be used to move data out |
+
+### Allowlist Examples
+
+In a regulated environment, allow only trusted technical resources:
+
+| Domain                  | Reason                           |
+| ----------------------- | -------------------------------- |
+| `docs.microsoft.com`    | Microsoft official documentation |
+| `developer.mozilla.org` | MDN web documentation            |
+| `stackoverflow.com`     | Community Q&A for programming    |
+| `github.com`            | Source code and documentation    |
+| `docs.python.org`       | Python official documentation    |
+
+---
+
+## Troubleshooting
+
+| Problem                                                                                      | Solution                                                                                                                                                                                                                                            |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web search returns no results                                                                | If using allowlist mode, ensure you have added enough domains. An empty allowlist blocks all web access.                                                                                                                                            |
+| Agents report web search is unavailable                                                      | The gateway could not reach the search index or could not load this policy. Ask whoever operates your Ellmgate deployment to check that the bundled search service is running.                                                                      |
+| A specific site is blocked but should not be                                                 | Use **Test a domain** to see which rule blocks it, then select **Allow this domain** to add an exception. If a category is wrong, copy the report text it gives you.                                                                                |
+| Policy changes are not taking effect                                                         | Ensure you selected **Save Policy** (the page warns **Unsaved changes — Save to apply** until you do) and that **Enable Web Search Policy** is on. Changes apply to new searches and fetches within about 30 seconds, including in active sessions. |
+| A threat feed update has not taken effect                                                    | Check the **Threat feeds** card. Updates wait for **Activate** unless automatic activation is on, and a feed that is switched off blocks nothing.                                                                                                   |
+| A device blocks every site with **Category list unavailable** or **Threat feed unavailable** | The device has not yet downloaded the category list or threat feed. Check that it can reach the admin console and is signed in; it retries automatically. Your allowed domains and the safety net stay reachable meanwhile.                         |
+| Blocked sites are still reachable                                                            | Check **Enforcement**. In **Observe only** mode nothing is blocked by the domain rules; the activity log shows **Would block** instead.                                                                                                             |
+| The activity log is empty                                                                    | Entries appear once agents search or fetch through the gateway. Check that the gateway can reach the admin console.                                                                                                                                 |
+| Search index health shows **Unknown**                                                        | Set `CONSOLE_TO_GATEWAY_TOKEN` for the admin console, check that `GATEWAY_URL` reaches the gateway, and check that the gateway is running.                                                                                                          |
+
+---
+
+## Tips
+
+- **Start with blocklist mode.** It is less restrictive and easier to manage. Switch to allowlist only if your compliance requirements demand it.
+- **Include subdomains automatically.** You do not need to list every subdomain separately. Adding the root domain covers them all.
+- **Test your policy.** After saving, use **Test a domain** to confirm how the policy treats the sites you care about.
+- **Disabled policy means no restrictions.** If **Enable Web Search Policy** is off, no domain filtering is applied regardless of the lists you have configured.
+
+---
+
+## What Ellmgate cannot govern
+
+This policy covers web access that passes through Ellmgate: searches and page fetches made by the gateway, shell commands checked by the TUI, Desktop and VS Code, and addresses passed to MCP tools through the gateway. Some traffic is outside its reach:
+
+- **Integration clients that run their own tools.** A third-party tool connected through an integration access key, such as an IDE assistant, may run its own web search or fetch tools on the user's own machine. Only the model calls it sends through the gateway are governed; its own tools reach the internet directly and this policy does not see them.
+- **What MCP servers do on their own.** The gateway checks the addresses passed to an MCP tool as arguments. It cannot see or control the outbound traffic the MCP server itself makes after that, such as following links, calling other services or fetching addresses it builds internally. Approve MCP servers on the basis of what they may connect to.
+- **Addresses assembled at run time in shell commands.** The shell check reads the command text, so a command that builds an address from variables or downloads a script that then connects elsewhere is not caught, unless the sandbox confines the command to the policy proxy (see [Local services for AI shell commands](#local-services-for-ai-shell-commands)).
+
+Use network controls such as an egress proxy or firewall for traffic that must be blocked regardless of which tool makes it.
+
+---
+
+## See Also
+
+- [Sandbox Policies](/admin-console/sandbox-policies) -- Command isolation that confines AI shell commands to the policy proxy
+- [MCP Servers](/admin-console/mcp-servers) -- Tool calls whose address arguments this policy checks
+- [Plugins](/admin-console/plugins) -- Plugin tools whose address arguments this policy checks
+- [Audit Trail](/admin-console/audit-trail) -- Where policy changes and threat feed actions are recorded

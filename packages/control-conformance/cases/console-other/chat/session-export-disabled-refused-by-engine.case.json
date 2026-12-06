@@ -1,0 +1,135 @@
+{
+  "id": "community.session-export.disabled-refused-by-engine",
+  "title": "With session exports turned off the engine refuses its session export routes, and turning them back on lets them answer",
+  "control": "Session exports: on and off",
+  "proves": ["console.session-export.disabled"],
+  "enforcedBy": "console",
+  "surfaces": ["engine"],
+  "covers": [
+    "packages/admin-console/src/routes/api/v1/session-export-policy/**",
+    "packages/admin-console/src/routes/api/v1/session-exports/**",
+    "packages/admin-console/src/routes/api/v1/session-export-audience/**",
+    "packages/admin-console/src/lib/server/session-export/**",
+    "packages/admin-console/src/lib/server/agent-config/**",
+    "packages/platform-core/src/schemas/session-export.ts",
+    "packages/platform-core/src/schemas/session-export-api.ts",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/session_export/**",
+    "packages/ellmgate-engine/crates/ellmgate-engine/src/provision/**"
+  ],
+  "setup": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": false,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": {
+          "users": true,
+          "roles": true,
+          "departments": true,
+          "includeSubDepartments": true
+        },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      }
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/session-exports",
+      "expectStatus": [403],
+      "expectBody": [
+        {
+          "path": "error.code",
+          "equals": "session_exports_disabled"
+        }
+      ]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/session-export-audience",
+      "expectStatus": [403],
+      "expectBody": [
+        {
+          "path": "error.code",
+          "equals": "session_exports_disabled"
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": true,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": {
+          "users": true,
+          "roles": true,
+          "departments": true,
+          "includeSubDepartments": true
+        },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      }
+    },
+    {
+      "refresh": "engine"
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/session-exports",
+      "expectStatus": [200]
+    },
+    {
+      "engine": "GET",
+      "path": "/api/v1/session-export-audience",
+      "expectStatus": [200]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "PATCH",
+      "path": "/api/v1/session-export-policy",
+      "body": {
+        "enabled": true,
+        "maxBundleBytes": 10485760,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague", "support"],
+        "audience": {
+          "users": true,
+          "roles": true,
+          "departments": true,
+          "includeSubDepartments": true
+        },
+        "supportRoleIds": [],
+        "includeReasoning": false,
+        "toolOutput": "truncated",
+        "secretHandling": "redact",
+        "ownerCanDelete": true,
+        "adminContentAccess": "full"
+      }
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

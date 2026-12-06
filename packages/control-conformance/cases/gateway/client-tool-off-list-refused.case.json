@@ -1,0 +1,99 @@
+{
+  "id": "community.tool-allowlist.client-tool-off-list-refused",
+  "title": "A client-declared tool the key does not allow is refused with tool_not_allowed",
+  "control": "Integration access keys: tool allowlist",
+  "proves": ["gateway.integration-key.tool-allowlist-refuses-client-tools"],
+  "enforcedBy": "gateway",
+  "covers": [
+    "packages/gateway/src/routes/chat/prepare.rs",
+    "packages/gateway/src/routes/chat/key_tool_allowlist.rs",
+    "packages/gateway/src/routes/chat/mcp_allowlists.rs",
+    "packages/gateway/src/routes/chat/pre_dispatch_gates.rs",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/routes/chat/system_context.rs",
+    "packages/admin-console/src/routes/api/v1/gateway-mcp-tool-allowlists/**",
+    "packages/admin-console/src/routes/api/v1/personas/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance key without client tools",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1,
+        "allowClientDeclaredTools": false
+      },
+      "capture": [
+        {
+          "as": "toolKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "toolKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:toolKeyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "pong"
+    }
+  ],
+  "request": {
+    "key": "toolKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "List the files in the current folder."
+      }
+    ],
+    "tools": [
+      {
+        "name": "bash",
+        "description": "Run a shell command",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string"
+            }
+          },
+          "required": ["command"]
+        }
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [403],
+      "errorCode": "tool_not_allowed",
+      "upstreamRequests": 0
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 64,
+    "cells": {
+      "*": {
+        "status": [403],
+        "errorCode": "tool_not_allowed",
+        "upstreamRequests": 0
+      }
+    }
+  }
+}

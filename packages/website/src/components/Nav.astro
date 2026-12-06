@@ -1,0 +1,79 @@
+---
+import { DEMO_URL, DOCS_URL, REPO_URL, navItems } from "@/data/nav-items"
+import GitHubButton from "./GitHubButton.astro"
+---
+
+<nav id="main-nav" class="site-topbar" aria-label="Main">
+  <div class="section-container">
+    <div class="flex h-14 items-center justify-between gap-6">
+      <a href="/" class="flex items-center no-underline" aria-label="Ellmgate home">
+        <img src="/brand/full-logo-light.svg" alt="Ellmgate" width="139" height="36" class="h-9 w-auto" />
+      </a>
+
+      <div class="hidden lg:flex items-center gap-1">
+        {navItems.map((item) => (
+          <a href={item.href} class="nav-link">{item.label}</a>
+        ))}
+      </div>
+
+      <div class="hidden lg:flex items-center gap-2">
+        <a href={DOCS_URL} class="btn-ghost">Docs</a>
+        <GitHubButton compact label="Ellmgate on GitHub" />
+        <a href={DEMO_URL} class="btn-primary">Request a demo</a>
+      </div>
+
+      <button
+        id="mobile-menu-btn"
+        type="button"
+        class="lg:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground"
+        aria-label="Open menu"
+        aria-controls="mobile-menu"
+        aria-expanded="false"
+      >
+        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div id="mobile-menu" class="hidden lg:hidden border-t border-border">
+    <div class="section-container flex flex-col gap-1 py-3">
+      {navItems.map((item) => (
+        <a href={item.href} class="nav-link mobile-nav-link">{item.label}</a>
+      ))}
+      <a href={DOCS_URL} class="nav-link mobile-nav-link">Docs</a>
+      <a href={REPO_URL} class="nav-link mobile-nav-link">GitHub</a>
+      <a href={DEMO_URL} class="btn-primary mt-2">Request a demo</a>
+    </div>
+  </div>
+</nav>
+
+<script>
+  const nav = document.getElementById("main-nav")
+  const btn = document.getElementById("mobile-menu-btn")
+  const menu = document.getElementById("mobile-menu")
+
+  if (nav) {
+    const updateNav = () => nav.setAttribute("data-scrolled", String(window.scrollY > 24))
+    window.addEventListener("scroll", updateNav, { passive: true })
+    updateNav()
+  }
+
+  if (nav && btn && menu) {
+    const setOpen = (open: boolean) => {
+      menu.classList.toggle("hidden", !open)
+      btn.setAttribute("aria-expanded", String(open))
+      btn.setAttribute("aria-label", open ? "Close menu" : "Open menu")
+      nav.setAttribute("data-open", String(open))
+    }
+    btn.addEventListener("click", () => setOpen(menu.classList.contains("hidden")))
+    menu.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => setOpen(false)))
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !menu.classList.contains("hidden")) {
+        setOpen(false)
+        btn.focus()
+      }
+    })
+  }
+</script>

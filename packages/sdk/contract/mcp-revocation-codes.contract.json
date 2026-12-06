@@ -1,0 +1,100 @@
+{
+  "$comment": [
+    "The engine's refusal vocabulary for DELETE /api/v1/mcp-servers/{serverName}/credential, which revokes the per-user",
+    "credential the gateway holds for one MCP server. Ellmgate is a single-tenant deployment: every",
+    "code here is a refusal within the one configured enterprise tenant.",
+    "",
+    "Companion to mcp-authorization-codes.contract.json, which covers the begin leg. The two sets",
+    "deliberately share mcp_policy_stale, mcp_server_unknown, mcp_gateway_unreachable and",
+    "mcp_gateway_unauthenticated: they mean the same thing on either leg and a client should not have",
+    "to learn two words for one condition.",
+    "",
+    "The engine is the source of truth. packages/ellmgate-engine/.../src/mcp_revocation.rs defines",
+    "RevocationFailure, whose code() and status() are exhaustive matches, so adding a variant there is",
+    "a compile error until it is given both. This file republishes that set so the clients can assert",
+    "they still cover it.",
+    "",
+    "Why it exists: revoking is destructive and affects every client that developer uses, so a refusal",
+    "the surface cannot name is worse here than on the begin leg. A client that falls back to generic",
+    "text leaves someone unsure whether their credential was deleted or not.",
+    "",
+    "Clients must never render the engine's own message text; they key on the code and author their",
+    "own wording. The meanings below are for the human reading this file, not for display."
+  ],
+  "version": 1,
+  "endpoint": "DELETE /api/v1/mcp-servers/{serverName}/credential",
+  "codeHeader": "x-ellmgate-error-code",
+  "body": ["error", "code"],
+  "success": {
+    "status": 204,
+    "note": "204 No Content means the stored credential was revoked."
+  },
+  "nothingStored": {
+    "status": 404,
+    "code": "mcp_credential_not_found",
+    "note": "Nothing was stored for this server. It is NOT a refusal, and a surface must say something different for it than for a real revocation."
+  },
+  "consumers": [
+    "packages/desktop/ui/src/components/mcp/revocation.ts",
+    "packages/ellmgate-tui/crates/ellmgate-app-core/src/mcp",
+    "sdks/vscode/src/mcp"
+  ],
+  "notConsumers": {
+    "packages/webui": [
+      "The WebUI does not revoke MCP accounts. Per-user MCP accounts are managed from Desktop, the TUI or VS Code,",
+      "so the WebUI never sees this set."
+    ]
+  },
+  "codes": [
+    {
+      "code": "mcp_policy_stale",
+      "httpStatus": 503,
+      "meaning": "the MCP policy could not be refreshed, so the server list cannot be trusted"
+    },
+    {
+      "code": "mcp_server_unknown",
+      "httpStatus": 404,
+      "meaning": "no MCP server of that name is offered to this principal"
+    },
+    {
+      "code": "mcp_server_unidentified",
+      "httpStatus": 409,
+      "meaning": "the server is known but no mcpServerId could be resolved, so there is nothing to address"
+    },
+    {
+      "code": "mcp_gateway_unreachable",
+      "httpStatus": 503,
+      "meaning": "the engine could not reach the gateway to revoke"
+    },
+    {
+      "code": "mcp_gateway_unauthenticated",
+      "httpStatus": 401,
+      "meaning": "the caller's gateway session is no longer valid"
+    },
+    {
+      "code": "mcp_revocation_denied",
+      "httpStatus": 403,
+      "meaning": "this principal may not revoke this credential"
+    },
+    {
+      "code": "mcp_revocation_rate_limited",
+      "httpStatus": 429,
+      "meaning": "the gateway's revocation budget for this principal is exhausted"
+    },
+    {
+      "code": "mcp_revocation_unavailable",
+      "httpStatus": 503,
+      "meaning": "the gateway cannot service a revocation right now"
+    },
+    {
+      "code": "mcp_revocation_rejected",
+      "httpStatus": 502,
+      "meaning": "the gateway refused a request the engine considered valid; the planes disagree"
+    },
+    {
+      "code": "mcp_revocation_unusable",
+      "httpStatus": 502,
+      "meaning": "the gateway's answer was not the agreed shape, so what happened is unknown"
+    }
+  ]
+}

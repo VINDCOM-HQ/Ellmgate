@@ -1,0 +1,221 @@
+---
+title: "Disaster Recovery"
+description: "Back up the admin console, restore it from a backup, and rebuild a console whose database was lost without enrolling every device again, using the offline deployment recovery key."
+---
+
+This page covers two situations. If you have a database backup, restore it and the console carries on as before. If the database is lost for good, the deployment recovery key you stored offline lets a rebuilt console prove it is still your deployment, so enrolled devices keep working. Recovery is part of Community Edition.
+
+One Ellmgate deployment is one configured enterprise tenant; the deployment ID on this page is that tenant's ID.
+
+---
+
+## Back Up the Console
+
+Back up these together, on the same schedule:
+
+| Item                                  | Why                                                                                                                                                                                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The admin console PostgreSQL database | All configuration, users, roles, departments, usage, the audit trail and the config signing keys. The bundled Compose files name it `admin_console`.                                                                                         |
+| The gateway PostgreSQL database       | The gateway's own records. The bundled Compose files name it `ellmgate_gateway`.                                                                                                                                                             |
+| The key-encryption key                | `ENCRYPTION_KEY` with the built-in key provider, or continued access to the external key provider. Without it, no stored secret in a restored database can be decrypted. See [Encryption and Keys](/admin-console/encryption-and-keys). |
+| The deployment recovery key           | Kept offline and never with the database backup. See [Store the recovery key offline](#store-the-recovery-key-offline).                                                                                                                      |
+
+Redis does not need a backup. It holds sign-in sessions and short-lived state, so after a restore people may need to sign in again, in the console and in their apps.
+
+### Restore from a backup
+
+1. Restore both PostgreSQL databases from the same point in time.
+2. Start the admin console with the same `KEY_PROVIDER` settings and, for the built-in provider, the same `ENCRYPTION_KEY`.
+3. Start the gateway.
+4. Sign in and check **System → Settings → General → Infrastructure** shows the database and Redis as **Connected**.
+
+The restored database still holds your config signing key, so devices reconnect on their own. Changes made after the backup was taken are lost.
+
+---
+
+## When the Database Is Lost: the Recovery Key
+
+Use the rest of this page when there is no usable backup. The pieces are:
+
+- Recovery key generated at first-run setup, shown once
+- Owner action to generate a key on an existing deployment, and to rotate it (Encryption page; `POST /api/v1/settings/recovery-key` generates, `POST /api/v1/settings/recovery-key/rotations` rotates)
+- Recovery public key published in every signed bootstrap and config response
+- Offline endorsement tool (`recovery-key-tool`)
+- Restore at console start from `DR_RESTORE_FILE`
+- Devices pin the recovery key and accept a recovery endorsement (Rust engine and TypeScript verifier)
+
+Devices that run the Ellmgate engine (TUI, Desktop, VS Code) pin the recovery key from the first verified bootstrap or config response that carries it and accept a signing key endorsed by it after a restore. A device that never verified a response carrying the recovery key before the old console was lost has nothing pinned and still needs re-enrolment as described in [Without the recovery key](#without-the-recovery-key). The enrolment response itself does not pin the recovery key.
+
+---
+
+## What the Recovery Key Is
+
+| Property        | Value                                                                                                                                                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Algorithm       | Ed25519, key ID `k1_…` derived the same way as config signing keys                                                                                                                                                      |
+| Who holds it    | The operator, offline. The console stores only the public key (`deployment_recovery_key`).                                                                                                                              |
+| What it can do  | Endorse a new console signing key for this deployment, and sign a rotation to a new recovery key. It can never sign configuration itself.                                                                               |
+| What devices do | Pin its public key in their trust anchor from the next signed response, and keep it pinned across signing key rotations and re-enrolment to the same deployment. A pinned key is replaced only by a rotation it signed. |
+
+The recovery key file is a JSON document:
+
+```json
+{
+  "type": "ellmgate.recovery-key",
+  "v": 1,
+  "deploymentId": "<deployment UUID>",
+  "kid": "k1_…",
+  "publicKey": "<43 base64url characters>",
+  "privateKey": "<64 base64url characters, PKCS#8>",
+  "createdAt": "2026-10-17T00:00:00.000Z",
+  "checksum": "xxxx-xxxx-xxxx-xxxx"
+}
+```
+
+The checksum covers the deployment ID, key ID, public key and private key, so a mistyped transcription from a printed copy is rejected before anything is signed. The tool also checks that the private key matches the public key.
+
+---
+
+## Store the Recovery Key Offline
+
+1. At first-run setup (`/setup`) the console shows the recovery key once after the owner account is created. Download it, print it, or both. The console does not keep the private key: it is not written to the database, logs or telemetry, and the response is sent with `Cache-Control: no-store`.
+2. Keep at least two copies in separate secure places (for example a printed copy in a safe and an encrypted removable drive). Do not store it on the console host, in the same backup set as the database, or in a password manager that the console's operators can all read.
+3. Record where the copies are in your business-continuity plan, with the deployment ID.
+
+If the console has no recovery key yet, for example because it was set up through single sign-on without `/setup`, the owner generates one from **Operations → Risk & compliance → Encryption & Keys → Deployment recovery key**. This needs step-up: local accounts re-enter their password; SSO accounts must have signed in within the last five minutes (sign out and back in first). Generating is refused once a key exists.
+
+### Rotating the recovery key
+
+Rotation is done offline, so the new private key never reaches the console:
+
+```bash
+bun run --cwd packages/admin-console dr:recovery-key rotate \
+  --sheet /media/offline/recovery-key.json \
+  --out-sheet /media/offline/recovery-key-new.json \
+  --out-proof /media/offline/rotation-proof.json
+```
+
+Store the new key offline, then, as the owner (with step-up), upload `rotation-proof.json` on the Encryption page. The console accepts it only if the current recovery key signed it (domain `ellmgate.recovery-key-rotation.v1`). Devices replace their pinned recovery key the next time they verify a signed response that carries the rotation. A device that was offline across two rotations still pins the oldest key, so keep the previous key until every device has refreshed.
+
+If the current recovery key is lost, it cannot be replaced: there is nothing to sign the rotation. The deployment then has no recovery path, and a future rebuild means re-enrolling the fleet.
+
+---
+
+## Restore Procedure
+
+You need: the recovery key file, the original deployment ID (it is in the file), a fresh console host with an **empty** database, and the same key provider configuration you want the rebuilt console to use. Nothing is exported from the old console; its signing keys stay lost.
+
+### 1. Prepare the rebuilt console
+
+Write a restore file on the console host (or a secret mount) without an endorsement:
+
+```json
+{
+  "type": "ellmgate.dr-restore",
+  "v": 1,
+  "deploymentId": "<deployment UUID>",
+  "recovery": { "kid": "k1_…", "publicKey": "…" }
+}
+```
+
+For an SSO deployment add the identity provider directory and at least one administrator group or subject, because the restore creates the deployment's roles:
+
+```json
+"directory": { "idpType": "entra", "directoryId": "<directory ID>", "adminGroups": ["<admin group ID>"] }
+```
+
+Without `directory` the restore creates a local (Community, no SSO) deployment and the owner then runs `/setup` as usual.
+
+Start the console with:
+
+| Variable                  | Value                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `DR_RESTORE_FILE`         | Path to the restore file                                                                |
+| `DR_RESTORE_REQUEST_FILE` | A writable path where the console writes the restore request (not on a read-only mount) |
+
+The console runs its migrations, generates a new config signing key, seals it in the database (`dr_restore_pending`, under a data key wrapped by your key provider), writes the restore request and **stops without starting the HTTP listener**. The request looks like:
+
+```json
+{
+  "type": "ellmgate.dr-restore-request",
+  "v": 1,
+  "deploymentId": "<deployment UUID>",
+  "recovery": { "kid": "k1_…", "publicKey": "…" },
+  "signingKey": { "kid": "k1_…", "publicKey": "…" }
+}
+```
+
+Restarting before you finish re-writes the same request; the signing key is generated once.
+
+### 2. Endorse the new signing key offline
+
+Copy the request (public data only) to the offline workstation holding the recovery key and run:
+
+```bash
+bun run --cwd packages/admin-console dr:recovery-key endorse \
+  --sheet /media/offline/recovery-key.json \
+  --request dr-restore-request.json \
+  --out dr-restore.json
+```
+
+You can instead pass `--deployment-id <uuid> --signing-key <kid:publicKey>`. The tool refuses a request for another deployment or another recovery key. On a workstation without a checkout, build a single file once while online with `bun run --cwd packages/admin-console dr:recovery-key:bundle` and run `node ellmgate-recovery-key-tool.mjs …` (Node 22 or later, or Bun).
+
+The output is a complete restore file with an `endorsement` (an endorsement link signed under domain `ellmgate.recovery-endorsement.v1`). Add the `directory` block again if this is an SSO deployment.
+
+### 3. Restore
+
+Replace the restore file on the console host with the endorsed one and restart. Before the HTTP listener starts the console:
+
+- refuses if the database already holds a tenant (audited as `disaster_recovery.restore_refused` against the existing tenant);
+- checks the endorsement names the prepared signing key, is signed by the recovery key in the file and is bound to the deployment ID;
+- creates the tenant with the original deployment ID and its default roles, installs the signing key with the endorsement as the first link of its chain, stores the recovery public key, deletes the pending row and audits `disaster_recovery.restored` (key IDs only).
+
+Every new signed response then carries `chain: [<recovery endorsement>]` and `recovery: <recovery public key>`, so a device that pinned the recovery key accepts the new signing key and keeps working.
+
+### 4. Finish
+
+- Remove `DR_RESTORE_FILE` and `DR_RESTORE_REQUEST_FILE` and delete the restore and request files. A restart with the same file is a logged no-op; any other file is refused.
+- Re-create configuration that lived only in the lost database (models, providers, policies, users), or import what you can from your [config packs](/admin-console/config-packs-and-console-assistant).
+- Update the gateway's `GATEWAY_CONFIG_TRUST_ANCHOR` to the new signing key. The gateway does not pin the recovery key, so it does not follow the recovery endorsement.
+- Local deployments: run `/setup` to create the owner. Because a recovery key is already installed, setup does not show a new one.
+
+A crash between steps is safe: while the pending row exists and the only tenant is the restored deployment, the next start resumes the restore.
+
+There is no HTTP import endpoint: the deployment ID and endorsement can only be installed from a host file at start, on an empty database.
+
+---
+
+## Without the Recovery Key
+
+A rebuilt console without the recovery key gets a new deployment ID and a new signing key that no device trusts. Devices report "This device is enrolled to a different Ellmgate deployment" (error `deployment_mismatch`). Re-enrol the fleet:
+
+1. Set up the new console and note its deployment ID and signing key.
+2. Push updated machine policy (console URL, `ExpectedDeploymentId`, `PinnedKeys`) through MDM ([MDM deployment](/admin-console/mdm-deployment)), or have users re-enrol with a new enrolment token ([enrolment](/admin-console/device-enrollment)).
+3. Generate and store a recovery key on the new console so the next rebuild does not repeat this.
+
+---
+
+## Troubleshooting
+
+| Boot log `reason`       | Meaning                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `unreadable-file`       | `DR_RESTORE_FILE` is missing, not a regular file or over 16 KiB                                  |
+| `invalid-file`          | The restore file does not match the schema (unknown fields, bad IDs, mismatched recovery key ID) |
+| `request-file-required` | Prepare needs `DR_RESTORE_REQUEST_FILE`                                                          |
+| `deployment-not-empty`  | The database already has a tenant; restore only runs on an empty database                        |
+| `pending-mismatch`      | The restore file names a different deployment or recovery key than the prepared restore          |
+| `no-pending-restore`    | An endorsed file was supplied before the prepare step on this database                           |
+| `signing-key-mismatch`  | The endorsement is for a different signing key than the one this console prepared                |
+| `endorsement-invalid`   | The endorsement is not signed by the recovery key in the file for this deployment                |
+
+To start a restore over on an empty database, drop and recreate the database (this discards the pending signing key) and begin again at step 1.
+
+---
+
+## See Also
+
+- [Encryption and Keys](/admin-console/encryption-and-keys) -- Generating and rotating the recovery key, and the key provider
+- [Device Enrolment](/admin-console/device-enrollment) -- Enrolling devices again when there is no recovery key
+- [MDM Deployment](/admin-console/mdm-deployment) -- Pushing new machine policy to the fleet
+- [Config Packs and Console Assistant](/admin-console/config-packs-and-console-assistant) -- Copies of configuration to import after a rebuild
+- [Upgrade Notes](/admin-console/upgrade-notes) -- Upgrading between releases

@@ -1,0 +1,12 @@
+Ends the specification by offering to hand the conversation to the build agent, which can edit files and carry out the spec. The user is asked to approve the switch before it happens.
+
+Call it once:
+- The spec file has its Requirements, Design and Tasks sections written
+- The user has signed off on each of those three stages
+- You believe the spec is complete enough to build from
+
+Hold off while:
+- Any of Requirements, Design or Tasks is still missing
+- A requirement or design question is still unresolved
+- The user has said they want to keep refining the spec
+- One of the stages has not yet been approved by the user

@@ -1,0 +1,206 @@
+name: local-storage-security
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - packages/local-storage-rs/**
+      - packages/safe-remove-rs/**
+      - packages/process-self-rs/**
+      - packages/platform-log-rs/**
+      - packages/engine-api-rs/**
+      - packages/eid-rs/**
+      - packages/engine-store-rs/**
+      - packages/engine-config-rs/**
+      - packages/ellmgate-engine/**
+      - packages/ellmgate-tui/**
+      - packages/desktop/**
+      - sdks/vscode/**
+      - packages/logdir-rs/**
+      - packaging/linux/build-logdir.sh
+      - packaging/linux/check-static.sh
+      - packaging/linux/logdir-test.sh
+      - packaging/linux/tmpfiles/**
+      - packaging/linux/selinux/**
+      - packaging/mdm/common/ellmgate-log-folder.sh
+      - .github/workflows/local-storage-security.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  protected-storage:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26, macos-26-intel, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - name: Guarded recursive deletion and test scratch directories
+        run: |
+          rustup component add clippy
+          cargo test --locked --manifest-path packages/safe-remove-rs/Cargo.toml
+          cargo clippy --locked --manifest-path packages/safe-remove-rs/Cargo.toml --all-targets -- -D warnings
+      - name: Kernel-sourced process image path and argument reader
+        run: |
+          cargo test --locked --manifest-path packages/process-self-rs/Cargo.toml --all-features
+          cargo clippy --locked --manifest-path packages/process-self-rs/Cargo.toml --all-targets --all-features -- -D warnings
+      - name: Machine log folder helper decisions
+        if: runner.os != 'Windows'
+        run: |
+          rustup component add rustfmt
+          cargo fmt --manifest-path packages/logdir-rs/Cargo.toml --all -- --check
+          cargo test --locked --manifest-path packages/logdir-rs/Cargo.toml --workspace
+          cargo clippy --locked --manifest-path packages/logdir-rs/Cargo.toml --workspace --all-targets -- -D warnings
+      - name: Encrypted storage and native file permissions
+        run: cargo test --locked --manifest-path packages/local-storage-rs/Cargo.toml
+      - name: Engine store, id, API contract and managed config crates
+        shell: bash
+        run: |
+          for crate in engine-store-rs eid-rs engine-api-rs engine-config-rs; do
+            cargo test --locked --manifest-path "packages/${crate}/Cargo.toml" --all-features
+            cargo clippy --locked --manifest-path "packages/${crate}/Cargo.toml" --all-targets --all-features -- -D warnings
+          done
+      - name: Engine storage and identity controls
+        run: |
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib storage::tests
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib runtime_auth::tests
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib host_identity::tests
+      - name: Bot host foundations (no first-use trust, bot mode, serve drain)
+        run: |
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib config_trust::bot_tests
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib bot_mode::tests
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib serve_drain::tests
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib enrollment::reroot
+          cargo test --locked --manifest-path packages/platform-log-rs/Cargo.toml --lib
+      - name: SIGTERM shutdown (Unix signals)
+        if: runner.os != 'Windows'
+        run: cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib shutdown::tests
+      - name: Linux clippy for the KEK-file and provided-key sources
+        if: runner.os == 'Linux'
+        run: cargo clippy --locked --manifest-path packages/local-storage-rs/Cargo.toml --all-targets --all-features -- -D warnings
+      - name: Headless build without the OS keystore (no D-Bus)
+        if: runner.os == 'Linux'
+        run: |
+          cargo clippy --locked --manifest-path packages/local-storage-rs/Cargo.toml --all-targets --no-default-features --features test-support,insecure-test-storage -- -D warnings
+          cargo test --locked --manifest-path packages/local-storage-rs/Cargo.toml --no-default-features --features test-support
+          cargo clippy --locked --manifest-path packages/ellmgate-engine/Cargo.toml -p ellmgate-engine --all-targets --no-default-features --features testing -- -D warnings
+          if cargo tree --manifest-path packages/ellmgate-engine/Cargo.toml -p ellmgate-engine --no-default-features -e normal,build --prefix none --format '{p}' | grep -Eq '^(keyring|libdbus-sys) '; then
+            echo "the headless engine build still links the OS keystore"
+            exit 1
+          fi
+      - name: Root-owned and Kubernetes-shaped KEK files (needs root)
+        if: runner.os == 'Linux'
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo -E
+        run: cargo test --locked --manifest-path packages/local-storage-rs/Cargo.toml --lib kek_file::tests::linux::as_root -- --ignored
+      - name: Retention and session deletion
+        run: |
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib retention::tests
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib api_v1::tests::sessions
+      - name: Machine attestation key and per-user device key flows
+        run: cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --all-features --lib "enrollment::"
+      - name: Windows clippy for the CNG machine attestation key and the engine
+        if: runner.os == 'Windows'
+        run: |
+          rustup component add clippy
+          cargo clippy --locked --manifest-path packages/local-storage-rs/Cargo.toml --all-targets --all-features -- -D warnings
+          cargo clippy --locked --manifest-path packages/ellmgate-engine/Cargo.toml --all-targets --all-features -- -D warnings
+      - name: CNG machine attestation key integration (elevated hosted runner)
+        if: runner.os == 'Windows'
+        run: |
+          cargo test --locked --manifest-path packages/local-storage-rs/Cargo.toml mak_cng -- --ignored
+          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --all-features --lib mak_cng -- --ignored
+
+  machine-log-folder-helper:
+    name: Machine log folder helper in Linux containers
+    runs-on: ubuntu-24.04
+    env:
+      RUST_TARGET: x86_64-unknown-linux-gnu
+      BUILD_IMAGE: almalinux:8.10-20261114@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
+      TEST_IMAGES: >-
+        almalinux:8.10-20261114@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
+        almalinux:9.9-20261116@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047
+        almalinux:10.3-20261116@sha256:ccf217024b3d5e268cc208d1edb384a1edee6359370cf6ea1ecbc42254e57375
+        debian:bookworm-20261104@sha256:268fb24c39bca92d326dd83ea3abebe4a3f7751c804ffef23bb6d857dd343ff8
+        ubuntu:jammy-20261110@sha256:9abcaffc92a5279fff3a6a41635c0800ea33e528425fb389658806476e7defde
+        ubuntu:noble-20261110@sha256:73b999393d07f2bf65a40373778a44dc9a6d54ad7718d29247d8ff9413c4d6a8
+      SELINUX_IMAGES: >-
+        almalinux:8.10-20261114@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
+        almalinux:9.9-20261116@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047
+        almalinux:10.3-20261116@sha256:ccf217024b3d5e268cc208d1edb384a1edee6359370cf6ea1ecbc42254e57375
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+          targets: x86_64-unknown-linux-musl
+      - name: Build the static helper, the client probe and the SELinux module in AlmaLinux 8
+        run: |
+          set -euo pipefail
+          cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+          rustup_home="${RUSTUP_HOME:-$HOME/.rustup}"
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            --volume "$RUNNER_TEMP:$RUNNER_TEMP" \
+            --volume "$cargo_home:$cargo_home" \
+            --volume "$rustup_home:$rustup_home" \
+            --workdir "$GITHUB_WORKSPACE" \
+            --env "CARGO_HOME=$cargo_home" \
+            --env "RUSTUP_HOME=$rustup_home" \
+            --env "PATH=$cargo_home/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+            --env "CARGO_TARGET_DIR=$RUNNER_TEMP/logdir-target" \
+            --env RUST_TARGET \
+            --env RUNNER_TEMP \
+            "$BUILD_IMAGE" \
+            sh -c 'set -eu
+              dnf install -y --setopt=install_weak_deps=False gcc make selinux-policy-devel
+              sh packaging/linux/build-logdir.sh "$RUST_TARGET" "$RUNNER_TEMP/logdir" --probe --selinux'
+          sh packaging/linux/check-glibc.sh 2.28 "$RUNNER_TEMP/logdir/log-folder-probe"
+          sh packaging/linux/check-static.sh "$RUNNER_TEMP/logdir/ellmgate-logdir"
+      - name: Each user creates only its own folder, and the client falls back without the helper
+        run: |
+          set -euo pipefail
+          read -r -a images <<< "$TEST_IMAGES"
+          for image in "${images[@]}"; do
+            echo "::group::$image"
+            docker run --rm \
+              --volume "$GITHUB_WORKSPACE/packaging:/packaging:ro" \
+              --volume "$RUNNER_TEMP/logdir:/logdir:ro" \
+              "$image" \
+              sh /packaging/linux/logdir-test.sh \
+                --stage /logdir/ellmgate-logdir /packaging/mdm/common/ellmgate-log-folder.sh \
+                --probe /logdir/log-folder-probe
+            echo "::endgroup::"
+          done
+      - name: The SELinux module links into the targeted policy of AlmaLinux 8, 9 and 10
+        run: |
+          set -euo pipefail
+          read -r -a images <<< "$SELINUX_IMAGES"
+          for image in "${images[@]}"; do
+            echo "::group::$image"
+            docker run --rm \
+              --volume "$GITHUB_WORKSPACE/packaging:/packaging:ro" \
+              --volume "$RUNNER_TEMP/logdir:/logdir:ro" \
+              "$image" \
+              sh /packaging/linux/selinux/check-module.sh /logdir/ellmgate_logdir.pp
+            echo "::endgroup::"
+          done

@@ -1,0 +1,38 @@
+name: third-party-notices
+
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  notices-current:
+    name: Notices match the lockfiles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare toolchain
+        uses: ./.github/actions/prepare-toolchain
+        with:
+          rust: "1.93"
+      - name: VS Code extension dependencies
+        working-directory: sdks/vscode
+        run: bun install --frozen-lockfile
+      - name: Notice generator tests
+        working-directory: packages/script
+        run: bun test ./src/notices
+      - name: Committed notices are current
+        run: bun run check:notices

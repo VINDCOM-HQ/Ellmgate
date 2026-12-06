@@ -1,0 +1,335 @@
+use std::io::Read;
+use std::process::{Child, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use super::shell_invocation::{self, ShellOptions, ShellProfile};
+use super::web_gateway::{EgressEvent, EgressOutcome};
+use crate::shell_cwd_probe::CwdProbe;
+
+pub struct ShellRun<'a> {
+    pub shell: &'a str,
+    pub command: &'a str,
+    pub profile: ShellProfile,
+    pub positional: &'a [String],
+    pub extra_env: &'a [(String, String)],
+    pub base_env: Option<&'a [(String, String)]>,
+    pub workspace: &'a str,
+    pub cwd: &'a str,
+    pub web_policy_directory: Option<&'a str>,
+    pub timeout: Option<Duration>,
+    pub cancel: Option<&'a tokio_util::sync::CancellationToken>,
+}
+
+#[derive(Debug)]
+pub enum RunError {
+    Refused(String),
+    PolicyDenied(String),
+    SandboxBlocked(String),
+    Spawn(String),
+}
+
+impl std::fmt::Display for RunError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RunError::Refused(message)
+            | RunError::PolicyDenied(message)
+            | RunError::SandboxBlocked(message) => formatter.write_str(message),
+            RunError::Spawn(message) => write!(formatter, "Error executing command: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for RunError {}
+
+fn refused(error: anyhow::Error) -> RunError {
+    RunError::Refused(error.to_string())
+}
+
+fn gate_refused(error: anyhow::Error) -> RunError {
+    let policy = error
+        .downcast_ref::<crate::tool_refusal::ToolRefusal>()
+        .is_some_and(|refusal| {
+            refusal.failure == ellmgate_engine_api::block::ToolFailure::PolicyDenied
+        });
+    if policy {
+        RunError::PolicyDenied(error.to_string())
+    } else {
+        refused(error)
+    }
+}
+
+impl RunError {
+    pub fn into_tool_error(self) -> anyhow::Error {
+        match self {
+            RunError::PolicyDenied(message) => crate::tool_refusal::policy_denied(message),
+            other => anyhow::Error::new(other),
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct ShellOutcome {
+    pub stdout: String,
+    pub stderr: String,
+    pub exit_code: Option<i32>,
+    pub timed_out: bool,
+    pub cancelled: bool,
+    pub probed_cwd: Option<String>,
+    pub egress_note: String,
+}
+
+pub fn network_egress_note(events: &[EgressEvent]) -> String {
+    let denials: Vec<String> = events
+        .iter()
+        .filter(|event| event.outcome == EgressOutcome::Blocked)
+        .map(|event| super::web_policy::policy_denial_with(&event.host, event.detail.as_ref()))
+        .collect();
+    if denials.is_empty() {
+        return String::new();
+    }
+    format!(
+        "\n\n<bash_metadata>\n{}\n</bash_metadata>",
+        denials.join("\n")
+    )
+}
+
+fn same_host(left: &str, right: &str) -> bool {
+    left.trim()
+        .trim_end_matches('.')
+        .eq_ignore_ascii_case(right.trim().trim_end_matches('.'))
+}
+
+pub fn not_yet_reported(events: Vec<EgressEvent>, already: &[EgressEvent]) -> Vec<EgressEvent> {
+    events
+        .into_iter()
+        .filter(|event| {
+            !already
+                .iter()
+                .any(|seen| seen.outcome == event.outcome && same_host(&seen.host, &event.host))
+        })
+        .collect()
+}
+
+fn report_network_egress(events: Vec<EgressEvent>, already: &[EgressEvent]) -> String {
+    let note = network_egress_note(&events);
+    let fresh = not_yet_reported(events, already);
+    if !fresh.is_empty() {
+        super::web_gateway::report_shell_egress(fresh);
+    }
+    note
+}
+
+fn gate(
+    request: &ShellRun,
+    policy: Option<&serde_json::Value>,
+) -> anyhow::Result<Vec<EgressEvent>> {
+    let reported = std::cell::RefCell::new(Vec::new());
+    let detected = crate::shell_parser::detect_shell(request.shell);
+    super::web_egress::gate_shell_egress_with(
+        request.command,
+        &crate::shell_parser::normalise_command(request.command, detected),
+        policy,
+        &|events: Vec<EgressEvent>| {
+            reported.borrow_mut().extend(events.iter().cloned());
+            super::web_gateway::report_shell_egress(events);
+        },
+    )?;
+    Ok(reported.into_inner())
+}
+
+fn is_safe_base_env_key(key: &str) -> bool {
+    !shell_invocation::is_launch_hazard(key) && !crate::sandbox::is_dangerous_env_key(key)
+}
+
+fn apply_env(
+    command: &mut std::process::Command,
+    request: &ShellRun,
+    launch_env: &[(String, String)],
+) {
+    if let Some(base) = request.base_env {
+        command.env_clear();
+        command.envs(
+            base.iter()
+                .filter(|(key, _)| is_safe_base_env_key(key))
+                .map(|(key, value)| (key, value)),
+        );
+    }
+    command.envs(managed_network_env(launch_env));
+    command.envs(launch_env.iter().map(|(key, value)| (key, value)));
+    command.envs(request.extra_env.iter().map(|(key, value)| (key, value)));
+}
+
+fn netproxy_in_front(launch_env: &[(String, String)]) -> bool {
+    launch_env.iter().any(|(key, _)| key == "HTTP_PROXY")
+}
+
+fn managed_network_env(launch_env: &[(String, String)]) -> Vec<(String, String)> {
+    crate::network_proxy::tool_env(netproxy_in_front(launch_env))
+}
+
+fn read_stream<R: Read + Send + 'static>(stream: Option<R>) -> thread::JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
+        let mut buffer = Vec::new();
+        if let Some(mut stream) = stream {
+            let _ = stream.read_to_end(&mut buffer);
+        }
+        buffer
+    })
+}
+
+enum Ending {
+    Exited(Option<i32>),
+    TimedOut,
+    Cancelled,
+}
+
+fn wait(child: &mut Child, request: &ShellRun) -> Ending {
+    let deadline = request.timeout.map(|timeout| Instant::now() + timeout);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ending::Exited(status.code()),
+            Ok(None) => {
+                let expired = deadline.is_some_and(|deadline| Instant::now() >= deadline);
+                let cancelled = request.cancel.is_some_and(|token| token.is_cancelled());
+                if expired || cancelled {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return if cancelled {
+                        Ending::Cancelled
+                    } else {
+                        Ending::TimedOut
+                    };
+                }
+                thread::sleep(Duration::from_millis(25));
+            }
+            Err(_) => return Ending::Exited(None),
+        }
+    }
+}
+
+pub fn run(request: &ShellRun) -> Result<ShellOutcome, RunError> {
+    shell_invocation::validate_command(request.shell, request.command).map_err(refused)?;
+    let policy = request
+        .web_policy_directory
+        .and_then(super::web_policy::web_policy_value);
+    let gate_reported = gate(request, policy.as_ref()).map_err(gate_refused)?;
+    let probe = CwdProbe::new().map_err(refused)?;
+    let options = ShellOptions {
+        probe: Some(&probe),
+        positional: request.positional,
+    };
+    let raw = shell_invocation::build(request.shell, request.command, request.profile, options)
+        .map_err(refused)?;
+    let sandbox_command =
+        shell_invocation::sandbox_command(request.shell, request.command, options)
+            .map_err(refused)?;
+    let paths = crate::sandbox::SandboxPaths {
+        workspace: std::path::Path::new(request.workspace),
+        cwd: std::path::Path::new(request.cwd),
+    };
+    let decision = crate::sandbox::wrap_with_web_policy(
+        request.shell,
+        &sandbox_command,
+        &raw,
+        paths,
+        policy.as_ref(),
+    );
+    let (mut command, mut prepared) = match decision {
+        crate::sandbox::WrapDecision::Blocked(reason) => {
+            return Err(RunError::SandboxBlocked(reason));
+        }
+        crate::sandbox::WrapDecision::Wrapped(prepared) => {
+            let mut command = prepared.std_command();
+            let mut launch_env = prepared.env.clone();
+            if prepared.sandboxed {
+                launch_env.extend(shell_invocation::positional_env(request.positional));
+            }
+            apply_env(&mut command, request, &launch_env);
+            (command, Some(prepared))
+        }
+        crate::sandbox::WrapDecision::Raw => {
+            let mut command = raw.std_command();
+            apply_env(&mut command, request, &raw.env);
+            (command, None)
+        }
+    };
+    let mut child = command
+        .current_dir(request.cwd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| RunError::Spawn(error.to_string()))?;
+    let out_handle = read_stream(child.stdout.take());
+    let err_handle = read_stream(child.stderr.take());
+    let ending = wait(&mut child, request);
+    let mut stdout = String::from_utf8_lossy(&out_handle.join().unwrap_or_default()).into_owned();
+    let stderr = String::from_utf8_lossy(&err_handle.join().unwrap_or_default()).into_owned();
+    if prepared.as_ref().is_some_and(|prepared| prepared.sandboxed) {
+        let code = match &ending {
+            Ending::Exited(code) => *code,
+            _ => None,
+        };
+        crate::sandbox::note_sandboxed_exit(&stderr, code);
+    }
+    let probed_cwd = match ending {
+        Ending::Exited(Some(_)) => probe.extract(&mut stdout),
+        _ => None,
+    };
+    let egress_note = prepared
+        .as_mut()
+        .map(|prepared| report_network_egress(prepared.web_egress_events(), &gate_reported))
+        .unwrap_or_default();
+    Ok(ShellOutcome {
+        stdout,
+        stderr,
+        exit_code: match ending {
+            Ending::Exited(code) => code,
+            _ => None,
+        },
+        timed_out: matches!(ending, Ending::TimedOut),
+        cancelled: matches!(ending, Ending::Cancelled),
+        probed_cwd,
+        egress_note,
+    })
+}
+
+pub fn audit_shell_execution(
+    directory: &str,
+    source: &str,
+    command: &str,
+    outcome: &Result<ShellOutcome, RunError>,
+) {
+    let (result, exit_code) = match outcome {
+        Ok(ran) if ran.cancelled => ("cancelled", ran.exit_code),
+        Ok(ran) if ran.timed_out => ("timed_out", ran.exit_code),
+        Ok(ran) => ("ran", ran.exit_code),
+        Err(RunError::SandboxBlocked(_)) => ("blocked", None),
+        Err(RunError::Refused(_) | RunError::PolicyDenied(_)) => ("refused", None),
+        Err(RunError::Spawn(_)) => ("failed", None),
+    };
+    crate::event_hub::publish(
+        directory,
+        crate::event_kind::EventKind::EnterpriseShellExecuted,
+        serde_json::json!({
+            "source": source,
+            "command": ellmgate_platform_log::redaction::redact_text(command),
+            "outcome": result,
+            "exitCode": exit_code,
+        }),
+    );
+}
+
+pub fn project_root(worktree: &str, directory: &str) -> String {
+    let usable = |root: &str| !root.is_empty() && std::path::Path::new(root).parent().is_some();
+    if usable(worktree) {
+        worktree.to_string()
+    } else {
+        directory.to_string()
+    }
+}
+
+#[cfg(test)]
+#[path = "governed_shell_tests.rs"]
+mod tests;

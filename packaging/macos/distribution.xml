@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Ellmgate</title>
+  <welcome file="welcome.txt" mime-type="text/plain"/>
+  <license file="licence.txt" mime-type="text/plain"/>
+  <background file="background.tiff" mime-type="image/tiff" alignment="bottomleft" scaling="none"/>
+  <background-darkAqua file="background-darkAqua.tiff" mime-type="image/tiff" alignment="bottomleft" scaling="none"/>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+  <choices-outline>
+    <line choice="ai.vindcom.ellmgate.engine"/>
+    <line choice="ai.vindcom.ellmgate.app"/>
+  </choices-outline>
+  <choice id="ai.vindcom.ellmgate.engine" visible="false" title="Ellmgate engine and terminal client">
+    <pkg-ref id="ai.vindcom.ellmgate.engine"/>
+  </choice>
+  <choice id="ai.vindcom.ellmgate.app" visible="false" title="Ellmgate desktop app">
+    <pkg-ref id="ai.vindcom.ellmgate.app"/>
+  </choice>
+  <pkg-ref id="ai.vindcom.ellmgate.engine" version="@ELLMGATE_VERSION@" onConclusion="none">engine.pkg</pkg-ref>
+  <pkg-ref id="ai.vindcom.ellmgate.app" version="@ELLMGATE_VERSION@" onConclusion="none">app.pkg</pkg-ref>
+</installer-gui-script>

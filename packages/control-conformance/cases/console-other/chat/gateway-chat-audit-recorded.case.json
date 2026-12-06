@@ -1,0 +1,98 @@
+{
+  "id": "community.audit.gateway-chat-recorded",
+  "title": "A chat through an integration key is recorded in the audit trail as a gateway event for that key, in every edition",
+  "control": "Audit: gateway chat events",
+  "proves": ["console.audit.gateway-events-recorded"],
+  "enforcedBy": "console",
+  "surfaces": ["integration"],
+  "covers": [
+    "packages/admin-console/src/routes/internal/v1/gateway/audit-events/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/license/**",
+    "packages/admin-console/src/routes/api/v1/audit-trail/+server.ts",
+    "packages/admin-console/src/lib/server/audit-log-filters.ts",
+    "packages/gateway/src/audit*.rs",
+    "packages/gateway/src/admin/**"
+  ],
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/integration-access-keys",
+      "body": {
+        "label": "conformance audited key",
+        "roleIds": ["{{capture:userRoleId}}"],
+        "allowedModelIds": ["{{model:primary}}"],
+        "expiresInHours": 1
+      },
+      "capture": [
+        {
+          "as": "auditedKey",
+          "from": "data.plaintextToken"
+        },
+        {
+          "as": "auditedKeyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "GET",
+      "path": "/api/v1/audit-trail?source=gateway&limit=100",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 2000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "resource": "llm_chat",
+            "details": {
+              "integrationKeyId": "{{capture:auditedKeyId}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/integration-access-keys/{{capture:auditedKeyId}}"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "pong"
+    }
+  ],
+  "request": {
+    "key": "auditedKey",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the single word pong."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "status": [200],
+      "upstreamRequests": 1
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 1,
+    "maxTokens": 32,
+    "cells": {
+      "*": {
+        "status": [200],
+        "upstreamRequests": 1
+      }
+    }
+  }
+}

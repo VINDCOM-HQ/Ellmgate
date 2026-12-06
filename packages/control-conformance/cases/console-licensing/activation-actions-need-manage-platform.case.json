@@ -1,0 +1,174 @@
+{
+  "id": "community.console-licensing.activation-actions-need-manage-platform",
+  "title": "Licence activation, the Enterprise request and deactivation are refused for a console viewer and for an administrator of models and security without manage_platform, before anything is sent to the activation server, while the owner can deactivate and activate the Community licence",
+  "control": "Licensing: activation actions",
+  "proves": ["console.licence.activation-actions"],
+  "enforcedBy": "console",
+  "surfaces": ["console-api"],
+  "covers": [
+    "packages/admin-console/src/routes/license/+page.server.ts",
+    "packages/admin-console/src/lib/server/auth.ts",
+    "packages/admin-console/src/lib/server/activation-client.ts",
+    "packages/admin-console/src/lib/server/license-activation-state.ts",
+    "packages/admin-console/src/lib/server/audit*.ts"
+  ],
+  "principals": {
+    "viewer": {
+      "roles": [
+        {
+          "name": "Conformance licence viewer",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true
+          }
+        }
+      ]
+    },
+    "operator": {
+      "roles": [
+        {
+          "name": "Conformance licence operator",
+          "permissions": {
+            "console_access": true,
+            "view_configuration": true,
+            "manage_ai": true,
+            "manage_security": true
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "as": "viewer",
+      "form": "/license?/activateCommunity",
+      "expectType": "failure",
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "action": "license.activate_community",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "as": "viewer",
+      "form": "/license?/activate",
+      "fields": {
+        "licenseKey": "ELLM-ENTERPRISE-CONFORMANCE-REFUSED"
+      },
+      "expectType": "failure",
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "action": "license.activate",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "as": "viewer",
+      "form": "/license?/requestEnterprise",
+      "fields": {
+        "notes": "conformance refused request"
+      },
+      "expectType": "failure",
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "action": "license.request_enterprise",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "as": "viewer",
+      "form": "/license?/deactivate",
+      "expectType": "failure",
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "action": "license.deactivate",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "as": "operator",
+      "form": "/license?/activateCommunity",
+      "expectType": "failure",
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "action": "license.activate_community",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "as": "operator",
+      "form": "/license?/activate",
+      "fields": {
+        "licenseKey": "ELLM-ENTERPRISE-CONFORMANCE-REFUSED"
+      },
+      "expectType": "failure",
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "action": "license.activate",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "as": "operator",
+      "form": "/license?/requestEnterprise",
+      "fields": {
+        "notes": "conformance refused request"
+      },
+      "expectType": "failure",
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "action": "license.request_enterprise",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "as": "operator",
+      "form": "/license?/deactivate",
+      "expectType": "failure",
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "action": "license.deactivate",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "licence": "deactivate",
+      "reason": "prove a caller with manage_platform can deactivate the licence through the console action"
+    },
+    {
+      "as": "viewer",
+      "form": "/license?/activateCommunity",
+      "expectType": "failure",
+      "expectStatus": [403],
+      "expectAudit": [
+        {
+          "action": "license.activate_community",
+          "absent": true
+        }
+      ]
+    },
+    {
+      "licence": "community",
+      "reason": "prove a caller with manage_platform can activate the Community licence through the console action"
+    }
+  ],
+  "cells": {
+    "*": {}
+  }
+}

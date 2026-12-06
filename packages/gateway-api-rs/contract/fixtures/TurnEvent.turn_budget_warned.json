@@ -1,0 +1,9 @@
+{
+  "event": "turn.budget.warned",
+  "data": {
+    "scope": "department",
+    "period": "monthly",
+    "limit": "cost",
+    "periodStart": "2026-11-01T00:00:00Z"
+  }
+}
