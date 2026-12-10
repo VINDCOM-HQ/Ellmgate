@@ -5,9 +5,12 @@ import { catalogueRatesFrom, resolveRatesFromCatalogue, type PricingRates } from
 import type { ModelsDevData } from "#lib/server/models-dev.ts"
 import { ConfigTransform } from "@vindcom/platform-core/config/config-transform"
 import type { Policy } from "@vindcom/platform-core/schemas/policy"
+import { PolicyBlock } from "@vindcom/platform-core/schemas/policy-block"
+import { PolicyRuleId } from "@vindcom/platform-core/schemas/policy-rule-id"
 import type { tokenLimitTable } from "#schema"
 
 interface StoredPolicyRule {
+  ruleId?: unknown
   permission?: unknown
   pattern?: unknown
   action?: unknown
@@ -17,10 +20,23 @@ interface StoredPolicyRule {
   force?: unknown
   urlPattern?: unknown
   envPattern?: unknown
+  onBlock?: unknown
 }
 
-export function flattenPolicyRules(policies: readonly { rules: unknown }[]): Policy.Rule[] {
-  const out: Policy.Rule[] = []
+export type FlattenedPolicyRule = Policy.Rule & { readonly onBlock?: PolicyBlock.Mode }
+
+function onBlockOf(rule: StoredPolicyRule): { onBlock?: PolicyBlock.Mode } {
+  const parsed = PolicyBlock.Mode.safeParse(rule.onBlock)
+  return parsed.success ? { onBlock: parsed.data } : {}
+}
+
+function ruleIdOf(rule: StoredPolicyRule): { ruleId?: string } {
+  const ruleId = PolicyRuleId.of(rule)
+  return ruleId === undefined ? {} : { ruleId }
+}
+
+export function flattenPolicyRules(policies: readonly { rules: unknown }[]): FlattenedPolicyRule[] {
+  const out: FlattenedPolicyRule[] = []
   for (const policy of policies) {
     const rules = Array.isArray(policy.rules) ? (policy.rules as StoredPolicyRule[]) : []
     for (const rule of rules) {
@@ -28,6 +44,7 @@ export function flattenPolicyRules(policies: readonly { rules: unknown }[]): Pol
       const action = rule.action as Policy.Rule["action"]
       if (typeof rule.intent === "string") {
         out.push({
+          ...ruleIdOf(rule),
           permission: rule.permission,
           pattern: typeof rule.pattern === "string" ? rule.pattern : "*",
           intent: rule.intent as Policy.IntentKind,
@@ -37,13 +54,16 @@ export function flattenPolicyRules(policies: readonly { rules: unknown }[]): Pol
           urlPattern: typeof rule.urlPattern === "string" ? rule.urlPattern : undefined,
           envPattern: typeof rule.envPattern === "string" ? rule.envPattern : undefined,
           action,
+          ...onBlockOf(rule),
         })
         continue
       }
       out.push({
+        ...ruleIdOf(rule),
         permission: rule.permission,
         pattern: typeof rule.pattern === "string" ? rule.pattern : "*",
         action,
+        ...onBlockOf(rule),
       })
     }
   }

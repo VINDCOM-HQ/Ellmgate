@@ -6,6 +6,7 @@ mod catalog;
 mod interactions;
 mod messages;
 mod outcome;
+mod policy;
 mod providers;
 mod recovery_notices;
 mod rewind;
@@ -86,6 +87,9 @@ fn session_routes(operation: &str, filter: MethodFilter) -> Option<MethodRouter<
         "getMessage" => on(filter, messages::get_message),
         "replaceMessageBlock" => on(filter, messages::replace_message_block),
         "deleteMessageBlock" => on(filter, messages::delete_message_block),
+        "acknowledgePolicyHold" => on(filter, policy::acknowledge_policy_hold),
+        "listBackgroundProcesses" => on(filter, policy::list_background_processes),
+        "stopBackgroundProcess" => on(filter, policy::stop_background_process),
         _ => return None,
     })
 }

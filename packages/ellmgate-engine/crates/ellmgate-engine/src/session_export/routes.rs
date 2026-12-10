@@ -104,14 +104,30 @@ async fn preview_inner(
     let policy = enabled_policy()?;
     let request: PreviewRequest = parse_json(body)?;
     let directory = crate::config::request_directory(headers);
-    let session = read_session(state, &directory, session_id)?;
-    let messages = crate::session::assemble_messages(state, &directory, session_id);
-    let paths = path_context(&session, &directory);
+    let state = state.clone();
+    let session_id = session_id.to_string();
+    crate::blocking::spawn_blocking(move || {
+        built_preview(&state, &session_id, &directory, &policy, request)
+    })
+    .await
+    .map_err(|_| ApiError::new(ErrorCode::InternalError))?
+}
+
+fn built_preview(
+    state: &AppState,
+    session_id: &str,
+    directory: &str,
+    policy: &Policy,
+    request: PreviewRequest,
+) -> Result<Response, ApiError> {
+    let session = read_session(state, directory, session_id)?;
+    let messages = crate::session::assemble_messages(state, directory, session_id);
+    let paths = path_context(&session, directory);
     let now_ms = crate::clock::now_ms();
     let built = build(BuildInput {
         session: &session,
         messages: &messages,
-        policy: &policy,
+        policy,
         surface: request.surface,
         tag: request.tag,
         engine_version: &crate::config::version(),
@@ -123,7 +139,7 @@ async fn preview_inner(
     let draft = wire::preview_without_id(wire::PreviewParts {
         expires_at_ms: now_ms.saturating_add(ttl_ms),
         built: &built,
-        policy: &policy,
+        policy,
     });
     let preview_id = preview::insert(session_id, built.bundle)
         .ok_or_else(|| ApiError::new(ErrorCode::PreviewFailed))?;

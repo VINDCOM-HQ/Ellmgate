@@ -83,6 +83,7 @@ export type AgentSession = {
   changeSummary?: ChangeSummary
   toolRules?: ToolRuleSet
   rewind?: SessionRewind
+  policyHold?: PolicyHold
 }
 
 /**
@@ -112,6 +113,10 @@ export type ApprovalRequest = {
   patterns: Array<string>
   metadata: ApprovalMetadata
   alwaysPatterns: Array<string>
+  /**
+   * Whether the person may approve matching calls for the rest of the session; when false the client offers only once or deny, and alwaysPatterns is empty
+   */
+  allowForSession?: boolean
   forced?: boolean
   toolCall?: ToolCallRef
 }
@@ -549,6 +554,7 @@ export type EngineEventName =
   | "session.dlp.redacted"
   | "session.attachments.omitted"
   | "session.budget.warned"
+  | "session.policy_blocked"
   | "client.command.requested"
   | "terminal.created"
   | "terminal.changed"
@@ -758,6 +764,9 @@ export type EventFrame =
   | ({
       event: "session.budget.warned"
     } & SessionBudgetWarnedFrame)
+  | ({
+      event: "session.policy_blocked"
+    } & SessionPolicyBlockedFrame)
   | ({
       event: "client.command.requested"
     } & ClientCommandRequestedFrame)
@@ -1438,6 +1447,77 @@ export type PlanItemList = {
 }
 
 /**
+ * Whether the engine runs with administrator or root rights and the organisation's elevated execution value for this person and device
+ */
+export type ExecutionStatus = {
+  /**
+   * The engine process runs elevated; detection failures and unsupported systems count as elevated
+   */
+  elevated: boolean
+  /**
+   * Privilege kinds found; elevatable, silent_elevation and root_equivalent_group are signals that do not make the engine elevated
+   */
+  kinds: Array<
+    | "system_account"
+    | "service_account"
+    | "administrators"
+    | "full_token"
+    | "high_integrity"
+    | "privileged_group"
+    | "privileged_right"
+    | "root"
+    | "capabilities"
+    | "userns_root"
+    | "undetermined"
+    | "unsupported_os"
+    | "elevatable"
+    | "silent_elevation"
+    | "root_equivalent_group"
+  >
+  /**
+   * Elevated execution value in effect: refuse, approve (allow with approval) or allow
+   */
+  effective: "refuse" | "approve" | "allow"
+}
+
+/**
+ * The session stopped for the person to review an organisation block
+ */
+export type PolicyHold = {
+  /**
+   * Kind of action that was blocked
+   */
+  class:
+    | "file_delete"
+    | "file_write"
+    | "file_permission"
+    | "file_read"
+    | "network_outbound"
+    | "network_listen"
+    | "process_control"
+    | "package_install"
+    | "system_admin"
+    | "privilege_escalation"
+    | "arbitrary_code"
+    | "container_exec"
+    | "git_destructive"
+    | "destructive_io"
+    | "disk_write_bulk"
+    | "opaque"
+    | "read_only"
+    | "no_shell"
+    | "command"
+    | "tool"
+    | "elevated_execution"
+  heldAt: Timestamp
+  reason: "policy_blocked" | "policy_block_limit" | "session_limit"
+  /**
+   * True when the person must acknowledge the hold (acknowledgePolicyHold) before the session takes another turn
+   */
+  acknowledgementRequired: boolean
+}
+
+/**
  * A user prompt. blocks is omitted in message.changed events
  */
 export type PromptMessage = {
@@ -1709,7 +1789,14 @@ export type ReplyMessage = {
   cost: number
   usage: TokenUsage
   variant?: string
-  finishReason?: "stop" | "length" | "tool_calls" | "content_filter" | "unknown"
+  finishReason?:
+    | "stop"
+    | "length"
+    | "tool_calls"
+    | "content_filter"
+    | "policy_blocked"
+    | "policy_block_limit"
+    | "unknown"
   error?: TurnError
   blocks?: Array<MessageBlock>
 }
@@ -1933,6 +2020,27 @@ export type SessionBudgetWarnedFrame = {
    */
   workspace: string | null
   data: SessionBudgetWarnedEvent
+}
+
+/**
+ * A turn ended because the organisation policy blocked an action
+ */
+export type SessionPolicyBlockedEvent = {
+  sessionId: string
+  messageId?: string
+  hold: PolicyHold
+}
+
+/**
+ * SSE frame of session.policy_blocked
+ */
+export type SessionPolicyBlockedFrame = {
+  event: "session.policy_blocked"
+  /**
+   * Absolute workspace path; null for engine-wide events
+   */
+  workspace: string | null
+  data: SessionPolicyBlockedEvent
 }
 
 /**
@@ -2353,6 +2461,27 @@ export type SessionRewind = {
 }
 
 /**
+ * Processes a command left running after it finished; only the person can stop them
+ */
+export type BackgroundProcess = {
+  id: string
+  sessionId: string
+  /**
+   * Process id of the command that started them
+   */
+  pid: number
+  description: string
+  startedAt: Timestamp
+}
+
+/**
+ * The session's running background processes
+ */
+export type BackgroundProcessList = {
+  data: Array<BackgroundProcess>
+}
+
+/**
  * Secrets were found in a prompt (Enterprise)
  */
 export type SessionSecretDetectedEvent = {
@@ -2555,7 +2684,14 @@ export type StepFinishedBlock = {
    */
   order: number
   type: "step_finished"
-  finishReason: "stop" | "length" | "tool_calls" | "content_filter" | "unknown"
+  finishReason:
+    | "stop"
+    | "length"
+    | "tool_calls"
+    | "content_filter"
+    | "policy_blocked"
+    | "policy_block_limit"
+    | "unknown"
   snapshotRef?: string
   cost: number
   usage: TokenUsage
@@ -2930,6 +3066,33 @@ export type ToolCallFailed = {
   errorMessage: string
   failure: "error" | "permission_rejected" | "permission_denied" | "question_dismissed" | "policy_denied"
   feedback?: string
+  refusalSource?: "organisation" | "agent" | "built_in"
+  /**
+   * Kind of action an organisation block refused; never the rule
+   */
+  refusalClass?:
+    | "file_delete"
+    | "file_write"
+    | "file_permission"
+    | "file_read"
+    | "network_outbound"
+    | "network_listen"
+    | "process_control"
+    | "package_install"
+    | "system_admin"
+    | "privilege_escalation"
+    | "arbitrary_code"
+    | "container_exec"
+    | "git_destructive"
+    | "destructive_io"
+    | "disk_write_bulk"
+    | "opaque"
+    | "read_only"
+    | "no_shell"
+    | "command"
+    | "tool"
+    | "elevated_execution"
+  policyDetail?: string
   metadata?: ToolMetadata
   startedAt: Timestamp
   endedAt: Timestamp
@@ -3941,6 +4104,7 @@ export type EffectiveSettings = {
   sessionExports: SessionExportPolicy | null
   effortPolicy: EffortPolicy | null
   logging: ManagedLogging | null
+  execution: ExecutionStatus
 }
 
 /**
@@ -4006,6 +4170,11 @@ export type ExportId = string
  * MCP server name
  */
 export type ServerName = string
+
+/**
+ * Background process id
+ */
+export type ProcessId = string
 
 /**
  * 16 to 128 letters, digits, hyphens or underscores, minted once per user action and kept on every retry. A replay with the same request answers 200 with the original reply; the same key with a different request is 409 idempotency_key_reused; a replay while the first request runs is 409 idempotency_key_in_progress
@@ -5289,6 +5458,112 @@ export type ListSessionChangesResponses = {
 }
 
 export type ListSessionChangesResponse = ListSessionChangesResponses[keyof ListSessionChangesResponses]
+
+export type AcknowledgePolicyHoldData = {
+  body?: never
+  path: {
+    /**
+     * Session id
+     */
+    sessionId: string
+  }
+  query?: never
+  url: "/api/v1/sessions/{sessionId}/policy-hold/acknowledgement"
+}
+
+export type AcknowledgePolicyHoldErrors = {
+  /**
+   * Error envelope
+   */
+  "4XX": ErrorResponse
+  /**
+   * Error envelope
+   */
+  "5XX": ErrorResponse
+}
+
+export type AcknowledgePolicyHoldError = AcknowledgePolicyHoldErrors[keyof AcknowledgePolicyHoldErrors]
+
+export type AcknowledgePolicyHoldResponses = {
+  /**
+   * No content
+   */
+  204: void
+}
+
+export type AcknowledgePolicyHoldResponse = AcknowledgePolicyHoldResponses[keyof AcknowledgePolicyHoldResponses]
+
+export type ListBackgroundProcessesData = {
+  body?: never
+  path: {
+    /**
+     * Session id
+     */
+    sessionId: string
+  }
+  query?: never
+  url: "/api/v1/sessions/{sessionId}/background-processes"
+}
+
+export type ListBackgroundProcessesErrors = {
+  /**
+   * Error envelope
+   */
+  "4XX": ErrorResponse
+  /**
+   * Error envelope
+   */
+  "5XX": ErrorResponse
+}
+
+export type ListBackgroundProcessesError = ListBackgroundProcessesErrors[keyof ListBackgroundProcessesErrors]
+
+export type ListBackgroundProcessesResponses = {
+  /**
+   * BackgroundProcessList
+   */
+  200: BackgroundProcessList
+}
+
+export type ListBackgroundProcessesResponse = ListBackgroundProcessesResponses[keyof ListBackgroundProcessesResponses]
+
+export type StopBackgroundProcessData = {
+  body?: never
+  path: {
+    /**
+     * Session id
+     */
+    sessionId: string
+    /**
+     * Background process id
+     */
+    processId: string
+  }
+  query?: never
+  url: "/api/v1/sessions/{sessionId}/background-processes/{processId}"
+}
+
+export type StopBackgroundProcessErrors = {
+  /**
+   * Error envelope
+   */
+  "4XX": ErrorResponse
+  /**
+   * Error envelope
+   */
+  "5XX": ErrorResponse
+}
+
+export type StopBackgroundProcessError = StopBackgroundProcessErrors[keyof StopBackgroundProcessErrors]
+
+export type StopBackgroundProcessResponses = {
+  /**
+   * No content
+   */
+  204: void
+}
+
+export type StopBackgroundProcessResponse = StopBackgroundProcessResponses[keyof StopBackgroundProcessResponses]
 
 export type UndoRewindData = {
   body?: never

@@ -71,6 +71,24 @@ fn private_options() -> std::fs::OpenOptions {
     options
 }
 
+#[cfg(windows)]
+fn create_private(path: &Path) -> Result<std::fs::File> {
+    if crate::enrollment::elevation::engine_token_is_elevated() {
+        return ellmgate_local_storage::machine_trust::create_administrators_only_file(path)
+            .context("could not create the engine credential file for administrators only");
+    }
+    private_options()
+        .open(path)
+        .context("could not create the engine credential file")
+}
+
+#[cfg(not(windows))]
+fn create_private(path: &Path) -> Result<std::fs::File> {
+    private_options()
+        .open(path)
+        .context("could not create the engine credential file")
+}
+
 #[cfg(unix)]
 fn restrict(handle: &std::fs::File) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
@@ -85,9 +103,7 @@ fn restrict(_handle: &std::fs::File) -> Result<()> {
 }
 
 fn write_private(path: &Path, body: &[u8]) -> Result<()> {
-    let mut handle = private_options()
-        .open(path)
-        .context("could not create the engine credential file")?;
+    let mut handle = create_private(path)?;
     restrict(&handle)?;
     handle
         .write_all(body)

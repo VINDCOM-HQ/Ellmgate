@@ -13,12 +13,16 @@ A session is one conversation with the agent, in one project folder. The engine 
 
 ## Starting a Session
 
-| Way                                            | Where the session starts     |
-| ---------------------------------------------- | ---------------------------- |
-| **New chat** at the top of **Chats**           | The project you used last    |
-| **Ctrl+Shift+S** (**Cmd+Shift+S**) or `/new`   | The current project          |
-| **Start a Session** in the macOS **File** menu | The current project          |
-| **Ctrl+O** (**Cmd+O**), then pick a folder     | A new session in that folder |
+| Way                                            | Where the session starts                   |
+| ---------------------------------------------- | ------------------------------------------ |
+| Opening the app                                | A new chat in your home folder (chat only) |
+| **New chat** at the top of **Chats**           | A new chat in your home folder (chat only) |
+| **Ctrl+Shift+S** (**Cmd+Shift+S**) or `/new`   | The current project                        |
+| **Start a Session** in the macOS **File** menu | The current project                        |
+| **Ctrl+O** (**Cmd+O**), then pick a folder     | A new session in that folder               |
+| The folder button in the prompt box            | A new session in the folder you pick       |
+
+The app always opens on a new chat; it does not reopen the session or project you had open last. Your earlier sessions stay in **Chats**.
 
 A new session shows **What are we working on?** with the prompt box in the middle. Ellmgate gives the session a title once you send the first prompt.
 
@@ -26,7 +30,7 @@ A new session shows **What are we working on?** with the prompt box in the middl
 
 ## Finding and Resuming a Session
 
-- **Chats** in the sidebar lists every session, most recent first. Type in **Filter chats…** to narrow it by title.
+- **Chats** in the sidebar lists every session from every folder in **Projects**, including folders you have not opened since the app started, most recent first. Type in **Filter chats…** to narrow it by title.
 - **Alt+Up** and **Alt+Down** move to the previous and next session. **Shift+Alt+Up** and **Shift+Alt+Down** skip to sessions with activity you have not seen.
 - The command palette (**Ctrl+Shift+P**) finds sessions by title as well as commands.
 
@@ -46,11 +50,11 @@ Run **Open a session alongside** from the command palette to show another sessio
 
 ## Renaming, Archiving and Deleting
 
-| Action  | How                                                                                                             |
-| ------- | --------------------------------------------------------------------------------------------------------------- |
-| Rename  | Double-click the session title, or choose **More actions**, then **Rename**. Press **Enter** to save.           |
-| Archive | **Ctrl+Shift+Backspace**, the archive button on a session in the sidebar, or **More actions**, then **Archive** |
-| Delete  | **More actions**, then **Delete**. The app asks "Delete this session?" first.                                   |
+| Action  | How                                                                                                                                                                                                                                                       |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rename  | Double-click the session title, or choose **More actions**, then **Rename**. Press **Enter** to save.                                                                                                                                                     |
+| Archive | **Ctrl+Shift+Backspace**, the archive button on a session in the sidebar, or **More actions**, then **Archive**                                                                                                                                           |
+| Delete  | The delete button on a session in the sidebar, or **More actions**, then **Delete**. The app asks "Delete this session?" first; deleting also removes its subagent sessions and cannot be undone. The sidebar button is off while the session is working. |
 
 Archiving hides a session from the sidebar. Deleting removes it and its history from the device; it cannot be undone.
 

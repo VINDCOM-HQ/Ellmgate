@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull, type SQL } from "drizzle-orm"
+import { ConsoleChangeFields } from "#lib/server/console-change-fields.ts"
 import { db } from "#db"
 import { agentRegistrationTable, auditTrailTable, enrollmentActivationTable } from "#schema"
 import { adminActor } from "./user-key-audit"
@@ -121,7 +122,12 @@ export async function revokeActivations(input: RevokeInput): Promise<RevokeResul
             action: "enrollment_activation_revoke",
             resource: "enrollment_activation",
             resourceId: row.id,
-            details: { scope: label, tokenId: row.tokenId, deviceKeyThumbprint: row.deviceKeyThumbprint },
+            details: {
+              scope: label,
+              tokenId: row.tokenId,
+              deviceKeyThumbprint: row.deviceKeyThumbprint,
+              change: ConsoleChangeFields.changeDetail("enrollment_activation", { fields: ["revokedAt"] }),
+            },
             ipAddress,
           })),
         ),
@@ -141,6 +147,7 @@ export async function revokeActivations(input: RevokeInput): Promise<RevokeResul
             revoked: revoked.length,
             registrationsRevoked: registrations.length,
             userKeysRevoked: userKeys.length,
+            change: ConsoleChangeFields.changeDetail("enrollment_activation", { fields: ["revokedAt"] }),
           },
           ipAddress,
         }),

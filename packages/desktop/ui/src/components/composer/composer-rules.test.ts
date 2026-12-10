@@ -7,6 +7,7 @@ import {
   historyKeyAllowed,
   mentionStart,
   orderedTabPaths,
+  primaryAction,
   workspaceLabel,
 } from "./composer-rules"
 
@@ -14,6 +15,13 @@ describe("detectPopoverTrigger", () => {
   test("opens mentions for an @ word before the caret", () => {
     expect(detectPopoverTrigger("look at @src/ma", 15)).toEqual({ kind: "at", query: "src/ma" })
     expect(detectPopoverTrigger("look @x and more", 16)).toBeUndefined()
+  })
+
+  test("reads backslashes in an @ path as folder separators", () => {
+    expect(detectPopoverTrigger("@packages\\desktop\\package.json", 30)).toEqual({
+      kind: "at",
+      query: "packages/desktop/package.json",
+    })
   })
 
   test("opens commands only when the whole text is a single slash word", () => {
@@ -61,14 +69,19 @@ describe("workspaceLabel", () => {
     expect(workspaceLabel("/home/me/proj/", "/home/me")).toEqual({
       path: "/home/me/proj",
       chatOnly: false,
+      resolving: false,
       name: "proj",
     })
   })
 
-  test("treats root, empty and home as chat-only", () => {
+  test("treats root and home as chat-only", () => {
     expect(workspaceLabel("/", "/home/me").chatOnly).toBe(true)
-    expect(workspaceLabel(undefined, undefined).chatOnly).toBe(true)
     expect(workspaceLabel("/home/me", "/home/me/").chatOnly).toBe(true)
+  })
+
+  test("treats a folder the engine has not reported yet as resolving, not chat-only", () => {
+    expect(workspaceLabel(undefined, undefined)).toMatchObject({ chatOnly: false, resolving: true })
+    expect(workspaceLabel("", "/home/me")).toMatchObject({ chatOnly: false, resolving: true })
   })
 })
 
@@ -110,5 +123,15 @@ describe("hasOnlyEmptyText", () => {
     expect(hasOnlyEmptyText([{ type: "text", content: " \u200B ", start: 0, end: 3 }])).toBe(true)
     expect(hasOnlyEmptyText([{ type: "file", path: "a", content: "@a", start: 0, end: 2 }])).toBe(false)
     expect(hasOnlyEmptyText([{ type: "text", content: "x", start: 0, end: 1 }])).toBe(false)
+  })
+})
+
+describe("primaryAction", () => {
+  test("stops the reply while the agent works, even with a follow-up typed", () => {
+    expect(primaryAction({ working: true })).toEqual({ kind: "stop", type: "button" })
+  })
+
+  test("submits the prompt when the agent is idle", () => {
+    expect(primaryAction({ working: false })).toEqual({ kind: "send", type: "submit" })
   })
 })

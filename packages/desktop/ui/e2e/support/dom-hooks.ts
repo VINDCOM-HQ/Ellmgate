@@ -13,14 +13,18 @@ export const dom = {
   navRail,
   titlebarRight: "#ellmgate-titlebar-right",
   popoverBody: slot("pop-body"),
-  popoverPanel: component("pop-panel"),
-  dropdownAnchor: slot("drop-menu-anchor"),
   dropdownPanel: component("drop-menu-panel"),
   inlineField: component("inline-field"),
   modalScrim: component("modal-scrim"),
   notice: component("notice"),
   button: component("btn"),
   ringMeter: component("ring-meter"),
+  popoverPanel: component("pop-panel"),
+  contextUsage: slot("context-usage"),
+  contextUsageTokens: slot("context-usage-tokens"),
+  contextUsageEmpty: slot("context-usage-empty"),
+  contextUsageSplit: slot("context-usage-split"),
+  contextCompact: action("context-compact"),
   codeView: component("code-view"),
   tabset: component("tabset"),
   contentTabs: `${component("tabset")}[data-variant="normal"]`,
@@ -37,6 +41,23 @@ export const dom = {
   sendBlocked: slot("prompt-send-blocked"),
   turnSummary: slot("turn-summary"),
   variantCycle: action("model-variant-cycle"),
+  promptDirectory: action("prompt-directory"),
+  promptSend: action("prompt-send"),
+  permissionFrame: `${component("call-frame")}[data-permission="true"]`,
+  approvalActions: slot("approval-actions"),
+  approvalSessionScope: slot("approval-session-scope"),
+  policyBlockNotice: component("policy-block-notice"),
+  policyBlockText: slot("policy-block-text"),
+  policyHold: component("policy-hold"),
+  policyRetry: action("policy-retry"),
+  policyContinue: action("policy-continue"),
+  updateRequired: component("update-required"),
+  elevatedBanner: component("elevated-banner"),
+  backgroundProcesses: component("background-processes"),
+  backgroundToggle: slot("background-toggle"),
+  backgroundItem: slot("background-item"),
+  backgroundStop: action("background-stop"),
+  confirmStopProcess: action("confirm-stop-process"),
 } as const
 
 export const settingsControl = {
@@ -53,10 +74,8 @@ export const settingsControl = {
 } as const
 
 export const forProject = (slug: string) => ({
-  switcher: `${navRail} ${action("project-switch")}[data-project="${slug}"]`,
-  hoverClose: `${action("project-close-hover")}[data-project="${slug}"]`,
-  menuTrigger: `${navRail} ${action("project-menu")}[data-project="${slug}"]`,
-  headerMenuTrigger: `${action("project-menu")}[data-project="${slug}"]`,
+  row: byAttr("data-project", slug),
+  remove: `${byAttr("data-project", slug)} ${action("remove-project")}`,
 })
 
 export const sessionRow = (sessionId: string) => `${navRail} [data-session-id="${sessionId}"]`

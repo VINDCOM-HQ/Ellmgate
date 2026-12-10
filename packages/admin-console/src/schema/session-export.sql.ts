@@ -110,6 +110,7 @@ export const sessionExportPolicyTable = pgTable(
     secretHandling: varchar("secret_handling", { length: 16 }).notNull().default("redact"),
     ownerCanDelete: boolean("owner_can_delete").notNull().default(true),
     adminContentAccess: varchar("admin_content_access", { length: 32 }).notNull().default("full"),
+    ownerCanDownload: boolean("owner_can_download").notNull().default(true),
     updatedBy: uuid("updated_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })

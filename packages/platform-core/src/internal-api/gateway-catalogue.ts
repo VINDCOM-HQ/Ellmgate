@@ -7,6 +7,10 @@ import { McpCredentialModeSchema, McpToolSeveritySchema } from "../schemas/mcp-s
 import { McpAnnotationTrustSchema } from "../schemas/mcp-tool-severity"
 import { LlmConfig, ProviderAuthTypeSchema } from "../schemas/llm-config"
 import { Policy } from "../schemas/policy"
+import { PolicyRuleId } from "../schemas/policy-rule-id"
+import { PolicySurface } from "../schemas/policy-surface"
+import { PolicyBlock } from "../schemas/policy-block"
+import { PolicyControlContract } from "../schemas/policy-control-contract"
 import { InternalRoute } from "./route"
 
 export namespace GatewayCatalogueApi {
@@ -284,6 +288,7 @@ export namespace GatewayCatalogueApi {
 
   export const AgentToolsQuery = z.strictObject({ personaName: z.string().trim().min(1).max(128).optional() })
   export const AgentToolPolicyRule = z.strictObject({
+    ruleId: PolicyRuleId.Schema,
     permission: z.string().min(1),
     pattern: z.string(),
     action: Policy.Action,
@@ -299,15 +304,38 @@ export namespace GatewayCatalogueApi {
   })
   export const AgentToolsResponse = z.strictObject({ data: z.array(AgentTool) })
 
+  export const ToolPolicyRule = PolicySurface.Rule
+  export type ToolPolicyRule = z.infer<typeof ToolPolicyRule>
+  export const ToolPolicy = z.strictObject({
+    rules: z.array(ToolPolicyRule),
+    controls: z.array(PolicyControlContract.StoredControl),
+    policyBlock: PolicyBlock.Managed,
+  })
+  export type ToolPolicy = z.infer<typeof ToolPolicy>
+  export const ToolPolicyResponse = z.strictObject({ data: ToolPolicy })
+
   export const AgentToolCallRequest = z.strictObject({
     tool: z.string().min(1).max(128),
     arguments: z.string().max(100_000).default(""),
     personaName: z.string().max(128).nullish(),
     providerId: z.string().max(128).nullish(),
     modelId: z.string().max(255).nullish(),
-    stream: z.boolean().optional(),
   })
   export const AgentToolCallResponse = z.strictObject({ data: z.strictObject({ output: z.string() }) })
+
+  export const AgentTaskResolutionRequest = z.strictObject({
+    arguments: z.string().min(1).max(100_000),
+    personaName: z.string().trim().min(1).max(128),
+    providerId: z.string().trim().min(1).max(128),
+    modelId: z.string().trim().min(1).max(255),
+  })
+  export const AgentTaskPlan = z.strictObject({
+    subagentType: z.string().min(1).max(128),
+    systemPrompt: z.string().max(200_000),
+    userContent: z.string().min(1).max(200_000),
+  })
+  export type AgentTaskPlan = z.infer<typeof AgentTaskPlan>
+  export const AgentTaskResolutionResponse = z.strictObject({ data: AgentTaskPlan })
 
   export const ChatProviderModelLimit = z.strictObject({
     context: z.number().int().nonnegative(),
@@ -445,12 +473,25 @@ export namespace GatewayCatalogueApi {
       response: AgentToolsResponse,
       responseKind: "json",
     }),
+    gateway("users.toolPolicy", {
+      method: "GET",
+      path: "/internal/v1/gateway/users/{userId}/tool-policy",
+      response: ToolPolicyResponse,
+      responseKind: "json",
+    }),
     gateway("users.agentTools.call", {
       method: "POST",
       path: "/internal/v1/gateway/users/{userId}/agent-tools/calls",
       request: AgentToolCallRequest,
       response: AgentToolCallResponse,
-      responseKind: "event-stream-or-json",
+      responseKind: "json",
+    }),
+    gateway("users.agentTools.taskResolution", {
+      method: "POST",
+      path: "/internal/v1/gateway/users/{userId}/agent-tools/task-resolutions",
+      request: AgentTaskResolutionRequest,
+      response: AgentTaskResolutionResponse,
+      responseKind: "json",
     }),
   ] as const
 }

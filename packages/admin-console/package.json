@@ -1,6 +1,6 @@
 {
   "name": "@vindcom/admin-console",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "license": "SEE LICENSE IN ../../licence.md",
@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "db:drift": "ELLMGATE_REQUIRE_SCHEMA_DRIFT_DB_TEST=1 bun test --isolate scripts/schema-drift.test.ts src/schema/schema-drift.postgres.test.ts",
     "db:migrate": "bun run scripts/migrate.ts",
-    "db:hivemind-migrate": "bun run scripts/migrate-hivemind.ts",
+    "db:extension-migrate": "bun run scripts/migrate-extension-databases.ts",
     "db:provision": "bun run scripts/provision.ts",
     "db:studio": "drizzle-kit studio",
     "db:seed": "bun run scripts/seed.ts",

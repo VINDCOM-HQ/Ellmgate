@@ -82,6 +82,7 @@ async fn client_with(
     });
     let client = HttpAdminClient {
         outbox: None,
+        audit_outbox: None,
         deployment_tenant: Some(TenantId::new(DEPLOYMENT_TENANT)),
         base_url: format!("http://{addr}"),
         service_token: SecretString::from("gateway-service-token"),
@@ -240,6 +241,21 @@ async fn every_ingest_post_carries_an_idempotency_key_and_a_replay_counts_as_del
             StatusCode::OK,
             accepted(),
         ),
+        (
+            "/internal/v1/gateway/session-delete-audit-events",
+            StatusCode::ACCEPTED,
+            accepted(),
+        ),
+        (
+            "/internal/v1/gateway/audit-dropped-events",
+            StatusCode::ACCEPTED,
+            accepted(),
+        ),
+        (
+            "/internal/v1/gateway/session-download-audit-events",
+            StatusCode::ACCEPTED,
+            accepted(),
+        ),
     ])
     .await;
     client
@@ -281,6 +297,70 @@ async fn every_ingest_post_carries_an_idempotency_key_and_a_replay_counts_as_del
     let dlp_key = key_of(0).expect("dlp key");
     assert!(dlp_key.len() >= 16);
     assert_eq!(key_of(1), Some(retention.request_id.to_string()));
+    let deletion = SessionDeleteAuditEvent::new(
+        UserId::new(uuid::Uuid::new_v4()),
+        SessionDeleteScope::All,
+        2,
+        1,
+    );
+    client
+        .post_session_delete_audit(deletion.clone())
+        .await
+        .expect("a delete audit is delivered");
+    let calls = console.calls();
+    assert_eq!(
+        calls[2].uri,
+        "/internal/v1/gateway/session-delete-audit-events"
+    );
+    assert_eq!(
+        calls[2]
+            .headers
+            .get("idempotency-key")
+            .and_then(|value| value.to_str().ok()),
+        Some(deletion.request_id.to_string().as_str())
+    );
+    let download =
+        SessionDownloadAuditEvent::new(UserId::new(uuid::Uuid::new_v4()), uuid::Uuid::new_v4(), 3);
+    client
+        .post_session_download_audit(download.clone())
+        .await
+        .expect("a download audit is delivered");
+    let calls = console.calls();
+    assert_eq!(
+        calls[3].uri,
+        "/internal/v1/gateway/session-download-audit-events"
+    );
+    assert_eq!(
+        calls[3]
+            .headers
+            .get("idempotency-key")
+            .and_then(|value| value.to_str().ok()),
+        Some(download.request_id.to_string().as_str())
+    );
+    let summary = AuditDroppedEvent::summarise(
+        uuid::Uuid::new_v4(),
+        vec![AuditDroppedEntry {
+            kind: "chat_outcome".into(),
+            reason: "outbox_full".into(),
+            dropped: 2,
+            first_dropped_at: chrono::Utc::now(),
+            last_dropped_at: chrono::Utc::now(),
+        }],
+    )
+    .expect("a summary");
+    client
+        .post_audit_dropped(summary.clone())
+        .await
+        .expect("a drop summary is delivered");
+    let calls = console.calls();
+    assert_eq!(calls[4].uri, "/internal/v1/gateway/audit-dropped-events");
+    assert_eq!(
+        calls[4]
+            .headers
+            .get("idempotency-key")
+            .and_then(|value| value.to_str().ok()),
+        Some(summary.request_id.to_string().as_str())
+    );
 }
 
 #[tokio::test]

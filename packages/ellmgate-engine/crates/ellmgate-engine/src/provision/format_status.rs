@@ -1,21 +1,32 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 
 pub const CONFIG_FORMAT_UNSUPPORTED: &str = "config_format_unsupported";
+pub const ENGINE_UPDATE_REQUIRED: &str = "engine_update_required";
 
-static UNSUPPORTED: AtomicBool = AtomicBool::new(false);
+const SUPPORTED: u8 = 0;
+const UNSUPPORTED: u8 = 1;
+const UPDATE_REQUIRED: u8 = 2;
+
+static STATUS: AtomicU8 = AtomicU8::new(SUPPORTED);
 
 pub fn config_format_status() -> Option<&'static str> {
-    UNSUPPORTED
-        .load(Ordering::SeqCst)
-        .then_some(CONFIG_FORMAT_UNSUPPORTED)
+    match STATUS.load(Ordering::SeqCst) {
+        UNSUPPORTED => Some(CONFIG_FORMAT_UNSUPPORTED),
+        UPDATE_REQUIRED => Some(ENGINE_UPDATE_REQUIRED),
+        _ => None,
+    }
 }
 
 pub(crate) fn mark_format_unsupported() {
-    UNSUPPORTED.store(true, Ordering::SeqCst);
+    STATUS.store(UNSUPPORTED, Ordering::SeqCst);
+}
+
+pub(crate) fn mark_engine_update_required() {
+    STATUS.store(UPDATE_REQUIRED, Ordering::SeqCst);
 }
 
 pub(crate) fn mark_format_supported() {
-    UNSUPPORTED.store(false, Ordering::SeqCst);
+    STATUS.store(SUPPORTED, Ordering::SeqCst);
 }
 
 #[cfg(test)]
@@ -28,6 +39,8 @@ mod tests {
         assert_eq!(config_format_status(), None);
         mark_format_unsupported();
         assert_eq!(config_format_status(), Some("config_format_unsupported"));
+        mark_engine_update_required();
+        assert_eq!(config_format_status(), Some("engine_update_required"));
         mark_format_supported();
         assert_eq!(config_format_status(), None);
     }

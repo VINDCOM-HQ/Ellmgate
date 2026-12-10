@@ -1,6 +1,6 @@
 services:
   admin-console:
-    image: ${DOCKER_IMAGE:-vindcomofficial/ellmgate-admin-console}:${DOCKER_TAG:?DOCKER_TAG must be set}
+    image: ${DOCKER_IMAGE:-vindcomofficial/ellmgate-admin-console-community}:${DOCKER_TAG:?DOCKER_TAG must be set}
     ports:
       - target: 3000
         published: ${PORT:-3000}

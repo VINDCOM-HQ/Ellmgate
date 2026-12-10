@@ -16,6 +16,7 @@ pub enum ProvisionOutcome {
     LicenseBlocked { message: String },
     NoModels { message: String },
     Failed { reason: String, message: String },
+    EngineUpdateRequired,
 }
 
 fn license_blocked_text(reason: LicenseBlockedReason) -> &'static str {
@@ -58,6 +59,9 @@ impl ProvisionOutcome {
     }
 
     pub fn from_refusal(error: &anyhow::Error) -> Option<Self> {
+        if crate::is_engine_update_required(error) {
+            return Some(Self::EngineUpdateRequired);
+        }
         if let Some(expired) = error.downcast_ref::<SessionExpired>() {
             return Some(Self::Failed {
                 reason: String::from(SESSION_EXPIRED_CODE),

@@ -4,14 +4,13 @@ import { tokenLimitTable } from "#schema"
 import { requireRole } from "#lib/server/auth.ts"
 import { requireAnyPermission, resolveAllowedDepartmentIds } from "#lib/server/department-auth.ts"
 import { USAGE_VIEW_PERMISSIONS } from "#lib/access-permissions.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import {
   CreateTokenLimitBody,
   assertTokenLimitTargetsExist,
   normaliseTokenLimit,
-  tokenLimitAuditSnapshot,
   withUniqueLimitName,
 } from "#lib/server/token-limit-input.ts"
 import type { RequestHandler } from "./$types"
@@ -51,10 +50,11 @@ export const POST: RequestHandler = async ({ request }) => {
           .returning(),
       )
 
-      await auditLog(auth, request, 201, {
+      await recordConsoleChange(auth, request, 201, {
         resource: "token_limit",
         resourceId: created?.id,
-        details: { before: null, after: tokenLimitAuditSnapshot(limit) },
+        before: null,
+        after: created ?? null,
       })
       ConfigPublisher.publishConfigChanged(auth.tenantId, "token-limits")
       return createdResponse(request, created.id, { data: created })

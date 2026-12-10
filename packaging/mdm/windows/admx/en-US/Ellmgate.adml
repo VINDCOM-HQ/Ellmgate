@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.1" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <displayName>Ellmgate device enrolment</displayName>
   <description>Machine policy that binds Ellmgate clients on this device to one Ellmgate deployment. It carries public values only and never an enrolment token.</description>
   <resources>
@@ -27,10 +27,6 @@ Written as REG_SZ PinnedKeys under HKLM\SOFTWARE\Policies\Ellmgate.</string>
       <string id="AllowUserEnrollment_Help">When disabled, Ellmgate clients ignore enrolment records created by users and only the machine enrolment record is trusted. When enabled or not configured, users may enrol the device themselves.
 
 Written as REG_DWORD AllowUserEnrollment (1 enabled, 0 disabled) under HKLM\SOFTWARE\Policies\Ellmgate.</string>
-      <string id="AllowUserUnenroll">Allow user unenrolment</string>
-      <string id="AllowUserUnenroll_Help">When disabled, users cannot unenrol Ellmgate on this device; unenrolment then requires an administrator running the machine-scope unenrol command. When enabled or not configured, users may unenrol their own user-scope enrolment.
-
-Written as REG_DWORD AllowUserUnenroll (1 enabled, 0 disabled) under HKLM\SOFTWARE\Policies\Ellmgate.</string>
       <string id="ProxyUrl">Network proxy URL</string>
       <string id="ProxyUrl_Help">Sets the network proxy that Ellmgate uses on this device for enrolment and its first configuration download, before the admin console delivers its own Network Proxy setting. Use http:// or https:// with a host and an optional port, for example http://proxy.example.com:8080. Credentials, paths (such as a PAC file), queries and SOCKS proxies are refused. Once the device has its managed configuration, the admin console setting wins.
 

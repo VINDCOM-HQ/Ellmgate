@@ -26,15 +26,21 @@ const fakeConsole = {
   create: async (
     tenantId: string,
     input: unknown,
-    audit: (status: number, details: Record<string, unknown>) => void,
+    audit: (status: number, details: Record<string, unknown>) => Promise<void>,
   ) => {
     calls.push({ op: "create", tenantId, input })
-    audit(201, { operation: "web_threat_feed.create" })
+    await audit(201, { operation: "web_threat_feed.create" })
     return view
   },
-  update: async (tenantId: string, id: string | undefined, input: unknown) => {
+  update: async (
+    tenantId: string,
+    id: string | undefined,
+    input: unknown,
+    audit: (status: number, details: Record<string, unknown>) => Promise<void>,
+  ) => {
     calls.push({ op: "update", tenantId, id, input })
     if (id !== FEED_ID) throw new ApiError(404, "Threat feed not found")
+    await audit(200, { operation: "web_threat_feed.update", feedId: FEED_ID, changed: ["enabled"] })
     return view
   },
   remove: async (tenantId: string, id: string | undefined) => {
@@ -154,7 +160,9 @@ describe("threat feed route shells", () => {
     const created = await call(list.POST, "POST", { name: "Feed" })
     expect(created.status).toBe(201)
     expect((await created.json()).data).toEqual(view)
-    expect(audits).toEqual([{ status: 201, details: { operation: "web_threat_feed.create" } }])
+    expect(audits).toEqual([
+      { status: 201, details: { operation: "web_threat_feed.create", change: { v: 1, fields: [], masked: [] } } },
+    ])
     expect((await call(item.PATCH, "PATCH", { enabled: true }, "other")).status).toBe(404)
     const refreshed = await call(fetchRoute.POST, "POST", undefined, FEED_ID)
     expect((await refreshed.json()).data.status).toBe("ok")
@@ -162,6 +170,21 @@ describe("threat feed route shells", () => {
       ["create", TENANT, null],
       ["update", TENANT, "other"],
       ["refresh", TENANT, FEED_ID],
+    ])
+  })
+
+  it("records a feed update as a console change naming the changed fields without their values", async () => {
+    const updated = await call(item.PATCH, "PATCH", { enabled: false }, FEED_ID)
+    expect(updated.status).toBe(200)
+    expect(audits).toEqual([
+      {
+        status: 200,
+        details: {
+          operation: "web_threat_feed.update",
+          feedId: FEED_ID,
+          change: { v: 1, fields: ["enabled"], masked: [] },
+        },
+      },
     ])
   })
 })

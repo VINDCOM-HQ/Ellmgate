@@ -5,23 +5,89 @@ IMPORTANT — EDIT vs CREATE decision:
 - CREATE mode OVERWRITES the entire file — only use it for brand new files that don't exist yet.
 - When the user says "update", "modify", "change", "add to", or "fix" an existing file, use EDIT mode.
 
-For .docx (Word) — EDIT: Set mode to "edit" and provide an array of operations. Supported operations:
-- replaceText: Find and replace text throughout the document. Preserves all existing formatting, styles, and structure.
-- appendParagraphs: Add new paragraphs (headings, text, tables) at the end of the document.
+For .docx (Word) — EDIT: { "format": "docx", "mode": "edit", "operations": [...] }.
+- Read the file first. Block locators (b1, b2, …) come from the read tool, and they all refer to the document as it was before this call.
+- Everything you do not touch is kept exactly, including styles, headers, footers, comments and custom parts.
+Operations:
+- { "type": "replaceText", "find", "replace", "matchCase": true, "all": true, "optional": false }. Text is found across formatting runs, the first run's formatting is kept, and headers, footers and footnotes are searched too. Text that is not found is an error unless optional is true.
+- { "type": "insert", "after": "b4" | "before": "b4" | "at": "start" | "end", "content": [blocks as in CREATE] }. New content uses the document's own styles where it has them.
+- { "type": "replace", "target": "b4" | "b4-b6", "content": [...] }
+- { "type": "delete", "target": "b4" | "b4-b6" }
+- { "type": "setProperties", "title", "subject", "author", "keywords", "description" }
+- appendParagraphs { paragraphs } still works; it is the same as insert at end.
+Documents with macros, ActiveX controls, embedded objects or a linked template are not edited.
 
-For .docx (Word) — CREATE: Provide an array of paragraphs, each with a type ("heading", "paragraph", or "table"), optional text, optional heading level (1-6), and optional rows (2D string array for tables).
+For .docx (Word) — CREATE. Write the content as Markdown, and add typed blocks for what Markdown cannot express. The engine applies a professional design: styles, numbering, table formatting, native charts. Structure problems come back under "Checks:", such as missing alt text, skipped heading levels, or footnotes with no definition.
+spec: { "format": "docx", "theme": "professional" | "modern" | "minimal" | "warm", "page": { "size": "A4" | "Letter" | "Legal" | "A3" | "A5", "orientation": "portrait" | "landscape", "margins": 25 (mm) }, "properties": { "title", "subject", "author", "keywords", "company" }, "cover": { "title", "subtitle", "author", "organisation", "date" }, "toc": true | { "depth": 2 }, "header": "text" | { "left", "centre", "right" }, "footer": { … }, "content": [block, …] }
+- Header and footer text may use {page}, {pages}, {title} and {date}, for example "Page {page} of {pages}".
+- A block is Markdown text: headings (#), paragraphs with **bold**, *italic*, `code` and [links](https://…), nested lists, task lists (- [x]), tables (| a | b | with |---|), code blocks (```), block quotes (>), callouts (> [!WARNING]), rules (---), footnotes ([^1] with [^1]: text) and images (![alt](path/to/image.png "caption")).
+- Or a block is an object with type:
+  - heading { level, text }; paragraph { text, style: lead | note | caption | small, align }; list { ordered, start, items: ["text", { text, items: [...] }] }
+  - table { columns: [{ header, align, width (relative), format: "#,##0" | "0.0%" | "$#,##0.00" }], rows: [[...]], caption, style: striped | grid | minimal }. Without columns, the first row is the header.
+  - image { path (PNG, JPEG or GIF in the workspace), alt, width: "60%" or millimetres, caption, align }
+  - chart { chart: { type: column | bar | line | area | pie | doughnut | scatter | stackedColumn | stackedBar | stackedArea | percentColumn, title, categories: [...], series: [{ name, values: [...] }], xAxis, yAxis, legend, dataLabels, numberFormat }, caption, width }. Charts are native Word charts with editable data.
+  - callout { tone: info | warning | success | note, title, text }; quote { text, attribution }; code { code, language }
+  - kpis { items: [{ label, value, delta }] } (up to six headline figures in a row)
+  - pageBreak; rule; toc
+- Practice: one H1 per major section with no skipped levels; give every image alt text; use tables for data and charts for trends; keep paragraphs short.
 
 For .xlsx (Excel) — EDIT: Set mode to "edit" and provide an array of operations. Supported operations:
 - replaceText: Find and replace text in cells across all sheets.
 - addSheets: Add new sheets to the workbook.
 
-For .xlsx (Excel) — CREATE: Provide an array of sheets, each with a name and a 2D data array. The first row is typically used as headers.
+For .xlsx (Excel) — CREATE. Before the file is written, every formula is calculated with a built-in spreadsheet engine and the results are stored in the file. Problems come back under "Checks:", such as #DIV/0!, #REF!, numbers stored as text, or functions older Excel lacks. Fix them and write the file again.
+spec: { "format": "xlsx", "theme": "professional" | "modern" | "minimal" | "warm", "properties": { "title", "author", "subject", "company", "keywords" }, "names": { "GrowthRate": "Inputs!$B$2" }, "sheets": [sheet, ...] }
+sheet:
+- name: at most 31 characters, none of [ ] : * ? / - rows: a 2-D array placed from start (default A1). The first row is styled as a header when every cell in it is text; header: false turns that off.
+- cells: { "F2": value } for single cells.
+- columns: [{ width, format, style, hidden }] in column order A, B, C… A column's format applies to the data rows below the header. Columns are otherwise sized to fit.
+- freeze: "A2" (rows above and columns left of the cell stay put; long sheets with a header freeze it automatically).
+- merges: ["A1:D1"]; autofilter: "A1:F40"; notes: { "B4": "text" }; tabColour; hidden; landscape; fitToWidth; gridlines: false; zoom.
+- tables: [{ range: "A1:D40" (header row first), name, style: "Medium2", totals: { "Amount": "sum" | "average" | "count" | "max" | "min", "Region": "Total" } }]
+- conditionalFormats: [{ range, type: dataBar | colourScale | cellValue | top | bottom | duplicates | unique | textContains | aboveAverage | belowAverage | formula, operator: > >= < <= = <> between, value, value2, style, colours, rank, percent, text, formula }]
+- validations: [{ range, list: ["Low", "High"] | source: "Lists!A1:A9" | whole | decimal | textLength: { min, max }, prompt, error }]
+- charts: [{ type: column | bar | line | area | pie | doughnut | scatter | radar | stackedColumn | stackedBar | stackedArea | percentColumn, title, categories: "A2:A13", series: [{ name, values: "B2:B13", colour }], anchor: "H2", xAxis, yAxis, legend: bottom | right | top | none, dataLabels, numberFormat }]. Ranges may name another sheet: "Data!B2:B13".
+Cells:
+- A number, true/false, null, text, or a formula string starting with "=", such as "=SUM(B2:B9)" or "=Inputs!B3*(1+GrowthRate)".
+- The object form adds detail: { "v": 0.045, "format": "0.0%", "style": "input" }, { "f": "SUM(B2:B9)", "style": "total" }, { "date": "2026-12-07" } (shown dd/mm/yyyy), { "text": "=shown as text" }, { "text": "Portal", "link": "https://…" }, { "note": "…" }.
+Styles are names joined with +, such as "input+currency":
+- header, subheader, title, total, note, calc, wrap, bold, centre
+- input: blue, for typed-in inputs. assumption: blue on yellow, for key assumptions. link: green, for references to other sheets.
+- good, bad, neutral
+- currency, accounting, integer, decimal, percent, multiple, date, datetime
+- or an object: { bold, italic, underline, colour, fill, size, align, valign, wrap, border: "thin-bottom", indent, format }
+Practice:
+- Calculate with formulas, never typed-in results.
+- Keep inputs together, on their own sheet or block.
+- Store numbers as numbers with a format; never "$1,250" as text.
+- Percentages are fractions: 0.045 with "0.0%". Financial negatives use brackets ("currency").
+- Prefer INDEX/MATCH to XLOOKUP and other functions that need Excel 2021 or Microsoft 365 unless the readers have them.
+Refused:
+- WEBSERVICE, FILTERXML, RTD, CALL, IMAGE, STOCKHISTORY, COPILOT, TRANSLATE, DETECTLANGUAGE, PY and other functions that reach outside the workbook or run code
+- DDE (|) and references to other workbooks or file paths
+- hyperlinks other than https:, mailto: or # (a place in the workbook); the first argument of HYPERLINK must be that address as plain text in quotes
 
 For .pptx (PowerPoint) — EDIT: Set mode to "edit" and provide an array of operations. Supported operations:
 - replaceText: Find and replace text across all slides (or a specific slide via slideIndex). Preserves all existing formatting, images, and themes.
 - appendSlides: Add new slides at the end of an existing presentation.
 
-For .pptx (PowerPoint) — CREATE: Provide an array of slides, each with an optional title and optional content array. Content items can be: text (with optional bold/fontSize), bullets (array of strings), or table (2D string array). The first row of a table is automatically styled as the header row.
+For .pptx (PowerPoint) — CREATE. Choose a layout for each slide and give the content; the engine designs the slide. It provides the theme, master and layouts, a grid, type sizes, native charts, styled tables, slide numbers and speaker notes. Text that is too long is shrunk to 14pt; if it still does not fit it comes back under "Checks:", so split the slide or shorten it.
+spec: { "format": "pptx", "theme": "professional" | "modern" | "minimal" | "warm", "size": "16:9" | "4:3", "footer": "text on every content slide", "slideNumbers": true, "properties": { "title", "author", "subject" }, "slides": [slide, …] }
+slide: { "layout", "title", "notes": "speaker notes", … } where layout is:
+- title / closing { title, subtitle }; section { title, subtitle }
+- content { title, body }; agenda { title, items: ["…"] }
+- twoColumn { title, left, right }; comparison { title, leftTitle, left, rightTitle, right }. A column is Markdown text, or { image }, { chart } or { table }.
+- imageLeft / imageRight { title, body, image: { path, alt } }; fullImage { title, image }
+- chart { title, chart: { type, categories, series: [{ name, values }], numberFormat, … } as in Word, body: "one-line takeaway" }
+- table { title, table: { rows: [[header…], [row…]] } }; kpis { title, kpis: [{ label, value, delta }] }
+- quote { quote, attribution }; blank { title, body }
+body is Markdown: "- point\n  - sub-point\n1. numbered", with **bold**, *italic* and [links](https://…).
+Practice:
+- One message per slide, written as a title that states the takeaway ("Credit growth held steady", not "Credit growth").
+- Three to six bullets of under 12 words each.
+- A chart or image on most content slides; four KPIs at most.
+- Put detail in notes, not on the slide.
+- Images must be PNG, JPEG or GIF files in the workspace, with alt text.
 
 For .pdf — EDIT: Set mode to "edit" and provide an array of operations. Supported operations:
 - merge: Combine multiple PDF files into one (provide array of file paths).
@@ -30,6 +96,6 @@ For .pdf — EDIT: Set mode to "edit" and provide an array of operations. Suppor
 - addText: Overlay text at specific coordinates on a page.
 - addWatermark: Add semi-transparent rotated text across all pages (with optional fontSize/opacity).
 
-For .pdf — CREATE: Provide an array of pages, each with a content array. Content items can be: heading (with optional level 1-6), text (with optional fontSize/bold), table (2D string array with header row), or pageBreak. Optional metadata: title, author, subject.
+For .pdf — CREATE: Use the same spec as a .docx CREATE, with "format": "pdf" (theme, page, properties, cover, toc, header, footer, content). With Ellmgate Enterprise document rendering, the PDF is laid out like the Word document, with charts, images, footnotes and a table of contents. Without it, the basic PDF writer keeps the text, headings, lists and tables, and the result names what it left out; write a .docx when those parts matter. The older pages form still works: pages: [{ content: [heading { level, text } | text { text, fontSize, bold } | table { rows } | pageBreak] }], metadata { title, author, subject }.
 
-To READ Office files (.docx, .xlsx, .pptx) and PDFs (.pdf), use the Read tool — it extracts content natively.
+To READ Office files (.docx, .xlsx, .pptx) and PDFs (.pdf), use the read tool. It shows a structured view with locators (b12, Sheet1!B5, s3.4, page 2); pass range to read part of a workbook, presentation or PDF.

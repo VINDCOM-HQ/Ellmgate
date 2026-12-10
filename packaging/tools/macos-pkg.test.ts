@@ -1,8 +1,13 @@
-import { describe, expect, it } from "bun:test"
-import { readFileSync, statSync } from "node:fs"
+import { afterEach, describe, expect, it } from "bun:test"
+import { chmodSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { REPO_ROOT } from "@ellmgate-ai/script"
 import { z } from "zod"
+import {
+  createScratchDirSync,
+  removeScratchDirSync,
+  type ScratchDir,
+} from "../../packages/platform-core/src/testing/scratch-dir"
 import { attributeOf, firstTag, startTag } from "./markup"
 
 const MACOS = path.join(REPO_ROOT, "packaging/macos")
@@ -13,6 +18,8 @@ const SCRIPTS = [
   "scripts/preinstall",
   "scripts/postinstall",
   "stop-engines.sh",
+  "machine-services.sh",
+  "build-machine-services.sh",
 ] as const
 const DISTRIBUTION = read("distribution.xml")
 const BACKGROUNDS = ["background", "background-darkAqua"] as const
@@ -136,6 +143,141 @@ describe("macOS pkg build", () => {
         expect(statSync(path.join(MACOS, script)).mode & 0o111).not.toBe(0)
       }
     }
+  })
+})
+
+describe("macOS machine services", () => {
+  const build = read("build-pkg.sh")
+  const services = read("machine-services.sh")
+  const preinstall = read("scripts/preinstall")
+  const postinstall = read("scripts/postinstall")
+
+  it("installs each daemon's binary beside the other binaries and its property list in a launchd folder", () => {
+    expect(build).toContain("--machine-services-dir) MACHINE_SERVICES=$2 ;;")
+    expect(build).toContain('install -m 0755 "$service_binary" "$STAGE/bin-root/ellmgate-$name"')
+    expect(build).toContain('install -m 0644 "$daemon" "$STAGE/bin-root/launchd/$label.plist"')
+    expect(build).toContain('plutil -lint "$daemon"')
+    expect(build).toContain("SERVICE_NAME_PATTERN='^[a-z0-9]+(-[a-z0-9]+)*$'")
+    expect(build).toContain('install -m 0644 "$SOURCE_DIRECTORY/machine-services.sh" "$STAGE/scripts/machine-services.sh"')
+  })
+
+  it("stops the Ellmgate daemons before any file is replaced", () => {
+    expect(preinstall).toContain('. "$SCRIPTS_DIRECTORY/machine-services.sh"')
+    expect(preinstall.indexOf("stop_ellmgate_machine_services")).toBeLessThan(preinstall.indexOf("stop_ellmgate_engines "))
+  })
+
+  it("starts the daemons last, after the policy is written and the machine enrolled", () => {
+    expect(postinstall).toContain('DAEMONS="$DIRECTORY/bin/launchd"')
+    const start = postinstall.indexOf('start_ellmgate_machine_services "$DAEMONS"')
+    expect(start).toBeGreaterThan(postinstall.indexOf(" redeem "))
+    expect(start).toBeGreaterThan(postinstall.indexOf("chmod 4755"))
+  })
+
+  it("manages only Ellmgate daemons, installed root:wheel and restarted through launchctl", () => {
+    expect(services).toContain("ELLMGATE_DAEMON_PREFIX=ai.vindcom.ellmgate.")
+    expect(services).toContain("ELLMGATE_LAUNCH_DAEMONS=/Library/LaunchDaemons")
+    expect(services).toContain('install -m 0644 -o root -g wheel "$ellmgate_plist" "$ellmgate_daemon"')
+    expect(services).toContain('launchctl bootstrap system "$ellmgate_daemon"')
+    expect(services).toContain('launchctl bootout "system/$ellmgate_label"')
+    expect(services).not.toContain("device-agent")
+  })
+
+  it("does nothing when the pkg carries no daemon", async () => {
+    const script = `${services}\nlaunchctl() { echo "launchctl $*"; }\ninstall() { echo "install $*"; }\nELLMGATE_LAUNCH_DAEMONS=/nonexistent-ellmgate-daemons\nstart_ellmgate_machine_services /nonexistent-ellmgate-source\nstop_ellmgate_machine_services\n`
+    const child = Bun.spawn(["sh", "-c", script], { stdout: "pipe", stderr: "pipe" })
+    expect(await child.exited).toBe(0)
+    expect(await new Response(child.stdout).text()).toBe("")
+  })
+
+  it("signs and verifies each daemon binary under its launchd label", () => {
+    const signer = read("release-signing.sh")
+    expect(signer).toContain('printf \'%s:%s\\n\' "ellmgate-${label#ai.vindcom.ellmgate.}" "$label"')
+    expect(signer).toContain('sign_code --identifier "$identifier" -- "$binary"')
+    expect(signer).toContain(
+      'verify_machine_services "$WORK/expanded/engine.pkg/Payload" "$WORK/expanded/engine.pkg/Payload/launchd"',
+    )
+  })
+
+  it("fails when the machine services folder it was given is missing, at build and at signing", () => {
+    const signer = read("release-signing.sh")
+    expect(build).toContain('if [ -n "$MACHINE_SERVICES" ]; then\n  if [ ! -d "$MACHINE_SERVICES" ] || [ -L "$MACHINE_SERVICES" ]; then')
+    expect(build).not.toContain('[ -e "$MACHINE_SERVICES" ]')
+    expect(signer).toContain('fail "--machine-services must be a folder"')
+    expect(signer).not.toContain('[ -n "$MACHINE_SERVICES" ] && [ -d "$MACHINE_SERVICES" ]')
+  })
+
+  it("checks each daemon's label and program against its file name at build and at verification", () => {
+    const signer = read("release-signing.sh")
+    expect(build).toContain(`/usr/libexec/PlistBuddy -c 'Print :Label' "$daemon"`)
+    expect(build).toContain(`/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$daemon"`)
+    expect(build).toContain('= "$BIN_LOCATION/ellmgate-$name" ]')
+    expect(signer).toContain(`/usr/libexec/PlistBuddy -c 'Print :Label' "$1"`)
+    expect(signer).toContain(`/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$1"`)
+    expect(signer).toContain('BIN_LOCATION="/Library/Application Support/ellmgate/bin"')
+  })
+
+  describe("edition check of the signed pkg", () => {
+    let scratch: ScratchDir | undefined
+
+    afterEach(() => {
+      removeScratchDirSync(scratch)
+      scratch = undefined
+    })
+
+    async function verifyEdition(edition: string, files: readonly string[]): Promise<{ code: number; out: string }> {
+      scratch = createScratchDirSync("macos-edition")
+      const payload = scratch.path
+      mkdirSync(path.join(payload, "launchd"))
+      const engine = path.join(payload, "ellmgate-engine")
+      writeFileSync(engine, `#!/bin/sh\nprintf '%s\n' '${edition}'\n`)
+      chmodSync(engine, 0o755)
+      for (const file of files) writeFileSync(path.join(payload, file), "x")
+      const signer = read("release-signing.sh")
+      const functions = signer.slice(0, signer.indexOf('[ "$#" -ge 1 ] || usage'))
+      const script = `${functions}\nverify_edition_services "$1" "$1/launchd"\n`
+      const child = Bun.spawn(["sh", "-s", payload], {
+        stdin: new TextEncoder().encode(script),
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      const code = await child.exited
+      const out = (await new Response(child.stdout).text()) + (await new Response(child.stderr).text())
+      return { code, out }
+    }
+
+    it("requires machine services, each with its program, in an Enterprise pkg", async () => {
+      const complete = await verifyEdition("enterprise", [
+        "ellmgate-example-service",
+        "launchd/ai.vindcom.ellmgate.example-service.plist",
+      ])
+      expect(complete.code).toBe(0)
+      expect(complete.out).toContain("verified the enterprise machine services")
+      const missing = await verifyEdition("enterprise", [])
+      expect(missing.code).toBe(1)
+      expect(missing.out).toContain("the Enterprise pkg carries no machine services")
+      const noProgram = await verifyEdition("enterprise", ["launchd/ai.vindcom.ellmgate.example-service.plist"])
+      expect(noProgram.code).toBe(1)
+      expect(noProgram.out).toContain("the Enterprise pkg has no ellmgate-example-service")
+    })
+
+    it("refuses machine services in a Community pkg and an unknown edition", async () => {
+      expect((await verifyEdition("community", [])).code).toBe(0)
+      const carried = await verifyEdition("community", ["launchd/ai.vindcom.ellmgate.example-service.plist"])
+      expect(carried.code).toBe(1)
+      expect(carried.out).toContain("the Community pkg must not carry machine services")
+      expect((await verifyEdition("unknown", [])).code).toBe(1)
+    })
+  })
+
+  it("builds the services in macos-build, packs them and passes them to signing and the pkg", () => {
+    const workflow = readFileSync(path.join(REPO_ROOT, ".github/workflows/desktop.yml"), "utf8")
+    expect(workflow).toContain(
+      'sh packaging/macos/build-machine-services.sh "$MACOS_TARGETS" "$RUNNER_TEMP/machine-services"',
+    )
+    expect(workflow).toContain('ditto "$RUNNER_TEMP/machine-services" "$payload/machine-services"')
+    expect(workflow).toContain('--machine-services "$RUNNER_TEMP/payload/machine-services"')
+    expect(workflow).toContain('--machine-services-dir "$payload/machine-services"')
+    expect(read("build-machine-services.sh")).toContain("/packaging/macos/build-machine-service.sh; do")
   })
 })
 

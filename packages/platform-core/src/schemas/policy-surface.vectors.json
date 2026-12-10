@@ -1,0 +1,381 @@
+{
+  "description": "Tool Access decisions for tools that run on the gateway (web search, web fetch, the task helper, MCP and plugin tools), per surface. Run by PolicySurface.decide (platform-core) and the gateway's tool policy (packages/gateway/src/tool_policy.rs).",
+  "vectors": [
+    {
+      "name": "web fetch runs when nothing restricts it",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://docs.example.com/a", "controls": [], "rules": [] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "default" }
+    },
+    {
+      "name": "No network refuses web fetch",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://docs.example.com/a", "controls": [{ "id": "block_network", "version": 1, "params": {} }], "rules": [] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "control", "refusalClass": "network_outbound" }
+    },
+    {
+      "name": "Maximum restriction refuses web search through its No network member",
+      "input": { "surface": "gateway", "tool": { "name": "websearch", "kind": "web_search" }, "target": "rust async", "controls": [{ "id": "maximum_restriction", "version": 1, "params": {} }], "rules": [] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "control", "refusalClass": "network_outbound" }
+    },
+    {
+      "name": "Read-Only keeps web fetch",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://docs.example.com/a", "controls": [{ "id": "read_only", "version": 2, "params": {} }], "rules": [] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "default" }
+    },
+    {
+      "name": "Read-Only with No network refuses web search as network access",
+      "input": { "surface": "gateway", "tool": { "name": "websearch", "kind": "web_search" }, "target": "q", "controls": [{ "id": "read_only", "version": 2, "params": {} }, { "id": "block_network", "version": 1, "params": {} }], "rules": [] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "control", "refusalClass": "network_outbound" }
+    },
+    {
+      "name": "Read-Only refuses an MCP tool that is not marked read-only",
+      "input": { "surface": "gateway", "tool": { "name": "github_create_issue", "kind": "mcp", "effect": "unknown" }, "target": "github_create_issue(title=x)", "controls": [{ "id": "read_only", "version": 2, "params": {} }], "rules": [] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "control", "refusalClass": "read_only" }
+    },
+    {
+      "name": "Read-Only refuses an MCP tool the server calls read-only but the administrator did not list",
+      "input": { "surface": "gateway", "tool": { "name": "github_list_issues", "kind": "mcp", "effect": "read" }, "target": "github_list_issues()", "controls": [{ "id": "read_only", "version": 2, "params": { "readOnlyTools": ["github_get_issue"] } }], "rules": [] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "control", "refusalClass": "read_only" }
+    },
+    {
+      "name": "Read-Only runs an MCP tool the administrator listed as read-only",
+      "input": { "surface": "gateway", "tool": { "name": "github_get_issue", "kind": "mcp", "effect": "unknown" }, "target": "github_get_issue(id=1)", "controls": [{ "id": "read_only", "version": 2, "params": { "readOnlyTools": ["github_get_issue"] } }], "rules": [] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "default" }
+    },
+    {
+      "name": "Read-Only refuses a plugin tool that is not listed",
+      "input": { "surface": "gateway", "tool": { "name": "weather_forecast", "kind": "plugin", "effect": "unknown" }, "target": "weather_forecast(city=x)", "controls": [{ "id": "read_only", "version": 2, "params": {} }], "rules": [] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "control", "refusalClass": "read_only" }
+    },
+    {
+      "name": "Read-Only keeps the task helper",
+      "input": { "surface": "gateway", "tool": { "name": "task", "kind": "task" }, "target": "explore", "controls": [{ "id": "read_only", "version": 2, "params": {} }], "rules": [] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "default" }
+    },
+    {
+      "name": "the top matching custom rule decides: a URL allow above a blanket deny",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://docs.example.com/a", "controls": [], "rules": [
+        { "ruleId": "r-allow-docs", "permission": "webfetch", "pattern": "https://docs.example.com/*", "action": "allow", "position": 1 },
+        { "ruleId": "r-deny-all", "permission": "webfetch", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "custom_rule", "ruleId": "r-allow-docs", "position": 1 }
+    },
+    {
+      "name": "a URL the allow does not cover falls to the blanket deny",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://evil.example.net/", "controls": [], "rules": [
+        { "ruleId": "r-allow-docs", "permission": "webfetch", "pattern": "https://docs.example.com/*", "action": "allow", "position": 1 },
+        { "ruleId": "r-deny-all", "permission": "webfetch", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-all", "position": 0 }
+    },
+    {
+      "name": "a blanket deny at the top overrides a narrower allow below it",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://docs.example.com/a", "controls": [], "rules": [
+        { "ruleId": "r-allow-docs", "permission": "webfetch", "pattern": "https://docs.example.com/*", "action": "allow", "position": 0 },
+        { "ruleId": "r-deny-all", "permission": "webfetch", "pattern": "*", "action": "deny", "position": 1 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-all", "position": 1 }
+    },
+    {
+      "name": "a network capability deny refuses web fetch",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://docs.example.com/a", "controls": [], "rules": [
+        { "ruleId": "r-net", "permission": "capability:network_outbound", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-net", "position": 0 }
+    },
+    {
+      "name": "a network capability deny refuses web search",
+      "input": { "surface": "gateway", "tool": { "name": "websearch", "kind": "web_search" }, "target": "q", "controls": [], "rules": [
+        { "ruleId": "r-net", "permission": "capability:network_outbound", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-net", "position": 0 }
+    },
+    {
+      "name": "a network capability rule for one site governs web fetch to that site only",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://intranet.example.com/x", "controls": [], "rules": [
+        { "ruleId": "r-intra", "permission": "capability:network_outbound", "pattern": "https://intranet.example.com/*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-intra", "position": 0 }
+    },
+    {
+      "name": "a network capability rule for one site does not govern web search",
+      "input": { "surface": "gateway", "tool": { "name": "websearch", "kind": "web_search" }, "target": "q", "controls": [], "rules": [
+        { "ruleId": "r-intra", "permission": "capability:network_outbound", "pattern": "https://intranet.example.com/*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "default" }
+    },
+    {
+      "name": "the legacy capability prefix still governs web fetch",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://a.example.com/", "controls": [], "rules": [
+        { "ruleId": "r-legacy", "permission": "bash:network_outbound", "pattern": "*", "action": "ask", "position": 0 }
+      ] },
+      "expect": { "action": "ask", "allowForSession": true, "source": "custom_rule", "ruleId": "r-legacy", "position": 0 }
+    },
+    {
+      "name": "a capability rule outside the network does not govern web tools",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://a.example.com/", "controls": [], "rules": [
+        { "ruleId": "r-del", "permission": "capability:file_delete", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "default" }
+    },
+    {
+      "name": "a custom allow cannot lift a control deny",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://docs.example.com/a", "controls": [{ "id": "block_network", "version": 1, "params": {} }], "rules": [
+        { "ruleId": "r-allow", "permission": "webfetch", "pattern": "*", "action": "allow", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "control", "refusalClass": "network_outbound" }
+    },
+    {
+      "name": "a custom ask offers the session",
+      "input": { "surface": "gateway", "tool": { "name": "websearch", "kind": "web_search" }, "target": "q", "controls": [], "rules": [
+        { "ruleId": "r-ask", "permission": "websearch", "pattern": "*", "action": "ask", "position": 0 }
+      ] },
+      "expect": { "action": "ask", "allowForSession": true, "source": "custom_rule", "ruleId": "r-ask", "position": 0 }
+    },
+    {
+      "name": "a custom ask every time never offers the session",
+      "input": { "surface": "gateway", "tool": { "name": "websearch", "kind": "web_search" }, "target": "q", "controls": [], "rules": [
+        { "ruleId": "r-every", "permission": "websearch", "pattern": "*", "action": "ask_every_time", "position": 0 }
+      ] },
+      "expect": { "action": "ask_every_time", "allowForSession": false, "source": "custom_rule", "ruleId": "r-every", "position": 0 }
+    },
+    {
+      "name": "the legacy ask_allow_session is read as ask",
+      "input": { "surface": "gateway", "tool": { "name": "websearch", "kind": "web_search" }, "target": "q", "controls": [], "rules": [
+        { "ruleId": "r-legacy-ask", "permission": "websearch", "pattern": "*", "action": "ask_allow_session", "position": 0 }
+      ] },
+      "expect": { "action": "ask", "allowForSession": true, "source": "custom_rule", "ruleId": "r-legacy-ask", "position": 0 }
+    },
+    {
+      "name": "an MCP tool that may change something asks by default",
+      "input": { "surface": "gateway", "tool": { "name": "github_create_issue", "kind": "mcp", "effect": "unknown" }, "target": "github_create_issue(title=x)", "controls": [], "rules": [] },
+      "expect": { "action": "ask", "allowForSession": true, "source": "default" }
+    },
+    {
+      "name": "a destructive MCP tool asks every time by default",
+      "input": { "surface": "gateway", "tool": { "name": "github_delete_repo", "kind": "mcp", "effect": "change" }, "target": "github_delete_repo(name=x)", "controls": [], "rules": [] },
+      "expect": { "action": "ask_every_time", "allowForSession": false, "source": "default" }
+    },
+    {
+      "name": "a read-only MCP tool runs by default",
+      "input": { "surface": "gateway", "tool": { "name": "github_list_issues", "kind": "mcp", "effect": "read" }, "target": "github_list_issues()", "controls": [], "rules": [] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "default" }
+    },
+    {
+      "name": "a plugin tool asks every time by default",
+      "input": { "surface": "gateway", "tool": { "name": "weather_forecast", "kind": "plugin", "effect": "unknown" }, "target": "weather_forecast(city=x)", "controls": [], "rules": [] },
+      "expect": { "action": "ask_every_time", "allowForSession": false, "source": "default" }
+    },
+    {
+      "name": "a custom allow grants a destructive MCP tool",
+      "input": { "surface": "gateway", "tool": { "name": "github_delete_repo", "kind": "mcp", "effect": "change" }, "target": "github_delete_repo(name=x)", "controls": [], "rules": [
+        { "ruleId": "r-gh", "permission": "github_*", "pattern": "*", "action": "allow", "position": 0 }
+      ] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "custom_rule", "ruleId": "r-gh", "position": 0 }
+    },
+    {
+      "name": "a blanket custom deny refuses an MCP tool as a tool",
+      "input": { "surface": "gateway", "tool": { "name": "github_list_issues", "kind": "mcp", "effect": "read" }, "target": "github_list_issues()", "controls": [], "rules": [
+        { "ruleId": "r-all", "permission": "*", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "tool", "ruleId": "r-all", "position": 0 }
+    },
+    {
+      "name": "a rule for the shell never governs a gateway tool",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://a.example.com/", "controls": [], "rules": [
+        { "ruleId": "r-bash", "permission": "bash", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "default" }
+    },
+    {
+      "name": "a task rule is decided by the sub-agent",
+      "input": { "surface": "gateway", "tool": { "name": "task", "kind": "task" }, "target": "explore", "controls": [], "rules": [
+        { "ruleId": "r-task", "permission": "task", "pattern": "explore", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "tool", "ruleId": "r-task", "position": 0 }
+    },
+    {
+      "name": "a deny rule's end the turn choice is carried",
+      "input": { "surface": "gateway", "tool": { "name": "websearch", "kind": "web_search" }, "target": "q", "controls": [], "rules": [
+        { "ruleId": "r-end", "permission": "websearch", "pattern": "*", "action": "deny", "position": 0, "onBlock": "end_turn" }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-end", "position": 0, "onBlock": "end_turn" }
+    },
+    {
+      "name": "end the turn wins over continue when several denying sources match",
+      "input": { "surface": "gateway", "tool": { "name": "websearch", "kind": "web_search" }, "target": "q", "controls": [{ "id": "block_network", "version": 1, "params": {}, "onBlock": "continue" }], "rules": [
+        { "ruleId": "r-end", "permission": "websearch", "pattern": "*", "action": "deny", "position": 0, "onBlock": "end_turn" }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "control", "refusalClass": "network_outbound", "onBlock": "end_turn" }
+    },
+    {
+      "name": "a control's continue choice is carried",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://a.example.com/", "controls": [{ "id": "block_network", "version": 1, "params": {}, "onBlock": "continue" }], "rules": [] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "control", "refusalClass": "network_outbound", "onBlock": "continue" }
+    },
+    {
+      "name": "the shell is not available on the gateway",
+      "input": { "surface": "gateway", "tool": { "name": "bash", "kind": "engine_tool" }, "target": "ls", "controls": [], "rules": [] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "surface" }
+    },
+    {
+      "name": "engine-only controls do not touch gateway tools",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://a.example.com/", "controls": [{ "id": "no_shell", "version": 1, "params": {} }, { "id": "no_delete", "version": 1, "params": {} }, { "id": "approve_edits", "version": 1, "params": {} }], "rules": [] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "default" }
+    },
+    {
+      "name": "an engine caller gets the same decision for web fetch under No network",
+      "input": { "surface": "engine", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://a.example.com/", "controls": [{ "id": "block_network", "version": 1, "params": {} }], "rules": [] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "control", "refusalClass": "network_outbound" }
+    },
+    {
+      "name": "rules are ordered by position, not by the order they arrive in",
+      "input": { "surface": "gateway", "tool": { "name": "websearch", "kind": "web_search" }, "target": "q", "controls": [], "rules": [
+        { "ruleId": "r-top", "permission": "websearch", "pattern": "*", "action": "allow", "position": 5 },
+        { "ruleId": "r-low", "permission": "websearch", "pattern": "*", "action": "ask", "position": 2 }
+      ] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "custom_rule", "ruleId": "r-top", "position": 5 }
+    },
+    {
+      "name": "a URL deny matches an upper-case host",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://EVIL.example/x", "controls": [], "rules": [
+        { "ruleId": "r-deny-evil", "permission": "webfetch", "pattern": "https://evil.example/*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-evil", "position": 0 }
+    },
+    {
+      "name": "a URL deny matches an upper-case scheme",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "HTTPS://evil.example/x", "controls": [], "rules": [
+        { "ruleId": "r-deny-evil", "permission": "webfetch", "pattern": "https://evil.example/*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-evil", "position": 0 }
+    },
+    {
+      "name": "a URL deny matches the default port written out",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://evil.example:443/x", "controls": [], "rules": [
+        { "ruleId": "r-deny-evil", "permission": "webfetch", "pattern": "https://evil.example/*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-evil", "position": 0 }
+    },
+    {
+      "name": "a URL deny matches a URL that carries credentials",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://u@evil.example/x", "controls": [], "rules": [
+        { "ruleId": "r-deny-evil", "permission": "webfetch", "pattern": "https://evil.example/*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-evil", "position": 0 }
+    },
+    {
+      "name": "a URL deny matches the host with a trailing dot",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://evil.example./x", "controls": [], "rules": [
+        { "ruleId": "r-deny-evil", "permission": "webfetch", "pattern": "https://evil.example/*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-evil", "position": 0 }
+    },
+    {
+      "name": "a URL deny matches a percent-encoded host",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://evil%2Eexample/x", "controls": [], "rules": [
+        { "ruleId": "r-deny-evil", "permission": "webfetch", "pattern": "https://evil.example/*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-evil", "position": 0 }
+    },
+    {
+      "name": "a URL deny without a port matches every port",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://evil.example:8443/x", "controls": [], "rules": [
+        { "ruleId": "r-deny-evil", "permission": "webfetch", "pattern": "https://evil.example/*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-evil", "position": 0 }
+    },
+    {
+      "name": "a URL deny for https also matches plain http",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "http://evil.example/x", "controls": [], "rules": [
+        { "ruleId": "r-deny-evil", "permission": "webfetch", "pattern": "https://evil.example/*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-evil", "position": 0 }
+    },
+    {
+      "name": "a URL deny does not reach another host",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://good.example/evil.example/x", "controls": [], "rules": [
+        { "ruleId": "r-deny-evil", "permission": "webfetch", "pattern": "https://evil.example/*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "default" }
+    },
+    {
+      "name": "a network capability deny matches an upper-case host",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://EVIL.example/x", "controls": [], "rules": [
+        { "ruleId": "r-net-evil", "permission": "capability:network_outbound", "pattern": "https://evil.example/*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-net-evil", "position": 0 }
+    },
+    {
+      "name": "an allowlist host wildcard cannot cross into the query",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://attacker.example/?.corp.example/", "controls": [], "rules": [
+        { "ruleId": "r-allow-corp", "permission": "webfetch", "pattern": "https://*.corp.example/*", "action": "allow", "position": 1 },
+        { "ruleId": "r-deny-all", "permission": "webfetch", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-all", "position": 0 }
+    },
+    {
+      "name": "an allowlist host wildcard cannot cross into the fragment",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://attacker.example/#.corp.example/", "controls": [], "rules": [
+        { "ruleId": "r-allow-corp", "permission": "webfetch", "pattern": "https://*.corp.example/*", "action": "allow", "position": 1 },
+        { "ruleId": "r-deny-all", "permission": "webfetch", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-all", "position": 0 }
+    },
+    {
+      "name": "an allowlist host wildcard cannot cross into the path",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://attacker.example/x/.corp.example/", "controls": [], "rules": [
+        { "ruleId": "r-allow-corp", "permission": "webfetch", "pattern": "https://*.corp.example/*", "action": "allow", "position": 1 },
+        { "ruleId": "r-deny-all", "permission": "webfetch", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-all", "position": 0 }
+    },
+    {
+      "name": "an allowlist host is not satisfied by credentials in front of another host",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://wiki.corp.example@attacker.example/", "controls": [], "rules": [
+        { "ruleId": "r-allow-corp", "permission": "webfetch", "pattern": "https://*.corp.example/*", "action": "allow", "position": 1 },
+        { "ruleId": "r-deny-all", "permission": "webfetch", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-all", "position": 0 }
+    },
+    {
+      "name": "an allowlist without a port does not allow another port",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://wiki.corp.example:8443/", "controls": [], "rules": [
+        { "ruleId": "r-allow-corp", "permission": "webfetch", "pattern": "https://*.corp.example/*", "action": "allow", "position": 1 },
+        { "ruleId": "r-deny-all", "permission": "webfetch", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-all", "position": 0 }
+    },
+    {
+      "name": "an allowlist covers its own hosts in any case",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://WIKI.Corp.Example/page?a=1", "controls": [], "rules": [
+        { "ruleId": "r-allow-corp", "permission": "webfetch", "pattern": "https://*.corp.example/*", "action": "allow", "position": 1 },
+        { "ruleId": "r-deny-all", "permission": "webfetch", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "custom_rule", "ruleId": "r-allow-corp", "position": 1 }
+    },
+    {
+      "name": "an allowlist covers an international host in either form",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://xn--bcher-kva.example/x", "controls": [], "rules": [
+        { "ruleId": "r-allow-idn", "permission": "webfetch", "pattern": "https://bücher.example/*", "action": "allow", "position": 1 },
+        { "ruleId": "r-deny-all", "permission": "webfetch", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "allow", "allowForSession": false, "source": "custom_rule", "ruleId": "r-allow-idn", "position": 1 }
+    },
+    {
+      "name": "an ask above a blanket deny is not satisfied by a spoofed host",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "https://attacker.example/?.corp.example/", "controls": [], "rules": [
+        { "ruleId": "r-ask-corp", "permission": "webfetch", "pattern": "https://*.corp.example/*", "action": "ask", "position": 1 },
+        { "ruleId": "r-deny-all", "permission": "webfetch", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-all", "position": 0 }
+    },
+    {
+      "name": "an unparsable URL never satisfies an allowlist",
+      "input": { "surface": "gateway", "tool": { "name": "webfetch", "kind": "web_fetch" }, "target": "not a url", "controls": [], "rules": [
+        { "ruleId": "r-allow-corp", "permission": "webfetch", "pattern": "https://*.corp.example/*", "action": "allow", "position": 1 },
+        { "ruleId": "r-deny-all", "permission": "webfetch", "pattern": "*", "action": "deny", "position": 0 }
+      ] },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule", "refusalClass": "network_outbound", "ruleId": "r-deny-all", "position": 0 }
+    }
+  ]
+}

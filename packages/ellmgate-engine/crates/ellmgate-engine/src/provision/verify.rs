@@ -9,11 +9,18 @@ use crate::config_signature::{self, Failure, TrustAnchor, Typ};
 
 #[derive(Debug)]
 pub(crate) enum Rejected {
+    EngineUpdateRequired,
     FormatUnsupported,
     Invalid(Vec<Issue>),
 }
 
 fn rejected(issues: Vec<Issue>) -> Rejected {
+    if issues
+        .iter()
+        .any(|issue| issue.code == IssueCode::EngineUpdateRequired)
+    {
+        return Rejected::EngineUpdateRequired;
+    }
     if issues
         .iter()
         .any(|issue| issue.code == IssueCode::ConfigFormatUnsupported)
@@ -34,6 +41,12 @@ pub(crate) fn typed_config(flat: &Value) -> Result<ManagedConfigV2, Rejected> {
 
 pub(crate) fn log_rejected(rejected: &Rejected) {
     match rejected {
+        Rejected::EngineUpdateRequired => tracing::warn!(
+            event = "managed_config",
+            outcome = "refused",
+            reason = "engine_update_required",
+            "the organisation's managed config needs a newer engine"
+        ),
         Rejected::FormatUnsupported => tracing::warn!(
             event = "managed_config",
             outcome = "refused",
@@ -196,6 +209,32 @@ mod tests {
                 "{version}"
             );
         }
+    }
+
+    #[test]
+    fn a_config_needing_a_newer_engine_contract_is_refused_before_anything_else() {
+        for required in [json!(99), json!(0), json!("1"), Value::Null] {
+            let mut config = fixture(MANAGED_CONFIG_FIXTURE);
+            config["requiredEngineContract"] = required.clone();
+            config["formatVersion"] = json!(3);
+            config["futureKey"] = json!(true);
+            assert!(
+                matches!(typed_config(&config), Err(Rejected::EngineUpdateRequired)),
+                "{required}"
+            );
+            let mut bootstrap = fixture(BOOTSTRAP_FIXTURE);
+            bootstrap["config"] = config;
+            assert!(
+                matches!(
+                    typed_bootstrap(&bootstrap),
+                    Err(Rejected::EngineUpdateRequired)
+                ),
+                "{required}"
+            );
+        }
+        let mut current = fixture(MANAGED_CONFIG_FIXTURE);
+        current["requiredEngineContract"] = json!(ellmgate_engine_config::ENGINE_CONTRACT);
+        assert!(typed_config(&current).is_ok());
     }
 
     #[test]

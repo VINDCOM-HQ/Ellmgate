@@ -46,6 +46,15 @@ describe("ShadowAi ingest wire", () => {
     expect(ShadowAi.Report.safeParse(report).success).toBe(true)
   })
 
+  it("refuses control and bidirectional characters in the hostname and a finding's vendor", () => {
+    for (const hostname of ["dev\u0000box", "dev\u202ebox", "dev\nbox"]) {
+      expect(ShadowAi.Report.safeParse({ ...report, hostname }).success).toBe(false)
+    }
+    const [first] = report.findings
+    expect(ShadowAi.Report.safeParse({ ...report, findings: [{ ...first, vendor: "Acme\u2066" }] }).success).toBe(false)
+    expect(ShadowAi.Report.safeParse({ ...report, hostname: "dev-laptop.example.test" }).success).toBe(true)
+  })
+
   it("refuses the retired first version of the report", () => {
     expect(
       ShadowAi.Report.safeParse({
@@ -78,6 +87,122 @@ describe("ShadowAi ingest wire", () => {
     expect(
       ShadowAi.Report.safeParse({ ...report, findings: [{ ...finding, componentId: "ide.other.thing" }] }).success,
     ).toBe(false)
+  })
+
+  it("accepts findings from the agent, MCP, plugin and key sources and from organisation entries", () => {
+    const agent = {
+      ...finding,
+      componentId: "agent.anthropic.claude-code",
+      catalogueId: "agent.anthropic.claude-code",
+      source: "ai_agent",
+    }
+    const custom = {
+      ...finding,
+      componentId: "custom.mcp.acme.internal-tools",
+      catalogueId: "custom.mcp.acme.internal-tools",
+      source: "mcp_server",
+    }
+    const unclassified = {
+      ...finding,
+      componentId: "mcp.unclassified.server/npm:@acme--docs-mcp",
+      catalogueId: "mcp.unclassified.server",
+      name: "@acme/docs-mcp",
+      vendor: "Unclassified",
+      source: "mcp_server",
+    }
+    for (const item of [agent, custom, unclassified]) expect(ShadowAi.Finding.safeParse(item).success).toBe(true)
+    expect(
+      ShadowAi.Report.safeParse({
+        ...report,
+        sources: ["ai_agent", "mcp_server"],
+        findings: [agent, custom, unclassified],
+      }).success,
+    ).toBe(true)
+    expect(ShadowAi.Finding.safeParse({ ...agent, componentId: "custom.custom.agent.a.b" }).success).toBe(false)
+  })
+
+  it("accepts a key finding with a bounded count and an unclassified plugin finding", () => {
+    const key = {
+      ...finding,
+      componentId: "key.openai.api",
+      catalogueId: "key.openai.api",
+      name: "OpenAI API key",
+      vendor: "OpenAI",
+      source: "api_key",
+      count: 2,
+    }
+    const plugin = {
+      ...finding,
+      componentId: "plugin.unclassified.skill/claude-code:deploy-helper",
+      catalogueId: "plugin.unclassified.skill",
+      name: "deploy-helper (Claude Code skill)",
+      vendor: "Unclassified",
+      source: "agent_plugin",
+    }
+    expect(ShadowAi.Finding.safeParse(key).success).toBe(true)
+    expect(ShadowAi.Finding.safeParse(plugin).success).toBe(true)
+    expect(ShadowAi.Finding.safeParse({ ...key, count: 0 }).success).toBe(false)
+    expect(ShadowAi.Finding.safeParse({ ...key, count: 1.5 }).success).toBe(false)
+    expect(ShadowAi.Finding.safeParse({ ...key, count: ShadowAi.MAX_COUNT + 1 }).success).toBe(false)
+  })
+
+  it("accepts a model server finding that says whether it listens on the network", () => {
+    const server = {
+      ...finding,
+      componentId: "server.unclassified.openai-compatible/port-8000",
+      catalogueId: "server.unclassified.openai-compatible",
+      name: "OpenAI-compatible server on port 8000",
+      vendor: "Unclassified",
+      source: "local_model_server",
+      exposure: "network",
+    }
+    expect(ShadowAi.Finding.safeParse(server).success).toBe(true)
+    expect(ShadowAi.Finding.safeParse({ ...server, exposure: "loopback" }).success).toBe(true)
+    expect(ShadowAi.Finding.safeParse({ ...server, exposure: "public" }).success).toBe(false)
+  })
+
+  it("accepts an AI agent finding with its posture and account type", () => {
+    const agent = {
+      ...finding,
+      componentId: "agent.anthropic.claude-code",
+      catalogueId: "agent.anthropic.claude-code",
+      name: "Claude Code",
+      vendor: "Anthropic",
+      source: "ai_agent",
+      posture: { bypass: "default", routing: "vendor" },
+      account: "personal",
+    }
+    expect(ShadowAi.Finding.safeParse(agent).success).toBe(true)
+    expect(ShadowAi.Finding.safeParse({ ...agent, posture: { bypass: "blocked" } }).success).toBe(true)
+    expect(
+      ShadowAi.Finding.safeParse({ ...agent, posture: { bypass: "unknown", routing: "unknown" }, account: "unknown" })
+        .success,
+    ).toBe(true)
+    expect(ShadowAi.Finding.safeParse({ ...agent, posture: { routing: "ellmgate" }, account: "work" }).success).toBe(
+      true,
+    )
+    for (const bad of [
+      { ...agent, posture: {} },
+      { ...agent, posture: { bypass: "off" } },
+      { ...agent, posture: { routing: "direct" } },
+      { ...agent, posture: { bypass: "allowed", email: "x" } },
+      { ...agent, account: "guest" },
+    ])
+      expect(ShadowAi.Finding.safeParse(bad).success).toBe(false)
+    expect(ShadowAi.Report.safeParse({ ...report, sources: ["ai_agent"], findings: [agent] }).success).toBe(true)
+  })
+
+  it("rejects posture or an account type on a finding that is not an AI agent", () => {
+    for (const extra of [{ posture: { bypass: "allowed" } }, { account: "work" }])
+      expect(ShadowAi.Report.safeParse({ ...report, findings: [{ ...finding, ...extra }, modelFinding] }).success).toBe(
+        false,
+      )
+  })
+
+  it("rejects names with invisible or direction-changing characters", () => {
+    for (const hidden of ["\u200b", "\u200e", "\u202e", "\u2066", "\ufeff"]) {
+      expect(ShadowAi.Finding.safeParse({ ...finding, name: `safe${hidden}name` }).success).toBe(false)
+    }
   })
 
   it("rejects names that carry a path separator, so no folder names can be reported", () => {

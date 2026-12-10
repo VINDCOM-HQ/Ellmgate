@@ -2,6 +2,7 @@ import { test as base, expect, type Page } from "@playwright/test"
 import { dom } from "./dom-hooks"
 import { seedWorkspaceState } from "./browser-storage"
 import { cleanupTestProject, createTestProject } from "./scratch-projects"
+import { sessionDataLoaded } from "./session-load"
 import {
   browserEngineUrl,
   engineClient,
@@ -42,7 +43,9 @@ const SEEDED_ORIGINS = ["local", browserEngineUrl]
 async function seedAndOpen(page: Page, root: string, extra: readonly string[] = []): Promise<SessionOpener> {
   await seedWorkspaceState(page, { directories: [root, ...extra], origins: SEEDED_ORIGINS })
   return async (sessionId) => {
+    const loaded = sessionDataLoaded(page, sessionId)
     await page.goto(sessionRoute(root, sessionId))
+    await loaded
     await expect(page.locator(dom.composer)).toBeVisible()
   }
 }

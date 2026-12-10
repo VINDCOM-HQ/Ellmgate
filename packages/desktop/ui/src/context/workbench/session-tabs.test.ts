@@ -21,13 +21,6 @@ describe("session tab transitions", () => {
     expect(withTabOpened(undefined, "review")).toEqual({ all: [], active: "review" })
   })
 
-  test("pins the context tab to the front", () => {
-    expect(withTabOpened({ all: ["a", "context", "b"] }, "context")).toEqual({
-      all: ["context", "a", "b"],
-      active: "context",
-    })
-  })
-
   test("appends unknown tabs and activates known ones", () => {
     expect(withTabOpened({ all: ["a"] }, "b")).toEqual({ all: ["a", "b"], active: "b" })
     expect(withTabOpened({ all: ["a", "b"], active: "b" }, "a")).toEqual({ all: ["a", "b"], active: "a" })

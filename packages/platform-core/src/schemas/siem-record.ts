@@ -14,6 +14,13 @@ const RecordBase = {
   occurredAt: Timestamp,
 }
 
+export const SiemConsoleChangeV1 = z.strictObject({
+  before: JsonObject.nullable(),
+  after: JsonObject.nullable(),
+  complete: z.boolean(),
+  valuesDigest: z.string().regex(/^[0-9a-f]{64}$/),
+})
+
 export const SiemAuditEventV1 = z.strictObject({
   actorId: z.string().uuid(),
   actorEmail: z.string().nullable(),
@@ -27,6 +34,7 @@ export const SiemAuditEventV1 = z.strictObject({
   rowHash: z.string().nullable(),
   signature: z.string().nullable(),
   signedAt: z.string().nullable(),
+  consoleChange: SiemConsoleChangeV1.optional(),
 })
 
 export const SiemApplicationLogEventV1 = z.strictObject({
@@ -69,6 +77,7 @@ export const SiemRecordV1 = z.discriminatedUnion("type", [
 ])
 
 export type SiemAuditRecordV1 = z.infer<typeof SiemAuditRecordV1>
+export type SiemConsoleChangeV1 = z.infer<typeof SiemConsoleChangeV1>
 export type SiemApplicationLogRecordV1 = z.infer<typeof SiemApplicationLogRecordV1>
 export type SiemTruncatedRecordV1 = z.infer<typeof SiemTruncatedRecordV1>
 export type SiemRecordV1 = z.infer<typeof SiemRecordV1>
@@ -105,7 +114,7 @@ export type SiemApplicationLogSource = {
   readonly createdAt: Date
 }
 
-export function siemAuditRecord(row: SiemAuditSource): SiemAuditRecordV1 {
+export function siemAuditRecord(row: SiemAuditSource, consoleChange?: SiemConsoleChangeV1): SiemAuditRecordV1 {
   return {
     version: SIEM_RECORD_VERSION,
     type: "audit",
@@ -124,6 +133,7 @@ export function siemAuditRecord(row: SiemAuditSource): SiemAuditRecordV1 {
       rowHash: row.rowHash,
       signature: row.signature,
       signedAt: row.signedAt,
+      ...(consoleChange ? { consoleChange } : {}),
     },
   }
 }
@@ -167,10 +177,18 @@ function truncatedRecord(record: SiemAuditRecordV1 | SiemApplicationLogRecordV1,
   } satisfies SiemTruncatedRecordV1
 }
 
+function withoutChangeValues(record: SiemAuditRecordV1 | SiemApplicationLogRecordV1): SiemAuditRecordV1 | null {
+  if (record.type !== "audit" || !record.audit.consoleChange) return null
+  const { valuesDigest } = record.audit.consoleChange
+  return { ...record, audit: { ...record.audit, consoleChange: { before: null, after: null, complete: false, valuesDigest } } }
+}
+
 export function siemRecordLine(record: SiemAuditRecordV1 | SiemApplicationLogRecordV1): string {
   const line = encodeSiemRecordLine(record)
   const bytes = siemLineBytes(line)
-  return bytes > SIEM_RECORD_TRUNCATION_BYTES ? encodeSiemRecordLine(truncatedRecord(record, bytes)) : line
+  if (bytes <= SIEM_RECORD_TRUNCATION_BYTES) return line
+  const reduced = withoutChangeValues(record)
+  return reduced ? siemRecordLine(reduced) : encodeSiemRecordLine(truncatedRecord(record, bytes))
 }
 
 export async function siemBatchId(payload: string): Promise<string> {

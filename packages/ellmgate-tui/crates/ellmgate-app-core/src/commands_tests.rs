@@ -83,10 +83,8 @@ fn lookups_find_commands_by_slash_and_by_key() {
         by_key(KeyCode::Char('p'), KeyModifiers::CONTROL).map(|spec| spec.id),
         Some(CommandId::Commands)
     );
-    assert_eq!(
-        by_key(KeyCode::BackTab, KeyModifiers::SHIFT).map(|spec| spec.id),
-        Some(CommandId::Mode)
-    );
+    assert!(by_key(KeyCode::BackTab, KeyModifiers::SHIFT).is_none());
+    assert!(by_key(KeyCode::Tab, KeyModifiers::NONE).is_none());
     assert!(by_key(KeyCode::Char('x'), KeyModifiers::CONTROL).is_none());
     assert!(by_key(KeyCode::Char('p'), KeyModifiers::NONE).is_none());
 }
@@ -128,10 +126,9 @@ fn the_key_reference_lists_every_bound_command() {
 #[test]
 fn key_labels_read_like_the_docs() {
     assert_eq!(KeyChord::ctrl('p').label(), "Ctrl+P");
-    assert_eq!(
-        by_id(CommandId::Mode)
-            .and_then(|spec| spec.key)
-            .map(|chord| chord.label()),
-        Some(String::from("Shift+Tab"))
-    );
+    let shift_tab = KeyChord {
+        code: KeyCode::BackTab,
+        modifiers: KeyModifiers::SHIFT,
+    };
+    assert_eq!(shift_tab.label(), "Shift+Tab");
 }

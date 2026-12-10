@@ -1,5 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test"
 import { DeviceHeartbeat } from "@vindcom/platform-core/device-api/heartbeat"
+import { ConsoleContract } from "@vindcom/platform-core/device-api/console-contract"
 import {
   FOREIGN_TENANT_ID,
   HOME_TENANT_ID,
@@ -792,4 +793,184 @@ describe("POST /api/v1/device/heartbeats config status", () => {
       expect(configAudits()).toEqual([])
     })
   }
+})
+
+describe("POST /api/v1/device/heartbeats client update report", () => {
+  const FOREIGN_REPORT_AGENT_ID = "a1000000-0000-4000-8000-0000000000c1"
+
+  beforeEach(() => {
+    fake.writes.length = 0
+    authState.clientId = undefined
+    evaluatorState.blocking = null
+    gateState.result = CONTINUE
+    access.signIn(principal({ userId: HOME_SUBJECT }))
+  })
+
+  const registrationWrites = () => fake.writes.filter((write) => write.table === "agent_registration")
+
+  it("stores the config status and contract on a new registration", async () => {
+    const res = await heartbeat({
+      hostname: "report-host",
+      agentType: "desktop",
+      engineVersion: "1.1.0",
+      configStatus: "engine_update_required",
+      configContract: 1,
+    })
+    expect(res.status).toBe(200)
+    const insert = registrationWrites().find((write) => write.op === "insert")
+    expect(insert?.values).toMatchObject({
+      tenantId: HOME_TENANT_ID,
+      userId: HOME_DB_USER_ID,
+      agentType: "desktop",
+      agentVersion: "1.0.0",
+      engineVersion: "1.1.0",
+      configStatus: "engine_update_required",
+      configContract: 1,
+    })
+  })
+
+  it("refreshes the latest report on a known registration and clears it when an older client stops sending it", async () => {
+    await heartbeat({ hostname: "known-laptop", agentType: "desktop", configContract: 1 })
+    const reported = registrationWrites().find((write) => write.op === "update")
+    expect(reported?.values).toMatchObject({ configStatus: null, configContract: 1 })
+    fake.writes.length = 0
+    await heartbeat({ hostname: "known-laptop", agentType: "desktop", configStatus: "config_format_unsupported" })
+    const refused = registrationWrites().find((write) => write.op === "update")
+    expect(refused?.values).toMatchObject({ configStatus: "config_format_unsupported", configContract: null })
+    fake.writes.length = 0
+    await heartbeat({ hostname: "known-laptop", agentType: "desktop" })
+    const omitted = registrationWrites().find((write) => write.op === "update")
+    expect(omitted?.values).toMatchObject({ configStatus: null, configContract: null })
+  })
+
+  it("stores no report for a revoked registration", async () => {
+    await heartbeat({ hostname: "revoked-laptop", agentType: "tui", configContract: 1 })
+    const writes = registrationWrites()
+    expect(writes.length).toBeGreaterThan(0)
+    for (const write of writes) {
+      expect(write.values).not.toHaveProperty("configContract")
+      expect(write.values).not.toHaveProperty("configStatus")
+    }
+  })
+
+  it("returns 401 without authentication and the gate's 403 without storing a report", async () => {
+    access.signOut()
+    expect((await heartbeat({ agentType: "tui", configContract: 1 })).status).toBe(401)
+    access.signIn(principal({ userId: HOME_SUBJECT }))
+    gateState.result = { kind: "respond", response: new Response("{}", { status: 403 }) }
+    expect((await heartbeat({ hostname: "known-laptop", agentType: "desktop", configContract: 1 })).status).toBe(403)
+    expect(registrationWrites()).toEqual([])
+  })
+
+  it("never writes a report onto a foreign tenant's device registration", async () => {
+    const credential = generateDeviceCredential()
+    fake.tables.agent_registration.push({
+      id: FOREIGN_REPORT_AGENT_ID,
+      tenantId: FOREIGN_TENANT_ID,
+      userId: FOREIGN_DB_USER_ID,
+      hostname: "foreign-report-host",
+      machineUpn: null,
+      revokedAt: null,
+      deviceId: credential.id,
+      deviceSecretHash: hashDeviceSecret(credential.secret),
+      agentType: "tui",
+    })
+    const res = await POST(
+      routeEvent("http://localhost/api/v1/device/heartbeats", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          hostname: "foreign-report-host",
+          agentVersion: "1.0.0",
+          agentType: "tui",
+          sessionCount: 0,
+          uptimeSeconds: 0,
+          configContract: 1,
+          device: credential,
+        }),
+      }),
+    )
+    expect(res.status).toBe(200)
+    expect(registrationWrites().some((write) => write.op === "update")).toBe(false)
+    const insert = registrationWrites().find((write) => write.op === "insert")
+    expect(insert?.values).toMatchObject({ tenantId: HOME_TENANT_ID, userId: HOME_DB_USER_ID, configContract: 1 })
+  })
+
+  for (const [label, configContract] of [
+    ["a negative", -1],
+    ["an over-range", 10_001],
+    ["a fractional", 1.5],
+    ["a string", "1"],
+  ] as const) {
+    it(`rejects ${label} config contract with 400 and registers nothing`, async () => {
+      const res = await heartbeat({ hostname: "report-host", agentType: "tui", configContract })
+      expect(res.status).toBe(400)
+      expect(registrationWrites()).toEqual([])
+    })
+  }
+})
+
+describe("POST /api/v1/device/heartbeats console contract", () => {
+  beforeEach(() => {
+    fake.writes.length = 0
+    authState.clientId = undefined
+    evaluatorState.blocking = null
+    gateState.result = CONTINUE
+    access.signIn(principal({ userId: HOME_SUBJECT }))
+  })
+
+  it("advertises the console contract in a header and keeps the closed body unchanged", async () => {
+    const res = await heartbeat({ hostname: "known-laptop", agentType: "desktop", configContract: 1 })
+    expect(res.status).toBe(200)
+    expect(res.headers.get("x-ellmgate-console-contract")).toBe(String(ConsoleContract.CURRENT))
+    const body = (await res.json()) as { data: Record<string, unknown> }
+    expect(body.data).not.toHaveProperty("consoleContract")
+    expect(DeviceHeartbeat.ResponseBody.safeParse(body).success).toBe(true)
+  })
+
+  it("never refuses a heartbeat because the client is newer or older than the console", async () => {
+    for (const engineVersion of ["0.1.0", "99.0.0"]) {
+      for (const configContract of [0, 10_000]) {
+        const res = await heartbeat({ hostname: "known-laptop", agentType: "desktop", engineVersion, configContract })
+        expect(res.status).toBe(200)
+        expect((await heartbeatData(res)).blocked).toBe(false)
+      }
+    }
+  })
+})
+
+describe("POST /api/v1/device/heartbeats elevated execution report", () => {
+  beforeEach(() => {
+    fake.writes.length = 0
+    authState.clientId = undefined
+    evaluatorState.blocking = null
+    gateState.result = CONTINUE
+    access.signIn(principal({ userId: HOME_SUBJECT }))
+  })
+
+  it("stores the latest elevation report on the registration", async () => {
+    const res = await heartbeat({
+      hostname: "elevated-host",
+      agentType: "tui",
+      execution: { elevated: true, kinds: ["root", "capabilities"] },
+    })
+    expect(res.status).toBe(200)
+    const insert = fake.writes.find((write) => write.op === "insert")?.values as Record<string, unknown>
+    expect(insert.executionElevated).toBe(true)
+    expect(insert.executionKinds).toEqual(["root", "capabilities"])
+    expect(insert.executionReportedAt).toBeInstanceOf(Date)
+  })
+
+  it("clears the report when an older engine sends none", async () => {
+    const res = await heartbeat({ hostname: "plain-host", agentType: "tui" })
+    expect(res.status).toBe(200)
+    const insert = fake.writes.find((write) => write.op === "insert")?.values as Record<string, unknown>
+    expect(insert.executionElevated).toBeNull()
+    expect(insert.executionReportedAt).toBeNull()
+  })
+
+  it("refuses an execution report with an unknown privilege kind", async () => {
+    const res = await heartbeat({ hostname: "bad-host", agentType: "tui", execution: { elevated: true, kinds: ["god"] } })
+    expect(res.status).toBe(400)
+  })
 })

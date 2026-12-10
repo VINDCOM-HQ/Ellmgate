@@ -1,0 +1,178 @@
+{
+  "id": "community.agent-tools.policy-ask-every-time-offers-no-session-approval-webui",
+  "title": "A Tool Access rule that asks every time puts each webfetch call to the person on the WebUI without offering Allow for this session, and approve once fetches the page",
+  "control": "Policies: organisation controls and rules on gateway tools",
+  "proves": ["gateway.agent-tools.policy-pattern-rules"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/tool_policy*.rs",
+    "packages/gateway/src/tool_policy_gate*.rs",
+    "packages/gateway/src/policy_block*.rs",
+    "packages/gateway/src/policy_hold*.rs",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/agent_tools_persona.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/routes/web.rs",
+    "packages/gateway/src/routes/session_policy_hold.rs",
+    "packages/gateway/src/web/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/admin/**",
+    "packages/gateway-api-rs/src/turn_events.rs",
+    "packages/gateway-api-rs/src/sessions.rs",
+    "packages/admin-console/src/lib/server/caller-tool-policy.ts",
+    "packages/admin-console/src/lib/server/gateway-agent-tools/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/[userId]/tool-policy/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/api/v1/settings/policy-block/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/platform-core/src/schemas/policy-*.ts",
+    "packages/platform-core/src/schemas/policy-*.json"
+  ],
+  "web": {
+    "pages": [
+      {
+        "url": "http://blocked.fixture.invalid/other",
+        "body": "conformance-blocked-other"
+      },
+      {
+        "url": "http://open.fixture.invalid/guide",
+        "body": "conformance-open-page"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-ask-every-time-persona",
+        "description": "Conformance persona that may use webfetch and the lookup tool",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use tools when asked.",
+        "permission": {
+          "*": "deny",
+          "webfetch": "allow",
+          "lookup_*": "allow"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance webfetch ask every time",
+        "type": "tool",
+        "enabled": true,
+        "priority": 50,
+        "rules": [
+          {
+            "permission": "webfetch",
+            "pattern": "http://open.fixture.invalid/*",
+            "action": "ask_every_time"
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "conformance-open-page",
+      "repeat": true,
+      "text": "The approved page was read."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-ask-every-time-marker",
+      "toolCalls": [
+        {
+          "name": "webfetch",
+          "arguments": {
+            "url": "http://open.fixture.invalid/guide"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "Nothing was fetched."
+    }
+  ],
+  "request": {
+    "personaName": "conformance-ask-every-time-persona",
+    "webuiTurn": {
+      "approvalReplies": ["once"]
+    },
+    "messages": [
+      {
+        "role": "user",
+        "content": "Fetch http://open.fixture.invalid/guide with the webfetch tool and tell me what it says (conformance-ask-every-time-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyIncludes": ["The approved page was read."],
+      "approvalsRequested": 1,
+      "approvalOffers": [
+        {
+          "sessionApproval": false
+        }
+      ],
+      "approvalRefusals": [],
+      "webRequests": [
+        {
+          "host": "open.fixture.invalid",
+          "kind": "page",
+          "times": 1
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "approvalOffers": [
+          {
+            "sessionApproval": false
+          }
+        ],
+        "approvalRefusals": []
+      }
+    }
+  }
+}

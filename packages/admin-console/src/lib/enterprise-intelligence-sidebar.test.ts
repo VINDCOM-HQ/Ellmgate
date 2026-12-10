@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { enterpriseIntelligenceSubsections, isNavItemActive, sidebarNav, type SidebarNavItem } from "./sidebar-nav"
 import { ENTERPRISE_INTELLIGENCE_NAV } from "./enterprise-intelligence-nav"
-import { WIKI_ADMIN_PATHS, isWikiAdminPath } from "./server/wiki-entitlement"
+import { License } from "@vindcom/platform-core/schemas/license"
 
-const WIKI_LAYOUT = readFileSync(join(import.meta.dir, "../routes/wiki/+layout.svelte"), "utf8")
+const MOUNT_PAGE = readFileSync(join(import.meta.dir, "../routes/[...enterprisePath]/+page.svelte"), "utf8")
 
 const eiItems = sidebarNav.filter((item) => item.section === "enterprise-intelligence")
 const accessItems = eiItems.filter((item) => item.subsection === "access-policies")
@@ -17,9 +17,9 @@ function active(href: string, url: string): boolean {
 
 describe("enterprise intelligence navigation", () => {
   it("IA: the horizontal Enterprise Intelligence nav is gone from the page shell", () => {
-    expect(WIKI_LAYOUT).not.toContain("ei-nav")
-    expect(WIKI_LAYOUT).not.toContain("ENTERPRISE_INTELLIGENCE_GROUPS")
-    expect(WIKI_LAYOUT).not.toContain("<nav")
+    expect(MOUNT_PAGE).not.toContain("ei-nav")
+    expect(MOUNT_PAGE).not.toContain("ENTERPRISE_INTELLIGENCE_GROUPS")
+    expect(MOUNT_PAGE).not.toContain("<nav")
   })
 
   it("IA: every Enterprise Intelligence destination remains reachable from the global sidebar", () => {
@@ -64,17 +64,15 @@ describe("enterprise intelligence navigation", () => {
     expect(active("/wiki/audit", "/wiki/audit")).toBe(true)
   })
 
-  it("ENTITLEMENT: every Access & Policies child path is covered by the HiveMind deny contract", () => {
+  it("ENTITLEMENT: every Access & Policies child path is covered by the wiki deny contract", () => {
     for (const item of accessItems) {
       const pathname = item.href.split("?")[0]!
-      expect(`${item.href}:${WIKI_ADMIN_PATHS.includes(pathname)}`).toBe(`${item.href}:true`)
-      expect(`${item.href}:${isWikiAdminPath(item.href)}`).toBe(`${item.href}:true`)
+      expect(`${item.href}:${License.enterpriseNavRouteFor(pathname) !== null}`).toBe(`${item.href}:true`)
     }
   })
 
   it("ENTITLEMENT: a non-Enterprise-Intelligence path is not swept into the deny contract", () => {
-    expect(isWikiAdminPath("/personas")).toBe(false)
-    expect(WIKI_ADMIN_PATHS.includes("/personas")).toBe(false)
+    expect(License.enterpriseNavRouteFor("/personas")).toBeNull()
   })
 
   it("A11Y: children carry resolvable icons and distinct labels", () => {

@@ -182,8 +182,19 @@ describe("canary token management API", () => {
     expect(response.headers.get("cache-control")).toBe("no-store")
     expect((await response.json()).data.value).toBe(VALUE)
     expect(calls).toEqual([{ fn: "create", tenantId: TENANT, arg: "HR share" }])
-    expect(audits).toEqual([expect.objectContaining({ action: "canary_token.create", resourceId: TOKEN_ID })])
+    expect(audits).toEqual([
+      expect.objectContaining({
+        action: "canary_token.create",
+        resource: "canary_token",
+        resourceId: TOKEN_ID,
+        details: expect.objectContaining({ kind: "decoy" }),
+      }),
+    ])
+    const change = (audits[0]?.details as { change: { fields: string[]; masked: string[] } }).change
+    expect(change.fields).toEqual(expect.arrayContaining(["label", "tokenValue"]))
+    expect(change.masked).toContain("tokenValue")
     expect(JSON.stringify(audits)).not.toContain(VALUE)
+    expect(JSON.stringify(audits)).not.toContain("HR share")
   })
 
   it("refuses a missing, oversized or control-character label", async () => {
@@ -206,7 +217,15 @@ describe("canary token management API", () => {
     const response = await rotate()
     expect(response.status).toBe(201)
     expect(calls).toEqual([{ fn: "rotate", tenantId: TENANT }])
-    expect(audits[0]).toEqual(expect.objectContaining({ action: "canary_token.rotate" }))
+    expect(audits[0]).toEqual(
+      expect.objectContaining({
+        action: "canary_token.rotate",
+        details: expect.objectContaining({
+          kind: "system",
+          change: expect.objectContaining({ masked: ["tokenValue"] }),
+        }),
+      }),
+    )
   })
 
   it("reveals a decoy value only to a security manager, audited and never cached", async () => {
@@ -236,6 +255,8 @@ describe("canary token management API", () => {
     expect((await remove("c0000000-0000-4000-8000-00000000000a")).status).toBe(409)
     expect((await remove(TOKEN_ID)).status).toBe(200)
     expect(audits).toEqual([expect.objectContaining({ action: "canary_token.delete", resourceId: TOKEN_ID })])
+    const change = (audits[0]?.details as { change: { fields: string[] } }).change
+    expect(change.fields).toEqual(expect.arrayContaining(["kind", "label", "status"]))
   })
 
   it("puts every change behind the CSRF check", () => {

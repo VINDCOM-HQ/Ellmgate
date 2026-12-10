@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test"
 import { SessionExport } from "@vindcom/platform-core/schemas/session-export"
 import {
   ADMIN_CONTENT_ACCESS_OPTIONS,
+  chatDownloadAllowed,
   exportDetailActions,
   exportListScopes,
   maxTtlLimitDays,
@@ -53,6 +54,12 @@ describe("session export policy panel", () => {
     expect(readAdminContentAccess("full")).toBe("full")
     expect(readAdminContentAccess("support_and_hold_only")).toBe("support_and_hold_only")
     expect(readAdminContentAccess("everything")).toBe("support_and_hold_only")
+  })
+
+  it("shows chat downloads as allowed unless the policy switches them off", () => {
+    expect(chatDownloadAllowed(SessionExport.DEFAULT_POLICY)).toBe(true)
+    expect(chatDownloadAllowed({})).toBe(true)
+    expect(chatDownloadAllowed({ ownerCanDownload: false })).toBe(false)
   })
 })
 

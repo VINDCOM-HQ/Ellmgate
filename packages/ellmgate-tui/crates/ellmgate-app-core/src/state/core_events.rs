@@ -41,9 +41,16 @@ impl AppState {
                 self.drain_queue(Some(&session_id))
             }
             AppEvent::SessionExport(event) => self.session_export_event(event),
-            AppEvent::ApprovalAlwaysNotPermitted(approval_id) => {
-                self.always_not_permitted(&approval_id)
-            }
+            event @ (AppEvent::SessionApprovalRefused(..)
+            | AppEvent::PolicyHoldRefused(..)
+            | AppEvent::SessionRefreshed(..)
+            | AppEvent::PolicyHoldAcknowledged { .. }
+            | AppEvent::PolicyHoldAcknowledgeFailed(..)
+            | AppEvent::EngineUpdateRequired
+            | AppEvent::BackgroundProcesses { .. }
+            | AppEvent::BackgroundProcessesFailed(..)
+            | AppEvent::BackgroundProcessStopped { .. }
+            | AppEvent::BackgroundProcessStopFailed { .. }) => self.apply_policy_event(event),
             AppEvent::ShellOpened(pty_id, sender) => {
                 self.shell = Some(ShellState::new(pty_id, sender));
                 self.toast("shell ready (Esc exits · ^c interrupts)");
@@ -81,6 +88,7 @@ impl AppState {
                     .default_model
                     .map(|model| format!("{}/{}", model.provider_id, model.model_id));
                 self.session_export_policy = settings.session_exports;
+                self.execution = Some(settings.execution);
                 None
             }
             AppEvent::ListLoaded(kind, items) => {
@@ -96,6 +104,7 @@ impl AppState {
                     ListKind::KillAgents => "kill subagent",
                     ListKind::Drafts => DRAFTS_TITLE,
                     ListKind::StatusConfig => "status line · Enter toggles",
+                    ListKind::BackgroundProcesses => return None,
                 };
                 let items = if kind == ListKind::Status {
                     self.status_rows(items)

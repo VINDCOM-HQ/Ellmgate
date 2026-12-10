@@ -37,6 +37,8 @@ export const strings = {
   "kit.tool.refusal.policy": "정책에 의해 차단됨",
   "kit.tool.refusal.rejected": "사용자가 거부함",
   "kit.tool.refusal.dismissed": "닫힘",
+  "kit.tool.refusal.organisation": "조직 정책에 의해 차단됨",
+  "kit.tool.refusal.detailLabel": "정책 세부 정보",
   "kit.tool.refusal.reason": "이유: {{reason}}",
   "kit.tool.refusal.yourReason": "내 이유: {{reason}}",
   "kit.count.file.one": "{{count}} 개 파일",

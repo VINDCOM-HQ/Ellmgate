@@ -163,15 +163,11 @@ describe("PATCH /api/v1/memory-policy", () => {
     expect(harness.audits).toHaveLength(1)
     expect(harness.audits[0]?.details).toEqual({
       section: "memory-policy",
-      before: MemoryPolicy.DEFAULTS,
-      after: {
-        enabled: true,
-        retentionDays: 90,
-        maxFactsPerWorkspace: 500,
-        disallowedHalls: ["personal_data"],
-        digestTokens: 200,
+      change: {
+        v: 1,
+        fields: ["enabled", "retentionDays", "maxFactsPerWorkspace", "disallowedHalls"],
+        masked: [],
       },
-      changed: ["enabled", "retentionDays", "maxFactsPerWorkspace", "disallowedHalls"],
     })
   })
 

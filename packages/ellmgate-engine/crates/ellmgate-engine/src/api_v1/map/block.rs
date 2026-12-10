@@ -1,12 +1,12 @@
-use ellmgate_engine_api::ModelRef;
 use ellmgate_engine_api::block::{
     AgentMentionBlock, AttachmentBlock, AttachmentOrigin, ContextCompactionBlock, DelegationBlock,
-    FileChangesBlock, FileOrigin, McpResourceOrigin, MessageBlock, ReasoningBlock,
+    FileChangesBlock, FileOrigin, McpResourceOrigin, MessageBlock, ReasoningBlock, RefusalSource,
     RetryAttemptBlock, StepFinishedBlock, StepStartedBlock, SymbolOrigin, TextBlock, TextPosition,
     TextRange, TextSpan, ToolAttachment, ToolCallBlock, ToolCallFailed, ToolCallProgress,
-    ToolCallQueued, ToolCallRunning, ToolCallSucceeded, ToolExecutor, UnsupportedBlock,
-    WorkspaceSnapshotBlock,
+    ToolCallQueued, ToolCallRunning, ToolCallSucceeded, ToolExecutor, ToolFailure,
+    UnsupportedBlock, WorkspaceSnapshotBlock,
 };
+use ellmgate_engine_api::{JsonObject, ModelRef, Timestamp};
 use serde_json::Value;
 
 use super::fields::{
@@ -109,6 +109,38 @@ fn tool_attachments(state: &Value) -> Option<Vec<ToolAttachment>> {
     )
 }
 
+fn failed(
+    state: &Value,
+    input: JsonObject,
+    started_at: Timestamp,
+    ended_at: Timestamp,
+) -> ToolCallFailed {
+    let failure = typed(state, "failure").unwrap_or(ToolFailure::Error);
+    let refusal_source: Option<RefusalSource> = typed(state, "refusalSource");
+    let refused_by_rule = matches!(
+        failure,
+        ToolFailure::PermissionDenied | ToolFailure::PolicyDenied
+    );
+    let error_message = if refused_by_rule && refusal_source.is_none() {
+        String::from(crate::tool_refusal::organisation_refusal_text())
+    } else {
+        opt_text(state, "reason")
+            .unwrap_or_else(|| crate::tool_refusal::without_model_directives(&text(state, "error")))
+    };
+    ToolCallFailed {
+        input,
+        error_message,
+        failure,
+        feedback: opt_text(state, "feedback"),
+        refusal_source,
+        refusal_class: typed(state, "refusalClass"),
+        policy_detail: opt_text(state, "policyDetail"),
+        metadata: typed(state, "metadata"),
+        started_at,
+        ended_at,
+    }
+}
+
 fn progress(state: &Value) -> ToolCallProgress {
     let input = object(state, "input");
     let started_at = time(state, "start").unwrap_or_default();
@@ -129,21 +161,7 @@ fn progress(state: &Value) -> ToolCallProgress {
             compacted_at: time(state, "compacted"),
             attachments: tool_attachments(state),
         }),
-        Some("error") => ToolCallProgress::Failed(ToolCallFailed {
-            input,
-            error_message: opt_text(state, "reason").unwrap_or_else(|| {
-                crate::tool_refusal::without_model_directives(&text(state, "error"))
-            }),
-            failure: state
-                .get("failure")
-                .cloned()
-                .and_then(|value| serde_json::from_value(value).ok())
-                .unwrap_or(ellmgate_engine_api::block::ToolFailure::Error),
-            feedback: opt_text(state, "feedback"),
-            metadata: typed(state, "metadata"),
-            started_at,
-            ended_at,
-        }),
+        Some("error") => ToolCallProgress::Failed(failed(state, input, started_at, ended_at)),
         _ => ToolCallProgress::Queued(ToolCallQueued {
             input,
             raw_input: text(state, "raw"),

@@ -23,6 +23,8 @@ const READY: Resolution = { ready: true, personaName: PERSONA, providerId: "open
 const state = {
   resolution: READY as Resolution,
   inserted: [] as Array<Record<string, unknown>>,
+  personaName: PERSONA as string | null,
+  latest: [] as Array<Record<string, unknown>>,
 }
 
 installAssistantAccessMocks(mock.module)
@@ -37,6 +39,7 @@ mock.module("#lib/server/assistant-persona.ts", () => ({
   ...actualPersona,
   resolveConsoleAssistant: async () => state.resolution,
   resolveMatchedRoleIds: async () => [],
+  getConsoleAssistantPersonaName: async () => state.personaName,
 }))
 mock.module("#lib/server/department-auth.ts", () => ({ getMergedPermissionFlags: async () => ({ admin: false }) }))
 mock.module("#lib/server/assistant-models.ts", () => ({
@@ -54,11 +57,25 @@ mock.module("#db", () => ({
         },
       }),
     }),
+    select: () => ({
+      from: () => ({
+        where: () => ({
+          orderBy: () => ({
+            limit: async () => state.latest,
+          }),
+        }),
+        innerJoin: () => ({
+          where: () => ({
+            orderBy: async () => [],
+          }),
+        }),
+      }),
+    }),
   }),
 }))
 
 const routeModule = await import("./+server")
-const { POST } = routeModule
+const { GET, POST } = routeModule
 
 const PATH = "/api/v1/assistant/sessions"
 
@@ -78,11 +95,62 @@ beforeEach(() => {
   resetAssistantAccess()
   state.resolution = READY
   state.inserted.length = 0
+  state.personaName = PERSONA
+  state.latest = []
+})
+
+describe("GET /api/v1/assistant/sessions", () => {
+  it("is not CSRF-guarded", () => {
+    expect(requiresCsrfCheck(PATH, "GET")).toBe(false)
+  })
+
+  it("refuses unauthenticated callers with 401", async () => {
+    assistantAccess.mode = "unauthenticated"
+    expect((await GET({ request: jsonRequest(PATH, { method: "GET" }), params: {} } as never)).status).toBe(401)
+  })
+
+  it("refuses tenants without the console assistant licence with 403", async () => {
+    assistantAccess.mode = "unlicensed"
+    expect((await GET({ request: jsonRequest(PATH, { method: "GET" }), params: {} } as never)).status).toBe(403)
+  })
+
+  it("answers an empty list when this user has no assistant session", async () => {
+    const response = await GET({ request: jsonRequest(PATH, { method: "GET" }), params: {} } as never)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ data: [] })
+  })
+
+  it("answers the caller's assistant sessions newest first", async () => {
+    state.latest = [
+      {
+        id: OWN_SESSION,
+        title: "Console assistant",
+        modelProvider: "openai",
+        modelId: "gpt-test",
+        createdAt: new Date("2026-11-18T00:00:00.000Z"),
+        updatedAt: new Date("2026-11-18T01:00:00.000Z"),
+      },
+    ]
+    const response = await GET({ request: jsonRequest(PATH, { method: "GET" }), params: {} } as never)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      data: [
+        {
+          id: OWN_SESSION,
+          title: "Console assistant",
+          providerId: "openai",
+          modelId: "gpt-test",
+          createdAt: "2026-11-18T00:00:00.000Z",
+          updatedAt: "2026-11-18T01:00:00.000Z",
+        },
+      ],
+    })
+  })
 })
 
 describe("POST /api/v1/assistant/sessions", () => {
-  it("exports only POST and is CSRF-guarded", () => {
-    expect(Object.keys(routeModule).sort()).toEqual(["POST"])
+  it("exports GET and POST and guards POST with CSRF", () => {
+    expect(Object.keys(routeModule).sort()).toEqual(["GET", "POST"])
     expect(requiresCsrfCheck(PATH, "POST")).toBe(true)
   })
 

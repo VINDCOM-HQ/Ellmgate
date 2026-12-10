@@ -48,12 +48,25 @@ fn random_name_uses_the_shared_slug_words() {
 
 #[test]
 fn parse_porcelain_entries() {
-    let stdout = "worktree /a\nHEAD abc\nbranch refs/heads/main\n\nworktree /b\nbranch refs/heads/ellmgate/x\n";
+    let stdout = "worktree /srv/a\nHEAD abc\nbranch refs/heads/main\n\nworktree /srv/b\nbranch refs/heads/ellmgate/x\n";
     let entries = parse_worktree_entries(stdout);
     assert_eq!(entries.len(), 2);
-    assert_eq!(entries[0].0.as_deref(), Some("/a"));
+    assert_eq!(entries[0].0.as_deref(), Some("/srv/a"));
     assert_eq!(entries[0].1.as_deref(), Some("refs/heads/main"));
     assert_eq!(entries[1].1.as_deref(), Some("refs/heads/ellmgate/x"));
+}
+
+#[test]
+fn msys_porcelain_worktree_paths_are_read_as_native_paths() {
+    let stdout = "worktree /c/work/My Repo\nbranch refs/heads/main\n\nworktree C:/work/wt\n";
+    let entries = parse_worktree_entries(stdout);
+    let expected = if cfg!(windows) {
+        "C:/work/My Repo"
+    } else {
+        "/c/work/My Repo"
+    };
+    assert_eq!(entries[0].0.as_deref(), Some(expected));
+    assert_eq!(entries[1].0.as_deref(), Some("C:/work/wt"));
 }
 
 struct Scratch(PathBuf);

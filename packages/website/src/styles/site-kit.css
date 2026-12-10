@@ -58,10 +58,18 @@
   }
 
   .section-lede {
+    max-width: 65ch;
     margin-top: 0.875rem;
+    margin-inline: auto;
     font-size: 1.0625rem;
     line-height: 1.65;
     color: var(--muted-foreground);
+  }
+
+  @media (min-width: 1024px) {
+    #top {
+      min-height: 100dvh;
+    }
   }
 
   .card {
@@ -182,6 +190,10 @@
     color: var(--primary);
   }
 
+  .btn-secondary:active {
+    background: color-mix(in srgb, var(--primary) 14%, transparent);
+  }
+
   .btn-ghost {
     color: var(--muted-foreground);
     background: transparent;
@@ -200,13 +212,18 @@
     color: var(--primary);
     font-weight: 500;
     text-decoration: none;
-    transition: color 150ms ease;
+    background-image: linear-gradient(currentColor, currentColor);
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    background-size: 0 1px;
+    transition:
+      color 150ms ease,
+      background-size 200ms ease;
   }
 
   .link-primary:hover {
     color: color-mix(in srgb, var(--primary) 80%, var(--foreground));
-    text-decoration: underline;
-    text-underline-offset: 4px;
+    background-size: 100% 1px;
   }
 
   .error-panel {
@@ -456,6 +473,42 @@
     height: 2.75rem;
   }
 
+  .menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    color: var(--muted-foreground);
+    background: transparent;
+  }
+
+  .menu-button:hover {
+    color: var(--foreground);
+    background: var(--hover);
+  }
+
+  .menu-button:active {
+    background: var(--raised);
+  }
+
+  @media (max-width: 639.98px) {
+    .action-row > .btn-primary,
+    .action-row > .btn-secondary {
+      width: 100%;
+    }
+
+    .hero-quiet a,
+    .error-links a,
+    .site-footer .footer-links a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+    }
+  }
+
   .nav-link {
     display: inline-flex;
     align-items: center;
@@ -526,6 +579,10 @@
 
     .btn-primary:hover {
       transform: none;
+    }
+
+    .link-primary {
+      transition: none;
     }
 
     .hero-backdrop canvas {

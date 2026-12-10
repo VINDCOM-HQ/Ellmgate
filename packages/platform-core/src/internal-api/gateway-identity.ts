@@ -27,10 +27,6 @@ export namespace GatewayIdentityApi {
   export type LicenseStatus = z.infer<typeof LicenseStatus>
   export const LicenseStatusResponse = z.strictObject({ data: LicenseStatus })
 
-  export const HiveMindEntitlement = LicenseStatus.omit({ enforced: true, auditTrail: true })
-  export type HiveMindEntitlement = z.infer<typeof HiveMindEntitlement>
-  export const HiveMindEntitlementResponse = z.strictObject({ data: HiveMindEntitlement })
-
   export const ValidateKeyRequest = IntegrationAccessKey.ValidateRequest
   export const ValidateKeyResponse = z.strictObject({ data: IntegrationAccessKey.ValidateResponse })
 
@@ -134,15 +130,6 @@ export namespace GatewayIdentityApi {
       response: SubjectIdentityResponse,
       responseKind: "json",
       refusals: [SUBJECT_IDENTITY_UNRESOLVED],
-    }),
-    InternalRoute.define({
-      id: "hivemind.entitlement",
-      caller: "hivemind",
-      callee: "console",
-      method: "GET",
-      path: "/internal/v1/hivemind/entitlement",
-      response: HiveMindEntitlementResponse,
-      responseKind: "json",
     }),
   ] as const
 }

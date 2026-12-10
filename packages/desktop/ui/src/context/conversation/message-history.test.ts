@@ -3,6 +3,7 @@ import { createRoot } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { MessageBlock, MessageList, SessionMessage } from "@ellmgate-ai/sdk"
 import { createDirectoryState } from "../workspace/store/directory-state"
+import { withoutBlocks } from "../workspace/store/event-reducer"
 import type { State } from "../workspace/store/types"
 import { MAX_HELD_MESSAGES, PAGE_LIMIT, createMessageHistory, fetchTranscriptPage } from "./message-history"
 
@@ -43,12 +44,12 @@ function engine(total: number) {
   return { fetch, queries }
 }
 
-function harness(total: number) {
+function harness(total: number, maxHeld?: number) {
   const [store, setStore] = createStore<State>(
     createDirectoryState({ localMeta: undefined, iconOverride: undefined, repo: undefined }),
   )
   const { fetch, queries } = engine(total)
-  const history = createRoot(() => createMessageHistory())
+  const history = createRoot(() => createMessageHistory(maxHeld === undefined ? {} : { maxHeld }))
   const request = { key: KEY, sessionId: SESSION, fetch, setStore, held: () => store.message[SESSION] ?? [] }
   const orders = () => (store.message[SESSION] ?? []).map((entry) => entry.order)
   return { store, history, request, queries, orders }
@@ -112,18 +113,40 @@ describe("createMessageHistory", () => {
   })
 
   test("stops at the cap and reports it instead of truncating silently", async () => {
-    const h = harness(MAX_HELD_MESSAGES + PAGE_LIMIT)
+    const cap = 4 * PAGE_LIMIT
+    const h = harness(cap + PAGE_LIMIT, cap)
     await h.history.load(h.request)
-    for (let page = 1; page < MAX_HELD_MESSAGES / PAGE_LIMIT; page++) {
+    for (let page = 1; page < cap / PAGE_LIMIT; page++) {
       expect(h.history.capped(KEY)).toBe(false)
       await h.history.loadOlder(h.request)
     }
-    expect(h.orders()).toHaveLength(MAX_HELD_MESSAGES)
+    expect(h.orders()).toHaveLength(cap)
     expect(h.history.capped(KEY)).toBe(true)
     expect(h.history.hasOlder(KEY)).toBe(false)
     const asked = h.queries.length
     await h.history.loadOlder(h.request)
     expect(h.queries).toHaveLength(asked)
+  })
+
+  test("holds MAX_HELD_MESSAGES unless told otherwise", async () => {
+    const reachesCap = async (held: number) => {
+      const h = harness(3 * PAGE_LIMIT)
+      await h.history.load(h.request)
+      const newer = Array.from({ length: held }, (_, index) => withoutBlocks(message(3 * PAGE_LIMIT + index + 1)))
+      h.request.setStore("message", SESSION, newer)
+      await h.history.loadOlder(h.request)
+      return { held: h.orders().length, capped: h.history.capped(KEY), hasOlder: h.history.hasOlder(KEY) }
+    }
+    expect(await reachesCap(MAX_HELD_MESSAGES - PAGE_LIMIT - 1)).toEqual({
+      held: MAX_HELD_MESSAGES - 1,
+      capped: false,
+      hasOlder: true,
+    })
+    expect(await reachesCap(MAX_HELD_MESSAGES - PAGE_LIMIT)).toEqual({
+      held: MAX_HELD_MESSAGES,
+      capped: true,
+      hasOlder: false,
+    })
   })
 
   test("a reload resets the older cursor and the cap", async () => {

@@ -13,11 +13,11 @@ import { BuiltInPersonas } from "#lib/server/built-in-personas.ts"
 import { prepareFirstRunSetupCode } from "#lib/server/first-run-setup.ts"
 import { requireGatewayUrl } from "#lib/server/gateway-url-config.ts"
 import { envForIdentityProvider } from "#runtime-env"
-import { assertHiveMindConsoleEnv } from "#lib/server/enterprise-loader.ts"
+import { assertConsoleExtensionsEnv, loadOptionalConsoleExtensions } from "#lib/server/enterprise-loader.ts"
 import { startEnrollmentRetentionScheduler } from "#lib/server/enrollment/retention.ts"
 import { startEvaluationSchedulers } from "#lib/server/evaluations-lifecycle.ts"
 import { startGatewayRequestLogPurgeScheduler } from "#lib/server/gateway-request-log-purge.ts"
-import { backfillHiveMindIdentitySources } from "#lib/server/hivemind-identity-source-backfill.ts"
+import { auditPolicyPriorityRenumbering } from "#lib/server/policy-priority-renumbering-audit.ts"
 import { IdentityProviderStore } from "#lib/server/identity-provider-store.ts"
 import {
   loadIdentityProviderAtStartup,
@@ -50,7 +50,7 @@ export async function runBootMigrations(): Promise<void> {
   )
   await runFatalTask(
     "Enterprise configuration check",
-    () => assertHiveMindConsoleEnv(),
+    () => assertConsoleExtensionsEnv(),
     (message, context) => logger.error(message, context),
   )
   await runFatalTask(
@@ -80,6 +80,12 @@ async function subscribeToIdentityProviderChanges(): Promise<void> {
   })
 }
 
+async function runConsoleExtensionStartupTasks(): Promise<void> {
+  const extensions = await loadOptionalConsoleExtensions()
+  if (extensions === null) return
+  await runIsolatedTasks(extensions.startupTasks, (message, context) => logger.error(message, context))
+}
+
 const STARTUP_TASKS: readonly StartupTask[] = [
   { name: "KEK re-wrap", run: rewrapBuiltinDeks },
   { name: "data key crypto-period check", run: auditOverdueDataKeys },
@@ -87,7 +93,8 @@ const STARTUP_TASKS: readonly StartupTask[] = [
   { name: "identity provider config load", run: loadIdentityProviderAtStartup },
   { name: "redis init (will retry on demand)", run: initRedis },
   { name: "identity provider subscription", run: subscribeToIdentityProviderChanges },
-  { name: "HiveMind identity source backfill", run: backfillHiveMindIdentitySources },
+  { name: "Enterprise extension startup tasks", run: runConsoleExtensionStartupTasks },
+  { name: "policy priority renumbering audit", run: () => auditPolicyPriorityRenumbering() },
 ]
 
 export async function runStartupTasks(): Promise<void> {

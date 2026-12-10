@@ -82,7 +82,7 @@ async function main(): Promise<number> {
   const transforms = applyCommunityTransforms(out, files, editions)
   trackCopiedFiles(out)
   process.stdout.write(
-    `exported ${copied.copied} files to ${out}; ${transforms.manifests.length} manifest(s) rewritten\n`,
+    `exported ${copied.copied} files to ${out}; ${transforms.manifests.length} manifest(s) rewritten${transforms.editions ? ", editions registry pruned" : ""}\n`,
   )
 
   const scanStarted = Date.now()

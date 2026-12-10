@@ -362,6 +362,33 @@ pub(crate) fn create_private_file(path: &Path) -> Result<std::fs::File> {
     Ok(file)
 }
 
+const ADMINISTRATORS_ONLY: &str = "O:BAD:P(A;;FA;;;BA)(A;;FA;;;SY)";
+
+pub(crate) fn create_administrators_only_file(path: &Path) -> Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        DELETE, FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_WRITE, READ_CONTROL, WRITE_DAC,
+        WRITE_OWNER,
+    };
+
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .access_mode(FILE_GENERIC_WRITE | READ_CONTROL | WRITE_DAC | WRITE_OWNER | DELETE)
+        .share_mode(0)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .context("could not create an administrators-only file")?;
+    let restricted = reject_reparse_point(&file, false)
+        .and_then(|()| apply_descriptor(&file, ADMINISTRATORS_ONLY, true));
+    if let Err(error) = restricted {
+        drop(file);
+        let _ = std::fs::remove_file(path);
+        return Err(error);
+    }
+    Ok(file)
+}
+
 pub(crate) fn open_private_lock_file(path: &Path) -> Result<std::fs::File> {
     use std::os::windows::fs::OpenOptionsExt;
     use windows_sys::Win32::Storage::FileSystem::{
@@ -462,6 +489,64 @@ mod tests {
         trustee
     }
 
+    fn file_dacl(path: &Path) -> String {
+        let path: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        let mut size = 0;
+        unsafe {
+            GetFileSecurityW(
+                path.as_ptr(),
+                DACL_SECURITY_INFORMATION,
+                null_mut(),
+                0,
+                &mut size,
+            );
+        }
+        assert!(size > 0);
+        let mut buffer = vec![0usize; (size as usize).div_ceil(std::mem::size_of::<usize>())];
+        assert_ne!(
+            unsafe {
+                GetFileSecurityW(
+                    path.as_ptr(),
+                    DACL_SECURITY_INFORMATION,
+                    buffer.as_mut_ptr().cast(),
+                    size,
+                    &mut size,
+                )
+            },
+            0
+        );
+        dacl_text(buffer.as_mut_ptr().cast())
+    }
+
+    #[test]
+    fn an_administrators_only_file_is_owned_by_administrators_or_not_left_behind() {
+        let mut random = [0u8; 12];
+        getrandom::getrandom(&mut random).unwrap();
+        let dir = std::env::temp_dir().join(format!("ellmgate-admin-acl-{}", hex::encode(random)));
+        std::fs::create_dir(&dir).unwrap();
+        let file = dir.join("credential");
+        let elevated = crate::machine_trust::is_elevated().unwrap();
+        match create_administrators_only_file(&file) {
+            Ok(handle) => {
+                assert!(elevated);
+                drop(handle);
+                let opened = std::fs::File::open(&file).unwrap();
+                assert_eq!(owner_of(&opened).unwrap(), "S-1-5-32-544");
+                drop(opened);
+                let sddl = file_dacl(&file);
+                assert!(sddl.starts_with("D:P"), "{sddl}");
+                assert!(sddl.contains(";;;BA)"), "{sddl}");
+                assert!(sddl.contains(";;;SY)"), "{sddl}");
+                assert_eq!(sddl.matches("(A;").count(), 2, "{sddl}");
+            }
+            Err(_) => {
+                assert!(!elevated);
+                assert!(!file.exists());
+            }
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn permissions_are_protected_and_allow_only_owner_and_system() {
         let owner = owner_trustee();
@@ -473,32 +558,7 @@ mod tests {
         let file = dir.join("record");
         drop(create_private_file(&file).unwrap());
         for path in [&dir, &file] {
-            let path: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
-            let mut size = 0;
-            unsafe {
-                GetFileSecurityW(
-                    path.as_ptr(),
-                    DACL_SECURITY_INFORMATION,
-                    null_mut(),
-                    0,
-                    &mut size,
-                );
-            }
-            assert!(size > 0);
-            let mut buffer = vec![0usize; (size as usize).div_ceil(std::mem::size_of::<usize>())];
-            assert_ne!(
-                unsafe {
-                    GetFileSecurityW(
-                        path.as_ptr(),
-                        DACL_SECURITY_INFORMATION,
-                        buffer.as_mut_ptr().cast(),
-                        size,
-                        &mut size,
-                    )
-                },
-                0
-            );
-            let sddl = dacl_text(buffer.as_mut_ptr().cast());
+            let sddl = file_dacl(path);
             assert!(sddl.starts_with("D:P"), "{sddl}");
             assert!(sddl.contains(&format!(";;;{owner})")), "{sddl}");
             assert!(sddl.contains(";;;SY)"), "{sddl}");

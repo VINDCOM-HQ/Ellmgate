@@ -84,14 +84,16 @@ The console never stores the token. It is shown once, when you create it.
 
 Creating a token is recorded in the audit trail as `enrollment_token_create`, with the type and limits but never the token.
 
-For a **Single device** token the dialog also shows the deployment fingerprint and how each client enrols:
+For a **Single device** token the dialog also shows the deployment fingerprint and per-client steps. What each client does:
 
-| Client         | How the device enrols                                                                                                                                                |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Desktop app    | Open the enrolment link on the device (every installer includes the Desktop app, which opens `ellmgate://` links), or paste it under **Settings → Device enrolment** |
-| VS Code        | Run **Ellmgate: Enrol Device** and paste the enrolment link                                                                                                          |
-| Terminal (TUI) | Run the command for the device's system, then paste the token at the prompt; it is not shown. See the commands below                                                 |
-| WebUI          | Does not enrol: browser sign-ins are not device-bound                                                                                                                |
+| Client         | How the device enrols                                                                                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop app    | Cannot enrol. It shows the enrolment status and refuses `ellmgate://enroll` links with "Enrolment needs administrator rights. Ask your IT administrator to enrol this device."   |
+| VS Code        | Cannot enrol. **Ellmgate: Enrolment Status** shows the status; `vscode://vindcom.ellmgate/enroll` links are refused with the same message                                        |
+| Terminal (TUI) | An administrator of the device runs the command for its system from an elevated shell (or as root), then pastes the token at the prompt; it is not shown. See the commands below |
+| WebUI          | Does not enrol: browser sign-ins are not device-bound                                                                                                                            |
+
+Enrolling and unenrolling a device need administrator rights on it. The engine refuses both for anyone else (`403 elevation_required` for an enrolment, `403 unenroll_forbidden` for an unenrolment), whatever the machine policy says, and release builds have no setting or flag that changes this. Without `--machine` the enrolment belongs to the elevated account that ran the command; to cover every account on a machine, enrol it with `--machine` (see [MDM Deployment](/admin-console/mdm-deployment)).
 
 The dialog fills in the console address and the fingerprint. `ellmgate-tui` is on the PATH only on Linux, so the Windows and macOS commands give its full, quoted install path:
 
@@ -246,7 +248,7 @@ These actions appear on the [Audit Trail](/admin-console/audit-trail) page:
 | `enrollment_token_usage_alert`                                      | A bulk token reaches 80% of its devices                             |
 | `enrollment_activate`, `enrollment_activate_failed`                 | A device enrols, or an enrolment attempt fails                      |
 | `enrollment_activation_revoke`, `enrollment_activation_bulk_revoke` | One device, or a selection or the whole fleet, is revoked           |
-| `enrollment_unenroll`                                               | A device unenrols itself                                            |
+| `enrollment_unenroll`                                               | An administrator unenrols the device on the device itself           |
 | `enrollment_user_key_cap_change`, `enrollment_user_key_block_clear` | A device's user limit changes, or a blocked person is allowed again |
 | `enrollment_mak_duplicate_suspected`                                | A **Possible clone** is flagged                                     |
 

@@ -13,6 +13,9 @@ export const EVENT_IDS = {
     ask_approved: 2002,
     ask_rejected: 2003,
     executed: 2004,
+    repeated_block: 2005,
+    elevated_refused: 2006,
+    elevated_session: 2007,
   },
   config: {
     config_loaded: 3000,
@@ -89,6 +92,9 @@ export const EVENT_SEVERITY = {
     ask_approved: "Information",
     ask_rejected: "Warning",
     executed: "Information",
+    repeated_block: "Warning",
+    elevated_refused: "Warning",
+    elevated_session: "Warning",
   },
   config: {
     config_loaded: "Information",

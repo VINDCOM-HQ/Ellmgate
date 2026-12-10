@@ -1,0 +1,26 @@
+{
+  "operationId": "listBackgroundProcesses",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "bp_3f9a1c2d4e5b6a70",
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "pid": 41872,
+          "description": "Start the dev server",
+          "startedAt": "2024-11-14T02:06:41.000Z"
+        }
+      ]
+    }
+  }
+}

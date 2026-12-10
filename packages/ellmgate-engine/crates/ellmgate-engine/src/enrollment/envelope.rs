@@ -17,6 +17,7 @@ pub enum BoundTyp {
     Enrollment,
     Revocation,
     UserKey,
+    AgentPolicy,
     #[cfg(target_os = "linux")]
     BotPolicy,
     #[cfg(target_os = "linux")]
@@ -29,6 +30,7 @@ impl BoundTyp {
             Self::Enrollment => "enrollment",
             Self::Revocation => "revocation",
             Self::UserKey => "user_key",
+            Self::AgentPolicy => "agent_policy",
             #[cfg(target_os = "linux")]
             Self::BotPolicy => "bot_policy",
             #[cfg(target_os = "linux")]

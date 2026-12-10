@@ -51,6 +51,11 @@
   word-break: break-word;
 }
 
+.eg-tool-policy-detail {
+  margin: 0 10px 8px;
+  word-break: break-word;
+}
+
 .eg-tool-output {
   overflow: auto;
   max-block-size: 220px;

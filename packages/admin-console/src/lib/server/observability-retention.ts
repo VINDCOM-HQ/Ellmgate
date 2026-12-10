@@ -6,7 +6,14 @@ import {
 } from "@vindcom/admin-console-core/system-audit-actor"
 import { eq, sql, type SQL } from "drizzle-orm"
 import { db } from "#db"
-import { applicationLogTable, auditTrailTable, mcpToolCallCaptureTable, tenantTable, traceSpanTable } from "#schema"
+import {
+  applicationLogTable,
+  auditIngestReceiptTable,
+  auditTrailTable,
+  mcpToolCallCaptureTable,
+  tenantTable,
+  traceSpanTable,
+} from "#schema"
 import { ObservabilityRetention } from "@vindcom/platform-core/schemas/observability-retention"
 import { readLockAcquired } from "./advisory-lock"
 import { loadAllRetentionRows, policyFromRow, type RetentionRow } from "./observability-retention-policy"
@@ -23,7 +30,12 @@ export const RETENTION_ACTOR_EMAIL = "observability-retention"
 
 const DAY_MS = 86_400_000
 
-export type RetentionTable = "application_log" | "trace_span" | "audit_trail" | "mcp_tool_call_capture"
+export type RetentionTable =
+  | "application_log"
+  | "trace_span"
+  | "audit_trail"
+  | "audit_ingest_receipt"
+  | "mcp_tool_call_capture"
 
 export interface RetentionTarget {
   readonly table: RetentionTable
@@ -53,14 +65,12 @@ export function planRetentionTargets(
   const byTenant = new Map(rows.map((row) => [row.tenantId, row]))
   const perTenant = tenantIds.flatMap((tenantId): RetentionTarget[] => {
     const policy = policyFromRow(byTenant.get(tenantId))
+    const auditBefore = cutoff(now, Math.max(policy.auditTrailDays, ObservabilityRetention.LIMITS.auditTrailMinDays))
     return [
       { table: "application_log", tenantId, before: cutoff(now, policy.applicationLogDays) },
       { table: "trace_span", tenantId, before: cutoff(now, policy.traceSpanDays) },
-      {
-        table: "audit_trail",
-        tenantId,
-        before: cutoff(now, Math.max(policy.auditTrailDays, ObservabilityRetention.LIMITS.auditTrailMinDays)),
-      },
+      { table: "audit_trail", tenantId, before: auditBefore },
+      { table: "audit_ingest_receipt", tenantId, before: auditBefore },
       { table: "mcp_tool_call_capture", tenantId, before: now },
     ]
   })
@@ -114,6 +124,19 @@ export function purgeBatchSql(target: RetentionTarget, limit: number): SQL {
         FOR UPDATE SKIP LOCKED
       )
       RETURNING ${t.id}
+    `
+  }
+  if (target.table === "audit_ingest_receipt") {
+    const t = auditIngestReceiptTable
+    return sql`
+      DELETE FROM ${t} WHERE (${t.tenantId}, ${t.route}, ${t.idempotencyKey}) IN (
+        SELECT ${t.tenantId}, ${t.route}, ${t.idempotencyKey} FROM ${t}
+        WHERE ${tenantMatch(sql`${t.tenantId}`, target.tenantId)} AND ${t.createdAt} < ${before}::timestamptz
+        ORDER BY ${t.createdAt}
+        LIMIT ${limit}
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING ${t.tenantId}
     `
   }
   const t = auditTrailTable

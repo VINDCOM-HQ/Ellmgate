@@ -38,10 +38,14 @@ fn effective_settings_carry_only_the_typed_client_fields() {
     let wire = serde_json::to_value(effective_settings(&config)).unwrap_or_default();
     assert_eq!(
         wire.as_object().map(|fields| fields.len()),
-        Some(5),
+        Some(6),
         "{wire}"
     );
     assert_eq!(wire["logging"], serde_json::Value::Null);
+    assert_eq!(
+        wire["execution"],
+        json!({ "elevated": false, "kinds": [], "effective": "refuse" })
+    );
 }
 
 #[test]

@@ -1,6 +1,6 @@
 ---
 title: "Tools & Permissions"
-description: "How tool calls appear in ellmgate-tui, how to answer a permission request, and what you see when the sandbox or a policy refuses something."
+description: "How tool calls appear in ellmgate-tui, how to answer a permission request, what you see when the sandbox or a policy refuses something, and how to stop background processes."
 ---
 
 import Screenshot from "../../../components/Screenshot.astro"
@@ -24,21 +24,23 @@ When a call needs your approval, a **permission required** box opens above the p
 
 <Screenshot light={tuiPermissionPromptDark} alt="The TUI asking whether the agent may run a shell command." />
 
-| Key                              | Option                     | Effect                                                         |
-| -------------------------------- | -------------------------- | -------------------------------------------------------------- |
-| **y**                            | **allow once**             | Run this call                                                  |
-| **a**                            | **allow for this session** | Shows the pattern that will be allowed and asks you to confirm |
-| **d**                            | **reject with reason**     | Type guidance for the agent, then **Enter**; **Esc** goes back |
-| **n** or **Esc**                 | **reject**                 | Refuse the call                                                |
-| **Up** / **Down**, **k** / **j** | Move between options       | **Enter** confirms the highlighted one                         |
+| Key                              | Option                                        | Effect                                                             |
+| -------------------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
+| **y**                            | **allow once**                                | Run this call                                                      |
+| **a**                            | **allow this exact command for this session** | Only when offered: shows the exact command and asks you to confirm |
+| **d**                            | **reject with reason**                        | Type guidance for the agent, then **Enter**; **Esc** goes back     |
+| **n** or **Esc**                 | **reject**                                    | Refuse the call                                                    |
+| **Up** / **Down**, **k** / **j** | Move between options                          | **Enter** confirms the highlighted one                             |
 
 ### Allowing for the session
 
-After **a**, the box reads "Allow the following for the rest of this session:" with the patterns, or "Allow '…' for the rest of this session:" when it would cover every call of that kind. Press **y** or **Enter** to confirm, or **n** or **Esc** to go back.
+The prompt offers **allow this exact command for this session** only when the engine says the rule that decided the call allows it: a plain "ask" rule, for an action that is not destructive and not forced by a control. For calls other than shell commands it reads **allow this exact call for this session**. When the rule asks every time (such as **Approval for every edit**), the action is destructive or the approval is forced, the prompt shows only **allow once**, **reject with reason** and **reject**, the footer reads `y allow once · n reject`, and **a** does nothing. The prompt itself is the only notice.
 
-The approval lasts for this session only, and ends when your organisation's policy is refreshed or the engine stops. Other sessions ask again. Some calls are approved one at a time by design, such as risky shell commands, MCP tools and web fetches. [Permissions](/configure/permissions#answering-a-request) has the detail.
+After **a**, the box reads "Allow only this exact command for the rest of this session:" with the command, and "Anything else still asks you first." Press **y** or **Enter** to confirm, or **n** or **Esc** to go back.
 
-If your organisation requires approval every time for this kind of call, the TUI says "Your administrator requires approval every time. Allow it once instead." and the request waits for **y** or a rejection.
+The approval covers only that tool and that exact command, under the rule that decided it, for this session only. A different command, a narrower rule or a change to your organisation's policy that makes another rule decide asks again, and so do other sessions. It ends when the engine stops. [Permissions](/configure/permissions#answering-a-request) has the detail.
+
+If an older engine refuses a session approval, the TUI shows the same prompt again without the session option, with no message; answer it with **y** or a rejection.
 
 ### Several requests at once
 
@@ -54,16 +56,71 @@ The agent can ask you to choose between options instead of guessing. The questio
 
 ## When a Call Is Refused
 
-| What you see                                    | Why                                                                                                                    |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| The call shows **blocked by policy**            | A rule in your organisation's policy stopped it. The line below, "reason:", gives the reason the agent was given.      |
-| The call shows **rejected by you**              | You rejected it. "your reason:" shows what you typed, when you gave a reason.                                          |
-| The call fails without asking                   | A `deny` rule in your organisation's policy covers it. Only your administrator can change that.                        |
-| The agent stopped repeating itself and asks you | The same call was made several times in a row. Approving covers that one call.                                         |
-| A shell command fails with a sandbox message    | The sandbox blocked a file or network access your organisation does not allow. See [Sandbox](/configure/sandbox). |
-| A web fetch is refused                          | Your organisation's web access policy blocks that address.                                                             |
+| What you see                                    | Why                                                                                                                                                                                                                                                    |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The call shows **blocked by policy**            | A rule in your organisation's policy stopped it. The line below says "Blocked by your organisation's policy."; the terminal never names the rule. When the agent's own permissions or a built-in rule stopped it, the line is "reason:" and that rule. |
+| The call shows **rejected by you**              | You rejected it. "your reason:" shows what you typed, when you gave a reason.                                                                                                                                                                          |
+| The call fails without asking                   | A `deny` rule in your organisation's policy covers it. Only your administrator can change that.                                                                                                                                                        |
+| The agent stopped repeating itself and asks you | The same call was made several times in a row. Approving covers that one call.                                                                                                                                                                         |
+| A shell command fails with a sandbox message    | The sandbox blocked a file or network access your organisation does not allow. See [Sandbox](/configure/sandbox).                                                                                                                                      |
+| A web fetch is refused                          | Your organisation's web access policy blocks that address.                                                                                                                                                                                             |
 
-Reasons are shown as plain text: colours and other terminal codes are removed, and a long reason is cut after 400 characters. A console `deny` rule gives the reason "Organisation Policy Denial": the engine does not name the rule.
+Reasons are shown as plain text: colours and other terminal codes are removed, and a long reason is cut after 400 characters. A refusal by your organisation's policy (a console `deny` rule, the web access policy or the MCP gateway) always shows only "Blocked by your organisation's policy.": the terminal has no collapsed details row, so the matched rule is never shown. Ask your administrator which rule applies.
+
+### When your organisation's policy stops the agent
+
+Your administrator chooses what happens after a block: the turn ends so you can review, or the agent carries on until a limit. When the turn ends because of a block, the transcript shows "stopped by your organisation's policy" under the reply, with one sentence that names only the kind of action, never the rule:
+
+- "Your organisation's policy blocked deleting files. The agent stopped so you can review." when the policy ends the turn.
+- "Your organisation's policy blocked deleting files again, so the agent stopped." when the agent reached the limit of blocks.
+
+Tool calls left in that step show "not run: turn ended by organisation policy". Nothing that was already running is stopped.
+
+When the policy ended the turn, an **Organisation policy** box opens above the prompt box with the same sentence and two choices, Retry first:
+
+| Key                              | Option                  | Effect                                                                         |
+| -------------------------------- | ----------------------- | ------------------------------------------------------------------------------ |
+| **r**                            | **Retry**               | Sends "Try that again." so the agent tries again under the current policy      |
+| **c**                            | **Continue without it** | Sends "Continue without that action." so the agent goes on without that action |
+| **Up** / **Down**, **k** / **j** | Move between options    | **Enter** sends the highlighted one                                            |
+| **Esc**                          | Close the box           | Write your own next message instead                                            |
+
+After a turn that reached the limit of blocks there is no box; send your next message as usual.
+
+### Policy hold
+
+When the policy has blocked the agent too many times in one session, the session is put on hold. A **Paused by your organisation's policy** box opens above the prompt box with "Your organisation's policy blocked … several times in this chat, so the chat is paused. Choose how to go on before you send another message.", the status line shows `⚠ POLICY HOLD`, and nothing you type is sent: pressing **Enter** shows "This chat is paused. Choose Retry or Continue without it before you send anything else." and your draft stays in the prompt box.
+
+| Key                              | Option                  | Effect                                                                                                 |
+| -------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------ |
+| **r**                            | **Retry**               | Clears the hold, then sends "Try that again." so the agent tries again under the current policy        |
+| **c**                            | **Continue without it** | Clears the hold, then sends "Continue without that action."                                            |
+| **Up** / **Down**, **k** / **j** | Move between options    | **Enter** confirms the highlighted one                                                                 |
+| **Esc**                          | Hide the box            | Review the transcript; pressing **Enter** to send brings the box back, and your draft stays in the box |
+
+Messages you queued wait until the hold is cleared and the agent has answered. If the engine cannot be reached, the box stays with "The chat could not be resumed. Check your connection and try again." and you can choose again.
+
+### Running with administrator rights
+
+When the engine runs with administrator or root rights (Run as administrator, `sudo` or a service account), a **Running with administrator rights** banner stays at the top of the screen and says what your organisation allows on this device. It cannot be closed and is gone the next time you start the TUI normally.
+
+| Your organisation's setting | The banner says                                                                                                                                                                                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Refuse (the default)        | "Ellmgate is running with administrator rights, so your organisation has turned off commands and local files. Close Ellmgate and start it as a normal user. If this machine must run elevated, ask your administrator to allow it for this device." |
+| Allow with approval         | "Ellmgate is running with administrator rights. Your organisation allows commands and local files with approval, so every tool call asks you first."                                                                                                |
+| Allow                       | "Ellmgate is running with administrator rights. Your organisation allows commands and local files to run with those rights."                                                                                                                        |
+
+Under Refuse, chat, web search, web fetch and MCP tools still work; a command or file tool the agent tries ends the turn. The **Organisation policy** box then offers only **Continue without it**, because trying again would be refused the same way until you restart Ellmgate as a normal user or your administrator allows it for this device ([Elevated Execution](/admin-console/elevated-execution)).
+
+---
+
+## Background Processes
+
+A shell command can leave a program running after it finishes, such as a dev server or a file watcher. The engine records these for the session, at most 8, and a block by your organisation's policy never stops them. Only you can stop them.
+
+Press **Ctrl+O** or run `/processes` to list them. The list is titled "background processes (n)" and shows each process's description and process ID. Choose one with **Enter**: the TUI asks "Stop …? It and everything it started end now." and **y** stops it. The list then refreshes; a process that had already ended says "That process had already ended." With nothing running, the TUI says "No background processes are running for this session."
+
+The list lives in the engine's memory: after the engine restarts, programs that are still running are no longer listed.
 
 ---
 

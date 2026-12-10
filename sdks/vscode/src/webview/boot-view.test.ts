@@ -125,18 +125,20 @@ describe("the startup problem card", () => {
 
 describe("boot messages", () => {
   it("accept only known actions from the webview", () => {
-    expect(parseWebviewMessage({ type: "boot.action", action: "enrol" })?.type).toBe("boot.action")
+    expect(parseWebviewMessage({ type: "boot.action", action: "enrolmentStatus" })?.type).toBe("boot.action")
     expect(parseWebviewMessage({ type: "boot.action", action: "runShell" })).toBeUndefined()
+    expect(parseWebviewMessage({ type: "boot.action", action: "enrol" })).toBeUndefined()
+    expect(parseWebviewMessage({ type: "boot.action", action: "unenrol" })).toBeUndefined()
   })
 
   it("reject a problem with no title or too many actions", () => {
     expect(parseHostMessage({ type: "boot.problem", problem: { ...problem, title: "" } })).toBeUndefined()
-    const actions = ["retry", "enrol", "enrolmentStatus", "unenrol", "showLog", "retry"]
+    const actions = ["retry", "enrolmentStatus", "showLog", "retry", "enrolmentStatus", "showLog"]
     expect(parseHostMessage({ type: "boot.problem", problem: { ...problem, actions } })).toBeUndefined()
   })
 
   it("label every action and stage", () => {
-    for (const action of ["retry", "enrol", "enrolmentStatus", "unenrol", "showLog"] as const) {
+    for (const action of ["retry", "enrolmentStatus", "showLog"] as const) {
       expect(bootActionLabel(action).length).toBeGreaterThan(0)
     }
     expect(bootStageText("starting_engine")).toBe("Starting the Ellmgate engine…")

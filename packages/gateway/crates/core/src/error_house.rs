@@ -26,6 +26,7 @@ impl ForbiddenReason {
             Self::WebAccessDenied(_) => "web_access_denied",
             Self::SessionExportsDisabled => "session_exports_disabled",
             Self::BotScope => "bot_scope_denied",
+            Self::ToolPolicyBlocked => crate::error::TOOL_POLICY_BLOCKED_CODE,
             Self::EnterpriseEditionRequired | Self::LicenseFeatureRequired(_) => {
                 crate::error::LICENSE_REQUIRED_CODE
             }

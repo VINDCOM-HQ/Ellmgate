@@ -91,13 +91,26 @@ impl ManagedState {
     }
 }
 
+fn with_developer_providers(config: Value, providers: Option<String>) -> Value {
+    match providers.as_deref().and_then(crate::config::parse_json) {
+        Some(providers) => merge_deep(config, json!({ "provider": providers })),
+        None => config,
+    }
+}
+
+fn unmanaged_config() -> Value {
+    let machine = developer_machine_dir()
+        .map(|dir| unprovisioned_config(&dir))
+        .unwrap_or_else(|| json!({}));
+    with_developer_providers(
+        machine,
+        crate::config::development_env("ELLMGATE_DEV_PROVIDERS"),
+    )
+}
+
 pub(crate) fn managed_state() -> ManagedState {
     match crate::enrollment::console::resolve_admin_console() {
-        Ok(None) => ManagedState::Unmanaged(
-            developer_machine_dir()
-                .map(|dir| unprovisioned_config(&dir))
-                .unwrap_or_else(|| json!({})),
-        ),
+        Ok(None) => ManagedState::Unmanaged(unmanaged_config()),
         Ok(Some(console)) => ManagedState::Managed(provisioned_with_admin_inputs(&console)),
         Err(_) => {
             log_refused_managed_config("invalid_console");
@@ -134,6 +147,38 @@ mod tests {
             developer_machine_dir().is_some(),
             cfg!(debug_assertions) && managed_dir().is_some()
         );
+    }
+
+    #[test]
+    fn developer_providers_join_the_unmanaged_config_as_the_provider_catalogue() {
+        let providers = r#"{"fake":{"models":{"scripted":{"name":"Scripted"}}}}"#;
+        assert_eq!(
+            with_developer_providers(
+                json!({"model":"fake/scripted"}),
+                Some(providers.to_string())
+            ),
+            json!({"model":"fake/scripted","provider":{"fake":{"models":{"scripted":{"name":"Scripted"}}}}})
+        );
+    }
+
+    #[test]
+    fn missing_or_unreadable_developer_providers_change_nothing() {
+        let config = json!({"model":"provider/model"});
+        assert_eq!(with_developer_providers(config.clone(), None), config);
+        assert_eq!(
+            with_developer_providers(config.clone(), Some(String::from("not json"))),
+            config
+        );
+        assert_eq!(
+            with_developer_providers(config.clone(), Some(String::from("[1,2]"))),
+            config
+        );
+    }
+
+    #[cfg(not(debug_assertions))]
+    #[test]
+    fn a_release_build_has_no_developer_providers() {
+        assert_eq!(unmanaged_config(), json!({}));
     }
 
     #[test]

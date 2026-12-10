@@ -2,7 +2,7 @@ import { TrustedCa } from "@vindcom/platform-core/schemas/trusted-ca"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
 import { handleError, parseBody } from "#lib/server/api-utils.ts"
 import { withNoStore } from "#lib/server/gateway-tenant-directory.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { resolveAdminActor } from "#lib/server/enrollment/admin-actor.ts"
 import { loadTrustedCertificates, saveTrustedCertificates } from "#lib/server/network-trust-settings.ts"
@@ -28,13 +28,15 @@ export const PUT: RequestHandler = async ({ request }) => {
     const certificates = requireUsableAuthorities(update.certificates)
     const actor = await resolveAdminActor(auth)
     const saved = await saveTrustedCertificates(auth.tenantId, { certificates }, actor.userUuid)
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       resource: "trusted_certificates",
       resourceId: auth.tenantId,
       action: "trusted_certificates.updated",
-      details: {
-        before: saved.before,
-        after: saved.after.certificates.map((certificate) => certificate.summary?.fingerprintSha256 ?? "unreadable"),
+      before: { certificates: saved.before },
+      after: {
+        certificates: saved.after.certificates.map(
+          (certificate) => certificate.summary?.fingerprintSha256 ?? "unreadable",
+        ),
       },
     })
     void ConfigPublisher.publishConfigChanged(auth.tenantId, "trusted-certificates")

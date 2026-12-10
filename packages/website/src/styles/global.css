@@ -23,6 +23,23 @@
     scroll-behavior: smooth;
     scroll-padding-top: 4.5rem;
     overflow-x: hidden;
+    scrollbar-color: var(--border-strong) transparent;
+    scrollbar-width: thin;
+  }
+
+  *::-webkit-scrollbar {
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border: 2px solid var(--background);
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--border-strong);
   }
 
   body {
@@ -41,6 +58,17 @@
   h3,
   .font-display {
     font-family: var(--ellmgate-font-display);
+  }
+
+  h1,
+  h2,
+  .section-title {
+    text-wrap: balance;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--primary);
   }
 
   ::selection {

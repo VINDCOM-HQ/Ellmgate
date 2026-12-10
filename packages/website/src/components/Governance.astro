@@ -39,12 +39,12 @@ const initialOf = (name: string) => name.slice(0, 1)
       </p>
     </div>
 
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[1.35fr_1fr] lg:items-start">
+    <div class="grid gap-6">
       <div class="card card-pad reveal">
         {groups.map((group) => (
           <div class="mb-6 last:mb-0">
-            <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.title}</p>
-            <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
+            <p class="mb-3 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.title}</p>
+            <ul class="m-0 flex list-none flex-wrap justify-center gap-2 p-0">
               {group.items.map((provider) => (
                 <li class="provider-chip">
                   {provider.logo ? (
@@ -64,9 +64,9 @@ const initialOf = (name: string) => name.slice(0, 1)
         ))}
       </div>
 
-      <ul class="m-0 grid list-none gap-3 p-0">
+      <ul class="m-0 grid list-none grid-cols-1 items-stretch gap-3 p-0 sm:grid-cols-2 xl:grid-cols-4">
         {controls.map((control, index) => (
-          <li class="card card-pad flex gap-3 reveal" style={`--reveal-i:${index}`}>
+          <li class="card card-pad flex h-full gap-3 reveal" style={`--reveal-i:${index}`}>
             <svg class="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="10" />
               <path d="m9 12 2 2 4-4" />

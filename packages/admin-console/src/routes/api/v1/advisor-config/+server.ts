@@ -6,8 +6,7 @@ import { handleError, parseBody, isTableMissing, safeTableFallback, apiErrorResp
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { AdvisorConfig } from "@vindcom/platform-core/schemas/advisor-config"
 import { requireLicenseFeature } from "#lib/server/license-features.ts"
-import { auditLog } from "#lib/server/audit.ts"
-import { auditDiff } from "#lib/server/audit-details.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import type { RequestHandler } from "./$types"
 
 type AdvisorRow = typeof advisorConfigTable.$inferSelect
@@ -104,10 +103,12 @@ export const PATCH: RequestHandler = async ({ request }) => {
       return apiErrorResponse({ status: 500, message: "Configuration not found after save" })
     }
 
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       resource: "advisor_config",
       action: "advisor_config.update",
-      details: auditDiff(saved.before ? toResponseShape(saved.before) : null, toResponseShape(row), ADVISOR_AUDIT_KEYS),
+      before: saved.before ?? null,
+      after: row,
+      keys: ADVISOR_AUDIT_KEYS,
     })
 
     ConfigPublisher.publishConfigChanged(auth.tenantId, "advisor")

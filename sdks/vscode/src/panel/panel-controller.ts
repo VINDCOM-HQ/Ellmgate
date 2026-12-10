@@ -4,6 +4,8 @@ import * as path from "path"
 import { fetch } from "undici"
 import { LicenseChecker } from "@vindcom/platform-core/usage/license-checker"
 import { EngineProvision } from "@vindcom/platform-core/enrollment/engine-provision"
+import { engineErrorOf } from "@ellmgate-ai/sdk/engine-http"
+import { PolicyCenter, POLICY_UPDATE_TEXT } from "./policy-center"
 import { signInSettingsTransport } from "../enterprise/enrollment-core"
 import { EngineSignInSettings } from "@vindcom/platform-core/auth/engine-sign-in-settings"
 import { Reauthentication } from "@vindcom/platform-core/auth/reauthentication"
@@ -100,12 +102,8 @@ export type PanelOptions = {
 
 function bootCommand(action: BootAction): string | undefined {
   switch (action) {
-    case "enrol":
-      return "ellmgate.enrollment.enrol"
     case "enrolmentStatus":
       return "ellmgate.enrollment.status"
-    case "unenrol":
-      return "ellmgate.enrollment.unenrol"
     case "retry":
     case "showLog":
       return undefined
@@ -152,6 +150,11 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
   private _auth: AgentAuth | undefined
   private _diffBridge: DiffBridge | undefined
   private readonly _questions = new QuestionPrompt()
+  private readonly _policy = new PolicyCenter({
+    bridge: () => this._bridge,
+    post: (message) => this.post(message),
+    failed: () => this.post({ type: "panel.operation.failed", code: "request_failed" }),
+  })
   private _starting: Promise<void> | undefined
   private _agentRefreshTimer: ReturnType<typeof setInterval> | undefined
   private _licenseConfirmed = false
@@ -204,6 +207,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
       gate.onConfigUpdated(() => {
         void this.refreshAgents()
         void this.sessionExports.refreshGate(this.exportClient())
+        void this._policy.refreshExecution()
       }),
       vscode.window.registerWebviewViewProvider(ChatViewProvider.viewType, this.provider, {
         webviewOptions: { retainContextWhenHidden: true },
@@ -354,6 +358,12 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
       case "openFile":
         await this.openFile(message.path)
         return
+      case "policy.choose":
+        await this._policy.choose(message.choice, message.acknowledgeHold, message.agent)
+        return
+      case "backgroundProcess.stop":
+        await this._policy.stopProcess(message.processId)
+        return
       case "signIn":
         await this.exclusiveSignIn(async () => {
           await this.doSignIn()
@@ -389,7 +399,6 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     const command = bootCommand(action)
     if (!command) return
     await vscode.commands.executeCommand(command)
-    if (this._startupProblem && action !== "enrolmentStatus") this.hooks.onBootRetry?.()
   }
 
   beginBoot(): void {
@@ -634,10 +643,6 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     return connection
   }
 
-  async restartEngine(): Promise<void> {
-    await this._server?.restart()
-  }
-
   async signOutEngine(): Promise<void> {
     await this._auth?.signOut()
   }
@@ -691,14 +696,19 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
 
   private async provisionEngine(connection: AgentConnection): Promise<void> {
     if (!this._enterprise) return
-    const verdict = EngineProvision.verdict(
-      await EngineProvision.request(
-        (url, init) => fetch(url, { ...init, dispatcher: connection.dispatcher }),
-        engineEndpoint(connection),
-      ),
+    const answer = await EngineProvision.request(
+      (url, init) => fetch(url, { ...init, dispatcher: connection.dispatcher }),
+      engineEndpoint(connection),
     )
+    const verdict = EngineProvision.verdict(answer)
     gate.applyProvisionVerdict(verdict)
-    if (verdict.kind === "blocked") void vscode.window.showWarningMessage(EngineProvision.messageFor(verdict.reason))
+    if (verdict.kind !== "blocked") return
+    if (answer && engineErrorOf(answer.status, answer.body)?.code === "engine_update_required") {
+      this.post({ type: "engine.update_required" })
+      void vscode.window.showWarningMessage(POLICY_UPDATE_TEXT)
+      return
+    }
+    void vscode.window.showWarningMessage(EngineProvision.messageFor(verdict.reason))
   }
 
   applyLicense(): void {
@@ -824,6 +834,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
       this._awaitingGate.delete(source)
     }
     await this.initialiseWebview((message) => this.postTo(source, message))
+    void this._policy.refreshExecution()
   }
 
   private sendStartupProblem(problem: StartupGuidance.Problem, send: (message: HostToWebviewMessage) => void): void {
@@ -942,6 +953,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     try {
       const { messages } = await this._bridge.loadSession(sessionId)
       this.post({ type: "session.loaded", messages, activeId: sessionId })
+      void this._policy.refresh()
     } catch {
       this.post({ type: "panel.operation.failed", code: "session_load_failed", sessionId })
     }
@@ -980,6 +992,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
 
   private attachSignedInEngine(connection: AgentConnection): void {
     this.bindBridge(connection)
+    void this._policy.refreshExecution()
     void this.provisionEngine(connection)
   }
 
@@ -990,7 +1003,10 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
       onStreamError: () =>
         this.post({ type: "connection.status.changed", state: "restarting", code: "event_stream_interrupted" }),
       onSessionExpired: (code) => this.onSessionExpired(code),
-      onActiveSession: () => void this.refreshSessions(),
+      onActiveSession: () => {
+        void this.refreshSessions()
+        void this._policy.refresh()
+      },
     })
     this._bridge = bridge
     this._disposables.push(bridge)
@@ -1051,6 +1067,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
 
   private forwardEvent(frame: EngineFrame): void {
     this.post({ type: "engine.event.received", frame })
+    this._policy.onFrame(frame)
     const { event, data } = frame
     if (event === EngineEvent.approvalRequested) this.handlePermission(data)
     if (event === EngineEvent.questionRequested) this.handleQuestion(data)
@@ -1125,6 +1142,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     try {
       await action(this._bridge)
     } catch (error) {
+      if (this._policy.onRefusal(error)) return
       if (error instanceof AttachmentRefusedError) {
         this.post({ type: "attachments.refused", message: error.message })
         return

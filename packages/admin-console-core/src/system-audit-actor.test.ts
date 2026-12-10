@@ -32,6 +32,8 @@ describe("systemAuditActor", () => {
       "eval-retention",
       "gateway-service",
       "observability-retention",
+      "shadow-ai-alerts",
+      "shadow-ai-device-agents",
     ])
   })
 })

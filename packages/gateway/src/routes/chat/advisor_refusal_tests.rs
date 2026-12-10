@@ -122,6 +122,7 @@ fn params(
         request_id: Uuid::now_v7(),
         caller: CallerMeta::default(),
         attachments_omitted: 0,
+        tools_unavailable: false,
         attachment_count: 0,
         attachment_bytes: 0,
         tools: None,

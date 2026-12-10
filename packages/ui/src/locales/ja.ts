@@ -37,6 +37,8 @@ export const strings = {
   "kit.tool.refusal.policy": "ポリシーによりブロック",
   "kit.tool.refusal.rejected": "あなたが拒否",
   "kit.tool.refusal.dismissed": "閉じました",
+  "kit.tool.refusal.organisation": "組織のポリシーによりブロック",
+  "kit.tool.refusal.detailLabel": "ポリシーの詳細",
   "kit.tool.refusal.reason": "理由: {{reason}}",
   "kit.tool.refusal.yourReason": "あなたの理由: {{reason}}",
   "kit.count.file.one": "{{count}} 件のファイル",

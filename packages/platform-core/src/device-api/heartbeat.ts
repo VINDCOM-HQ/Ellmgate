@@ -1,6 +1,7 @@
 import z from "zod"
 import { LicenseStanding } from "@vindcom/platform-core/schemas/license-standing"
 import { TokenLimit } from "@vindcom/platform-core/schemas/token-limit"
+import { ElevatedExecution } from "@vindcom/platform-core/schemas/elevated-execution"
 
 export namespace DeviceHeartbeat {
   export const PATH = "/api/v1/device/heartbeats"
@@ -19,7 +20,7 @@ export namespace DeviceHeartbeat {
   export const AgentType = z.enum(["tui", "desktop", "vscode", "webui"])
   export type AgentType = z.infer<typeof AgentType>
 
-  export const ConfigStatus = z.enum(["config_format_unsupported"])
+  export const ConfigStatus = z.enum(["config_format_unsupported", "engine_update_required"])
   export type ConfigStatus = z.infer<typeof ConfigStatus>
 
   export const DeviceId = z.string().uuid()
@@ -38,9 +39,11 @@ export namespace DeviceHeartbeat {
     agentVersion: Version,
     engineVersion: Version.optional(),
     configStatus: ConfigStatus.optional(),
+    configContract: z.number().int().min(0).max(10_000).optional(),
     sessionCount: Counter,
     uptimeSeconds: Counter,
     device: PresentedDevice.optional(),
+    execution: ElevatedExecution.Reported.optional(),
   })
   export type Request = z.infer<typeof Request>
 

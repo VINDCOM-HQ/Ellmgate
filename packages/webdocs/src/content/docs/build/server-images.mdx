@@ -33,7 +33,7 @@ Then give the three images local names and a tag:
 DOCKER_IMAGE_ADMIN_CONSOLE=localhost/ellmgate-admin-console
 DOCKER_IMAGE_GATEWAY=localhost/ellmgate-gateway
 DOCKER_IMAGE_WEBUI=localhost/ellmgate-webui
-DOCKER_TAG=1.0.0
+DOCKER_TAG=1.1.0
 ```
 
 Use the `product` version from `release/version.json` as the tag. A name that starts with `localhost/` can never be pulled from Docker Hub by mistake, and Podman uses the same prefix for local builds.
@@ -45,6 +45,13 @@ Use the `product` version from `release/version.json` as the tag. A name that st
 ```bash
 docker compose --profile all build \
   --build-arg ELLMGATE_VERSION="$(bun --print "require('./release/version.json').product")"
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$version = bun --print "require('./release/version.json').product"
+docker compose --profile all build --build-arg ELLMGATE_VERSION=$version
 ```
 
 Compose builds `admin-console`, `gateway` and `webui` and tags each with the name and tag from `.env`. `ELLMGATE_VERSION` sets each image's version label, the version the console reports and the version stamped into the gateway. Without it the images carry no version label and the gateway reports `<version>+local`.

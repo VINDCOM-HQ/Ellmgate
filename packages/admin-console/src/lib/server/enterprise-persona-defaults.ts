@@ -1,17 +1,19 @@
 import type {
   PersonaDefaultsContribution,
+  PersonaDefaultsSource,
   PersonaPermissionValue,
   PersonaToolCategory,
 } from "@vindcom/platform-core/enterprise-contracts/agent-config-sections"
-import { isEnterpriseEditionRequired, loadHiveMindConsole } from "#lib/server/enterprise-loader.ts"
+import { isEnterpriseEditionRequired } from "#lib/server/enterprise-loader.ts"
+import { loadOptionalAgentConfigExtensions } from "#lib/server/enterprise/loaders/agent-config-extensions.ts"
 
-export type PersonaDefaultsSource = () => Promise<PersonaDefaultsContribution>
+export type { PersonaDefaultsSource }
 
 export type PersonaPermission = Record<string, PersonaPermissionValue>
 
-export const ENTERPRISE_PERSONA_DEFAULT_SOURCES: readonly PersonaDefaultsSource[] = [
-  async () => (await loadHiveMindConsole()).personaDefaults,
-]
+export async function enterprisePersonaDefaultSources(): Promise<readonly PersonaDefaultsSource[]> {
+  return (await loadOptionalAgentConfigExtensions())?.personaDefaultSources ?? []
+}
 
 async function loadContribution(source: PersonaDefaultsSource): Promise<PersonaDefaultsContribution | null> {
   try {
@@ -23,9 +25,9 @@ async function loadContribution(source: PersonaDefaultsSource): Promise<PersonaD
 }
 
 export async function loadEnterprisePersonaDefaults(
-  sources: readonly PersonaDefaultsSource[] = ENTERPRISE_PERSONA_DEFAULT_SOURCES,
+  sources?: readonly PersonaDefaultsSource[],
 ): Promise<PersonaDefaultsContribution[]> {
-  const contributions = await Promise.all(sources.map(loadContribution))
+  const contributions = await Promise.all((sources ?? (await enterprisePersonaDefaultSources())).map(loadContribution))
   return contributions.filter((contribution): contribution is PersonaDefaultsContribution => contribution !== null)
 }
 
@@ -58,7 +60,7 @@ export function mergePersonaToolCategories(
 
 export async function loadEnterprisePersonaToolCategories(
   communityIds: readonly string[],
-  sources: readonly PersonaDefaultsSource[] = ENTERPRISE_PERSONA_DEFAULT_SOURCES,
+  sources?: readonly PersonaDefaultsSource[],
 ): Promise<PersonaToolCategory[]> {
   return mergePersonaToolCategories(communityIds, await loadEnterprisePersonaDefaults(sources))
 }

@@ -37,6 +37,8 @@ export const strings = {
   "kit.tool.refusal.policy": "Blokirano pravilima",
   "kit.tool.refusal.rejected": "Odbili ste",
   "kit.tool.refusal.dismissed": "Odbačeno",
+  "kit.tool.refusal.organisation": "Blokirano pravilima vaše organizacije",
+  "kit.tool.refusal.detailLabel": "Detalji pravila",
   "kit.tool.refusal.reason": "Razlog: {{reason}}",
   "kit.tool.refusal.yourReason": "Vaš razlog: {{reason}}",
   "kit.count.file.one": "{{count}} datoteka",

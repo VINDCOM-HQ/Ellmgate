@@ -18,6 +18,9 @@ export const POLICY_REFUSAL_MESSAGES = {
   provider_rate_limited: "The AI provider is limiting requests. Wait a minute, then try again.",
   budget_exceeded: "Your organisation's budget for this period has been used up. Ask your administrator to raise it.",
   model_not_available: "Your organisation does not allow this model for you. Choose another model.",
+  policy_blocked: "Blocked by your organisation's policy.",
+  policy_hold:
+    "This chat is paused because your organisation's policy blocked actions in it repeatedly. Choose Retry or Continue without it to go on.",
   tool_denied: TOOL_REFUSED_MESSAGE,
   mcp_tool_denied: TOOL_REFUSED_MESSAGE,
   mcp_definition_drift: TOOL_REFUSED_MESSAGE,
@@ -54,6 +57,8 @@ export const GATEWAY_FAILURE_MESSAGES = {
     "This provider has no API key yet. Ask your administrator to set one up in the admin console.",
   mcp_tool_timeout:
     "An MCP tool did not answer within the time its server allows. Try again, or ask your administrator to check the server.",
+  chat_download_disabled:
+    "Your organisation does not allow downloading chats. Ask your administrator if you need a copy of this chat.",
 } as const
 
 export const TURN_FAILED_MESSAGE = "The turn failed. Please try again."
@@ -74,6 +79,7 @@ const RESPONSE_CODES: readonly GatewayFailureCode[] = [
   "token_untrusted",
   "provider_credential_required",
   "mcp_tool_timeout",
+  "chat_download_disabled",
 ]
 
 export function isPolicyRefusalCode(code: string): code is PolicyRefusalCode {

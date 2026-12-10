@@ -20,7 +20,6 @@
     <Property Id="ELLMGATE_PROXY_URL" Secure="yes" />
     <Property Id="ELLMGATE_PROXY_BYPASS" Secure="yes" />
     <Property Id="ELLMGATE_TRUSTED_CA_CERTIFICATES" Secure="yes" />
-    <Property Id="ELLMGATE_ALLOW_USER_UNENROLL" Secure="yes" />
     <Property Id="ELLMGATE_ATTEST" Secure="yes" />
     <Property Id="ELLMGATE_REQUIRE_TPM" Secure="yes" />
     <Property Id="ELLMGATE_REQUIRE_MAK" Secure="yes" />
@@ -42,9 +41,6 @@
     </Property>
     <Property Id="REMEMBERED_ALLOW_USER_ENROLLMENT" Secure="yes">
       <RegistrySearch Id="FindAllowUserEnrollment" Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="AllowUserEnrollment" Type="raw" Bitness="always64" />
-    </Property>
-    <Property Id="REMEMBERED_ALLOW_USER_UNENROLL" Secure="yes">
-      <RegistrySearch Id="FindAllowUserUnenroll" Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="AllowUserUnenroll" Type="raw" Bitness="always64" />
     </Property>
     <Property Id="REMEMBERED_PROXY_URL" Secure="yes">
       <RegistrySearch Id="FindProxyUrl" Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="ProxyUrl" Type="raw" Bitness="always64" />
@@ -69,8 +65,6 @@
     <SetProperty Id="ELLMGATE_PINNED_KEYS" Action="RecallPinnedKeys" Value="[REMEMBERED_PINNED_KEYS]" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_PINNED_KEYS AND REMEMBERED_PINNED_KEYS" />
     <SetProperty Id="ELLMGATE_ALLOW_USER_ENROLLMENT" Action="RecallAllowUserEnrollmentOff" Value="0" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_ALLOW_USER_ENROLLMENT AND REMEMBERED_ALLOW_USER_ENROLLMENT = &quot;#0&quot;" />
     <SetProperty Id="ELLMGATE_ALLOW_USER_ENROLLMENT" Action="RecallAllowUserEnrollmentOn" Value="1" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_ALLOW_USER_ENROLLMENT AND REMEMBERED_ALLOW_USER_ENROLLMENT = &quot;#1&quot;" />
-    <SetProperty Id="ELLMGATE_ALLOW_USER_UNENROLL" Action="RecallAllowUserUnenrollOff" Value="0" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_ALLOW_USER_UNENROLL AND REMEMBERED_ALLOW_USER_UNENROLL = &quot;#0&quot;" />
-    <SetProperty Id="ELLMGATE_ALLOW_USER_UNENROLL" Action="RecallAllowUserUnenrollOn" Value="1" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_ALLOW_USER_UNENROLL AND REMEMBERED_ALLOW_USER_UNENROLL = &quot;#1&quot;" />
     <SetProperty Id="ELLMGATE_PROXY_URL" Action="RecallProxyUrl" Value="[REMEMBERED_PROXY_URL]" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_PROXY_URL AND REMEMBERED_PROXY_URL" />
     <SetProperty Id="ELLMGATE_PROXY_BYPASS" Action="RecallProxyBypass" Value="[REMEMBERED_PROXY_BYPASS]" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_PROXY_BYPASS AND REMEMBERED_PROXY_BYPASS" />
     <SetProperty Id="ELLMGATE_TRUSTED_CA_CERTIFICATES" Action="RecallTrustedCaCertificates" Value="[REMEMBERED_TRUSTED_CA_CERTIFICATES]" After="AppSearch" Sequence="first" Condition="NOT ELLMGATE_TRUSTED_CA_CERTIFICATES AND REMEMBERED_TRUSTED_CA_CERTIFICATES" />
@@ -85,7 +79,6 @@
     <Launch Condition="NOT ELLMGATE_PROXY_URL OR ELLMGATE_PROXY_URL ~&lt;&lt; &quot;http://&quot; OR ELLMGATE_PROXY_URL ~&lt;&lt; &quot;https://&quot;" Message="ELLMGATE_PROXY_URL must be an http:// or https:// URL without credentials." />
     <Launch Condition="NOT ELLMGATE_PROXY_URL OR NOT (ELLMGATE_PROXY_URL &gt;&lt; &quot;@&quot;)" Message="ELLMGATE_PROXY_URL must not contain credentials. Use a local authenticating helper for an authenticating proxy." />
     <Launch Condition="NOT ELLMGATE_ALLOW_USER_ENROLLMENT OR ELLMGATE_ALLOW_USER_ENROLLMENT = &quot;0&quot; OR ELLMGATE_ALLOW_USER_ENROLLMENT = &quot;1&quot;" Message="ELLMGATE_ALLOW_USER_ENROLLMENT must be 0 or 1." />
-    <Launch Condition="NOT ELLMGATE_ALLOW_USER_UNENROLL OR ELLMGATE_ALLOW_USER_UNENROLL = &quot;0&quot; OR ELLMGATE_ALLOW_USER_UNENROLL = &quot;1&quot;" Message="ELLMGATE_ALLOW_USER_UNENROLL must be 0 or 1." />
     <Launch Condition="Installed OR NOT ELLMGATE_TOKEN_FILE OR ELLMGATE_CLI" Message="ELLMGATE_TOKEN_FILE needs ELLMGATE_CLI, the full path to the installed Ellmgate CLI." />
     <Launch Condition="NOT ELLMGATE_CLI OR (ELLMGATE_CLI ~&lt;&lt; ProgramFiles64Folder AND NOT (ELLMGATE_CLI &gt;&lt; &quot;..&quot;))" Message="ELLMGATE_CLI must be inside the 64-bit Program Files folder, which only administrators can change." />
     <Launch Condition="NOT ELLMGATE_CLI OR ELLMGATE_CLI ~&gt;&gt; &quot;\ellmgate-engine.exe&quot;" Message="ELLMGATE_CLI must name the Ellmgate engine binary, ellmgate-engine.exe." />
@@ -180,9 +173,6 @@
       </Component>
       <Component Id="PolicyAllowUserEnrollment" Guid="CDA68663-815B-4794-A110-0706CB8B6F75" Bitness="always64" Condition="ELLMGATE_ALLOW_USER_ENROLLMENT = &quot;0&quot; OR ELLMGATE_ALLOW_USER_ENROLLMENT = &quot;1&quot;" Transitive="yes">
         <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="AllowUserEnrollment" Type="integer" Value="[ELLMGATE_ALLOW_USER_ENROLLMENT]" KeyPath="yes" />
-      </Component>
-      <Component Id="PolicyAllowUserUnenroll" Guid="90A1B9E5-572F-4D98-A333-54AC8CD834EF" Bitness="always64" Condition="ELLMGATE_ALLOW_USER_UNENROLL = &quot;0&quot; OR ELLMGATE_ALLOW_USER_UNENROLL = &quot;1&quot;" Transitive="yes">
-        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="AllowUserUnenroll" Type="integer" Value="[ELLMGATE_ALLOW_USER_UNENROLL]" KeyPath="yes" />
       </Component>
       <Component Id="PolicyProxyUrl" Guid="27F73BB2-2E22-401A-9BDD-7F652425F86C" Bitness="always64" Condition="ELLMGATE_PROXY_URL" Transitive="yes">
         <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Ellmgate" Name="ProxyUrl" Type="string" Value="[ELLMGATE_PROXY_URL]" KeyPath="yes" />

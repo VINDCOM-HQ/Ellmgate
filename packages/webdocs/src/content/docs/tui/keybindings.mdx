@@ -15,27 +15,27 @@ The table below is generated from the TUI command registry and checked by its te
 
 {/* keys:start */}
 
-| Key                  | Action                                                                         |
-| -------------------- | ------------------------------------------------------------------------------ |
-| Enter                | Send the prompt (queued while a turn runs)                                     |
-| Shift+Enter / Ctrl+J | New line (Alt+Enter, or \ then Enter, also work)                               |
-| Esc                  | Interrupt the turn or close a dialog; twice on an empty prompt opens /rewind   |
-| Ctrl+C               | Copy the selection, else clear the prompt, else cancel the turn; twice to quit |
-| Ctrl+D               | Quit on an empty prompt (press twice); delete the highlighted item in lists    |
-| /                    | Command popup                                                                  |
-| @                    | Mention a file or agent                                                        |
-| !                    | Run a shell command (at the start of an empty prompt)                          |
-| Tab                  | Accept the highlighted completion                                              |
-| Up / Down            | Recall earlier prompts                                                         |
-| PgUp / PgDn          | Scroll the transcript                                                          |
-| Ctrl+V               | Paste; attaches an image when the clipboard holds one                          |
-| Alt+U / Ctrl+\_      | Undo typing                                                                    |
-| Alt+R / Ctrl+Y       | Redo typing                                                                    |
-| Ctrl+R               | Search prompt history (/history)                                               |
-| Ctrl+G               | Edit the prompt in $EDITOR (/editor)                                           |
-| Shift+Tab            | Cycle mode: the agents your organisation allows (/mode)                        |
-| Ctrl+P               | Command palette (/commands)                                                    |
-| Ctrl+Z               | Suspend to the shell (Unix only) (/suspend)                                    |
+| Key                  | Action                                                                            |
+| -------------------- | --------------------------------------------------------------------------------- |
+| Enter                | Send the prompt (queued while a turn runs)                                        |
+| Shift+Enter / Ctrl+J | New line (Alt+Enter, or \ then Enter, also work)                                  |
+| Esc                  | Interrupt the turn or close a dialog; twice on an empty prompt opens /rewind      |
+| Ctrl+C               | Copy the selection, else clear the prompt, else cancel the turn; twice to quit    |
+| Ctrl+D               | Quit on an empty prompt (press twice); delete the highlighted item in lists       |
+| /                    | Command popup                                                                     |
+| @                    | Mention a file or agent                                                           |
+| !                    | Run a shell command (at the start of an empty prompt)                             |
+| Tab / Shift+Tab      | Accept the highlighted completion; otherwise switch to the next or previous agent |
+| Up / Down            | Recall earlier prompts                                                            |
+| PgUp / PgDn          | Scroll the transcript                                                             |
+| Ctrl+V               | Paste; attaches an image when the clipboard holds one                             |
+| Alt+U / Ctrl+\_      | Undo typing                                                                       |
+| Alt+R / Ctrl+Y       | Redo typing                                                                       |
+| Ctrl+O               | Background processes: list and stop them (/processes)                             |
+| Ctrl+R               | Search prompt history (/history)                                                  |
+| Ctrl+G               | Edit the prompt in $EDITOR (/editor)                                              |
+| Ctrl+P               | Command palette (/commands)                                                       |
+| Ctrl+Z               | Suspend to the shell (Unix only) (/suspend)                                       |
 
 {/* keys:end */}
 
@@ -43,6 +43,7 @@ Notes:
 
 - **Esc** interrupts a running response and keeps what the agent has done so far. With no response running, Esc clears a typed prompt (Up brings it back), and pressed twice on an empty prompt it opens `/rewind`.
 - **Ctrl+C** works in steps: it copies a transcript selection if there is one, otherwise clears a typed prompt, otherwise cancels a running response; on an empty, idle prompt press it twice to quit.
+- **Ctrl+O** opens the background processes of the open session: programs a shell command started that are still running after the command finished. See [Background Processes](/tui/tools-and-permissions#background-processes).
 - **Ctrl+Z** suspends to your shell on macOS and Linux (resume with `fg`). It does nothing on Windows.
 - **Shift+Enter** needs a terminal that reports it separately from Enter (Windows Terminal, iTerm2, WezTerm, kitty, Ghostty). **Ctrl+J** works in every terminal; **Alt+Enter**, or a `\` at the end of the line followed by Enter, also add a line.
 
@@ -167,6 +168,7 @@ The session switcher, model picker, command palette and other lists share these 
 | Memory list          | Ctrl+D      | Forget the selected memory (asks first)               |
 | Checkpoint list      | Ctrl+D      | Delete the selected checkpoint (asks first)           |
 | Drafts (`/drafts`)   | Ctrl+D      | Delete the selected draft                             |
+| Background processes | Enter       | Stop the selected process (asks first)                |
 | Help and keys panels | Esc, q or ? | Close                                                 |
 
 For the `/mcp` panel keys, see [The MCP Panel](/tui/mcp-and-extensions#the-mcp-panel).
@@ -175,16 +177,30 @@ For the `/mcp` panel keys, see [The MCP Panel](/tui/mcp-and-extensions#the-mcp-p
 
 ## Permission Prompts
 
-| Shortcut           | Action                                                   |
-| ------------------ | -------------------------------------------------------- |
-| y                  | Allow once                                               |
-| a                  | Allow for this session (asks you to confirm the pattern) |
-| d                  | Reject with a reason: type it, then Enter; Esc goes back |
-| n or Esc           | Reject                                                   |
-| Up / Down or k / j | Move between the options                                 |
-| Enter              | Confirm the selected option                              |
+| Shortcut           | Action                                                                    |
+| ------------------ | ------------------------------------------------------------------------- |
+| y                  | Allow once                                                                |
+| a                  | Allow this exact command for this session, when offered (asks to confirm) |
+| d                  | Reject with a reason: type it, then Enter; Esc goes back                  |
+| n or Esc           | Reject                                                                    |
+| Up / Down or k / j | Move between the options                                                  |
+| Enter              | Confirm the selected option                                               |
 
-When confirming **allow for this session**, **y** or **Enter** confirms and **n** or **Esc** goes back. If your organisation requires approval every time, the TUI says "Your administrator requires approval every time. Allow it once instead."
+When confirming **allow this exact command for this session**, **y** or **Enter** confirms and **n** or **Esc** goes back. The prompt offers that option only when your organisation's rule allows it; when the rule asks every time, the action is destructive or the approval is required by a control, the prompt shows only **allow once** and the two rejects, and **a** does nothing.
+
+## Organisation Policy
+
+When your organisation's policy ended the turn, an **Organisation policy** box opens above the prompt box. When the policy has blocked the agent too many times in one session, sending is paused and a **Paused by your organisation's policy** box opens instead; each choice first clears the hold.
+
+| Shortcut           | Action                                                                          |
+| ------------------ | ------------------------------------------------------------------------------- |
+| r                  | Retry: send "Try that again." so the agent tries again under the current policy |
+| c                  | Continue without it: send "Continue without that action."                       |
+| Up / Down or k / j | Move between the two options                                                    |
+| Enter              | Confirm the selected option                                                     |
+| Esc                | Close the box; on a hold, sending brings it back                                |
+
+While Ellmgate runs with administrator rights and your organisation refuses that, a block of that kind offers only **c** and **Enter**.
 
 ## Questions from the Agent
 

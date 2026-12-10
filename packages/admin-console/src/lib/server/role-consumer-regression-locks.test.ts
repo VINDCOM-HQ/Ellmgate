@@ -228,6 +228,7 @@ describe("every product consumer uses the corrected role model", () => {
       "routes/internal/v1/gateway/users/[userId]/models/+server.ts",
       "routes/internal/v1/gateway/users/[userId]/quota/checks/+server.ts",
       "routes/internal/v1/gateway/users/[userId]/agent-tools/calls/+server.ts",
+      "routes/internal/v1/gateway/users/[userId]/agent-tools/task-resolutions/+server.ts",
       "routes/internal/v1/gateway/policy-evaluations/+server.ts",
     ]
     for (const route of routes) {
@@ -244,6 +245,7 @@ describe("every product consumer uses the corrected role model", () => {
       "routes/internal/v1/gateway/users/[userId]/models/+server.ts",
       "routes/internal/v1/gateway/users/[userId]/quota/checks/+server.ts",
       "routes/internal/v1/gateway/users/[userId]/agent-tools/calls/+server.ts",
+      "routes/internal/v1/gateway/users/[userId]/agent-tools/task-resolutions/+server.ts",
       "routes/internal/v1/gateway/users/[userId]/chat-providers/+server.ts",
       "routes/internal/v1/gateway/policy-evaluations/+server.ts",
     ]

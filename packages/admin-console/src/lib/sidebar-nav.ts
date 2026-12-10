@@ -357,6 +357,14 @@ export const sidebarNav: SidebarNavItem[] = [
     anyOfPermissions: SECURITY_READERS,
   },
   {
+    href: "/elevated-execution",
+    label: "Elevated execution",
+    icon: "shield-alert",
+    section: "config",
+    subsection: "security",
+    anyOfPermissions: SECURITY_READERS,
+  },
+  {
     href: "/advisor",
     label: "Advisor",
     icon: "eye",

@@ -11,7 +11,7 @@ import {
 } from "#lib/server/integration-key-canary-authority.ts"
 import { ApiError, createdResponse, handleError, parseBody, parseInput } from "#lib/server/api-utils.ts"
 import { pageResponse, paginate } from "#lib/server/paginate.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { IntegrationAccessKey } from "@vindcom/platform-core/schemas/integration-access-key"
 import {
   assertAssignableHumanUser,
@@ -149,7 +149,7 @@ export const POST: RequestHandler = async ({ request }) => {
             .returning()
         })
 
-        await auditLog(auth, request, 201)
+        await recordConsoleChange(auth, request, 201, { resourceId: row!.id, before: null, after: row! })
 
         const assignedUsers = await loadAssignedUserSummaries(body.assignedUserId ? [body.assignedUserId] : [])
         return createdResponse(

@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm"
 import { db } from "#db"
 import { llmConfigTable } from "#schema"
 import { requireAuth, requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { validateProviderConfig } from "#lib/server/llm-config-validator.ts"
 import { getEffectiveLicenseContext } from "#lib/server/license-features.ts"
@@ -90,7 +90,7 @@ export const POST: RequestHandler = async ({ request }) => {
         })
         .returning()
 
-      await auditLog(auth, request, 201)
+      await recordConsoleChange(auth, request, 201, { resourceId: model.id, before: null, after: model })
       ConfigPublisher.publishConfigChanged(auth.tenantId, "models")
       const decrypted = await readTenantField<Record<string, unknown>>(
         model.providerConfigEnc,

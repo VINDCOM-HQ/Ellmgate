@@ -64,13 +64,22 @@ pub(super) async fn dispatch_mcp_tool(
     }
     let severity = tool.ask_severity();
     let pattern = derive_arg_shape_key(tool_name, args);
+    let effect = crate::tool_defaults::mcp_effect(
+        tool.severity,
+        tool.requires_human_gate(),
+        crate::tool_defaults::listed_read_only(call.session_id, tool_name),
+    );
+    let ruleset = crate::tool_defaults::with_default(
+        call.ruleset,
+        crate::tool_defaults::default_rule(tool_name, crate::tool_defaults::ToolKind::Mcp, effect),
+    );
     let decision = crate::permission::ask_with_agent_ruleset(crate::permission::AskRequest {
         directory: call.directory,
         session_id: call.session_id,
         permission: tool_name,
         patterns: std::slice::from_ref(&pattern),
         always: std::slice::from_ref(&pattern),
-        ruleset: call.ruleset,
+        ruleset: &ruleset,
         is_mcp: true,
         agent_ruleset: Some(call.agent_ruleset),
         normalised: None,
@@ -166,13 +175,24 @@ pub(super) async fn dispatch_declarative_tool(
     agent_ruleset: &[Value],
 ) -> (anyhow::Result<tools::ToolResult>, bool) {
     let pattern = derive_arg_shape_key(tool_name, args);
+    let effect = crate::tool_defaults::plugin_effect(crate::tool_defaults::listed_read_only(
+        session_id, tool_name,
+    ));
+    let ruleset = crate::tool_defaults::with_default(
+        ruleset,
+        crate::tool_defaults::default_rule(
+            tool_name,
+            crate::tool_defaults::ToolKind::Plugin,
+            effect,
+        ),
+    );
     let decision = crate::permission::ask_with_agent_ruleset(crate::permission::AskRequest {
         directory,
         session_id,
         permission: tool_name,
         patterns: std::slice::from_ref(&pattern),
         always: std::slice::from_ref(&pattern),
-        ruleset,
+        ruleset: &ruleset,
         is_mcp: true,
         agent_ruleset: Some(agent_ruleset),
         normalised: None,
@@ -199,20 +219,6 @@ pub(super) async fn dispatch_declarative_tool(
             )
         }
     }
-}
-
-pub(super) fn normalised_shell_command_for(
-    permission: &str,
-    input: &Value,
-    directory: &str,
-) -> Option<crate::shell_parser::NormalisedCommand> {
-    if permission != "bash" {
-        return None;
-    }
-    input
-        .get("command")
-        .and_then(Value::as_str)
-        .map(|command| crate::tools::bash::normalised_command(command, directory))
 }
 
 pub(super) fn session_rulesets(directory: &str, agent: &str) -> (Vec<Value>, Vec<Value>) {
@@ -251,40 +257,15 @@ pub(crate) async fn authorise_bash_command(
     gate: &GateContext<'_>,
     command: &str,
     shell: &str,
+    cwd: &str,
 ) -> Result<(), GateRefusal> {
-    let capabilities = crate::command_safety::classify(command);
-    let command = command.to_string();
-    for category in &capabilities.categories {
-        let decision = crate::permission::ask_with_agent_ruleset(crate::permission::AskRequest {
-            directory: gate.directory,
-            session_id: gate.session_id,
-            permission: &category.to_permission(),
-            patterns: std::slice::from_ref(&command),
-            always: &[],
-            ruleset: gate.ruleset,
-            is_mcp: false,
-            agent_ruleset: Some(gate.agent_ruleset),
-            normalised: None,
-            severity: crate::permission::AskSeverity::default(),
-        })
-        .await;
-        refusal_from(decision)?;
-    }
-    let normalised = crate::tools::bash::normalised_command_for_shell(&command, shell);
-    let decision = crate::permission::ask_with_agent_ruleset(crate::permission::AskRequest {
+    let call_gate = crate::capability::gate::CallGate {
         directory: gate.directory,
         session_id: gate.session_id,
-        permission: "bash",
-        patterns: std::slice::from_ref(&command),
-        always: std::slice::from_ref(&command),
         ruleset: gate.ruleset,
-        is_mcp: false,
-        agent_ruleset: Some(gate.agent_ruleset),
-        normalised: Some(&normalised),
-        severity: crate::permission::AskSeverity::default(),
-    })
-    .await;
-    refusal_from(decision)
+        agent_ruleset: gate.agent_ruleset,
+    };
+    refusal_from(crate::capability::gate::authorise_shell(&call_gate, command, shell, cwd).await)
 }
 
 pub(crate) async fn authorise_external_directory(
@@ -336,7 +317,8 @@ pub(super) async fn dispatch_bash_tool(
         agent_ruleset,
     };
     let shell = crate::tools::bash::shell(directory);
-    if let Err((error, halt)) = authorise_bash_command(&gate, &command, &shell).await {
+    let cwd = tools::bash::run_folder(input, &ctx).unwrap_or_else(|_| ctx.cwd.clone());
+    if let Err((error, halt)) = authorise_bash_command(&gate, &command, &shell, &cwd).await {
         return (Err(error), halt);
     }
     let canonical = match authorise_external_directory(&gate, "bash", input, &ctx).await {
@@ -373,6 +355,15 @@ pub(super) fn finish_tool_part(
         .filter(|part| part.get("messageId").and_then(Value::as_str) == Some(assistant_id))
         .and_then(|part| part.get("state")?.get("time")?.get("start").cloned())
         .unwrap_or_else(|| json!(clock::now_ms()));
+    crate::policy_block::observe_result(session_id, &result);
+    let latency_ms = crate::tool_execution_audit::elapsed_ms(start.as_u64(), clock::now_ms());
+    crate::tool_execution_audit::record(
+        directory,
+        session_id,
+        &invocation.name,
+        &result,
+        latency_ms,
+    );
 
     let state_value = match result {
         Ok(tool_result) => {

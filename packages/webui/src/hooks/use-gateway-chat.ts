@@ -15,13 +15,20 @@ import type { PromptPartInput } from "@/utils/prompt-attachments"
 import type { WebuiPromptExtras } from "@/types/prompt-extras"
 import type { ThreadSession } from "@/types/chat-thread"
 import { createSessionBroadcast } from "@/utils/session-broadcast"
-import { downloadTextFile, exportFilename, sessionToMarkdown } from "@/utils/chat-export"
+import {
+  chatDownloadErrorMessage,
+  downloadTextFile,
+  isChatDownloadRefusal,
+  sessionDownloadFile,
+} from "@/utils/chat-export"
 import { buildBranchModel, deepestDescendant, type BranchNav } from "@/utils/branch-tree"
 import { shouldAbortStreamOnSessionChange } from "@/utils/session-stream-abort"
 import { interactiveChatReasoningEffort } from "@/utils/interactive-reasoning-effort"
 import { clearStoredSubagentRuns, readStoredSubagentRuns } from "@/utils/subagent-runs-storage"
 import { createGatewayChatStream, type PendingToolApproval } from "./gateway-chat-stream"
 import { createGatewaySessionOrganiser } from "./gateway-session-organiser"
+import { createGatewayShareOrganiser } from "./gateway-share-organiser"
+import { createGatewayPolicyHold } from "./gateway-policy-hold"
 import { buildTurnRequest } from "./gateway-turn-request"
 import {
   buildOptimisticUserRow,
@@ -59,6 +66,8 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
   const [compactionNotice, setCompactionNotice] = createSignal<string | null>(null)
   const [budgetNotice, setBudgetNotice] = createSignal<string | null>(null)
   const [attachmentNotice, setAttachmentNotice] = createSignal<string | null>(null)
+  const [policyNotice, setPolicyNotice] = createSignal<string | null>(null)
+  const [toolsNotice, setToolsNotice] = createSignal<string | null>(null)
   const [purgingSealed, setPurgingSealed] = createSignal(false)
   const [sending, setSending] = createSignal(false)
   const [deletingSessionId, setDeletingSessionId] = createSignal<string | null>(null)
@@ -72,6 +81,8 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
       setCompactionNotice(null)
       setBudgetNotice(null)
       setAttachmentNotice(null)
+      setPolicyNotice(null)
+      setToolsNotice(null)
     }),
   )
 
@@ -86,6 +97,7 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     activityStatusLabel,
     activityStatusDetail,
     clearSubagentRuns,
+    clearTurnNotices,
     finishStreamingTurn,
     handleChatStreamEvent,
     pendingApprovals,
@@ -101,6 +113,9 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     setCompactionNotice,
     setBudgetNotice,
     setAttachmentNotice,
+    setPolicyNotice,
+    notePolicyStop: (stop) => policyHold.notePolicyStop(stop),
+    setToolsNotice,
     setLivePromptTokens,
   })
 
@@ -161,6 +176,7 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
         setFlowError(null)
         setDlpNotice(null)
         setRawSessions(list)
+        policyHold.sessionsReloaded()
         return list.map(gatewaySessionToThread)
       } catch (e) {
         setFlowError(messageFromError(e))
@@ -168,6 +184,16 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
       }
     },
   )
+
+  const policyHold = createGatewayPolicyHold({
+    acknowledge: (sessionId) => client.acknowledgePolicyHold(sessionId),
+    rawSessions,
+    selectedSessionId,
+    refetchSessions: async () => {
+      await sessionsApi.refetch()
+    },
+    setFlowError: (message) => setFlowError(message),
+  })
 
   const {
     foldersList,
@@ -177,14 +203,7 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     deleteFolder,
     setSessionFolder,
     archivedIds,
-    tagsOf,
-    allTags,
     archiveSession,
-    shareSession,
-    loadShareAudience,
-    unshareSession,
-    loadShared,
-    setTags,
     renameSession,
   } = createGatewaySessionOrganiser({
     client,
@@ -193,6 +212,26 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     refetchSessions: () => sessionsApi.refetch(),
     selectedSessionId,
     setSelectedSessionId,
+    setFlowError,
+  })
+
+  const {
+    sharingAllowed,
+    downloadAllowed,
+    ensureSharePolicy,
+    refreshSharePolicy,
+    sessionShared,
+    shareSession,
+    loadShareAudience,
+    loadShareAccess,
+    updateShareAccess,
+    unshareSession,
+    loadShared,
+  } = createGatewayShareOrganiser({
+    client,
+    broadcast,
+    rawSessions,
+    refetchSessions: () => sessionsApi.refetch(),
     setFlowError,
   })
 
@@ -369,6 +408,7 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     const composedText = extraText.length > 0 ? `${text.trim()}\n\n${extraText}` : text.trim()
     const trimmed = composedText
     if (!trimmed && gatewayAttachments.length === 0) return false
+    if (policyHold.refuseSendWhileHeld(sessionId)) return false
     if (!model || !model.modelId) {
       setFlowError("Select a model before sending.")
       return false
@@ -377,6 +417,7 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     abortStreaming()
 
     setFlowError(null)
+    clearTurnNotices()
     clearSubagentRuns()
     setSending(true)
     setOptimisticUser({
@@ -453,6 +494,7 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
   async function retryByAssistantId(assistantMessageId: string, modelOverride?: string): Promise<void> {
     const sessionId = selectedSessionId()
     if (!sessionId) return
+    if (policyHold.refuseSendWhileHeld(sessionId)) return
 
     const rows = messages.latest ?? messages() ?? []
     const target = rows.find((r) => r.info.id === assistantMessageId && r.info.role === "assistant")
@@ -464,6 +506,7 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
 
     abortStreaming()
     setFlowError(null)
+    clearTurnNotices()
     clearSubagentRuns()
     setSending(true)
     setRegenFromId(assistantMessageId)
@@ -523,13 +566,11 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
   async function exportSession(sessionId: string): Promise<void> {
     setFlowError(null)
     try {
-      const msgs = await client.listMessages(sessionId)
-      const list = sessions.latest ?? sessions() ?? []
-      const title = list.find((s) => s.id === sessionId)?.title ?? "Conversation"
-      const markdown = sessionToMarkdown(title, msgs)
-      downloadTextFile(exportFilename(title, "md"), markdown, "text/markdown;charset=utf-8")
+      const file = sessionDownloadFile(await client.downloadSession(sessionId))
+      downloadTextFile(file.filename, file.content, file.mime)
     } catch (e) {
-      setFlowError(messageFromError(e))
+      if (isChatDownloadRefusal(e)) refreshSharePolicy()
+      setFlowError(chatDownloadErrorMessage(e))
     }
   }
 
@@ -567,6 +608,7 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     if (!sessionId) return
     const trimmed = newContent.trim()
     if (!trimmed) return
+    if (policyHold.refuseSendWhileHeld(sessionId)) return
 
     const rows = messages.latest ?? messages() ?? []
     const target = rows.find((r) => r.info.id === userMessageId && r.info.role === "user")
@@ -578,6 +620,7 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
 
     abortStreaming()
     setFlowError(null)
+    clearTurnNotices()
     clearSubagentRuns()
     setSending(true)
     setEditOverride({ sessionId, messageId: userMessageId, content: trimmed })
@@ -713,17 +756,20 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     renameSession,
     archiveSession,
     archivedIds,
-    setTags,
-    tagsOf,
-    allTags,
     foldersList,
     folderIdOf,
     createFolder,
     renameFolder,
     deleteFolder,
     setSessionFolder,
+    sharingAllowed,
+    downloadAllowed,
+    ensureSharePolicy,
+    sessionShared,
     shareSession,
     loadShareAudience,
+    loadShareAccess,
+    updateShareAccess,
     unshareSession,
     loadShared,
     exportSession,
@@ -741,6 +787,12 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     compactionNotice,
     budgetNotice,
     attachmentNotice,
+    policyNotice,
+    policyStop: policyHold.policyStop,
+    policyHeld: policyHold.policyHeld,
+    acknowledgingPolicyHold: policyHold.acknowledgingPolicyHold,
+    acknowledgePolicyHoldIfHeld: policyHold.acknowledgeIfHeld,
+    toolsNotice,
     setFlowError,
     typingRevealMessageId,
     clearTypingReveal,

@@ -1,6 +1,6 @@
 services:
   admin-console:
-    image: ${DOCKER_IMAGE_ADMIN_CONSOLE:-vindcomofficial/ellmgate-admin-console}:${DOCKER_TAG:?DOCKER_TAG must be set (release version tag)}
+    image: ${DOCKER_IMAGE_ADMIN_CONSOLE:-vindcomofficial/ellmgate-admin-console-community}:${DOCKER_TAG:?DOCKER_TAG must be set (release version tag)}
     build:
       context: .
       dockerfile: packages/admin-console/Dockerfile
@@ -113,7 +113,7 @@ services:
       start_period: 30s
 
   gateway:
-    image: ${DOCKER_IMAGE_GATEWAY:-vindcomofficial/ellmgate-gateway}:${DOCKER_TAG:?DOCKER_TAG must be set (release version tag)}
+    image: ${DOCKER_IMAGE_GATEWAY:-vindcomofficial/ellmgate-gateway-community}:${DOCKER_TAG:?DOCKER_TAG must be set (release version tag)}
     profiles: [gateway, all]
     build:
       context: .
@@ -265,7 +265,7 @@ services:
       start_period: 20s
 
   webui:
-    image: ${DOCKER_IMAGE_WEBUI:-vindcomofficial/ellmgate-webui}:${DOCKER_TAG:?DOCKER_TAG must be set (release version tag)}
+    image: ${DOCKER_IMAGE_WEBUI:-vindcomofficial/ellmgate-webui-community}:${DOCKER_TAG:?DOCKER_TAG must be set (release version tag)}
     profiles: [webui, all]
     build:
       context: .

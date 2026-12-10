@@ -6,13 +6,31 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 const LEAKED_COMMAND: &str =
     "curl -H 'Authorization: Bearer sk-live-SUPERSECRETVALUE' https://example.invalid";
-const LEAKED_COMMAND_DIGEST: &str =
-    "sha256:b1d5c2e2b4d096589020d96422320f6002be59d0264f9b11c051330b1fa9e176";
 const LEAKED_SECRET: &str = "sk-live-SUPERSECRETVALUE";
 const RAW_MACHINE_ID: &str = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
 
+fn test_fingerprint_key() -> fingerprint::FingerprintKey {
+    fingerprint::FingerprintKey::from_wire(&ellmgate_engine_config::AuditFingerprintKey {
+        scheme: ellmgate_engine_config::AUDIT_FINGERPRINT_SCHEME,
+        version: 3,
+        key: String::from("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"),
+    })
+    .expect("a valid key")
+}
+
+fn use_test_fingerprint_key() {
+    let secrets = crate::managed_secrets::Secrets::default().with_audit_fingerprint(Some(
+        ellmgate_engine_config::AuditFingerprintKey {
+            scheme: ellmgate_engine_config::AUDIT_FINGERPRINT_SCHEME,
+            version: 3,
+            key: String::from("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"),
+        },
+    ));
+    crate::managed_secrets::persist(&secrets).expect("the test key is stored");
+}
+
 fn map_bus_value(payload: &Value, machine: &MachineInfo, agent_type: &str) -> Option<Value> {
-    map_bus_event(payload, machine, agent_type)
+    map_bus_event_keyed(payload, machine, agent_type, Some(&test_fingerprint_key()))
         .map(|event| serde_json::to_value(event).expect("event serialises"))
 }
 
@@ -292,20 +310,20 @@ fn sent_sequences(sender: &RecordingSender) -> Vec<u64> {
 }
 
 #[test]
-fn fingerprint_matches_the_shared_cross_language_vector() {
+fn the_fingerprint_is_keyed_and_never_contains_the_plaintext() {
     let patterns = json!([LEAKED_COMMAND]);
-    assert_eq!(
-        pattern_fingerprint(Some(&patterns)).as_deref(),
-        Some(LEAKED_COMMAND_DIGEST)
-    );
+    let digest = fingerprint::pattern_fingerprint(Some(&test_fingerprint_key()), Some(&patterns))
+        .expect("a digest");
+    assert!(digest.starts_with("hkdf-hmac-sha256:v3:"));
+    assert!(!digest.contains("sk-live-SUPERSECRETVALUE"));
+    assert!(!digest.contains("Authorization"));
 }
 
 #[test]
-fn fingerprint_never_contains_the_plaintext() {
-    let patterns = json!([LEAKED_COMMAND]);
-    let digest = pattern_fingerprint(Some(&patterns)).expect("a digest");
-    assert!(!digest.contains("sk-live-SUPERSECRETVALUE"));
-    assert!(!digest.contains("Authorization"));
+fn without_a_key_a_decision_is_recorded_without_any_fingerprint() {
+    let event =
+        map_bus_event_keyed(&bash_allow_payload("s-nokey"), &machine(), "tui", None).expect("maps");
+    assert_eq!(event.details.pattern, None);
 }
 
 #[tokio::test]
@@ -434,6 +452,7 @@ fn unmappable_bus_events_are_ignored() {
 
 #[tokio::test]
 async fn no_secret_material_appears_in_the_serialised_body() {
+    use_test_fingerprint_key();
     let shared = uploader();
     enqueue(&shared, &bash_allow_payload("s-secret"));
     enqueue(&shared, &deny_payload("s-secret"));
@@ -462,8 +481,8 @@ async fn no_secret_material_appears_in_the_serialised_body() {
         .as_str()
         .expect("a non-reversible pattern fingerprint is still sent for correlation");
     assert!(
-        pattern.starts_with("sha256:"),
-        "pattern must be a digest, got {pattern}"
+        pattern.starts_with("hkdf-hmac-sha256:v3:"),
+        "pattern must be a keyed digest, got {pattern}"
     );
     assert!(
         batch["events"][0]["event"]["details"]
@@ -596,3 +615,51 @@ async fn a_single_flush_pass_sends_a_bounded_number_of_batches() {
 
 #[path = "more_tests.rs"]
 mod more;
+
+#[test]
+fn an_executed_tool_call_maps_to_event_2004_with_its_outcome_and_latency() {
+    let payload = json!({
+        "type": "enterprise.tool_call.executed",
+        "properties": { "sessionId": "ses_preview", "toolName": "office_preview", "outcome": "error", "latencyMs": 812 }
+    });
+    let value = map_bus_value(&payload, &machine(), "tui").expect("mapped");
+    assert_eq!(value["eventId"], 2004);
+    assert_eq!(value["action"], "executed");
+    assert_eq!(value["details"]["toolName"], "office_preview");
+    assert_eq!(value["details"]["outcome"], "error");
+    assert_eq!(value["details"]["latencyMs"], 812);
+    assert_eq!(value["details"]["ruleSource"], "default");
+}
+
+#[test]
+fn permission_events_carry_no_outcome_or_latency() {
+    let value = map_bus_value(&deny_payload("ses_denied"), &machine(), "tui").expect("mapped");
+    assert!(value["details"].get("outcome").is_none());
+    assert!(value["details"].get("latencyMs").is_none());
+}
+
+#[test]
+fn a_repeated_block_maps_to_event_2005_with_its_class_and_counts_but_no_tool_or_pattern() {
+    let payload = json!({
+        "type": "policy.repeated_block",
+        "properties": {
+            "sessionId": "sn_repeated",
+            "class": "file_delete",
+            "blocks": 5,
+            "limit": 5,
+            "toolName": "bash",
+            "patterns": ["rm -rf /"],
+        }
+    });
+    let event = map_bus_value(&payload, &machine(), "tui").expect("maps");
+    assert_eq!(event["eventId"], json!(2005));
+    assert_eq!(event["action"], json!("repeated_block"));
+    assert_eq!(event["category"], json!("tool_call"));
+    assert_eq!(event["details"]["sessionId"], json!("sn_repeated"));
+    assert_eq!(event["details"]["class"], json!("file_delete"));
+    assert_eq!(event["details"]["blocks"], json!(5));
+    assert_eq!(event["details"]["limit"], json!(5));
+    assert_eq!(event["details"]["toolName"], json!(""));
+    assert!(event["details"].get("pattern").is_none());
+    assert!(!event.to_string().contains("rm -rf"));
+}

@@ -54,7 +54,7 @@ flowchart TB
 ## Prerequisites
 
 - [Bun](https://bun.sh) 1.4.3
-- PostgreSQL 15+ (15 is the minimum; the migration runner refuses older servers). pgvector is needed only for Enterprise HiveMind
+- PostgreSQL 15+ (15 is the minimum; the migration runner refuses older servers). pgvector is needed only for Enterprise extension databases
 - Redis 7+
 - An identity provider only for **Enterprise SSO**. Community Edition signs people in with local accounts and the console acts as the OIDC issuer
 
@@ -343,7 +343,7 @@ When TLS is active, the server adds `Strict-Transport-Security` headers automati
 
 ### Schema
 
-Table definitions live in `src/schema/*.sql.ts`. For the authoritative list, relationships, and Hive Mind/pgvector requirements, see [the Ellmgate documentation](https://docs.ellmgate.ai) (~62 tables including `__migrations`).
+Table definitions live in `src/schema/*.sql.ts`. For the authoritative list, relationships, and pgvector requirements, see [the Ellmgate documentation](https://docs.ellmgate.ai) (~62 tables including `__migrations`).
 
 Representative tables:
 
@@ -432,16 +432,15 @@ All API routes are under `/api/v1/` and require a Bearer token (obtained via the
 | GET                       | `/api/v1/audit-trail`                                                                                                           | Audit log (HMAC-signed)                                                                                                                                                                                                                                                                                                                                                           |
 | **Entitlement / Licence** |                                                                                                                                 |                                                                                                                                                                                                                                                                                                                                                                                   |
 | GET                       | `/internal/v1/gateway/license`                                                                                                  | Gateway service-token auth (`requireGatewayService`). Returns `{data: {status, enforced, licensed, tier, expiresAt, entitlementToken, auditTrail}}`. `licensed` is true only when the tenant is activated with a `community` or `enterprise` tier and the status is `active` or `grace_period`; the gateway is fail-closed and denies unless `licensed` is true                   |
-| GET                       | `/internal/v1/hivemind/entitlement`                                                                                             | HiveMind service-token auth (`requireHiveMindService` / `HIVEMIND_SERVICE_TOKEN`). Reuses the same licence/token broker as the Gateway licence route. Derives the single deployment tenant on the server (no tenant in the path). Returns `{data: {status, licensed, tier, expiresAt, entitlementToken}}`. Does not accept `GATEWAY_TO_CONSOLE_TOKEN`. `Cache-Control: no-store`. |
 | GET                       | `/api/v1/admin/settings/deployment-keys`                                                                                        | Admin role. Lists the tenant deployment public keys fetched from the activation server                                                                                                                                                                                                                                                                                            |
 
 ## Entitlement Token Broker
 
 The admin console is the only client of the activation server. Agents and the gateway never authenticate to it. The internal Gateway licence endpoint returns a boolean `licensed` signal that is the gateway's authoritative, fail-closed gate, and the gateway denies unless `licensed` is true. The gateway also receives the signed entitlement token (EGT) from the same endpoint and, when a deployment public key is pinned, trusts it as defence in depth solely through its Ed25519 signature against that key.
 
-**Service-to-service routes.** Routes the gateway calls live under `/internal/v1/gateway/*` and routes HiveMind calls under `/internal/v1/hivemind/*` (`src/routes/internal/v1/`). They are never under `/api/v1`, so public ingress can drop `/internal/` whole. The hook treats `/internal/` like `/api/`: the address and per-principal rate limits apply, encoded path delimiters are refused, unsafe methods carrying a browser session cookie need the CSRF token, responses are `no-store`, and every error goes through the house envelope (`isInternalPath`, `src/lib/server/request-path.ts`; `usesHouseErrors`, `src/lib/server/error-envelope-http.ts`). Bearer auto-provisioning never runs there. Each handler parses its body with the shared strict Zod schema from `@vindcom/platform-core/internal-api/*`, and `src/routes/internal/v1/route-catalogue.test.ts` fails when the handlers and `ConsoleGatewayContract` disagree. The console's own calls to the gateway build their URLs from the same catalogue (`InternalRoute.urlFor`): `src/lib/server/mcp-credential-purge.ts`, `src/lib/server/web-search-health.ts` and the Enterprise observability gateway client.
+**Service-to-service routes.** Routes the gateway calls live under `/internal/v1/gateway/*` and Enterprise extension service routes reach the generic mount under `/internal/v1/` (`src/routes/internal/v1/`). They are never under `/api/v1`, so public ingress can drop `/internal/` whole. The hook treats `/internal/` like `/api/`: the address and per-principal rate limits apply, encoded path delimiters are refused, unsafe methods carrying a browser session cookie need the CSRF token, responses are `no-store`, and every error goes through the house envelope (`isInternalPath`, `src/lib/server/request-path.ts`; `usesHouseErrors`, `src/lib/server/error-envelope-http.ts`). Bearer auto-provisioning never runs there. Each handler parses its body with the shared strict Zod schema from `@vindcom/platform-core/internal-api/*`, and `src/routes/internal/v1/route-catalogue.test.ts` fails when the handlers and `ConsoleGatewayContract` disagree. The console's own calls to the gateway build their URLs from the same catalogue (`InternalRoute.urlFor`): `src/lib/server/mcp-credential-purge.ts`, `src/lib/server/web-search-health.ts` and the Enterprise observability gateway client.
 
-HiveMind Courier and the permanent worker consume the **same** signed token through a dedicated broker route, `GET /internal/v1/hivemind/entitlement`, authorised by `HIVEMIND_SERVICE_TOKEN` (not `GATEWAY_TO_CONSOLE_TOKEN`). HiveMind verifies the Ed25519 signature independently, binds `tenantId` to the deployment-configured tenant, and requires module `collective-intelligence`. A running process refreshes on a bounded poll (default 30s) and fail-closes when the verified token expires or the broker returns an authoritative deny. Static `HIVEMIND_LICENSE_FEATURES` cannot override a configured broker.
+Enterprise extensions that need the same signed token (Enterprise Edition) are served through the generic internal mount `src/routes/internal/v1/[...enterpriseInternal]/+server.ts`: the Enterprise module claims its own internal path, authenticates its own service credential and builds the reply with the console host (`licenceEntitlement`, `internalJson`). Community answers 404 for every path no installed extension claims.
 
 The console withholds configuration from unlicensed agents: when the tenant is not licensed, it does not hand out the gateway URL, the approved-model list or credential keys, and the agent heartbeat reports `blocked`.
 
@@ -483,7 +482,7 @@ PLAYWRIGHT_TARGET=build bun run test:e2e:scratch                  # production b
 PLAYWRIGHT_TARGET=build bun run test:e2e:scratch -- e2e/security-session-cookies.e2e.ts
 ```
 
-The console refuses a `SUPERUSER` or `BYPASSRLS` database role at boot, so `DATABASE_URL` must use an application role that owns the scratch database (create the `vector` extension as a superuser first). The production build refuses `E2E_WIKI_FIXTURE=1`, so the build target leaves it unset and the specs that need the wiki fixture skip with "E2E wiki fixture endpoint unavailable". The build target never reuses a running server.
+The console refuses a `SUPERUSER` or `BYPASSRLS` database role at boot, so `DATABASE_URL` must use an application role that owns the scratch database (create the `vector` extension as a superuser first). The production build refuses `E2E_WIKI_FIXTURE=1`, so the build target leaves it unset and the specs that need the wiki fixture skip with "E2E wiki fixture endpoint unavailable". Outside CI the dev target reuses a console already listening on the port; the build target and CI start their own unless `PLAYWRIGHT_REUSE_SERVER=1` is set, which makes Playwright use a console started beforehand (the web access job in `admin-console-db-tests.yml` starts one to mint its fixture session first).
 
 ## Community and Enterprise editions
 
@@ -495,7 +494,7 @@ failure into `EnterpriseEditionRequired` (403 `license_required`, no paths in th
 | Capability                                                                | Package                                         | Loader                                                                                    | Without the package                                                                                                                 |
 | ------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | External-IdP SSO, scanner suite, observability engines | `@vindcom/enterprise-core-ee`                   | `loadEnterpriseOidcLogin`, `loadEnterpriseScanners`, `load*Engine` | 403 or the Community fallback the caller already has                                                                                |
-| HiveMind wiki, policy administration, Courier settings                    | `@vindcom/hivemind/console`                     | `loadHiveMindConsole`                                                                     | `/wiki` pages and actions 403 with the Enterprise edition card labelled HiveMind; Courier mode reads as `null`                      |
+| Enterprise extension pages, APIs, internal routes and startup tasks       | `@vindcom/admin-console-enterprise/console-extensions` | `loadConsoleExtensions`, `loadOptionalConsoleExtensions`, `assertConsoleExtensionsEnv` | Enterprise navigation paths render the Enterprise edition card labelled from the licence catalogue; other unclaimed paths 404; no startup task runs |
 | Gateway request log (ingest and Gateway Ops views)                        | `@vindcom/gateway-request-log/console`          | `loadGatewayRequestLog`                                                                   | ingest and summary API 403; `/gateway-ops` answers 403 with the Enterprise edition card labelled Gateway Ops                        |
 | Evaluations (suites, runs, schedules, gateway run routes)                 | `@vindcom/admin-console-enterprise/evaluations` | `loadEvaluations`                                                                         | every `/api/v1/evals/**`, `/api/v1/eval-config` and internal eval route 403 after the licence check; no scheduler or default suites |
 
@@ -515,7 +514,7 @@ failure into `EnterpriseEditionRequired` (403 `license_required`, no paths in th
   imports an `editions.json` package, if a loader imports one statically, or if a loaded specifier has
   no ambient declaration.
 - **Enterprise tests.** Tests that need Enterprise packages live outside the console:
-  `@vindcom/hivemind`, `@vindcom/gateway-request-log` and
+  `@vindcom/admin-console-enterprise`, `@vindcom/gateway-request-log` and
   `@vindcom/admin-console-ee-tests` (run with `bun test --isolate` and `ADMIN_CONSOLE_DOTENV_DISABLED=1`).
   Enterprise Playwright specs live in `@vindcom/admin-console-ee-tests` and run with
   `bun --cwd `@vindcom/admin-console-ee-tests` run test:e2e`; that config starts the console dev server from

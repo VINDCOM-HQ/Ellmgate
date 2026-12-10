@@ -76,6 +76,7 @@ export namespace Engine {
       ELLMGATE_TEST_HOME: at("home"),
       ELLMGATE_INSECURE_TEST_STORAGE_KEY_DIR: at("keys"),
       ELLMGATE_REQUIRE_INSECURE_TEST_STORAGE: "1",
+      ELLMGATE_TEST_ASSUME_ADMINISTRATOR: "1",
       ELLMGATE_SERVER_PASSWORD: input.password,
       ELLMGATE_ADMIN_CONSOLE_URL: input.consoleUrl,
       ELLMGATE_GATEWAY_URL: input.gatewayUrl,

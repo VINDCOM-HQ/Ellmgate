@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
@@ -54,6 +54,10 @@ pub fn root_for(storage: &crate::storage::Storage) -> Option<PathBuf> {
 
 fn store_location(root: &Path, project_id: &str) -> PathBuf {
     root.join(format!("{project_id}{REPOSITORY_SUFFIX}"))
+}
+
+pub fn store_key(root: &Path, directory: &str) -> PathBuf {
+    store_location(root, &crate::project::resolve_project_id(directory))
 }
 
 fn scope_pathspec(worktree: &Path, directory: &str) -> String {
@@ -387,17 +391,29 @@ pub fn diff_between(
 }
 
 fn keep_refs_script(store: &ShadowStore, live: &[String]) -> String {
-    let existing = store
+    let listed = store
         .run(&["for-each-ref", "--format=%(refname)", KEEP_REFS])
         .map(|raw| String::from_utf8_lossy(&raw).into_owned())
         .unwrap_or_default();
-    let deletes = existing
+    let existing: BTreeSet<&str> = listed
         .lines()
         .filter(|name| name.starts_with(KEEP_REFS))
-        .map(|name| format!("delete {name}\n"));
-    let keeps = live
+        .collect();
+    let wanted: BTreeSet<&str> = live
         .iter()
+        .map(String::as_str)
         .filter(|tree| is_object_name(tree))
+        .collect();
+    let deletes = existing
+        .iter()
+        .filter(|name| {
+            name.strip_prefix(KEEP_REFS)
+                .is_none_or(|tree| !wanted.contains(tree))
+        })
+        .map(|name| format!("delete {name}\n"));
+    let keeps = wanted
+        .iter()
+        .filter(|tree| !existing.contains(format!("{KEEP_REFS}{tree}").as_str()))
         .map(|tree| format!("update {KEEP_REFS}{tree} {tree}\n"));
     deletes.chain(keeps).collect()
 }

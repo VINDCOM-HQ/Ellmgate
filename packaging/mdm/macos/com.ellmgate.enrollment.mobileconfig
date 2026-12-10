@@ -25,8 +25,6 @@
       <string>[{"kid":"k1_i0AcqmKP3IJDfwws","publicKey":"7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU"}]</string>
       <key>AllowUserEnrollment</key>
       <false/>
-      <key>AllowUserUnenroll</key>
-      <false/>
       <key>ProxyUrl</key>
       <string>http://proxy.example.com:8080</string>
       <key>ProxyBypass</key>

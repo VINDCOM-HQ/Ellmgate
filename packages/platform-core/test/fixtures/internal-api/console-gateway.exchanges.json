@@ -119,21 +119,6 @@
         }
       }
     },
-    "hivemind.entitlement": {
-      "response": {
-        "data": {
-          "status": "active",
-          "licensed": true,
-          "tier": "enterprise",
-          "expiresAt": "2026-11-16T09:30:00.000Z",
-          "entitlementToken": {
-            "payload": "eyJ2IjoxfQ",
-            "signature": "c2ln",
-            "kid": "key-1"
-          }
-        }
-      }
-    },
     "gateway.advisorConfig": {
       "response": {
         "data": {
@@ -728,11 +713,13 @@
             },
             "policyRules": [
               {
+                "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1a01",
                 "permission": "*",
                 "pattern": "*",
                 "action": "deny"
               },
               {
+                "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1a02",
                 "permission": "web_search",
                 "pattern": "ellmgate *",
                 "action": "allow"
@@ -740,6 +727,54 @@
             ]
           }
         ]
+      }
+    },
+    "gateway.users.toolPolicy": {
+      "params": {
+        "userId": "11111111-1111-4111-8111-111111111111"
+      },
+      "response": {
+        "data": {
+          "rules": [
+            {
+              "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1a01",
+              "permission": "webfetch",
+              "pattern": "*",
+              "action": "deny",
+              "position": 0,
+              "onBlock": "end_turn"
+            },
+            {
+              "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1a02",
+              "permission": "webfetch",
+              "pattern": "https://docs.example.com/*",
+              "action": "ask_every_time",
+              "position": 1
+            },
+            {
+              "permission": "capability:network_outbound",
+              "pattern": "*",
+              "action": "ask",
+              "position": 2
+            }
+          ],
+          "controls": [
+            {
+              "id": "read_only",
+              "version": 2,
+              "params": {
+                "readOnlyTools": ["github_get_issue"]
+              },
+              "onBlock": "continue"
+            }
+          ],
+          "policyBlock": {
+            "default": "end_turn",
+            "allowPolicyOverride": true,
+            "perTurnLimit": 2,
+            "perSessionLimit": 5
+          }
+        }
       }
     },
     "gateway.users.agentTools.call": {
@@ -754,6 +789,24 @@
       "response": {
         "data": {
           "output": "results"
+        }
+      }
+    },
+    "gateway.users.agentTools.taskResolution": {
+      "params": {
+        "userId": "11111111-1111-4111-8111-111111111111"
+      },
+      "request": {
+        "arguments": "{\"description\":\"Review the diff\",\"prompt\":\"Check the change\",\"subagent_type\":\"code-review\"}",
+        "personaName": "engineering",
+        "providerId": "openai",
+        "modelId": "gpt-5"
+      },
+      "response": {
+        "data": {
+          "subagentType": "code-review",
+          "systemPrompt": "You review code.",
+          "userContent": "[Task: Review the diff]\n\nCheck the change"
         }
       }
     },
@@ -926,6 +979,102 @@
         "x-user-groups": "engineering"
       }
     },
+    "gateway.sessionExports.audience.get": {
+      "params": {
+        "exportId": "33333333-3333-4333-8333-333333333333"
+      },
+      "headers": {
+        "x-user-subject": "11111111-1111-4111-8111-111111111111",
+        "x-user-groups": "engineering"
+      },
+      "response": {
+        "data": {
+          "exportId": "33333333-3333-4333-8333-333333333333",
+          "purpose": "colleague",
+          "status": "live",
+          "expiresAt": "2026-11-16T09:30:00.000Z",
+          "legalHold": false,
+          "audience": [
+            {
+              "kind": "user",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "name": "Bea",
+              "email": "bea@example.test",
+              "includeSubDepartments": false
+            },
+            {
+              "kind": "department",
+              "id": "44444444-4444-4444-8444-444444444444",
+              "name": "Platform",
+              "email": null,
+              "includeSubDepartments": true
+            }
+          ]
+        }
+      }
+    },
+    "gateway.sessionExports.audience.update": {
+      "params": {
+        "exportId": "33333333-3333-4333-8333-333333333333"
+      },
+      "headers": {
+        "x-user-subject": "11111111-1111-4111-8111-111111111111",
+        "x-user-groups": "engineering"
+      },
+      "request": {
+        "audience": {
+          "users": ["22222222-2222-4222-8222-222222222222"],
+          "roles": [],
+          "departments": [
+            {
+              "id": "44444444-4444-4444-8444-444444444444",
+              "includeSubDepartments": true
+            }
+          ]
+        }
+      },
+      "response": {
+        "data": {
+          "exportId": "33333333-3333-4333-8333-333333333333",
+          "purpose": "colleague",
+          "status": "live",
+          "expiresAt": "2026-11-16T09:30:00.000Z",
+          "legalHold": false,
+          "audience": [
+            {
+              "kind": "user",
+              "id": "22222222-2222-4222-8222-222222222222",
+              "name": "Bea",
+              "email": "bea@example.test",
+              "includeSubDepartments": false
+            },
+            {
+              "kind": "department",
+              "id": "44444444-4444-4444-8444-444444444444",
+              "name": "Platform",
+              "email": null,
+              "includeSubDepartments": true
+            }
+          ]
+        }
+      },
+      "refusals": {
+        "legal_hold": {
+          "error": {
+            "code": "legal_hold",
+            "message": "This session export is on legal hold and its audience cannot be changed",
+            "status": 409
+          }
+        },
+        "export_inactive": {
+          "error": {
+            "code": "export_inactive",
+            "message": "This session export has expired or been revoked",
+            "status": 409
+          }
+        }
+      }
+    },
     "gateway.evals.claim": {},
     "gateway.evals.runs.heartbeat": {
       "params": {
@@ -1052,6 +1201,29 @@
         }
       }
     },
+    "gateway.auditDroppedEvents": {
+      "request": {
+        "requestId": "22222222-2222-4222-8222-222222222222",
+        "action": "gateway.audit.dropped",
+        "dropped": 3,
+        "firstDroppedAt": "2026-11-16T09:30:00Z",
+        "lastDroppedAt": "2026-11-16T09:30:00Z",
+        "entries": [
+          {
+            "kind": "chat_outcome",
+            "reason": "outbox_full",
+            "dropped": 3,
+            "firstDroppedAt": "2026-11-16T09:30:00Z",
+            "lastDroppedAt": "2026-11-16T09:30:00Z"
+          }
+        ]
+      },
+      "response": {
+        "data": {
+          "accepted": 1
+        }
+      }
+    },
     "gateway.sessionCryptoAuditEvents": {
       "request": {
         "subjectUserId": "11111111-1111-4111-8111-111111111111",
@@ -1068,6 +1240,36 @@
         "attachmentsUnavailable": 0,
         "sessionIdsSample": [],
         "sessionIdsTruncated": false
+      },
+      "response": {
+        "data": {
+          "accepted": 1
+        }
+      }
+    },
+    "gateway.sessionDeleteAuditEvents": {
+      "request": {
+        "requestId": "22222222-2222-4222-8222-222222222222",
+        "action": "gateway.session.delete",
+        "userId": "11111111-1111-4111-8111-111111111111",
+        "sessionsDeleted": 1,
+        "sharedCopiesRemoved": 1,
+        "scope": "one"
+      },
+      "response": {
+        "data": {
+          "accepted": 1
+        }
+      }
+    },
+    "gateway.sessionDownloadAuditEvents": {
+      "request": {
+        "requestId": "22222222-2222-4222-8222-222222222222",
+        "action": "gateway.session.download",
+        "userId": "11111111-1111-4111-8111-111111111111",
+        "sessionId": "33333333-3333-4333-8333-333333333333",
+        "messages": 4,
+        "format": "markdown"
       },
       "response": {
         "data": {

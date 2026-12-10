@@ -1,6 +1,6 @@
 import fs from "node:fs/promises"
 import path from "node:path"
-import { CLIENT_HEADER, clientHeaderValue, connectEngine } from "@ellmgate-ai/sdk"
+import { CLIENT_HEADER, clientHeaderValue, connectEngine, type EngineApi } from "@ellmgate-ai/sdk"
 import {
   readServeCredential,
   serveCredentialAuthorization,
@@ -14,7 +14,15 @@ import {
   sandboxLayout,
   seedModel,
 } from "./e2e-engine"
-import { definedEnvironment, passthroughArgs, reservePorts, waitUntilHealthy } from "./e2e-local-support"
+import {
+  definedEnvironment,
+  passthroughArgs,
+  reservePorts,
+  waitUntilHealthy,
+  warmSnapshotStore,
+  type SnapshotStorePort,
+} from "./e2e-local-support"
+import { fakeModelEnvironment, startFakeGateway } from "./e2e-fake-gateway"
 import { ENGINE_PROXY_PREFIX } from "./vite-engine-proxy"
 import { createScratchDir, removeScratchDir } from "@vindcom/platform-core/testing/scratch-dir"
 
@@ -22,6 +30,8 @@ const LOOPBACK = "127.0.0.1"
 const HEALTH_DEADLINE_MS = 120_000
 const HEALTH_INTERVAL_MS = 250
 const PROBE_TIMEOUT_MS = 30_000
+const WARM_UP_CHECKPOINT = "e2e snapshot warm-up"
+const CHECKPOINT_UNAVAILABLE = 422
 
 const announce = (line: string) => process.stdout.write(`[e2e] ${line}\n`)
 
@@ -65,12 +75,39 @@ async function requireInsecureTestStorage(binary: string, env: Record<string, st
   )
 }
 
+function snapshotStorePort(client: EngineApi, sessionId: string): SnapshotStorePort {
+  return {
+    firstMessageId: async () => (await client.listMessages({ sessionId, limit: 1 })).data?.data[0]?.id,
+    createCheckpoint: async (messageId) => {
+      const created = await client.createCheckpoint(
+        { sessionId, createCheckpointRequest: { messageId, name: WARM_UP_CHECKPOINT } },
+        { throwOnError: false },
+      )
+      if (created.data) return created.data.data.id
+      const status = created.response?.status
+      if (status === CHECKPOINT_UNAVAILABLE) return undefined
+      throw new Error(`the engine refused the snapshot warm-up checkpoint with status ${status ?? "unknown"}`)
+    },
+    deleteCheckpoint: async (checkpointId) => {
+      await client.deleteCheckpoint({ sessionId, checkpointId })
+    },
+  }
+}
+
+async function warmProjectSnapshots(client: EngineApi, sessionId: string) {
+  announce("warming the engine snapshot store with a first capture of the project...")
+  const started = Date.now()
+  const warmed = await warmSnapshotStore(snapshotStorePort(client, sessionId))
+  const seconds = ((Date.now() - started) / 1000).toFixed(1)
+  announce(warmed ? `snapshot store warm after ${seconds}s` : "the engine takes no snapshots of this project")
+}
+
 async function seedProject(baseUrl: string, projectDir: string, authorization: string) {
   const headers = { Authorization: authorization }
   const client = connectEngine({ baseUrl, workspace: projectDir, headers, throwOnError: true })
   const title = process.env.ELLMGATE_E2E_SESSION_TITLE ?? "E2E Session"
   const created = await client.createSession({ createSessionRequest: { title } })
-  const session = created.data
+  const session = created.data?.data
   if (!session) throw new Error("the engine did not return the seeded session")
   await client.startTurn({
     sessionId: session.id,
@@ -81,7 +118,8 @@ async function seedProject(baseUrl: string, projectDir: string, authorization: s
       blocks: [{ type: "text", text: process.env.ELLMGATE_E2E_MESSAGE ?? "Seeded for UI e2e" }],
     },
   })
-  const workspace = (await client.getCurrentWorkspace()).data
+  await warmProjectSnapshots(client, session.id)
+  const workspace = (await client.getCurrentWorkspace()).data?.data
   if (!workspace) throw new Error("the engine did not return the current workspace")
   await client.updateWorkspace({ workspaceId: workspace.id, updateWorkspaceRequest: { name: "E2E Project" } })
 }
@@ -161,8 +199,11 @@ async function main(): Promise<number> {
   const plan = planRun()
   const sandbox = await createScratchDir("ellmgate-e2e")
   await Promise.all(Object.values(sandboxLayout(sandbox.path)).map((dir) => fs.mkdir(dir, { recursive: true })))
+  const gateway = startFakeGateway(LOOPBACK)
+  announce(`scripted fake model gateway on ${gateway.url}`)
   const engineEnv = {
     ...engineEnvironment(sandbox.path, plan.repoDir, process.env),
+    ...fakeModelEnvironment(gateway),
     ELLMGATE_ALLOWED_ORIGINS: `http://${LOOPBACK}:${plan.webPort}`,
   }
 
@@ -170,6 +211,7 @@ async function main(): Promise<number> {
   try {
     await requireInsecureTestStorage(binary, engineEnv)
   } catch (error) {
+    gateway.stop()
     await removeScratchDir(sandbox)
     throw error
   }
@@ -190,6 +232,7 @@ async function main(): Promise<number> {
   } finally {
     engine.kill()
     await engine.exited
+    gateway.stop()
     await removeScratchDir(sandbox)
   }
 }

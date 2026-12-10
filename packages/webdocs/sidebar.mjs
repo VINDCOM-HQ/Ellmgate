@@ -40,6 +40,7 @@ export const sidebar = [
     collapsed: true,
     items: [
       page("build", "Overview and Prerequisites"),
+      page("build/run-from-source", "Run from Source"),
       page("build/server-images"),
       page("build/engine-and-tui", "Engine and TUI"),
       page("build/linux-packages"),
@@ -101,6 +102,7 @@ export const sidebar = [
         items: [
           page("admin-console/policies"),
           page("admin-console/sandbox-policies"),
+          page("admin-console/elevated-execution"),
           page("admin-console/security-scanning", undefined, enterprise),
           page("admin-console/attachment-scanning", "Attachment Scans", enterprise),
           page("admin-console/advisor", undefined, enterprise),

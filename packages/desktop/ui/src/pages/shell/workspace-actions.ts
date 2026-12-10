@@ -10,6 +10,7 @@ import type { useLocale } from "@/context/locale/locale"
 import { errorMessage, workspaceKey } from "./helpers"
 import type { LayoutPageStore } from "./page-store"
 import { orderWithCreated } from "./workspace-order"
+import { withoutSubtree } from "@/pages/chat/session-tree"
 
 type ActionDeps = {
   engineClient: ReturnType<typeof useEngineClient>
@@ -56,6 +57,34 @@ export function createWorkspaceActions(deps: ActionDeps) {
     deps.navigate(successor ? `/${route.dir}/session/${successor.id}` : `/${route.dir}/session`)
   }
 
+  async function deleteSession(session: AgentSession): Promise<boolean> {
+    const [child, setChild] = deps.workspaceStore.child(session.workspacePath)
+    const before = child.session ?? []
+    const roots = before.filter((entry) => !entry.parentId)
+    const position = roots.findIndex((entry) => entry.id === session.id)
+    const successor = session.parentId
+      ? before.find((entry) => entry.id === session.parentId)
+      : (roots[position + 1] ?? roots[position - 1])
+    const deleted = await deps.workspaceStore
+      .client(session.workspacePath)
+      .deleteSession({ sessionId: session.id })
+      .then((response) => response.response?.ok === true)
+      .catch(() => false)
+    if (!deleted) {
+      showToast({ title: i18n.t("chats.delete.failed"), description: i18n.t("shared.state.requestFailed") })
+      return false
+    }
+    const after = withoutSubtree(before, session.id)
+    setChild("session", after)
+    const route = deps.route()
+    const viewed = route.id
+    const viewingRemoved =
+      viewed !== undefined && before.some((entry) => entry.id === viewed) && !after.some((entry) => entry.id === viewed)
+    if (!viewingRemoved) return true
+    deps.navigate(successor ? `/${route.dir}/session/${successor.id}` : `/${route.dir}/session`)
+    return true
+  }
+
   async function createWorkspace(project: LocalProject) {
     deps.resetHover()
     const created = await deps.workspaceStore
@@ -78,5 +107,5 @@ export function createWorkspaceActions(deps: ActionDeps) {
     openFresh(directory)
   }
 
-  return { archiveSession, createWorkspace }
+  return { archiveSession, deleteSession, createWorkspace }
 }

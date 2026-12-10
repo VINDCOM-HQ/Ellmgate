@@ -37,6 +37,8 @@ export const strings = {
   "kit.tool.refusal.policy": "Durch Richtlinie blockiert",
   "kit.tool.refusal.rejected": "Von Ihnen abgelehnt",
   "kit.tool.refusal.dismissed": "Verworfen",
+  "kit.tool.refusal.organisation": "Durch die Richtlinie Ihrer Organisation blockiert",
+  "kit.tool.refusal.detailLabel": "Richtliniendetails",
   "kit.tool.refusal.reason": "Grund: {{reason}}",
   "kit.tool.refusal.yourReason": "Ihr Grund: {{reason}}",
   "kit.count.file.one": "{{count}} Datei",

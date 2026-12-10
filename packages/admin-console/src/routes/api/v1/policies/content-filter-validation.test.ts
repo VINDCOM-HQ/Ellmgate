@@ -9,8 +9,8 @@ type Row = Record<string, unknown>
 let stored: Row | null = null
 const writes: Row[] = []
 
-mock.module("#db", () => ({
-  db: () => ({
+function fakeDb() {
+  return {
     insert: () => ({
       values: (values: Row) => ({
         returning: async () => {
@@ -31,12 +31,19 @@ mock.module("#db", () => ({
     }),
     select: () => ({
       from: () => ({
-        where: () => ({
-          limit: async () => (stored ? [stored] : []),
-        }),
+        where: () =>
+          Object.assign(Promise.resolve([]), {
+            limit: async () => (stored ? [stored] : []),
+          }),
       }),
     }),
-  }),
+  }
+}
+
+mock.module("#db", () => ({
+  db: fakeDb,
+  withTenantDbTransaction: async <T>(_tenantId: string, run: (tx: ReturnType<typeof fakeDb>) => Promise<T>) =>
+    run(fakeDb()),
 }))
 mock.module("#lib/server/auth.ts", () => ({
   requireAuth: async () => ({ tenantId: TENANT, role: "admin" }),

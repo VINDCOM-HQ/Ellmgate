@@ -14,16 +14,17 @@ use zeroize::Zeroize;
 
 use super::client::http_client;
 use super::console::{AdminConsole, managed_dir, resolve_admin_console};
+use super::elevation::engine_is_elevated;
 use super::local_state::DeviceKey;
-use super::machine::{MachineEnv, SystemEnv, machine_enrollment, unenroll_machine};
+use super::machine::{MachineError, SystemEnv, machine_enrollment, unenroll_machine};
 use super::managed::run_blocking;
 use super::policy::{PolicyInput, load_machine_policy};
 use super::record::load_machine_record;
 use super::reroot::EngineEffects;
 use super::service::{
     PENDING, Pending, Refusal, ServiceError, Target, UserStatusInputs, commit, committed_status,
-    discard, forget_user, may_unenroll_user, notify_forgotten, prepare, recheck, take_cancelled,
-    take_confirmed, target_console, user_status,
+    discard, forget_user, notify_forgotten, prepare, recheck, take_cancelled, take_confirmed,
+    target_console, user_status,
 };
 use crate::runtime_auth::TrustedLocalTransport;
 
@@ -356,12 +357,16 @@ async fn start_from(request: StartRequest) -> Result<EnrollmentPrepared, Service
     run_prepare(target).await
 }
 
+fn administrator_refusal() -> Option<Response> {
+    (!engine_is_elevated()).then(|| refuse(ServiceError::EnrollmentNeedsAdministrator))
+}
+
 pub(crate) async fn start(
     Extension(transport): Extension<TrustedLocalTransport>,
     headers: HeaderMap,
     body: Result<Bytes, BytesRejection>,
 ) -> Response {
-    if let Some(response) = refusal(transport, &headers, true) {
+    if let Some(response) = refusal(transport, &headers, true).or_else(administrator_refusal) {
         return response;
     }
     let Ok(body) = body else {
@@ -383,7 +388,7 @@ pub(crate) async fn complete(
     Path(flow_id): Path<String>,
     body: Result<Bytes, BytesRejection>,
 ) -> Response {
-    if let Some(response) = refusal(transport, &headers, true) {
+    if let Some(response) = refusal(transport, &headers, true).or_else(administrator_refusal) {
         return response;
     }
     let Ok(body) = body else {
@@ -414,9 +419,9 @@ pub(crate) async fn cancel(
 }
 
 async fn forget_user_scope_now(
-    permitted: Option<&AdminConsole>,
+    configured: Option<&AdminConsole>,
 ) -> Result<Option<(AdminConsole, Option<DeviceKey>)>, ServiceError> {
-    if let Some(console) = permitted {
+    if let Some(console) = configured {
         super::user_key_session::relinquish_user_key_in_flight(console, false).await;
     }
     let store = trust_store()?;
@@ -424,9 +429,6 @@ async fn forget_user_scope_now(
         let Some(console) = configured_console()? else {
             return Ok(None);
         };
-        if !may_unenroll_user(&load_machine_policy(&console)) {
-            return Err(ServiceError::UnenrollForbidden);
-        }
         let device = forget_user(&store, &console, &EngineEffects)?;
         Ok(Some((console, device)))
     })
@@ -434,21 +436,14 @@ async fn forget_user_scope_now(
 }
 
 async fn unenroll_user_scope() -> Result<EnrollmentUnenrolled, ServiceError> {
-    let configured = blocking(|| {
-        let Some(console) = configured_console()? else {
-            return Ok(None);
-        };
-        let permitted = may_unenroll_user(&load_machine_policy(&console));
-        Ok(Some((console, permitted)))
-    })
-    .await?;
-    let permitted = configured
-        .as_ref()
-        .filter(|(_, permitted)| *permitted)
-        .map(|(console, _)| console);
+    if !engine_is_elevated() {
+        return Err(ServiceError::UnenrollForbidden);
+    }
+    let configured = blocking(configured_console).await?;
     let forgotten = match configured.as_ref() {
-        Some((console, _)) => {
-            super::user_key_session::under_flight(console, forget_user_scope_now(permitted)).await?
+        Some(console) => {
+            super::user_key_session::under_flight(console, forget_user_scope_now(Some(console)))
+                .await?
         }
         None => forget_user_scope_now(None).await?,
     };
@@ -476,13 +471,15 @@ async fn unenroll_user_scope() -> Result<EnrollmentUnenrolled, ServiceError> {
 }
 
 async fn unenroll_machine_scope() -> Result<EnrollmentUnenrolled, ServiceError> {
-    let elevated = blocking(|| Ok(SystemEnv.elevated())).await?;
-    if !elevated {
+    if !engine_is_elevated() {
         return Err(ServiceError::ElevationRequired);
     }
     let outcome = unenroll_machine(&SystemEnv)
         .await
-        .map_err(|_| ServiceError::Storage)?;
+        .map_err(|error| match error {
+            MachineError::NotElevated => ServiceError::ElevationRequired,
+            _ => ServiceError::Storage,
+        })?;
     let status = blocking(|| Ok(machine_enrollment(&SystemEnv))).await?;
     Ok(EnrollmentUnenrolled {
         enrollment: status,

@@ -30,7 +30,6 @@ use ellmgate_gateway::state::{
 };
 use secrecy::SecretString;
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -393,6 +392,13 @@ impl AdminClient for WebPolicyAdmin {
         Ok(Vec::new())
     }
 
+    async fn fetch_tool_policy(
+        &self,
+        _auth: &AuthContext,
+    ) -> GatewayResult<ellmgate_gateway::admin::ToolPolicy> {
+        Ok(ellmgate_gateway::admin::ToolPolicy::default())
+    }
+
     async fn fetch_mcp_tool_allowlist(
         &self,
         _auth: &AuthContext,
@@ -413,17 +419,6 @@ impl AdminClient for WebPolicyAdmin {
         Ok(String::new())
     }
 
-    async fn call_agent_tool_task_stream(
-        &self,
-        _auth: &AuthContext,
-        _arguments: &str,
-        _persona_name: &str,
-        _provider_id: Option<&str>,
-        _model_id: Option<&str>,
-        _delta_tx: mpsc::UnboundedSender<String>,
-    ) -> GatewayResult<String> {
-        Ok(String::new())
-    }
     async fn open_provisional_usage(
         &self,
         _usage: &ellmgate_gateway::provisional_usage::ProvisionalUsage,
@@ -566,6 +561,7 @@ pub(crate) async fn app_state(admin_client: Arc<dyn AdminClient>) -> anyhow::Res
         stream_limit: StreamLimit(Arc::new(tokio::sync::Semaphore::new(8))),
         console_token: ConsoleToGatewayToken(SecretString::from(SERVICE_TOKEN)),
         deployment_tenant: DeploymentTenant(TenantId::new(DEPLOYMENT_TENANT)),
+        audit_outbox: ellmgate_gateway::audit_outbox::AuditOutboxHandle::default(),
         title_model: None,
         mcp_oauth: Arc::new(routes::mcp_oauth::McpOauthBroker {
             http: routes::mcp_oauth::broker_http_client(),

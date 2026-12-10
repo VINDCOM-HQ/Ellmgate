@@ -11,7 +11,7 @@ const EMBEDDED_ASSETS: &[(&str, &str)] = &[
     ),
     (
         "fixtures/permission/shell-intent-parity-fixtures.json",
-        "f2e2adc2c5e6e3e2e41bce2fd61588e14ff5b8924295a6bf5214253cf1b09dad",
+        "8e2bf1cd42e51aa307190faca53ebe37ea9b1c28ce252873d05ca146d978940c",
     ),
     (
         "prompts/agent/compaction.txt",
@@ -86,16 +86,12 @@ const EMBEDDED_ASSETS: &[(&str, &str)] = &[
         "2a52781e184845c1fb818368c8bd984f0448c40de78e8494cb940edf6f277c03",
     ),
     (
-        "tools/hive-mind-search.txt",
-        "e66533e1a97e362c2363e6cbf5eb11f5bdc75ca481ebb6296b86c1b7c5407400",
-    ),
-    (
         "tools/ls.txt",
         "2b016fb64d2f8daebb3d1db6e8f1fd7fb6e555a9479e68821454e7fa37f16066",
     ),
     (
         "tools/office-write.txt",
-        "85137e5a6fb6a832606e574cb649b3be94e546942cf60fdcdb4e9c0d95ecdd97",
+        "992eb121f0f0935b03970494f17d53fdb7b211668ca834b3bfac4605513c8dcd",
     ),
     (
         "tools/plan-enter.txt",
@@ -111,7 +107,7 @@ const EMBEDDED_ASSETS: &[(&str, &str)] = &[
     ),
     (
         "tools/read.txt",
-        "a8618c3109ef48338b37923720a3459ab35f396ef1ebe016428b11b20862b221",
+        "e3030f8683820056e0d3de563d6a538a4f348e895a7e05c28f0af285f28fbc75",
     ),
     (
         "tools/recall.txt",

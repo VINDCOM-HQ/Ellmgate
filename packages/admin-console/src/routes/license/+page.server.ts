@@ -16,8 +16,7 @@ import {
   syncGettingStartedAfterLicenseActivation,
 } from "#lib/getting-started/compute-status.ts"
 import { resolveUserId } from "#lib/server/chat-utils.ts"
-import { auditLog } from "#lib/server/audit.ts"
-import { auditDiff } from "#lib/server/audit-details.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { mapActivationServerStatus } from "#lib/server/license-status-map.ts"
 import { logger } from "#lib/server/server-logger.ts"
 
@@ -30,6 +29,18 @@ async function resolveDbUserId(auth: Awaited<ReturnType<typeof requireRole>>): P
 }
 
 const LICENCE_AUDIT_KEYS = ["tier", "status", "licensed", "expiresAt", "maxSeats"]
+
+const LICENCE_KEY_FIELDS = ["licenseKey"]
+
+const LICENCE_AND_API_KEY_FIELDS = ["licenseKey", "tenantApiKey"]
+
+type LicenceChange = {
+  readonly action: string
+  readonly before: Record<string, unknown> | null
+  readonly after: Record<string, unknown> | null
+  readonly fields: readonly string[]
+  readonly details?: Record<string, unknown>
+}
 
 async function readLicenceAuditState(tenantId: string): Promise<Record<string, unknown> | null> {
   try {
@@ -45,19 +56,20 @@ async function readLicenceAuditState(tenantId: string): Promise<Record<string, u
   }
 }
 
-async function auditLicenceChange(
+async function recordLicenceChange(
   auth: Awaited<ReturnType<typeof requireRole>>,
   request: Request,
-  action: string,
-  before: Record<string, unknown> | null,
-  after: Record<string, unknown> | null,
-  extra: Record<string, unknown> = {},
+  change: LicenceChange,
 ): Promise<void> {
-  await auditLog(auth, request, 200, {
+  await recordConsoleChange(auth, request, 200, {
     resource: "license",
     resourceId: auth.tenantId,
-    action,
-    details: { ...auditDiff(before, after, LICENCE_AUDIT_KEYS), ...extra },
+    action: change.action,
+    before: change.before,
+    after: change.after,
+    keys: LICENCE_AUDIT_KEYS,
+    fields: change.fields,
+    details: change.details,
   })
 }
 
@@ -293,12 +305,17 @@ export const actions: Actions = {
 
     await syncGettingStartedForLicenseChange(auth.tenantId, auth, "activated")
 
-    await auditLicenceChange(auth, request, "license.activate_community", licenceBefore, {
-      tier: data.tier,
-      status: data.status,
-      licensed: true,
-      expiresAt: data.expiresAt,
-      maxSeats: data.maxSeats ?? null,
+    await recordLicenceChange(auth, request, {
+      action: "license.activate_community",
+      before: licenceBefore,
+      after: {
+        tier: data.tier,
+        status: data.status,
+        licensed: true,
+        expiresAt: data.expiresAt,
+        maxSeats: data.maxSeats ?? null,
+      },
+      fields: data.tenantApiKey ? LICENCE_AND_API_KEY_FIELDS : LICENCE_KEY_FIELDS,
     })
 
     return { success: true, tier: data.tier, community: true }
@@ -394,12 +411,17 @@ export const actions: Actions = {
     })
 
     await syncGettingStartedForLicenseChange(auth.tenantId, auth, "activated")
-    await auditLicenceChange(auth, request, "license.activate", licenceBefore, {
-      tier: data.tier,
-      status: data.status,
-      licensed: true,
-      expiresAt: data.expiresAt,
-      maxSeats: data.maxSeats ?? null,
+    await recordLicenceChange(auth, request, {
+      action: "license.activate",
+      before: licenceBefore,
+      after: {
+        tier: data.tier,
+        status: data.status,
+        licensed: true,
+        expiresAt: data.expiresAt,
+        maxSeats: data.maxSeats ?? null,
+      },
+      fields: LICENCE_KEY_FIELDS,
     })
 
     return { success: true, tier: data.tier }
@@ -467,10 +489,11 @@ export const actions: Actions = {
         },
       })
 
-      await auditLog(auth, request, 200, {
+      await recordConsoleChange(auth, request, 200, {
         resource: "license",
         resourceId: auth.tenantId,
         action: "license.request_enterprise",
+        fields: [],
         details: { requestId: data.requestId, notesProvided: notes !== undefined },
       })
 
@@ -504,14 +527,13 @@ export const actions: Actions = {
     await clearStoredLicenseState(auth.tenantId)
     await syncGettingStartedForLicenseChange(auth.tenantId, auth, "deactivated")
 
-    await auditLicenceChange(
-      auth,
-      request,
-      "license.deactivate",
-      licenceBefore,
-      await readLicenceAuditState(auth.tenantId),
-      { activationServerNotified },
-    )
+    await recordLicenceChange(auth, request, {
+      action: "license.deactivate",
+      before: licenceBefore,
+      after: await readLicenceAuditState(auth.tenantId),
+      fields: LICENCE_AND_API_KEY_FIELDS,
+      details: { activationServerNotified },
+    })
 
     return { success: true, deactivated: true }
   },

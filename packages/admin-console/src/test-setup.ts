@@ -1,6 +1,10 @@
 import { requireIsolatedTestFiles } from "./test-isolation-guard"
 
-const DATABASE_URL_KEYS = ["DATABASE_URL", "HIVEMIND_DATABASE_URL", "GATEWAY_DATABASE_URL"]
+function isDeploymentDatabaseUrlKey(key: string): boolean {
+  return key === "DATABASE_URL" || (key.endsWith("_DATABASE_URL") && !key.includes("TEST"))
+}
+
+const DATABASE_URL_KEYS = Object.keys(process.env).filter(isDeploymentDatabaseUrlKey)
 
 function isTestDatabase(value: string): boolean {
   try {

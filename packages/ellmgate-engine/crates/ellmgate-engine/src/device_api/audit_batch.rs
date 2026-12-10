@@ -2,6 +2,7 @@ use ellmgate_engine_api::client_audit::{ClientAuditKind, ClientAuditReason};
 use serde::{Deserialize, Serialize};
 
 pub(crate) const AUDIT_PATH: &str = "/api/v1/device/audit-events";
+pub(crate) const REPORT_PATH: &str = "/api/v1/device/audit-reports";
 pub(crate) const MAX_BATCH_SIZE: usize = 200;
 const MAX_DEVICE_ID_LEN: usize = 128;
 
@@ -45,6 +46,18 @@ pub(crate) enum ToolCallAction {
     Denied,
     AskApproved,
     AskRejected,
+    Executed,
+    RepeatedBlock,
+    ElevatedRefused,
+    ElevatedSession,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ToolCallOutcome {
+    Success,
+    Error,
+    Cancelled,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -81,6 +94,16 @@ pub(crate) struct ToolCallDetails {
     pub rule_source: RuleSource,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pattern: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<ToolCallOutcome>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latency_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocks: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,7 +204,10 @@ impl DeviceAuditEvent {
 #[serde(deny_unknown_fields)]
 pub(crate) struct AuditBatchEntry {
     pub sequence: u64,
-    pub event: DeviceAuditEvent,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event: Option<DeviceAuditEvent>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

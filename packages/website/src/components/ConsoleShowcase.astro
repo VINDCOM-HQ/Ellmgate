@@ -120,6 +120,7 @@ const navAttrs = (item: NavView) => ({
     </div>
 
     <div class="reveal max-w-6xl mx-auto">
+      <div class="cm-rise">
       <div id="console-mock" class="cm-root rounded-xl overflow-hidden" data-edition="enterprise">
         <div class="cm-chrome flex items-center gap-2 px-4 py-3">
           <div class="w-3 h-3 rounded-full bg-[var(--ellmgate-error)] opacity-80"></div>
@@ -272,6 +273,7 @@ const navAttrs = (item: NavView) => ({
       <p class="mt-3 text-center text-xs text-muted-foreground">
         Illustrative sample data. Some pages are summarised; greyed-out entries open in the full console only.
       </p>
+      </div>
     </div>
   </div>
 </section>
@@ -416,6 +418,22 @@ const navAttrs = (item: NavView) => ({
     }
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const rise = root.closest(".cm-rise")
+    if (rise) {
+      if (reduced) rise.classList.add("is-up")
+      else {
+        const section = document.getElementById("console") ?? rise
+        const riseObserver = new IntersectionObserver(
+          (entries) => {
+            const entry = entries[entries.length - 1]
+            if (!entry) return
+            rise.classList.toggle("is-up", entry.isIntersecting && entry.intersectionRatio >= 0.2)
+          },
+          { threshold: [0, 0.2, 0.45] },
+        )
+        riseObserver.observe(section)
+      }
+    }
     if (!reduced) {
       setInterval(() => {
         if (!inView || paused || narrow.matches || pages.length === 0) return

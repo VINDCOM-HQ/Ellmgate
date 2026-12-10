@@ -29,7 +29,7 @@ import type { SubjectSpace } from "#lib/server/subject-space.ts"
 
 export type GatePurpose = Exclude<
   EnrollmentProtocol.DeviceProofPurpose,
-  "unenroll" | "attest" | "relinquish" | "register"
+  "unenroll" | "attest" | "relinquish" | "register" | "agent_heartbeat" | "agent_policy" | "agent_inventory"
 >
 
 export type GateCaller = {

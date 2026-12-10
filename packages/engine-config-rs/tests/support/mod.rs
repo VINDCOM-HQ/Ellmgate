@@ -49,7 +49,11 @@ impl InvalidCase {
     pub fn is_structural(&self) -> bool {
         matches!(
             self.code.as_str(),
-            "config_format_unsupported" | "not_an_object" | "retired_key" | "invalid_shape"
+            "engine_update_required"
+                | "config_format_unsupported"
+                | "not_an_object"
+                | "retired_key"
+                | "invalid_shape"
         )
     }
 }

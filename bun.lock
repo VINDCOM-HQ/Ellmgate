@@ -20,7 +20,7 @@
     },
     "packages/admin-console": {
       "name": "@vindcom/admin-console",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "@node-rs/argon2": "2.0.2",
         "@opentelemetry/api": "1.9.0",
@@ -88,6 +88,7 @@
       },
       "dependencies": {
         "@ellmgate-ai/sdk": "workspace:*",
+        "@ellmgate-ai/web-categories": "workspace:*",
         "postgres": "3.4.7",
         "zod": "catalog:",
       },
@@ -101,7 +102,7 @@
     },
     "packages/desktop": {
       "name": "@ellmgate-ai/desktop",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "@ellmgate-ai/desktop-ui": "workspace:*",
         "@ellmgate-ai/sdk": "workspace:*",
@@ -254,7 +255,7 @@
     },
     "packages/sdk/js": {
       "name": "@ellmgate-ai/sdk",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "@ellmgate-ai/util": "workspace:*",
         "zod": "catalog:",
@@ -345,7 +346,7 @@
     },
     "packages/webdocs": {
       "name": "@ellmgate-ai/webdocs",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "@astrojs/markdown-remark": "7.3.4",
         "@astrojs/sitemap": "3.7.4",
@@ -367,7 +368,7 @@
     },
     "packages/website": {
       "name": "@ellmgate-ai/website",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "@astrojs/solid-js": "7.1.2",
         "@ellmgate-ai/ui": "workspace:*",
@@ -390,7 +391,7 @@
     },
     "packages/webui": {
       "name": "@ellmgate-ai/webui",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "dependencies": {
         "@ellmgate-ai/sdk": "workspace:*",
         "@ellmgate-ai/ui": "workspace:*",

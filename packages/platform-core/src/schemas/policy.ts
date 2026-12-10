@@ -1,19 +1,33 @@
 import z from "zod"
+import { PolicyRuleId } from "./policy-rule-id"
 
 export namespace Policy {
-  export const ACTIONS = ["allow", "ask_allow_session", "ask", "deny"] as const
+  export const EDITABLE_ACTIONS = ["allow", "ask", "ask_every_time", "deny"] as const
+  export const ACTIONS = [...EDITABLE_ACTIONS, "ask_allow_session"] as const
   export const Action = z.enum(ACTIONS)
   export type Action = z.infer<typeof Action>
+  export type EditableAction = (typeof EDITABLE_ACTIONS)[number]
+
+  export function normalised(action: Action): EditableAction {
+    return action === "ask_allow_session" ? "ask" : action
+  }
 
   export function remembersForSession(action: Action): boolean {
-    return action === "ask_allow_session"
+    return normalised(action) === "ask"
   }
 
   export function prompts(action: Action): boolean {
-    return action === "ask" || action === "ask_allow_session"
+    const plain = normalised(action)
+    return plain === "ask" || plain === "ask_every_time"
   }
 
-  const SEVERITY: Readonly<Record<Action, number>> = { allow: 0, ask_allow_session: 1, ask: 2, deny: 3 }
+  const SEVERITY: Readonly<Record<Action, number>> = {
+    allow: 0,
+    ask_allow_session: 1,
+    ask: 2,
+    ask_every_time: 3,
+    deny: 4,
+  }
 
   export function strictest(first: Action, second: Action): Action {
     return SEVERITY[second] > SEVERITY[first] ? second : first
@@ -24,6 +38,7 @@ export namespace Policy {
 
   export const Rule = z
     .object({
+      ruleId: PolicyRuleId.Schema.optional(),
       permission: z.string(),
       pattern: z.string().default("*"),
       intent: IntentKind.optional(),

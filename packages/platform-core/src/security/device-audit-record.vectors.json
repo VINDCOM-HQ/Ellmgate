@@ -1,0 +1,72 @@
+{
+  "description": "Device audit record v1 vectors: Ed25519 seed of 32 bytes of 0x07, device id sha256('vector-device').",
+  "seedHex": "0707070707070707070707070707070707070707070707070707070707070707",
+  "publicKey": "6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw",
+  "deviceId": "734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d",
+  "agentType": "tui",
+  "records": [
+    {
+      "sequence": 41,
+      "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+      "subject": "0123456789abcdef0123456789abcdef",
+      "event": "{\"eventId\":2001,\"timestamp\":\"2026-12-09T00:00:01.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"denied\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bash\",\"ruleSource\":\"admin\"}}",
+      "body": "{\"v\":1,\"deviceId\":\"734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d\",\"agentType\":\"tui\",\"sequence\":41,\"prev\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"key\":\"6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw\",\"subject\":\"0123456789abcdef0123456789abcdef\",\"event\":{\"eventId\":2001,\"timestamp\":\"2026-12-09T00:00:01.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"denied\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bash\",\"ruleSource\":\"admin\"}}}",
+      "line": "{\"v\":1,\"deviceId\":\"734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d\",\"agentType\":\"tui\",\"sequence\":41,\"prev\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"key\":\"6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw\",\"subject\":\"0123456789abcdef0123456789abcdef\",\"event\":{\"eventId\":2001,\"timestamp\":\"2026-12-09T00:00:01.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"denied\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bash\",\"ruleSource\":\"admin\"}},\"sig\":\"N6HzWCNh5vBD8ulXYkPKh3Fa3HayZXRdTExlYDgH-YW0tn9k4kM-GWYW4nMhvR5FzO8KA9Zlg_Y2jgN9p9arDw\"}",
+      "hash": "5d331381b3d09fec82eae141338d6346459b3b5e94e2c5e7954454d4b63d853a"
+    },
+    {
+      "sequence": 42,
+      "prev": "5d331381b3d09fec82eae141338d6346459b3b5e94e2c5e7954454d4b63d853a",
+      "subject": "0123456789abcdef0123456789abcdef",
+      "event": "{\"eventId\":2003,\"timestamp\":\"2026-12-09T00:00:03.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"ask_rejected\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bash\",\"ruleSource\":\"admin\"}}",
+      "body": "{\"v\":1,\"deviceId\":\"734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d\",\"agentType\":\"tui\",\"sequence\":42,\"prev\":\"5d331381b3d09fec82eae141338d6346459b3b5e94e2c5e7954454d4b63d853a\",\"key\":\"6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw\",\"subject\":\"0123456789abcdef0123456789abcdef\",\"event\":{\"eventId\":2003,\"timestamp\":\"2026-12-09T00:00:03.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"ask_rejected\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bash\",\"ruleSource\":\"admin\"}}}",
+      "line": "{\"v\":1,\"deviceId\":\"734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d\",\"agentType\":\"tui\",\"sequence\":42,\"prev\":\"5d331381b3d09fec82eae141338d6346459b3b5e94e2c5e7954454d4b63d853a\",\"key\":\"6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw\",\"subject\":\"0123456789abcdef0123456789abcdef\",\"event\":{\"eventId\":2003,\"timestamp\":\"2026-12-09T00:00:03.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"ask_rejected\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bash\",\"ruleSource\":\"admin\"}},\"sig\":\"-c86T15NALzA3uqWzmx-igKQE3O4ixf5v5MsOrIKRtV6FKXtn7U_HSs3Pa_DC5kGJ-J8xyUfzAS2MEOrSH3WBQ\"}",
+      "hash": "a1d36de4a27ad8c2a5a33c0a3580de605971d10ac0acfcf8ba689e08f8ddd2d1"
+    },
+    {
+      "sequence": 43,
+      "prev": "a1d36de4a27ad8c2a5a33c0a3580de605971d10ac0acfcf8ba689e08f8ddd2d1",
+      "subject": null,
+      "event": "{\"eventId\":2001,\"timestamp\":\"2026-12-09T00:00:01.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"denied\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bash\",\"ruleSource\":\"admin\",\"pattern\":\"hkdf-hmac-sha256:v1:abababababababababababababababababababababababababababababababab\"}}",
+      "body": "{\"v\":1,\"deviceId\":\"734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d\",\"agentType\":\"tui\",\"sequence\":43,\"prev\":\"a1d36de4a27ad8c2a5a33c0a3580de605971d10ac0acfcf8ba689e08f8ddd2d1\",\"key\":\"6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw\",\"subject\":null,\"event\":{\"eventId\":2001,\"timestamp\":\"2026-12-09T00:00:01.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"denied\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bash\",\"ruleSource\":\"admin\",\"pattern\":\"hkdf-hmac-sha256:v1:abababababababababababababababababababababababababababababababab\"}}}",
+      "line": "{\"v\":1,\"deviceId\":\"734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d\",\"agentType\":\"tui\",\"sequence\":43,\"prev\":\"a1d36de4a27ad8c2a5a33c0a3580de605971d10ac0acfcf8ba689e08f8ddd2d1\",\"key\":\"6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw\",\"subject\":null,\"event\":{\"eventId\":2001,\"timestamp\":\"2026-12-09T00:00:01.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"denied\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bash\",\"ruleSource\":\"admin\",\"pattern\":\"hkdf-hmac-sha256:v1:abababababababababababababababababababababababababababababababab\"}},\"sig\":\"6QgrKlaJcqvyne0I_aZvEGTkCTH8BlkLfasSpEkq93wPMF0-a9pVL9tiiJm3eA3o2FaZN2r7C85SGlLVbuSRCA\"}",
+      "hash": "df0a60677af13377aebec8773df88eb8a29904d6ce533c5f001947e07591e5e1"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "edited_event",
+      "line": "{\"v\":1,\"deviceId\":\"734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d\",\"agentType\":\"tui\",\"sequence\":41,\"prev\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"key\":\"6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw\",\"subject\":\"0123456789abcdef0123456789abcdef\",\"event\":{\"eventId\":2001,\"timestamp\":\"2026-12-09T00:00:01.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"denied\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bask\",\"ruleSource\":\"admin\"}},\"sig\":\"N6HzWCNh5vBD8ulXYkPKh3Fa3HayZXRdTExlYDgH-YW0tn9k4kM-GWYW4nMhvR5FzO8KA9Zlg_Y2jgN9p9arDw\"}",
+      "problem": "bad_signature"
+    },
+    {
+      "name": "edited_signature",
+      "line": "{\"v\":1,\"deviceId\":\"734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d\",\"agentType\":\"tui\",\"sequence\":41,\"prev\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"key\":\"6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw\",\"subject\":\"0123456789abcdef0123456789abcdef\",\"event\":{\"eventId\":2001,\"timestamp\":\"2026-12-09T00:00:01.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"denied\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bash\",\"ruleSource\":\"admin\"}},\"sig\":\"N6HzWCNh5vBD8ulXYkPKh3Fa3HayZXRdTExlYDgH-YW0tn9k4kM-GWYW4nMhvR5FzO8KA9Zlg_Y2jgN9p9arAA\"}",
+      "problem": "bad_signature"
+    },
+    {
+      "name": "duplicate_top_level_key",
+      "line": "{\"v\":1,\"deviceId\":\"734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d\",\"agentType\":\"tui\",\"sequence\":41,\"prev\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"key\":\"6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw\",\"subject\":\"0123456789abcdef0123456789abcdef\",\"event\":{\"eventId\":2001,\"timestamp\":\"2026-12-09T00:00:01.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"denied\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bash\",\"ruleSource\":\"admin\"}},\"sequence\":7,\"sig\":\"sh-6Xm5b5Pn_YzFXtK77A9T8wUlvjw3Szcd-zKsiVnmkU-twBRfLS-DhWgK6ZjCwfZYYGAjEeMJ29l9p2UJCCQ\"}",
+      "problem": "malformed"
+    },
+    {
+      "name": "missing_signature",
+      "line": "{\"v\":1,\"deviceId\":\"734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d\",\"agentType\":\"tui\",\"sequence\":41,\"prev\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"key\":\"6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw\",\"subject\":\"0123456789abcdef0123456789abcdef\",\"event\":{\"eventId\":2001,\"timestamp\":\"2026-12-09T00:00:01.000Z\",\"tenantId\":\"00000000-0000-0000-0000-000000000000\",\"actor\":{\"entraObjectId\":\"engine\",\"email\":\"agent@ellmgate.invalid\",\"displayName\":\"Ellmgate Engine\",\"roles\":[]},\"machine\":{\"hostname\":\"redacted\",\"osVersion\":\"\",\"agentVersion\":\"\",\"agentType\":\"tui\"},\"category\":\"tool_call\",\"action\":\"denied\",\"details\":{\"sessionId\":\"ses_vector\",\"toolName\":\"bash\",\"ruleSource\":\"admin\"}}}",
+      "problem": "malformed"
+    }
+  ],
+  "reports": [
+    {
+      "deviceId": "734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d",
+      "agentType": "tui",
+      "firstSequence": 41,
+      "lastSequence": 43,
+      "records": 3,
+      "integrityAlerts": 1,
+      "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+      "head": "df0a60677af13377aebec8773df88eb8a29904d6ce533c5f001947e07591e5e1",
+      "text": "ellmgate-audit-report:v1\n734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d\ntui\n41\n43\n3\n1\n0000000000000000000000000000000000000000000000000000000000000000\ndf0a60677af13377aebec8773df88eb8a29904d6ce533c5f001947e07591e5e1\n6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw",
+      "signature": "TBrP_RgSMf3i-H7vx26Z_atotow1zJcG66qeLfB9zkXpcnwBOkA9NHojALobqsWBPa8SEy63qFgrfviGanapAA"
+    }
+  ]
+}

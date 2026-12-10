@@ -26,7 +26,11 @@ describe("decideObservabilityScope with conflicting department scopes", () => {
 
   it("still lets an enterprise-wide viewer through", () => {
     expect(
-      decideObservabilityScope({ flags: { view_all_usage: true }, departmentScopeId: null, departmentScopeConflict: true }),
+      decideObservabilityScope({
+        flags: { view_all_usage: true },
+        departmentScopeId: null,
+        departmentScopeConflict: true,
+      }),
     ).toEqual({ kind: "enterprise" })
   })
 })

@@ -7,12 +7,27 @@ import { EnterpriseEditionRequired } from "#lib/server/enterprise/errors.ts"
 import { createMemoryDedupeStore, useDedupeStore } from "#lib/server/operational-log-idempotency.ts"
 import { DeviceAuditBatch } from "@vindcom/platform-core/device-api/audit-batch"
 import { mockAuditSigningKey } from "#lib/server/audit-signing.test-support.ts"
+import { DeviceAuditRecord } from "@vindcom/platform-core/security/device-audit-record"
+import { createDeviceAuditSigner } from "@vindcom/platform-core/testing/device-audit-signer"
 
 mockAuditSigningKey()
 
 const TENANT = "a0000000-0000-4000-8000-000000000001"
 const FOREIGN_TENANT = "f0000000-0000-4000-8000-00000000000f"
 const USER_ID = "d0000000-0000-4000-8000-000000000004"
+
+type ChainState = {
+  lastSequence: number | null
+  lastHash: string | null
+  publicKey: string | null
+  reportedRecords: number
+  integrityAlerts: number
+  findings: number
+}
+
+function emptyChain(): ChainState {
+  return { lastSequence: null, lastHash: null, publicKey: null, reportedRecords: 0, integrityAlerts: 0, findings: 0 }
+}
 
 const state: {
   authenticated: boolean
@@ -24,9 +39,17 @@ const state: {
   headers: Record<string, string>
   inserted: Array<Record<string, unknown>>
   integrity: Array<Record<string, unknown>>
-  history: { previousMax: number | null; stored: Array<{ sequence: number; eventId: number; occurredAt: string }> }
+  history: {
+    previousMax: number | null
+    stored: Array<{ sequence: number; eventId: number; occurredAt: string; hash?: string | null }>
+  }
   boundCaller: string | null
+  chainBoundCaller: string | null
   historyScopes: Array<{ caller: string; enrollment: string }>
+  full: boolean
+  chain: ChainState
+  chainSaves: Array<Record<string, unknown>>
+  chainSeeds: Array<Record<string, unknown>>
 } = {
   authenticated: true,
   purposes: [],
@@ -39,7 +62,12 @@ const state: {
   integrity: [],
   history: { previousMax: null, stored: [] },
   boundCaller: null,
+  chainBoundCaller: null,
   historyScopes: [],
+  full: true,
+  chain: emptyChain(),
+  chainSaves: [],
+  chainSeeds: [],
 }
 
 mock.module("#lib/server/enrollment/definitive-refusal.ts", () => ({
@@ -87,23 +115,6 @@ mock.module("#lib/server/enterprise-loader.ts", () => ({
     throw new EnterpriseEditionRequired()
   },
 }))
-mock.module("#lib/server/agent-audit.ts", () => ({
-  buildAuditRows: (
-    actor: {
-      tenantId: string
-      actorId: string
-      actorEmail: string
-      deviceScope?: { caller: string; enrollment: string }
-    },
-    batch: { deviceId: string; events: Array<{ sequence: number }> },
-  ) =>
-    batch.events.map((entry) => ({
-      tenantId: actor.tenantId,
-      actorId: actor.actorId,
-      actorEmail: actor.actorEmail,
-      details: { deviceId: batch.deviceId, sequence: entry.sequence, ...actor.deviceScope },
-    })),
-}))
 mock.module("#lib/server/server-logger.ts", () => ({ logger: { warn: () => {}, error: () => {}, info: () => {} } }))
 mock.module("#lib/server/agent-audit-history.ts", () => ({
   deviceBoundCaller: async () => state.boundCaller,
@@ -112,8 +123,19 @@ mock.module("#lib/server/agent-audit-history.ts", () => ({
     return state.history
   },
 }))
-mock.module("#db", () => ({
-  db: () => ({
+mock.module("#lib/server/audit-detail-edition.ts", () => ({ recordsFullAuditDetail: async () => state.full }))
+mock.module("#lib/server/device-audit-chain.ts", () => ({
+  chainBoundCaller: async () => state.chainBoundCaller,
+  lockDeviceChain: async (_writer: unknown, _key: unknown, seed: Record<string, unknown>) => {
+    state.chainSeeds.push(seed)
+    return { ...state.chain }
+  },
+  saveDeviceChain: async (_writer: unknown, _key: unknown, update: Record<string, unknown>) => {
+    state.chainSaves.push(update)
+  },
+}))
+function dbMock() {
+  return {
     insert: () => ({
       values: (rows: Array<Record<string, unknown>>) => ({
         then: (resolve: (value: undefined) => void) => {
@@ -128,7 +150,11 @@ mock.module("#db", () => ({
         }),
       }),
     }),
-  }),
+  }
+}
+mock.module("#db", () => ({
+  db: dbMock,
+  withTenantDbTransaction: async (_tenantId: string, fn: (tx: unknown) => Promise<unknown>) => fn(dbMock()),
 }))
 
 const { POST } = await import("./+server")
@@ -183,7 +209,12 @@ beforeEach(() => {
   state.integrity = []
   state.history = { previousMax: null, stored: [] }
   state.boundCaller = null
+  state.chainBoundCaller = null
   state.historyScopes = []
+  state.full = true
+  state.chain = emptyChain()
+  state.chainSaves = []
+  state.chainSeeds = []
   useDedupeStore(createMemoryDedupeStore())
 })
 
@@ -391,5 +422,218 @@ describe("POST /api/v1/device/audit-events", () => {
   it("exports only POST, so no other method is reachable", async () => {
     const handlers = await import("./+server")
     expect(Object.keys(handlers).sort()).toEqual(["POST"])
+  })
+})
+
+describe("POST /api/v1/device/audit-events with signed device records", () => {
+  const DEVICE = "734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d"
+  const signer = createDeviceAuditSigner(DEVICE, "tui")
+  const denied = {
+    ...SHARED_EVENT,
+    machine: { hostname: "redacted", osVersion: "linux x86_64", agentVersion: "1.4.0", agentType: "tui" },
+    details: {
+      sessionId: "ses_1",
+      toolName: "bash",
+      ruleSource: "admin",
+      pattern: `hkdf-hmac-sha256:v1:${"a".repeat(64)}`,
+    },
+  }
+  const allowed = { ...denied, eventId: 2000, action: "allowed", details: { ...denied.details, latencyMs: 4 } }
+  const tamper = {
+    ...denied,
+    eventId: 3004,
+    category: "config",
+    action: "integrity_failure",
+    details: { reason: "audit_queue_tampered", firstSequence: 1, lastSequence: 2 },
+  }
+
+  function signedBatch(records: ReadonlyArray<{ sequence: number; line: string }>) {
+    return {
+      deviceId: DEVICE,
+      agentType: "tui",
+      events: records.map((record) => ({ sequence: record.sequence, record: record.line })),
+    }
+  }
+
+  function details(row: Record<string, unknown> | undefined): Record<string, unknown> {
+    return (row?.details ?? {}) as Record<string, unknown>
+  }
+
+  it("stores a verified record with its hash, link, key and exact line, and advances the device head", async () => {
+    const [first, second] = signer.chain(0, DeviceAuditRecord.GENESIS, [denied, tamper])
+    const response = await post(signedBatch([first!, second!]), { "idempotency-key": `${KEY}-signed-1` })
+    expect(response.status).toBe(202)
+    expect(await response.json()).toEqual({ data: { accepted: 2, duplicate: 0 } })
+    expect(details(state.inserted[0]).deviceRecord).toEqual({
+      verification: "verified",
+      hash: first?.hash,
+      prev: DeviceAuditRecord.GENESIS,
+      key: signer.key,
+      link: "chain_start",
+      line: first?.line,
+    })
+    expect(details(state.inserted[1]).deviceRecord).toMatchObject({ verification: "verified", link: "linked" })
+    expect(details(state.inserted[0]).machine).toEqual({
+      osVersion: "linux x86_64",
+      agentVersion: "1.4.0",
+      agentType: "tui",
+    })
+    expect(state.integrity).toEqual([])
+    expect(state.chainSeeds).toEqual([expect.objectContaining({ delivery: "records", agentType: "tui" })])
+    expect(state.chainSaves).toEqual([
+      expect.objectContaining({
+        delivery: "records",
+        lastSequence: 1,
+        lastHash: second?.hash,
+        publicKey: signer.key,
+        integrityAlerts: 1,
+        findings: 0,
+        lastRecordAt: expect.any(Date),
+      }),
+    ])
+  })
+
+  it("on Community drops allowed tool calls as accepted, strips detail and keeps no line", async () => {
+    state.full = false
+    const [first, second] = signer.chain(0, DeviceAuditRecord.GENESIS, [allowed, denied])
+    const response = await post(signedBatch([first!, second!]), { "idempotency-key": `${KEY}-community` })
+    expect(await response.json()).toEqual({ data: { accepted: 2, duplicate: 0 } })
+    expect(state.inserted).toHaveLength(1)
+    const stored = details(state.inserted[0])
+    expect(stored.eventAction).toBe("denied")
+    expect(stored.eventDetails).toEqual({ sessionId: "ses_1", toolName: "bash", ruleSource: "admin" })
+    expect(stored.machine).toEqual({})
+    expect(stored.deviceRecord).toEqual({
+      verification: "verified",
+      hash: second?.hash,
+      prev: first?.hash,
+      key: signer.key,
+      link: "linked",
+    })
+    expect(state.chainSaves[0]).toMatchObject({ lastSequence: 1, lastHash: second?.hash })
+  })
+
+  it("does not report a gap for records the device reported or that were dropped for edition reasons", async () => {
+    const [previous, next] = signer.chain(9, DeviceAuditRecord.GENESIS, [denied, denied])
+    state.history = { previousMax: 2, stored: [] }
+    state.chain = { ...emptyChain(), lastSequence: 9, lastHash: previous?.hash ?? null, publicKey: signer.key }
+    const response = await post(signedBatch([next!]), { "idempotency-key": `${KEY}-reported` })
+    expect(response.status).toBe(202)
+    expect(state.integrity).toEqual([])
+    expect(details(state.inserted[0]).deviceRecord).toMatchObject({ link: "linked" })
+  })
+
+  it("records a chain break once for the batch and counts the finding", async () => {
+    const [head] = signer.chain(4, DeviceAuditRecord.GENESIS, [denied])
+    const broken = signer.record(5, "c".repeat(64), denied)
+    state.chain = { ...emptyChain(), lastSequence: 4, lastHash: head?.hash ?? null, publicKey: signer.key, findings: 2 }
+    const response = await post(signedBatch([broken]), { "idempotency-key": `${KEY}-break` })
+    expect(response.status).toBe(202)
+    expect(state.integrity.map((row) => row.action)).toEqual(["agent.audit.chain_break"])
+    expect(details(state.integrity[0])).toMatchObject({ deviceId: DEVICE, agentType: "tui", sequences: [5] })
+    expect(details(state.integrity[0]).caller).toMatch(/^[0-9a-f]{64}$/)
+    expect(details(state.inserted[0]).deviceRecord).toMatchObject({ link: "chain_break", verification: "verified" })
+    expect(state.chainSaves[0]).toMatchObject({
+      findings: 3,
+      lastFinding: "chain_break",
+      lastFindingAt: expect.any(Date),
+      lastSequence: 5,
+    })
+  })
+
+  it("records a key change and pins the new key", async () => {
+    const replacement = createDeviceAuditSigner(DEVICE, "tui")
+    const [head] = signer.chain(4, DeviceAuditRecord.GENESIS, [denied])
+    const [next] = replacement.chain(5, head?.hash ?? "", [denied])
+    state.chain = { ...emptyChain(), lastSequence: 4, lastHash: head?.hash ?? null, publicKey: signer.key }
+    await post(signedBatch([next!]), { "idempotency-key": `${KEY}-key` })
+    expect(state.integrity.map((row) => row.action)).toEqual(["agent.audit.key_changed"])
+    expect(state.chainSaves[0]).toMatchObject({ publicKey: replacement.key, lastFinding: "key_changed", findings: 1 })
+  })
+
+  it("treats a resent record as a duplicate with no finding, and a different record at a known sequence as a fork", async () => {
+    const [stored] = signer.chain(3, DeviceAuditRecord.GENESIS, [denied])
+    const forked = signer.record(3, DeviceAuditRecord.GENESIS, { ...denied, timestamp: "2027-02-01T00:00:00.000Z" })
+    state.chain = { ...emptyChain(), lastSequence: 3, lastHash: stored?.hash ?? null, publicKey: signer.key }
+    state.history = {
+      previousMax: 3,
+      stored: [{ sequence: 3, eventId: 2001, occurredAt: String(SHARED_EVENT.timestamp), hash: stored?.hash ?? null }],
+    }
+    await post(signedBatch([stored!]), { "idempotency-key": `${KEY}-resent` })
+    expect(state.integrity).toEqual([])
+    expect(state.chainSaves[0]).toMatchObject({ lastSequence: 3, findings: 0 })
+    await post(signedBatch([forked]), { "idempotency-key": `${KEY}-forked` })
+    expect(state.integrity.map((row) => row.action).sort()).toEqual([
+      "agent.audit.chain_break",
+      "agent.audit.sequence_reused",
+    ])
+  })
+
+  it("stores a record with a bad signature as invalid with only its event summary, and keeps going", async () => {
+    const [first, second] = signer.chain(0, DeviceAuditRecord.GENESIS, [denied, denied])
+    const tampered = (first?.line ?? "").replace('"toolName":"bash"', '"toolName":"bish"')
+    const response = await post(signedBatch([{ sequence: 0, line: tampered }, second!]), {
+      "idempotency-key": `${KEY}-tampered`,
+    })
+    expect(await response.json()).toEqual({ data: { accepted: 2, duplicate: 0 } })
+    const invalid = state.inserted[0]
+    expect(invalid?.action).toBe("agent.tool_call.denied")
+    expect(invalid?.resource).toBe("agent_pep")
+    expect(details(invalid).deviceRecord).toEqual({ verification: "invalid", problem: "bad_signature" })
+    expect(details(invalid).eventDetails).toEqual({})
+    expect(JSON.stringify(invalid)).not.toContain("bish")
+    expect(details(state.inserted[1]).deviceRecord).toMatchObject({ verification: "verified", link: "unlinked" })
+    expect(state.chainSaves[0]).toMatchObject({ lastSequence: 1, lastHash: second?.hash })
+  })
+
+  it("stores an unreadable record as agent.audit.record_invalid on the audit resource", async () => {
+    const response = await post(signedBatch([{ sequence: 7, line: "not a device record" }]), {
+      "idempotency-key": `${KEY}-unreadable`,
+    })
+    expect(await response.json()).toEqual({ data: { accepted: 1, duplicate: 0 } })
+    expect(state.inserted[0]).toMatchObject({ action: "agent.audit.record_invalid", resource: "agent_audit" })
+    expect(details(state.inserted[0])).toMatchObject({
+      deviceId: DEVICE,
+      sequence: 7,
+      deviceRecord: { verification: "invalid", problem: "malformed" },
+    })
+    expect(state.chainSaves[0]).toMatchObject({ lastSequence: null, lastHash: null })
+  })
+
+  it("marks a record for another device as mismatched rather than refusing the batch", async () => {
+    const stranger = createDeviceAuditSigner("e".repeat(64), "tui").record(0, DeviceAuditRecord.GENESIS, denied)
+    const response = await post(signedBatch([stranger]), { "idempotency-key": `${KEY}-stranger` })
+    expect(response.status).toBe(202)
+    expect(details(state.inserted[0]).deviceRecord).toEqual({ verification: "invalid", problem: "mismatched" })
+  })
+
+  it("keeps no line when the record carries a field the console withholds", async () => {
+    const signIn = {
+      ...denied,
+      eventId: 1001,
+      category: "auth",
+      action: "login_failure",
+      details: { reason: "sign_in_rejected", email: "person@example.com" },
+    }
+    const [record] = signer.chain(0, DeviceAuditRecord.GENESIS, [signIn])
+    await post(signedBatch([record!]), { "idempotency-key": `${KEY}-withheld` })
+    const stored = details(state.inserted[0])
+    expect(stored.deviceRecord).toMatchObject({ verification: "verified", link: "chain_start" })
+    expect(stored.deviceRecord).not.toHaveProperty("line")
+    expect(JSON.stringify(state.inserted[0])).not.toContain("person@example.com")
+  })
+
+  it("marks legacy entries unsigned", async () => {
+    await post({ ...batch, deviceId: DEVICE }, { "idempotency-key": `${KEY}-legacy` })
+    expect(details(state.inserted[0]).deviceRecord).toEqual({ verification: "unsigned" })
+    expect(state.chainSaves[0]).toMatchObject({ lastSequence: null, delivery: "records" })
+  })
+
+  it("refuses a device whose OS log reports are bound to another account", async () => {
+    state.chainBoundCaller = "0".repeat(64)
+    const response = await post(batch, { "idempotency-key": `${KEY}-chain-bound` })
+    expect(response.status).toBe(403)
+    expect(state.inserted).toEqual([])
+    expect(state.chainSaves).toEqual([])
   })
 })

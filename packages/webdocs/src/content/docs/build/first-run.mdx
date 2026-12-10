@@ -12,7 +12,7 @@ A client you build yourself is a release build. It enrols with your Admin Consol
 1. **The server is running.** The Admin Console and gateway are up, a licence is active, and your devices can reach both addresses. See [Install with Docker Compose](/deploy/docker-compose), or [Server Images](/build/server-images) for self-built images.
 2. **The client is installed from its package.** The MSI on Windows, the `ellmgate` deb or rpm on Linux, plus `ellmgate-desktop` for the Desktop app on Debian and Ubuntu. A client run from a build folder refuses to start its engine. See [Engine and TUI](/build/engine-and-tui#run-them).
 3. **Server and clients are the same release.** Build them from the same checkout. An older client shows "Update Ellmgate on this device".
-4. **You have a way to enrol.** An enrolment token or link from the console's **Device Enrolment** page, or machine policy from your device management. See [Device Enrolment](/admin-console/device-enrollment).
+4. **You have a way to enrol, and administrator rights on the device.** An enrolment token or link from the console's **Device Enrolment** page, or machine policy from your device management. Enrolment needs an elevated administrator shell (or SYSTEM or root); the clients themselves cannot enrol a device. See [Device Enrolment](/admin-console/device-enrollment).
 
 ---
 
@@ -20,10 +20,9 @@ A client you build yourself is a release build. It enrols with your Admin Consol
 
 Follow [Enrolment and Sign-in](/getting-started/enrol-and-sign-in). In short:
 
-1. Start the Desktop app, run `ellmgate-tui`, or open the Ellmgate view in VS Code.
-2. Enter the console address and the enrolment token, or open the enrolment link.
-3. Check the console address and the deployment fingerprint against the **This deployment** card on the console, then confirm.
-4. Sign in with your Ellmgate account.
+1. From an elevated administrator shell (on macOS and Linux, `sudo`), run `ellmgate-tui enroll <console-url> --token-stdin`, or `ellmgate-tui enroll --machine --token-file <path>` for the whole machine. Desktop and VS Code show the enrolment status only and refuse enrolment links.
+2. Check the console address and the deployment fingerprint against the **This deployment** card on the console, then confirm.
+3. Start the Desktop app, run `ellmgate-tui`, or open the Ellmgate view in VS Code, and sign in with your Ellmgate account.
 
 One enrolment covers every client on the machine, so the Desktop app, the TUI and the VS Code extension share it.
 

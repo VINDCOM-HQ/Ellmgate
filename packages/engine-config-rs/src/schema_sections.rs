@@ -6,8 +6,8 @@ use crate::policy_sections::{
     UsageLimitType, WebEnforcement, WebSearchMode,
 };
 use crate::runtime_sections::{
-    AdminContentAccess, ExportPurpose, ExportSecretHandling, ExportToolOutput,
-    HiveMindParticipation, SandboxMode, SandboxScope,
+    AdminContentAccess, EXTENSION_KEY_PATTERN, ExportPurpose, ExportSecretHandling,
+    ExportToolOutput, SandboxMode, SandboxScope,
 };
 use crate::schema::{closed, count, filled, flag, list, map_of, one_of, reference, text};
 use crate::security_section::{
@@ -71,6 +71,40 @@ fn memory_policy() -> Value {
             "disallowedHalls",
             "digestTokens",
         ],
+    )
+}
+
+fn documents() -> Value {
+    closed(&[("pagePreviewsToModel", flag())], &["pagePreviewsToModel"])
+}
+
+fn audit_recording() -> Value {
+    closed(
+        &[
+            ("detail", one_of(&["decisions", "full"])),
+            ("destination", one_of(&["both", "os_log", "console"])),
+        ],
+        &["detail"],
+    )
+}
+
+fn audit_fingerprint() -> Value {
+    closed(
+        &[
+            (
+                "scheme",
+                json!({ "const": crate::AUDIT_FINGERPRINT_SCHEME }),
+            ),
+            (
+                "version",
+                json!({ "type": "integer", "minimum": 1, "maximum": 1_000_000 }),
+            ),
+            (
+                "key",
+                json!({ "type": "string", "pattern": "^[A-Za-z0-9_-]{43}$" }),
+            ),
+        ],
+        &["scheme", "version", "key"],
     )
 }
 
@@ -157,9 +191,14 @@ fn toggle(extra: &[(&str, Value)]) -> Value {
     closed(&props, &required)
 }
 
+const WORK_EMAIL_DOMAINS_MAX: usize = 32;
+const WORK_EMAIL_DOMAIN_PATTERN: &str =
+    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$";
+
 fn shadow_ai_discovery() -> Value {
     let sources: Vec<(&str, Value)> = ShadowAiSources::KEYS
         .iter()
+        .chain(ShadowAiSources::OPTIONAL_KEYS.iter())
         .map(|key| (*key, flag()))
         .collect();
     closed(
@@ -168,6 +207,18 @@ fn shadow_ai_discovery() -> Value {
             ("scanIntervalMinutes", count(0)),
             ("sources", closed(&sources, &ShadowAiSources::KEYS)),
             ("sdkPackagePaths", list(filled())),
+            (
+                "workEmailDomains",
+                json!({
+                    "type": "array",
+                    "maxItems": WORK_EMAIL_DOMAINS_MAX,
+                    "items": {
+                        "type": "string",
+                        "maxLength": 253,
+                        "pattern": WORK_EMAIL_DOMAIN_PATTERN
+                    }
+                }),
+            ),
         ],
         &["enabled", "scanIntervalMinutes"],
     )
@@ -363,23 +414,13 @@ fn network_proxy() -> Value {
 }
 
 fn extensions() -> Value {
-    let hive_mind = closed(
-        &[
-            ("enabled", flag()),
-            ("participationMode", one_of(&HiveMindParticipation::ALL)),
-            ("collections", list(text())),
-            ("projects", list(text())),
-            ("teams", list(text())),
-        ],
-        &[
-            "enabled",
-            "participationMode",
-            "collections",
-            "projects",
-            "teams",
-        ],
-    );
-    closed(&[("hiveMind", hive_mind)], &[])
+    json!({
+        "type": "object",
+        "properties": { "shadowAiCatalogue": { "type": "object" } },
+        "required": [],
+        "propertyNames": { "pattern": EXTENSION_KEY_PATTERN },
+        "additionalProperties": { "type": "object" },
+    })
 }
 
 fn plugin_auth() -> Value {
@@ -490,6 +531,9 @@ pub(crate) fn definitions() -> Map<String, Value> {
         ("SessionExports", session_exports()),
         ("SessionTimeouts", session_timeouts()),
         ("Logging", logging()),
+        ("Documents", documents()),
+        ("AuditFingerprint", audit_fingerprint()),
+        ("AuditRecording", audit_recording()),
         ("NetworkProxy", network_proxy()),
         ("Extensions", extensions()),
         ("PluginAuth", plugin_auth()),

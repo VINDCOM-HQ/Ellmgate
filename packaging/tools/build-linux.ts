@@ -17,6 +17,7 @@ import {
   desktopPayload,
   DIRECTORY_MODE,
   LINUX_PACKAGES,
+  machineUnitNames,
   metainfoRelease,
   PACKAGES,
   payloadFor,
@@ -27,6 +28,7 @@ import {
   type DebField,
   type DebScriptFile,
   type LinuxPackage,
+  type MachineService,
   type MetainfoRelease,
   type PackageIdentity,
   type PayloadFile,
@@ -56,6 +58,7 @@ export type BuildUnit = {
   readonly rpmScripts: readonly RpmScriptFile[]
   readonly debFields: (debVersion: string) => readonly DebField[]
   readonly rpmRequires: readonly string[]
+  readonly machineUnits: readonly string[]
 }
 
 export type BuildRequest = {
@@ -127,9 +130,10 @@ export async function pinDirectoryModes(root: string): Promise<void> {
   await Promise.all([root, ...directories].map((directory) => chmod(directory, DIRECTORY_MODE)))
 }
 
-async function renderedScript(file: string): Promise<string> {
+async function renderedScript(file: string, machineUnits: readonly string[]): Promise<string> {
   const stop = await readFile(path.join(LINUX_DIR, "stop-engines.sh"), "utf8")
-  return renderScript(await readFile(path.join(LINUX_DIR, file), "utf8"), stop)
+  const services = await readFile(path.join(LINUX_DIR, "machine-services.sh"), "utf8")
+  return renderScript(await readFile(path.join(LINUX_DIR, file), "utf8"), stop, services, machineUnits)
 }
 
 async function md5sums(root: string, payload: readonly PayloadFile[]): Promise<string> {
@@ -151,7 +155,7 @@ async function buildDeb(context: BuildContext, unit: BuildUnit): Promise<string>
   await mkdir(control, { recursive: true })
   await Promise.all(
     unit.debScripts.map(async ([script, file]) =>
-      writeFile(path.join(control, script), await renderedScript(file), { mode: 0o755 }),
+      writeFile(path.join(control, script), await renderedScript(file, unit.machineUnits), { mode: 0o755 }),
     ),
   )
   const version = debVersion(context.version)
@@ -179,7 +183,9 @@ async function buildRpm(context: BuildContext, unit: BuildUnit): Promise<string>
   await stagePayload(root, payloadFor(unit.payload, "rpm"), context.release)
   await pinDirectoryModes(root)
   const scriptlets = await Promise.all(
-    unit.rpmScripts.map(async ([scriptlet, file]) => [scriptlet, await renderedScript(file)] as const),
+    unit.rpmScripts.map(
+      async ([scriptlet, file]) => [scriptlet, await renderedScript(file, unit.machineUnits)] as const,
+    ),
   )
   const { version, release } = rpmVersion(context.version)
   const arch = rpmArchitecture(context.arch)
@@ -242,6 +248,25 @@ export function requiredPath(value: string | undefined, flag: string): string {
   return path.resolve(value)
 }
 
+export async function machineServicesIn(directory: string | undefined): Promise<readonly MachineService[]> {
+  if (!directory) return []
+  const root = path.resolve(directory)
+  const entries = await readdir(root, { withFileTypes: true })
+  const units = entries
+    .filter((entry) => entry.isFile() && entry.name.startsWith("ellmgate-") && entry.name.endsWith(".service"))
+    .map((entry) => entry.name)
+    .sort()
+  return Promise.all(
+    units.map(async (unit) => {
+      const name = unit.slice(0, -".service".length)
+      const binary = path.join(root, name)
+      const found = await stat(binary).catch(() => undefined)
+      if (!found?.isFile()) throw new Error(`machine service unit ${unit} has no ${name} binary beside it`)
+      return { name, binary, unit: path.join(root, unit) }
+    }),
+  )
+}
+
 export type BinaryPaths = {
   readonly desktop?: string
   readonly engine?: string
@@ -251,8 +276,9 @@ export type BinaryPaths = {
   readonly "selinux-module"?: string
 }
 
-export function baseBinaries(paths: BinaryPaths): BaseBinaries {
+export function baseBinaries(paths: BinaryPaths, machineServices: readonly MachineService[] = []): BaseBinaries {
   return {
+    machineServices,
     engine: requiredPath(paths.engine, "engine"),
     tui: requiredPath(paths.tui, "tui"),
     netproxy: requiredPath(paths.netproxy, "netproxy"),
@@ -261,19 +287,25 @@ export function baseBinaries(paths: BinaryPaths): BaseBinaries {
   }
 }
 
-export function packageUnit(linuxPackage: LinuxPackage, paths: BinaryPaths, repoRoot: string): BuildUnit {
+export function packageUnit(
+  linuxPackage: LinuxPackage,
+  paths: BinaryPaths,
+  repoRoot: string,
+  machineServices: readonly MachineService[] = [],
+): BuildUnit {
   const metadata = PACKAGES[linuxPackage]
   return {
     identity: metadata,
     formats: metadata.formats,
     payload:
       linuxPackage === "base"
-        ? basePayload(baseBinaries(paths), repoRoot)
+        ? basePayload(baseBinaries(paths, machineServices), repoRoot)
         : desktopPayload(requiredPath(paths.desktop, "desktop"), repoRoot),
     debScripts: metadata.maintainerScripts ? BASE_DEB_SCRIPTS : [],
     rpmScripts: metadata.maintainerScripts ? BASE_RPM_SCRIPTS : [],
     debFields: (version) => debFields(linuxPackage, version),
     rpmRequires: linuxPackage === "base" ? BASE_RPM_REQUIRES : [],
+    machineUnits: linuxPackage === "base" ? machineUnitNames(machineServices) : [],
   }
 }
 
@@ -281,8 +313,9 @@ export function packageUnits(
   packages: readonly LinuxPackage[],
   paths: BinaryPaths,
   repoRoot: string,
+  machineServices: readonly MachineService[] = [],
 ): readonly BuildUnit[] {
-  return packages.map((linuxPackage) => packageUnit(linuxPackage, paths, repoRoot))
+  return packages.map((linuxPackage) => packageUnit(linuxPackage, paths, repoRoot, machineServices))
 }
 
 async function main(): Promise<void> {
@@ -294,6 +327,7 @@ async function main(): Promise<void> {
       netproxy: { type: "string" },
       logdir: { type: "string" },
       "selinux-module": { type: "string" },
+      "machine-services-dir": { type: "string" },
       arch: { type: "string" },
       formats: { type: "string" },
       packages: { type: "string" },
@@ -306,7 +340,8 @@ async function main(): Promise<void> {
   const packages = parsePackages(values.packages)
   const formats = parseFormats(values.formats)
   const arch = parseArchitecture(values.arch)
-  const units = packageUnits(packages, values, REPO_ROOT)
+  const machineServices = await machineServicesIn(values["machine-services-dir"])
+  const units = packageUnits(packages, values, REPO_ROOT, machineServices)
   const version = packageVersion({
     file: await readVersionFile(),
     stamped: process.env.ELLMGATE_VERSION,
@@ -318,6 +353,7 @@ async function main(): Promise<void> {
       { name: "ellmgate-engine", path: binaries.engine },
       { name: "ellmgate-tui", path: binaries.tui },
       { name: "ellmgate-netproxy", path: binaries.netproxy },
+      ...machineServices.map((service) => ({ name: service.name, path: service.binary })),
     ])
   }
   await buildPackages({

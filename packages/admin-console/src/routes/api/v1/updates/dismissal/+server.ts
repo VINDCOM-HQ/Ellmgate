@@ -2,7 +2,7 @@ import { z } from "zod"
 import { db } from "#db"
 import { updateDismissedTable } from "#schema"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, handleError } from "#lib/server/api-utils.ts"
 import type { RequestHandler } from "./$types"
 
@@ -27,10 +27,12 @@ export const POST: RequestHandler = async ({ request }) => {
         target: [updateDismissedTable.tenantId, updateDismissedTable.component, updateDismissedTable.version],
       })
 
-    await auditLog(auth, request, 200, {
-      forceLog: true,
+    await recordConsoleChange(auth, request, 200, {
       resource: "update_notice",
+      resourceKey: `${body.component}:${body.version}`,
       action: "update.dismiss",
+      before: null,
+      after: { component: body.component, version: body.version },
       details: { component: body.component, version: body.version },
     })
 

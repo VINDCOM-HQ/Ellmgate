@@ -2,6 +2,7 @@ import { createSseParser, isEventStream, SseStreamError, type SseMessage } from 
 import { redactionNoticeFrom } from "./dlp-notice"
 import { budgetWarningFrom, type BudgetNotice } from "./budget-notice"
 import { attachmentsOmittedFrom } from "./attachment-notice"
+import { toolsUnavailableFrom } from "./tools-unavailable-notice"
 import { isValidTraceparent, newTraceparent } from "./traceparent"
 import { CONTEXT_OVERFLOW_CODE, isContextOverflowCode } from "./context-governance"
 import { QuotaExceededError, isQuotaExceededCode, quotaLimitFrom } from "./quota-error"
@@ -16,6 +17,7 @@ export type FetchSseOptions = {
   onRedactionNotice?: (count: number) => void
   onBudgetWarning?: (notice: BudgetNotice) => void
   onAttachmentsOmitted?: (count: number) => void
+  onToolsUnavailable?: () => void
   onRequestId?: (requestId: string | null) => void
   idleTimeoutMs?: number
   maxBufferBytes?: number
@@ -118,6 +120,7 @@ export async function fetchSse(
     if (budgetWarning !== null) options.onBudgetWarning?.(budgetWarning)
     const omitted = attachmentsOmittedFrom(response.headers)
     if (omitted !== null) options.onAttachmentsOmitted?.(omitted)
+    if (toolsUnavailableFrom(response.headers)) options.onToolsUnavailable?.()
     if (!response.body) throw new Error("sse_no_body")
     if (!isEventStream(response.headers.get("content-type"))) throw new GatewayFailureError("gateway_protocol")
     await consumeEvents(response.body, onEvent, signal, options)

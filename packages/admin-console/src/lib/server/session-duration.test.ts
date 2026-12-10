@@ -27,7 +27,10 @@ const testState = {
 
 mock.module("#runtime-env", () => ({
   ...actualEnv,
-  env: () => ({ ENCRYPTION_KEY: "session-duration-test-encryption-key-0123456789", ADMIN_CONSOLE_URL: "http://localhost" }),
+  env: () => ({
+    ENCRYPTION_KEY: "session-duration-test-encryption-key-0123456789",
+    ADMIN_CONSOLE_URL: "http://localhost",
+  }),
   isSecureCookies: () => false,
   cookieSameSite: () => "strict" as const,
 }))

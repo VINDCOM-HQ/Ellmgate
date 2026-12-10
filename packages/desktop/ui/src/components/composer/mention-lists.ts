@@ -1,4 +1,4 @@
-import { createEffect, createMemo, on } from "solid-js"
+import { createEffect, createMemo, on, onCleanup } from "solid-js"
 import { createSearchableList } from "@ellmgate-ai/ui/primitives/searchable-list"
 import { useActions } from "@/context/actions/actions"
 import { isFeatured } from "@/context/actions/registry"
@@ -6,6 +6,7 @@ import { useFileStore } from "@/context/files/file-store"
 import { useConversations } from "@/context/conversation/conversation-store"
 import type { AtOption, SlashCommand } from "./slash-popover"
 import { CommandTemplate } from "@vindcom/platform-core/commands/command-template"
+import { createLatestSearch, MENTION_SEARCH_DELAY_MS } from "./latest-search"
 
 const GROUP_RANK: Record<string, number> = { agent: 0, recent: 1 }
 const OTHER_GROUP_RANK = 2
@@ -46,10 +47,16 @@ export function createMentionLists(input: MentionListsInput): MentionLists {
     ),
   )
 
+  const pathSearch = createLatestSearch<string>({
+    delayMs: MENTION_SEARCH_DELAY_MS,
+    search: (query, signal) => files.searchFilesAndDirectories(query, signal),
+  })
+  onCleanup(pathSearch.cancel)
+
   const mentionCandidates = async (query: string): Promise<AtOption[]> => {
+    const found = (await pathSearch.run(query)) ?? []
     const recent = input.recentPaths()
     const pinned = new Set(recent)
-    const found = await files.searchFilesAndDirectories(query)
     const recentOptions = recent.map((path): AtOption => ({ type: "file", path, display: path, recent: true }))
     const searchOptions = found
       .filter((path) => !pinned.has(path))

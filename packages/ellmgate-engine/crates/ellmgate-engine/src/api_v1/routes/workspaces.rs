@@ -42,6 +42,7 @@ pub(crate) async fn get_current_workspace(
     workspace: RequestWorkspace,
 ) -> ApiResult<Body<Workspace>> {
     let record = crate::projects::current_project(&state, workspace.as_str())?;
+    crate::snapshot_queue::warm(&state, workspace.as_str());
     Ok(data_body(resources::workspace(&record)))
 }
 
@@ -57,12 +58,13 @@ pub(crate) async fn update_workspace(
 
 pub(crate) async fn get_workspace_paths(workspace: RequestWorkspace) -> Body<WorkspacePaths> {
     let directory = workspace.0;
+    let worktree_path = crate::project::worktree_off_runtime(&directory).await;
     let slashed = |path: std::path::PathBuf| path.to_string_lossy().replace('\\', "/");
     data_body(WorkspacePaths {
         home_path: crate::config::home(),
         state_path: slashed(crate::config::state_dir()),
         config_path: slashed(crate::config::config_dir()),
-        worktree_path: crate::project::worktree(&directory),
+        worktree_path,
         workspace_path: directory,
     })
 }
@@ -398,3 +400,7 @@ pub(crate) async fn get_workspace_instructions(
         repository: status.get("repository").and_then(repository),
     })
 }
+
+#[cfg(test)]
+#[path = "workspaces_tests.rs"]
+mod tests;

@@ -11,7 +11,20 @@ export async function typeIntoComposer(page: Page, text: string): Promise<void> 
   await page.keyboard.type(text)
 }
 
+export function workingFolder(page: Page): Locator {
+  return page.locator(dom.promptDirectory)
+}
+
+export function sendButton(page: Page): Locator {
+  return page.locator(dom.promptSend)
+}
+
+export async function waitForWorkingFolder(page: Page): Promise<void> {
+  await expect(workingFolder(page)).toHaveAttribute("data-state", "resolved")
+}
+
 export async function submitComposer(page: Page, text: string): Promise<void> {
+  await waitForWorkingFolder(page)
   await typeIntoComposer(page, text)
   await page.keyboard.press("Enter")
 }

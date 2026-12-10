@@ -1,6 +1,5 @@
 import { describe, it, expect } from "bun:test"
 import {
-  TOOL_ACCESS_CATEGORIES,
   defaultForm,
   formatPolicyTargets,
   formatRuleSummary,
@@ -81,12 +80,8 @@ describe("round-trip fidelity", () => {
   })
 
   it("round-trips a permission key the editor has no tool row for", () => {
-    const stored = { "*": "deny", read: "allow", hive_mind_search: "allow", custom_tool: { "src/**": "ask" } }
+    const stored = { "*": "deny", read: "allow", extension_search: "allow", custom_tool: { "src/**": "ask" } }
     expect(rulesToNestedPermission(nestedPermissionToRules(stored))).toEqual(stored)
-  })
-
-  it("offers no Enterprise-only tool row in Community", () => {
-    expect(TOOL_ACCESS_CATEGORIES.map((category) => category.id)).not.toContain("hive_mind_search")
   })
 
   it("rules -> nested -> rules reproduces an equivalent rule set (order-independent)", () => {

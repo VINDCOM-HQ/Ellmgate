@@ -112,6 +112,58 @@ describe("userKeySigner", () => {
   })
 })
 
+describe("device agent policy", () => {
+  test("signs the policy bound to the machine enrolment, its device key and the proof nonce", async () => {
+    const key = await userKey()
+    const nonce = EnrollmentProtocol.newNonce()
+    const rawBody = JSON.stringify({ schemaVersion: 1 })
+    const header = await signer.signAgentPolicy({ enrollmentId: ENROLLMENT, nonce, audience: key.thumbprint, rawBody })
+    const bound = { header, rawBody, typ: "agent_policy" as const, anchor, nowSeconds: NOW_SECONDS }
+    const verified = await ConfigSignature.verify({
+      ...bound,
+      expectedNonce: nonce,
+      expectedUserId: ENROLLMENT,
+      expectedAudience: key.thumbprint,
+    })
+    expect(verified.ok).toBe(true)
+    expect(verified.ok ? verified.envelope.typ : null).toBe("agent_policy")
+    expect(
+      (
+        await ConfigSignature.verify({
+          ...bound,
+          expectedNonce: "other",
+          expectedUserId: ENROLLMENT,
+          expectedAudience: key.thumbprint,
+        })
+      ).ok,
+    ).toBe(false)
+    expect(
+      (
+        await ConfigSignature.verify({
+          ...bound,
+          expectedNonce: nonce,
+          expectedUserId: USER_KEY,
+          expectedAudience: key.thumbprint,
+        })
+      ).ok,
+    ).toBe(false)
+    expect((await ConfigSignature.verify({ ...bound, expectedNonce: nonce, expectedUserId: ENROLLMENT })).ok).toBe(
+      false,
+    )
+    expect(
+      (
+        await ConfigSignature.verify({
+          ...bound,
+          typ: "config",
+          expectedNonce: nonce,
+          expectedUserId: ENROLLMENT,
+          expectedAudience: key.thumbprint,
+        })
+      ).ok,
+    ).toBe(false)
+  })
+})
+
 describe("device certificates", () => {
   test("a fresh machine-attested key gets a cert that ends when its attestation goes stale", () => {
     const attestedAt = new Date(NOW.getTime() - 23.5 * 3_600_000)

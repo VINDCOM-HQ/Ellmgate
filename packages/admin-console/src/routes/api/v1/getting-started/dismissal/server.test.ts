@@ -21,13 +21,19 @@ mock.module("#lib/server/chat-utils.ts", () => ({
   resolveUserId: async () => USER,
 }))
 
-const audits: Array<{ resource?: string; resourceId?: string; action?: string; details?: unknown }> = []
+const audits: Array<{
+  resource?: string
+  resourceId?: string
+  action?: string
+  forceLog?: boolean
+  details?: unknown
+}> = []
 mock.module("#lib/server/audit.ts", () => ({
   auditLog: async (
     _auth: unknown,
     _request: Request,
     _status: number,
-    options?: { resource?: string; resourceId?: string; action?: string; details?: unknown },
+    options?: { resource?: string; resourceId?: string; action?: string; forceLog?: boolean; details?: unknown },
   ) => {
     audits.push({ ...options })
   },
@@ -60,7 +66,8 @@ describe("POST /api/v1/getting-started/dismissal", () => {
         resource: "getting_started_checklist",
         resourceId: USER,
         action: "getting_started.dismiss",
-        details: { dismissed: true },
+        forceLog: true,
+        details: { dismissed: true, change: { v: 1, fields: ["dismissed"], masked: [] } },
       },
     ])
   })

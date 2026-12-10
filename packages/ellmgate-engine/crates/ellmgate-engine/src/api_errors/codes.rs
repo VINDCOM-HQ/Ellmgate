@@ -53,6 +53,7 @@ error_codes! {
     SessionBusy => "session_busy", CONFLICT, "The session is running a turn in another Ellmgate window";
     SessionLeaseLost => "session_lease_lost", CONFLICT, "The session turn was taken over by another Ellmgate window";
     Conflict => "conflict", CONFLICT, "The record changed since it was read. Reload and try again";
+    PolicyHold => "policy_hold", CONFLICT, "Your organisation's policy blocked this session repeatedly. Review what was blocked and acknowledge it before you continue.";
     SessionExpired => "session_expired", UNAUTHORIZED, "Your session has expired. Sign in again to continue.";
     ReauthenticationRequired => "reauthentication_required", UNAUTHORIZED, "Sign in again so your organisation's session limits can be applied.";
     SignInRequired => "sign_in_required", UNAUTHORIZED, "Sign in to open a terminal.";

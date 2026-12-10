@@ -1,6 +1,8 @@
 use gateway_core::admin::*;
 use gateway_core::mcp::ResolvedMcpAccess;
-use gateway_core::session_export::{SessionExportAuthorization, SessionExportRegistration};
+use gateway_core::session_export::{
+    SessionExportAudienceView, SessionExportAuthorization, SessionExportRegistration,
+};
 
 use super::contract_fixture_samples as sample;
 use super::contract_fixture_tests::Check::{Emits, NotHandled, Reads};
@@ -75,12 +77,6 @@ pub(super) const ROUTES: &[Coverage] = &[
             Reads("/response", read::<DataEnvelope<SubjectIdentityMatch>>),
             Reads("/response/data", read::<SubjectIdentityMatch>),
         ],
-    },
-    Coverage {
-        id: "hivemind.entitlement",
-        checks: &[NotHandled(
-            "HiveMind calls this route; the gateway never does",
-        )],
     },
     Coverage {
         id: "gateway.advisorConfig",
@@ -301,11 +297,29 @@ pub(super) const ROUTES: &[Coverage] = &[
         ],
     },
     Coverage {
+        id: "gateway.users.toolPolicy",
+        checks: &[
+            Reads("/response", read::<DataEnvelope<ToolPolicy>>),
+            Reads("/response/data", read::<ToolPolicy>),
+            Reads("/response/data/rules/0", read::<ToolPolicyRule>),
+            Reads("/response/data/controls/0", read::<StoredPolicyControl>),
+            Reads("/response/data/policyBlock", read::<PolicyBlockSettings>),
+        ],
+    },
+    Coverage {
         id: "gateway.users.agentTools.call",
         checks: &[
             Emits("/request", sample::agent_tool_call),
             Reads("/response", read::<DataEnvelope<AgentToolCallResponse>>),
             Reads("/response/data", read::<AgentToolCallResponse>),
+        ],
+    },
+    Coverage {
+        id: "gateway.users.agentTools.taskResolution",
+        checks: &[
+            Emits("/request", sample::agent_task_resolution),
+            Reads("/response", read::<DataEnvelope<AgentTaskPlan>>),
+            Reads("/response/data", read::<AgentTaskPlan>),
         ],
     },
     Coverage {
@@ -382,6 +396,21 @@ pub(super) const ROUTES: &[Coverage] = &[
         checks: &[],
     },
     Coverage {
+        id: "gateway.sessionExports.audience.get",
+        checks: &[
+            Reads("/response", read::<DataEnvelope<SessionExportAudienceView>>),
+            Reads("/response/data", read::<SessionExportAudienceView>),
+        ],
+    },
+    Coverage {
+        id: "gateway.sessionExports.audience.update",
+        checks: &[
+            Emits("/request", sample::session_export_audience_update),
+            Reads("/response", read::<DataEnvelope<SessionExportAudienceView>>),
+            Reads("/response/data", read::<SessionExportAudienceView>),
+        ],
+    },
+    Coverage {
         id: "gateway.evals.claim",
         checks: &[NotHandled(EVALUATIONS)],
     },
@@ -450,9 +479,33 @@ pub(super) const ROUTES: &[Coverage] = &[
         )],
     },
     Coverage {
+        id: "gateway.auditDroppedEvents",
+        checks: &[
+            Emits("/request", sample::audit_dropped),
+            Reads("/response", read::<DataEnvelope<AcceptedCount>>),
+            Reads("/response/data", read::<AcceptedCount>),
+        ],
+    },
+    Coverage {
         id: "gateway.sessionCryptoAuditEvents",
         checks: &[
             Emits("/request", sample::session_crypto_audit),
+            Reads("/response", read::<DataEnvelope<AcceptedCount>>),
+            Reads("/response/data", read::<AcceptedCount>),
+        ],
+    },
+    Coverage {
+        id: "gateway.sessionDeleteAuditEvents",
+        checks: &[
+            Emits("/request", sample::session_delete_audit),
+            Reads("/response", read::<DataEnvelope<AcceptedCount>>),
+            Reads("/response/data", read::<AcceptedCount>),
+        ],
+    },
+    Coverage {
+        id: "gateway.sessionDownloadAuditEvents",
+        checks: &[
+            Emits("/request", sample::session_download_audit),
             Reads("/response", read::<DataEnvelope<AcceptedCount>>),
             Reads("/response/data", read::<AcceptedCount>),
         ],

@@ -6,6 +6,7 @@ pub mod local_sign_in;
 pub mod managed_dir;
 pub mod oidc_sign_in;
 pub mod os_keystore;
+pub mod sign_in_failure;
 pub mod state;
 #[cfg(all(test, not(debug_assertions)))]
 pub(crate) mod test_env_lock;

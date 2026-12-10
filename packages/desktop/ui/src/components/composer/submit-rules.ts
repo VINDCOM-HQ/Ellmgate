@@ -1,4 +1,4 @@
-import type { SendBlock } from "@/context/send-gate"
+import type { ComposerSendBlock } from "./composer-folder"
 
 export { requestErrorMessage } from "@ellmgate-ai/util/request-error"
 
@@ -30,12 +30,15 @@ export function matchCustomCommand<T extends NamedCommand>(
 export type WorktreeChoice = { kind: "project" } | { kind: "create" } | { kind: "existing"; directory: string }
 
 export function worktreeChoice(selection: string | undefined): WorktreeChoice {
-  if (selection === undefined || selection === "main") return { kind: "project" }
+  if (selection === undefined || selection === "" || selection === "main") return { kind: "project" }
   if (selection === "create") return { kind: "create" }
   return { kind: "existing", directory: selection }
 }
 
-export function sendBlockNotice(reason: SendBlock) {
+export function sendBlockNotice(reason: ComposerSendBlock) {
+  if (reason === "folder_resolving") {
+    return { title: "compose.wait.folder.title", description: "compose.wait.folder" } as const
+  }
   if (reason === "config_loading") {
     return { title: "compose.wait.loading.title", description: "compose.wait.loading" } as const
   }

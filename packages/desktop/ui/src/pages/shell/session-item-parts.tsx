@@ -54,7 +54,13 @@ export function SessionPreview(props: {
   )
 }
 
-export function ArchiveAction(props: { dense?: boolean; mobile?: boolean; onArchive: () => void }) {
+export function SessionRowActions(props: {
+  dense?: boolean
+  mobile?: boolean
+  busy?: boolean
+  onArchive: () => void
+  onDelete: () => void
+}) {
   const { t } = useLocale()
   const corner = () => (props.dense ? "top-0.5 right-0.5" : "top-1 right-1")
   const visibility = () => (props.mobile ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0")
@@ -72,6 +78,21 @@ export function ArchiveAction(props: { dense?: boolean; mobile?: boolean; onArch
             event.preventDefault()
             event.stopPropagation()
             props.onArchive()
+          }}
+        />
+      </Tooltip>
+      <Tooltip content={t("shared.btn.delete")} placement="top">
+        <GlyphButton
+          glyph="trash"
+          look="quiet"
+          class="size-6 rounded-md"
+          aria-label={t("shared.btn.delete")}
+          data-action="delete-session"
+          disabled={props.busy}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            props.onDelete()
           }}
         />
       </Tooltip>

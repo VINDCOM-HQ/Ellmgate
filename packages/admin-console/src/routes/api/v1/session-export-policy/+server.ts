@@ -64,10 +64,10 @@ export const PATCH: RequestHandler = async ({ request }) => {
       action: "policy_update",
       status: 200,
       details: {
-        changed: Object.keys(parsed.data).filter(
+        changed: Object.keys(change.after.policy).filter(
           (key) =>
             JSON.stringify(change.before[key as keyof SessionExport.Policy]) !==
-            JSON.stringify(parsed.data[key as keyof SessionExport.Policy]),
+            JSON.stringify(change.after.policy[key as keyof SessionExport.Policy]),
         ),
       },
     })

@@ -70,3 +70,15 @@ describe("the retired Exa code search tool", () => {
     )
   })
 })
+
+describe("the task tool is run by the gateway, not the admin console", () => {
+  it("refuses task with a client error naming the gateway and makes no outbound request", async () => {
+    const error = await captureRefusal("task", { description: "Review", subagent_type: "explore" })
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(400)
+    expect((error as ApiError).details).toEqual({
+      issues: [{ path: "toolName", message: "This tool is executed by the gateway and is not available here" }],
+    })
+    expect(fetchedUrls).toEqual([])
+  })
+})

@@ -46,6 +46,13 @@ describe("ShadowAiCatalogue", () => {
     expect(ShadowAiCatalogue.Catalogue.safeParse({ ...catalogue, entries: [wrong] }).success).toBe(false)
   })
 
+  it("reserves the unclassified vendor for findings no entry matches", () => {
+    const mcp = { id: "mcp.unclassified.server", name: "X", vendor: "X", source: "mcp_server", match: { npm: ["x"] } }
+    expect(ShadowAiCatalogue.Entry.safeParse(mcp).success).toBe(false)
+    expect(ShadowAiCatalogue.Entry.safeParse({ ...mcp, id: "custom.mcp.unclassified.server" }).success).toBe(false)
+    expect(ShadowAiCatalogue.Entry.safeParse({ ...mcp, id: "mcp.unclassifiedish.server" }).success).toBe(true)
+  })
+
   it("refuses duplicate ids", () => {
     expect(ShadowAiCatalogue.Catalogue.safeParse({ ...catalogue, entries: [app, app] }).success).toBe(false)
   })
@@ -111,5 +118,141 @@ describe("ShadowAiCatalogue", () => {
 
   it("accepts only calendar catalogue versions", () => {
     expect(ShadowAiCatalogue.Catalogue.safeParse({ ...catalogue, catalogueVersion: "latest" }).success).toBe(false)
+  })
+})
+
+const agent = {
+  id: "agent.anthropic.claude-code",
+  name: "Claude Code",
+  vendor: "Anthropic",
+  source: "ai_agent",
+  match: {
+    commands: ["claude"],
+    configDirs: [{ os: ["windows", "macos", "linux"], base: "home", path: [".claude"] }],
+    adapter: "claude-code",
+  },
+  provenance: [{ field: "configDirs", url: "https://code.claude.com/docs/en/claude-directory", checked: "2026-12-07" }],
+  controls: [{ action: "govern", os: ["windows", "macos", "linux"] }],
+  exports: { hostnames: ["api.anthropic.com"] },
+}
+
+const mcp = {
+  id: "mcp.modelcontextprotocol.filesystem",
+  name: "Filesystem MCP server",
+  vendor: "Model Context Protocol",
+  source: "mcp_server",
+  match: { npm: ["@modelcontextprotocol/server-filesystem"] },
+  controls: [{ action: "remove_config", os: ["windows", "macos", "linux"] }],
+}
+
+const plugin = {
+  id: "plugin.example.release-notes",
+  name: "Release notes skill",
+  vendor: "Example",
+  source: "agent_plugin",
+  match: { agents: ["claude-code"], kinds: ["skill"], names: ["release-notes"] },
+}
+
+const key = {
+  id: "key.openai.api",
+  name: "OpenAI API key",
+  vendor: "OpenAI",
+  source: "api_key",
+  match: { secretKinds: ["openai_key", "openai_key_legacy"] },
+}
+
+const v2 = { schemaVersion: 2, catalogueVersion: "2026.12.1", entries: [app, server, store, agent, mcp, plugin, key] }
+
+describe("ShadowAiCatalogue schema 2", () => {
+  it("accepts agents, MCP servers, agent plugins and API keys with controls and exports", () => {
+    const parsed = ShadowAiCatalogue.Catalogue.safeParse(v2)
+    expect(parsed.error?.issues ?? []).toEqual([])
+  })
+
+  it("still accepts a schema 1 catalogue", () => {
+    expect(ShadowAiCatalogue.Catalogue.safeParse(catalogue).success).toBe(true)
+  })
+
+  it("keeps schema 2 features out of a schema 1 catalogue", () => {
+    expect(ShadowAiCatalogue.Catalogue.safeParse({ ...catalogue, entries: [app, agent] }).success).toBe(false)
+    const controlled = { ...app, controls: [{ action: "terminate", os: ["windows"] }] }
+    expect(ShadowAiCatalogue.Catalogue.safeParse({ ...catalogue, entries: [controlled] }).success).toBe(false)
+  })
+
+  it("accepts an admin's custom entry under the reserved prefix", () => {
+    const custom = { ...mcp, id: "custom.mcp.acme.internal-tools", name: "Acme internal tools" }
+    expect(ShadowAiCatalogue.Entry.safeParse(custom).success).toBe(true)
+    expect(ShadowAiCatalogue.CustomEntry.safeParse(custom).success).toBe(true)
+    expect(ShadowAiCatalogue.CustomEntry.safeParse(mcp).success).toBe(false)
+    expect(ShadowAiCatalogue.isCustomId("custom.mcp.acme.internal-tools")).toBe(true)
+    expect(ShadowAiCatalogue.isCustomId("mcp.acme.internal-tools")).toBe(false)
+  })
+
+  it("refuses a custom id whose prefix does not name the source", () => {
+    expect(ShadowAiCatalogue.Entry.safeParse({ ...mcp, id: "custom.app.acme.tools" }).success).toBe(false)
+  })
+
+  it("allows only the controls that make sense for the source", () => {
+    const governedApp = { ...app, controls: [{ action: "govern", os: ["windows"] }] }
+    expect(ShadowAiCatalogue.Entry.safeParse(governedApp).success).toBe(false)
+    const lanBlockedMcp = { ...mcp, controls: [{ action: "block_lan", os: ["linux"] }] }
+    expect(ShadowAiCatalogue.Entry.safeParse(lanBlockedMcp).success).toBe(false)
+    const lanBlockedServer = { ...server, controls: [{ action: "block_lan", os: ["windows", "linux"] }] }
+    expect(ShadowAiCatalogue.Entry.safeParse(lanBlockedServer).success).toBe(true)
+    const exportedKey = { ...key, controls: [{ action: "export_only", os: ["macos"] }] }
+    expect(ShadowAiCatalogue.Entry.safeParse(exportedKey).success).toBe(true)
+  })
+
+  it("governs only an agent with a known adapter", () => {
+    const unadapted = { ...agent, match: { ...agent.match, adapter: undefined } }
+    expect(ShadowAiCatalogue.Entry.safeParse(unadapted).success).toBe(false)
+    const unknownAdapter = { ...agent, match: { ...agent.match, adapter: "made-up" } }
+    expect(ShadowAiCatalogue.Entry.safeParse(unknownAdapter).success).toBe(false)
+  })
+
+  it("needs a recorded source for agent config folders and MCP hosts", () => {
+    expect(ShadowAiCatalogue.Entry.safeParse({ ...agent, provenance: [] }).success).toBe(false)
+    const remote = { ...mcp, match: { urlHosts: ["api.githubcopilot.com"] } }
+    expect(ShadowAiCatalogue.Entry.safeParse(remote).success).toBe(false)
+    const sourced = {
+      ...remote,
+      provenance: [{ field: "urlHosts", url: "https://github.com/github/github-mcp-server", checked: "2026-12-07" }],
+    }
+    expect(ShadowAiCatalogue.Entry.safeParse(sourced).success).toBe(true)
+  })
+
+  it("refuses config folders that climb out of their base", () => {
+    const climbing = {
+      ...agent,
+      match: { ...agent.match, configDirs: [{ os: ["linux"], base: "home", path: ["..", "etc"] }] },
+    }
+    expect(ShadowAiCatalogue.Entry.safeParse(climbing).success).toBe(false)
+  })
+
+  it("accepts only well-formed export identifiers", () => {
+    const withExports = (exports: object) => ({ ...agent, exports })
+    expect(ShadowAiCatalogue.Entry.safeParse(withExports({ hostnames: ["*.openai.com"] })).success).toBe(true)
+    expect(ShadowAiCatalogue.Entry.safeParse(withExports({ hostnames: ["https://openai.com"] })).success).toBe(false)
+    expect(ShadowAiCatalogue.Entry.safeParse(withExports({ macTeamIds: ["5KNVDF7A39"] })).success).toBe(true)
+    expect(ShadowAiCatalogue.Entry.safeParse(withExports({ macTeamIds: ["short"] })).success).toBe(false)
+    expect(ShadowAiCatalogue.Entry.safeParse(withExports({ windowsExeNames: ["ChatGPT.exe"] })).success).toBe(true)
+    expect(ShadowAiCatalogue.Entry.safeParse(withExports({ windowsExeNames: ["..\evil.exe"] })).success).toBe(false)
+    expect(ShadowAiCatalogue.Entry.safeParse(withExports({})).success).toBe(false)
+  })
+
+  it("refuses an API key entry that names no secret kind", () => {
+    expect(ShadowAiCatalogue.Entry.safeParse({ ...key, match: { secretKinds: [] } }).success).toBe(false)
+    expect(ShadowAiCatalogue.Entry.safeParse({ ...key, match: { secretKinds: ["Not A Kind"] } }).success).toBe(false)
+  })
+
+  it("accepts only AI provider secret kinds, so an entry cannot count other credentials", () => {
+    expect(ShadowAiCatalogue.Entry.safeParse({ ...key, match: { secretKinds: ["github_pat"] } }).success).toBe(false)
+    expect(ShadowAiCatalogue.Entry.safeParse({ ...key, match: { secretKinds: ["aws_access_key"] } }).success).toBe(false)
+    expect(ShadowAiCatalogue.Entry.safeParse({ ...key, match: { secretKinds: ["groq_key"] } }).success).toBe(true)
+  })
+
+  it("refuses an agent plugin entry that names hooks", () => {
+    const hooks = { ...plugin, match: { ...plugin.match, kinds: ["skill", "hook"] } }
+    expect(ShadowAiCatalogue.Entry.safeParse(hooks).success).toBe(false)
   })
 })

@@ -65,6 +65,8 @@ Enrolment options:
       --json                    Print the result as JSON
       --machine                 Act on the device-wide enrolment through the bundled engine
 
+Enrolling and unenrolling this device need administrator rights: run these commands from an
+elevated administrator shell (or as root); without it the engine refuses them.
 Enrolment tokens and links are never accepted as plain arguments. Without --fingerprint the
 deployment fingerprint is shown and you confirm it at the terminal; when standard input is not
 a terminal, --fingerprint is required.

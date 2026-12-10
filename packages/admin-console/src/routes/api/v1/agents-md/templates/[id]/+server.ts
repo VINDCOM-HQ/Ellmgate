@@ -1,9 +1,8 @@
 import { AgentsMd } from "@vindcom/platform-core/schemas/agents-md"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { withNoStore } from "#lib/server/gateway-tenant-directory.ts"
-import { templateAuditView } from "#lib/server/agents-md/content.ts"
 import { noStoreJson, publishAgentsMdChange, requireUuidParam } from "#lib/server/agents-md/http.ts"
 import { deleteAgentsMdTemplate, getAgentsMdTemplate, updateAgentsMdTemplate } from "#lib/server/agents-md/templates.ts"
 import type { RequestHandler } from "./$types"
@@ -27,13 +26,10 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
     const update = await parseBody(request, AgentsMd.TemplateUpdate)
     const change = await updateAgentsMdTemplate(auth.tenantId, auth.userId, id, update)
     if (!change.before || !change.after) throw new ApiError(404, "Template not found")
-    await auditLog(auth, request, 200, {
-      details: {
-        section: "agents-md",
-        entity: "template",
-        before: templateAuditView(change.before),
-        after: templateAuditView(change.after),
-      },
+    await recordConsoleChange(auth, request, 200, {
+      before: change.before,
+      after: change.after,
+      details: { section: "agents-md", entity: "template" },
     })
     publishAgentsMdChange(auth.tenantId)
     return noStoreJson({ ...change.after, bytes: AgentsMd.contentByteLength(change.after.content) })
@@ -48,8 +44,10 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
     const id = requireUuidParam(params.id, "id")
     const change = await deleteAgentsMdTemplate(auth.tenantId, id)
     if (!change.before) throw new ApiError(404, "Template not found")
-    await auditLog(auth, request, 204, {
-      details: { section: "agents-md", entity: "template", before: templateAuditView(change.before), after: null },
+    await recordConsoleChange(auth, request, 204, {
+      before: change.before,
+      after: null,
+      details: { section: "agents-md", entity: "template" },
     })
     publishAgentsMdChange(auth.tenantId)
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })

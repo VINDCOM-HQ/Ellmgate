@@ -37,6 +37,8 @@ export const strings = {
   "kit.tool.refusal.policy": "Заблокировано политикой",
   "kit.tool.refusal.rejected": "Отклонено вами",
   "kit.tool.refusal.dismissed": "Закрыто",
+  "kit.tool.refusal.organisation": "Заблокировано политикой вашей организации",
+  "kit.tool.refusal.detailLabel": "Сведения о политике",
   "kit.tool.refusal.reason": "Причина: {{reason}}",
   "kit.tool.refusal.yourReason": "Ваша причина: {{reason}}",
   "kit.count.file.one": "{{count}} файл",

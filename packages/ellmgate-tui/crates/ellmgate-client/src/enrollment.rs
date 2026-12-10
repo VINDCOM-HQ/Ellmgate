@@ -40,9 +40,11 @@ impl EnrollmentError {
                 "Your organisation does not allow users to enrol this device."
             }
             "unenroll_forbidden" => {
-                "Your organisation does not allow users to unenrol this device. Ask IT."
+                "Unenrolling this device needs administrator rights. Ask your IT administrator."
             }
-            "elevation_required" => "This change needs administrator rights.",
+            "elevation_required" => {
+                "Enrolment changes need administrator rights. Ask your IT administrator."
+            }
             "no_pending_enrollment" => "There is no enrolment waiting for confirmation.",
             "fingerprint_mismatch" => {
                 "The deployment fingerprint does not match the one you expected."
@@ -113,7 +115,7 @@ pub enum NotEnrolledReason {
 }
 
 pub const ALREADY_NOT_ENROLLED: &str = "This device was already not enrolled for your account; any enrolment data left on this device was cleared.";
-pub const TRUST_SET_ASIDE_REASON: &str = "Its enrolment was cleared on this device when the local trust data could not be opened and was set aside. The admin console was not told: if it still lists this device, ask your IT administrator to revoke it. Run `ellmgate-tui enroll` to enrol again.";
+pub const TRUST_SET_ASIDE_REASON: &str = "Its enrolment was cleared on this device when the local trust data could not be opened and was set aside. The admin console was not told. Ask your IT administrator to enrol this device again; if the admin console still lists it, they can revoke the old enrolment first.";
 pub const NOTHING_RECORDED_REASON: &str =
     "No enrolment is recorded on this device for your account.";
 
@@ -618,7 +620,7 @@ mod tests {
         let cleared = not_enrolled_report(NotEnrolledReason::LocalTrustSetAside);
         assert_eq!(cleared[0], ALREADY_NOT_ENROLLED);
         assert!(cleared[1].contains("could not be opened and was set aside"));
-        assert!(cleared[1].contains("ellmgate-tui enroll"));
+        assert!(cleared[1].contains("IT administrator"));
         assert!(cleared[1].contains("revoke"));
         let never = not_enrolled_report(NotEnrolledReason::NothingRecorded);
         assert_eq!(never, [ALREADY_NOT_ENROLLED, NOTHING_RECORDED_REASON]);

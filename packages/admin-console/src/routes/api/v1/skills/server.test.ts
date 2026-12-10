@@ -41,7 +41,17 @@ mock.module("#lib/server/auth.ts", () => ({
   requireRole: access.requireRole,
 }))
 
-mock.module("#lib/server/audit.ts", () => ({ auditLog: async () => undefined }))
+const auditDetails: Array<Record<string, unknown> | undefined> = []
+mock.module("#lib/server/audit.ts", () => ({
+  auditLog: async (
+    _auth: unknown,
+    _request: Request,
+    _status: number,
+    options?: { details?: Record<string, unknown> },
+  ) => {
+    auditDetails.push(options?.details)
+  },
+}))
 
 mock.module("#lib/server/config-publisher.ts", () => ({
   ConfigPublisher: { publishConfigChanged: () => undefined },
@@ -118,6 +128,7 @@ beforeEach(() => {
   state.inserted = []
   state.updated = []
   state.uniqueViolation = false
+  auditDetails.length = 0
   access.signIn(adminPrincipal())
 })
 
@@ -179,6 +190,7 @@ describe("PATCH /api/v1/skills/[id] name rules", () => {
     state.matches = [skillRow({ id: OTHER_ID })]
     const res = await PATCH(putEvent(EXISTING_ID, { description: "Changed" }))
     expect(res.status).toBe(200)
+    expect(auditDetails).toEqual([{ change: { v: 1, fields: ["description"], masked: [] } }])
   })
 })
 

@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@ellmgate-ai/sdk": "workspace:*",
+    "@ellmgate-ai/web-categories": "workspace:*",
     "postgres": "3.4.7",
     "zod": "catalog:"
   },

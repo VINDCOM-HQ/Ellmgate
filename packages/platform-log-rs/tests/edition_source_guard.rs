@@ -7,9 +7,6 @@ const MINIMUM_SCANNED_FILES: usize = 5;
 
 const ENTERPRISE_IDENTIFIERS: &[&str] = &[
     "courier",
-    "hivemind",
-    "hive_mind",
-    "HIVEMIND_",
     "subject_context",
     "subject-context",
     "OutboundMasker",
@@ -573,7 +570,7 @@ fn permanent_community_controls_never_count_as_enterprise_hits() {
 
 #[test]
 fn lowercase_identifiers_match_any_case_and_mixed_case_identifiers_match_exactly() {
-    assert_eq!(identifiers_in("struct HiveMindClient;"), vec!["hivemind"]);
+    assert_eq!(identifiers_in("struct CourierClient;"), vec!["courier"]);
     assert!(identifiers_in("struct outboundmasker;").is_empty());
     assert_eq!(
         identifiers_in("struct OutboundMasker;"),

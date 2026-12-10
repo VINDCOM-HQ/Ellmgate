@@ -71,6 +71,7 @@
     "controls": "bun packages/control-conformance/src/cli.ts",
     "check:doc-nav": "bun scripts/check-doc-nav.ts",
     "check:versions": "bun script/check-versions.ts",
+    "check:release-notes": "bun script/check-release-notes.ts",
     "check:notices": "bun scripts/third-party-notices.ts --check",
     "notices": "bun scripts/third-party-notices.ts",
     "export:community": "bun scripts/community-export.ts",

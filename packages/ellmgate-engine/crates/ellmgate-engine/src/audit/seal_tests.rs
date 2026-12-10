@@ -39,6 +39,11 @@ fn decision(session: &str, action: ToolCallAction) -> DeviceAuditEvent {
             tool_name: String::from("bash"),
             rule_source: RuleSource::Admin,
             pattern: None,
+            outcome: None,
+            latency_ms: None,
+            class: None,
+            blocks: None,
+            limit: None,
         },
     })
 }
@@ -53,6 +58,8 @@ fn sealed_state(count: u64) -> QueueState {
             owner: String::from("owner"),
             sequence,
             event: decision(&format!("s-{index}"), ToolCallAction::Denied),
+            record: None,
+            routed: false,
             seal: None,
         });
     }
@@ -191,6 +198,8 @@ fn write_pending(dir: &Path, count: usize) {
                 owner: String::from("owner"),
                 sequence,
                 event: decision(&format!("s-{index}"), ToolCallAction::Denied),
+                record: None,
+                routed: false,
                 seal: None,
             });
         }
@@ -331,6 +340,9 @@ fn os_log_and_log_folder_reasons_are_valid_reason_codes() {
         OS_LOG_SPOOL_UNVERIFIABLE,
         OS_LOG_SPOOL_UNREADABLE,
         OS_LOG_CALLER_REJECTED,
+        OS_LOG_ENTITLEMENT_TAMPERED,
+        OS_LOG_ENTITLEMENT_UNVERIFIABLE,
+        OS_LOG_ENTITLEMENT_UNREADABLE,
         ellmgate_local_storage::layout::LogFallback::MachineFolderMissing.reason(),
         ellmgate_local_storage::layout::LogFallback::OwnFolderUnavailable.reason(),
         ellmgate_local_storage::layout::LogFallback::OwnFolderForeign.reason(),

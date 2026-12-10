@@ -2,7 +2,7 @@ import { z } from "zod"
 import { Page } from "@vindcom/platform-core/http/page"
 import { Department } from "@vindcom/platform-core/schemas/department"
 import { requirePermission } from "#lib/server/department-auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { createdResponse, parseBody, parseInput, handleError, apiErrorResponse } from "#lib/server/api-utils.ts"
 import { createUsageAdjustment, listUsageAdjustments } from "#lib/server/department-utils.ts"
 import { pageResponse, paginate } from "#lib/server/paginate.ts"
@@ -42,8 +42,10 @@ export const POST: RequestHandler = async ({ request }) => {
         return apiErrorResponse({ status: 404, message: "User not found" })
       }
       const adjustment = await createUsageAdjustment(auth.tenantId, dbUserId, body)
-      await auditLog(auth, request, 201, {
-        forceLog: true,
+      await recordConsoleChange(auth, request, 201, {
+        resourceId: adjustment.id,
+        before: null,
+        after: adjustment,
         details: { resource: "usage_adjustment", action: "create", adjustmentId: adjustment.id },
       })
       return createdResponse(request, adjustment.id, { data: adjustment })

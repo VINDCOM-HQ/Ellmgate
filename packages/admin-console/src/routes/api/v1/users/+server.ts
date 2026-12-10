@@ -19,7 +19,7 @@ import { LocalAdmin } from "#lib/server/local-admin.ts"
 import { LocalAuth } from "#lib/server/local-auth.ts"
 import { resolveAuthMode } from "#lib/server/auth-mode.ts"
 import type { RequestHandler } from "./$types"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 
 const ListQuery = z.strictObject({
   includeServiceAccounts: z.enum(["true", "false"]).optional(),
@@ -129,11 +129,13 @@ export const POST: RequestHandler = async ({ request }) => {
         tenantId: auth.tenantId,
       })
 
-      await auditLog(auth, request, 201, {
+      await recordConsoleChange(auth, request, 201, {
         action: "create",
         resource: "user",
         resourceId: identity.userUuid,
-        details: { email: identity.email },
+        before: null,
+        after: { email: identity.email },
+        fields: ["password"],
       })
 
       return createdResponse(

@@ -201,12 +201,12 @@
               <span class="text-[var(--ellmgate-text-secondary)]">Type in the prompt to open the agent picker dialog</span>
             </div>
             <div class="flex items-start gap-3">
-              <kbd class="shrink-0 inline-flex items-center px-2 py-1 text-[11px] font-mono font-semibold bg-[var(--ellmgate-surface)] border border-[var(--ellmgate-border)] rounded shadow-sm text-[var(--ellmgate-text)]">Shift+Tab</kbd>
-              <span class="text-[var(--ellmgate-text-secondary)]">Cycle to the next agent your organisation allows</span>
+              <kbd class="shrink-0 inline-flex items-center px-2 py-1 text-[11px] font-mono font-semibold bg-[var(--ellmgate-surface)] border border-[var(--ellmgate-border)] rounded shadow-sm text-[var(--ellmgate-text)]">Tab</kbd>
+              <span class="text-[var(--ellmgate-text-secondary)]">Cycle to the next agent your organisation allows; Shift+Tab goes back</span>
             </div>
             <div class="flex items-start gap-3">
               <kbd class="shrink-0 inline-flex items-center px-2 py-1 text-[11px] font-mono font-semibold bg-[var(--ellmgate-surface)] border border-[var(--ellmgate-border)] rounded shadow-sm text-[var(--ellmgate-text)]">/mode</kbd>
-              <span class="text-[var(--ellmgate-text-secondary)]">Type in the prompt to cycle agents, the same as Shift+Tab</span>
+              <span class="text-[var(--ellmgate-text-secondary)]">Type in the prompt to cycle agents, the same as Tab</span>
             </div>
             <div class="flex items-start gap-3">
               <kbd class="shrink-0 inline-flex items-center px-2 py-1 text-[11px] font-mono font-semibold bg-[var(--ellmgate-surface)] border border-[var(--ellmgate-border)] rounded shadow-sm text-[var(--ellmgate-text)]">Ctrl+P</kbd>

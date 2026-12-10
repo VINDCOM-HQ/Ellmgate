@@ -108,3 +108,12 @@ fn a_free_text_licence_reason_is_not_a_provisioning_result() {
         .is_err()
     );
 }
+
+#[test]
+fn a_policy_that_needs_a_newer_engine_is_an_update_and_not_a_retryable_failure() {
+    let body = br#"{"error":{"code":"engine_update_required","message":"Update Ellmgate on this device","status":409}}"#;
+    let refusal = crate::client::classify_reply(409, None, body);
+    let outcome = provision_outcome(Err(refusal)).expect("an update is an outcome");
+    assert_eq!(outcome, ProvisionOutcome::EngineUpdateRequired);
+    assert!(!outcome.needs_sign_in());
+}

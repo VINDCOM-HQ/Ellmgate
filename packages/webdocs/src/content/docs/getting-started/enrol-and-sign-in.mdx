@@ -11,21 +11,24 @@ The WebUI runs in the browser and has no engine on your machine, so it needs a s
 
 ## Enrolment
 
-Every Ellmgate install is managed. There is no unmanaged mode, no local configuration file and no way to point a client at a provider yourself. Until the device is enrolled, each client shows an enrolment screen instead of a prompt.
+Every Ellmgate install is managed. There is no unmanaged mode, no local configuration file and no way to point a client at a provider yourself. Until the device is enrolled, each client says so and tells you to ask your IT administrator.
 
 ### Who enrols the device
 
-| How                       | What you do                                                                                                                               |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| IT enrols it for you      | Nothing. IT installs Ellmgate and enrols the machine through device management. See [MDM Deployment](/admin-console/mdm-deployment). |
-| You enrol it with a link  | IT sends an enrolment link. Open it, or paste it into the client's enrolment screen, then confirm the deployment fingerprint.             |
-| You enrol it with a token | IT gives you the admin console address and an enrolment token. Enter both in the client, then confirm the deployment fingerprint.         |
+Only an administrator of the device can enrol or unenrol it. Desktop, VS Code and the TUI cannot enrol or unenrol a device for a person without administrator rights: the Ellmgate engine refuses with **Enrolment needs administrator rights. Ask your IT administrator to enrol this device.** or **Unenrolling this device needs administrator rights. Ask your IT administrator.** Release builds have no setting, policy or flag that changes this.
 
-Your organisation can stop people enrolling devices themselves with the `AllowUserEnrollment` machine policy, and stop them unenrolling with `AllowUserUnenroll`. Then only IT can change the enrolment.
+If you run Ellmgate from a clone of the repository rather than from a package, enrol your development device as described in [Run from Source](/build/run-from-source#9-enrol-your-development-device).
+
+| How                         | Who does it                                                                                                                                                                                   |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Through device management   | IT enrols the machine for every account on it. See [MDM Deployment](/admin-console/mdm-deployment).                                                                                           |
+| From an administrator shell | An administrator runs `ellmgate-tui enroll --machine --token-file <path>` (elevated, SYSTEM or root) for the whole machine, or `ellmgate-tui enroll` from an elevated shell for that account. |
+
+The `AllowUserEnrollment` machine policy still decides whether an elevated `ellmgate-tui enroll` may create a per-account enrolment. The old `AllowUserUnenroll` policy has no effect any more: nobody without administrator rights can unenrol a device.
 
 ### The two checks
 
-Enrolment asks you to confirm two things before anything is saved:
+An enrolment from an administrator shell asks the administrator to confirm two things before anything is saved:
 
 1. **The admin console address.** The client shows the address in plain ASCII form before contacting it, and warns you when it contains international characters, mixes alphabets or does not use HTTPS. Continue only if it is your organisation's console.
 2. **The deployment fingerprint.** After the console answers and its signed reply verifies, the client shows a 32-character fingerprint. Compare it with the one your administrator gave you; administrators find it in the admin console under **System → Device enrolment**, **This deployment**. If the two differ, cancel: the pending enrolment is withdrawn at the console.
@@ -36,17 +39,17 @@ The enrolment link and token are secrets. Only use ones that came from your own 
 
 ### One enrolment for every client
 
-The enrolment belongs to the Ellmgate engine on the device, not to one client. Enrol in Desktop and the TUI and VS Code on the same machine use it too. A device is enrolled with one admin console at a time. To move it to another deployment, unenrol it first, or ask IT.
+The enrolment belongs to the Ellmgate engine on the device, not to one client. Desktop, the TUI and VS Code on the same machine all use it. A device is enrolled with one admin console at a time. To move it to another deployment, ask your IT administrator.
 
 Under WSL, a Linux distribution is a separate device with its own enrolment. See [Windows and WSL](/getting-started/windows-wsl).
 
-### Enrolling in each client
+### What each client shows
 
-| Client  | Where                                                                                                                                                                                |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Desktop | The **Enrol this device** screen, an `ellmgate://enroll` link, or **Settings → Device**. See [Desktop: Enrolment and Sign-in](/desktop/enterprise-login#enrolling-this-device). |
-| TUI     | `ellmgate-tui enroll`. See [TUI: Managed Deployment](/tui/enterprise-mode#enrolling-this-device).                                                                               |
-| VS Code | **Ellmgate: Enrol Device**, or a `vscode://` enrolment link. See [VS Code: Enrolment and Sign-In](/vscode/enterprise-login#enrol-this-device).                                  |
+| Client  | Enrolment                                                                                                                                                                                             |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop | The status under **Settings → Device**. An `ellmgate://enroll` link is refused with the administrator message. See [Desktop: Enrolment and Sign-in](/desktop/enterprise-login#enrolling-this-device). |
+| TUI     | `ellmgate-tui enrollment status`. `enroll` and `unenroll` work only from an elevated administrator shell. See [TUI: Managed Deployment](/tui/enterprise-mode#enrolling-this-device).                  |
+| VS Code | **Ellmgate: Enrolment Status**. A `vscode://` enrolment link is refused with the administrator message. See [VS Code: Enrolment and Sign-In](/vscode/enterprise-login#enrol-this-device).             |
 
 ---
 
@@ -106,7 +109,7 @@ Clients renew your sign-in in the background, so normal use is not interrupted. 
 - renewal keeps failing, for example after a long network outage;
 - your organisation revoked the device.
 
-The engine clients lock the session and ask you to sign in again. Your open session and your draft are kept. A revoked device returns to the enrolment screen; ask IT for a new enrolment link.
+The engine clients lock the session and ask you to sign in again. Your open session and your draft are kept. A revoked device stops working until your IT administrator enrols it again.
 
 ---
 
@@ -114,12 +117,12 @@ The engine clients lock the session and ask you to sign in again. Your open sess
 
 Signing out ends your sign-in with the admin console and removes the stored tokens. It does not unenrol the device, and your sessions stay on the device, encrypted, until you sign in again as the same person.
 
-| Client  | How                                                                                    |
-| ------- | -------------------------------------------------------------------------------------- |
-| TUI     | `/logout`                                                                              |
-| Desktop | Your initials at the bottom of the sidebar, then **Sign out**                          |
+| Client  | How                                                                               |
+| ------- | --------------------------------------------------------------------------------- |
+| TUI     | `/logout`                                                                         |
+| Desktop | Your initials at the bottom of the sidebar, then **Sign out**                     |
 | VS Code | The **Accounts** menu. See [VS Code: Sign Out](/vscode/enterprise-login#sign-out) |
-| WebUI   | Your name or initials at the bottom of the sidebar, then **Sign out**                  |
+| WebUI   | Your name or initials at the bottom of the sidebar, then **Sign out**             |
 
 ---
 

@@ -188,6 +188,8 @@ pub struct SharePolicySummary {
     pub allowed_purposes: Vec<SharePurpose>,
     pub audience: AudienceKinds,
     pub support_role_ids: Vec<Uuid>,
+    #[serde(default)]
+    pub owner_can_download: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -209,4 +211,89 @@ pub struct ShareAudienceResponse {
     pub departments: Vec<AudienceDepartment>,
     pub support_roles: Vec<AudienceRole>,
     pub policy: SharePolicySummary,
+}
+
+impl SharePolicySummary {
+    #[must_use]
+    pub fn any_audience_kind(&self) -> bool {
+        self.audience.users || self.audience.roles || self.audience.departments
+    }
+
+    #[must_use]
+    pub fn purpose_reaches_someone(&self, purpose: SharePurpose) -> bool {
+        match purpose {
+            SharePurpose::Support => !self.support_role_ids.is_empty(),
+            SharePurpose::Colleague | SharePurpose::Archive => self.any_audience_kind(),
+        }
+    }
+
+    #[must_use]
+    pub fn sharing_allowed(&self) -> bool {
+        self.enabled
+            && self
+                .allowed_purposes
+                .iter()
+                .any(|purpose| self.purpose_reaches_someone(*purpose))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct SharePolicyView {
+    pub sharing_allowed: bool,
+    pub download_allowed: bool,
+    pub policy: SharePolicySummary,
+}
+
+impl From<SharePolicySummary> for SharePolicyView {
+    fn from(policy: SharePolicySummary) -> Self {
+        Self {
+            sharing_allowed: policy.sharing_allowed(),
+            download_allowed: policy.owner_can_download,
+            policy,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum ShareAudienceKind {
+    User,
+    Role,
+    Department,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ShareAudienceEntry {
+    pub kind: ShareAudienceKind,
+    pub id: Uuid,
+    pub name: Option<String>,
+    pub email: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub include_sub_departments: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ShareAccess {
+    pub share_id: Uuid,
+    pub export_id: Uuid,
+    pub purpose: SharePurpose,
+    pub shared_at: Instant,
+    pub expires_at: Instant,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub legal_hold: bool,
+    pub audience: Vec<ShareAudienceEntry>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UpdateShareRequest {
+    pub grants: ShareGrants,
 }

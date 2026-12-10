@@ -101,7 +101,14 @@ describe("SIEM signing secret API", () => {
     expect(await response.json()).toEqual({ data: ROTATED })
     expect(rotations).toEqual([HOME_TENANT_ID])
     expect(audits).toEqual([
-      { status: 200, action: "siem_export.signing_secret.rotated", details: { rotatedAt: ROTATED.rotatedAt } },
+      {
+        status: 200,
+        action: "siem_export.signing_secret.rotated",
+        details: {
+          rotatedAt: ROTATED.rotatedAt,
+          change: { v: 1, fields: ["signingSecret"], masked: ["signingSecret"] },
+        },
+      },
     ])
     expect(JSON.stringify(audits)).not.toContain("whsec_")
   })

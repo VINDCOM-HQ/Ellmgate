@@ -69,5 +69,13 @@ describe("POST /api/v1/department-imports", () => {
     expect((await response.json()).data).toEqual({ assigned: 1, skipped: 0 })
     expect(imports).toEqual([{ tenantId: TENANT, rows: [{ email: "ada@example.com", departmentCode: "ENG" }] }])
     expect(harness.audits).toHaveLength(1)
+    expect(harness.audits[0]?.details).toEqual({
+      resource: "department",
+      action: "import",
+      assigned: 1,
+      skipped: 0,
+      change: { v: 1, fields: ["departmentAssignments"], masked: [] },
+    })
+    expect(JSON.stringify(harness.audits[0]?.details)).not.toContain("ada@example.com")
   })
 })

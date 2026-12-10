@@ -208,7 +208,7 @@ Tool, file and content rules are not part of a role. They live on [Policies](/ad
 
 | Action                                                              | Permission needed                                                                                                                                                                                                                                                                                         |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open the Roles page                                                 | Any of **Manage administrator roles**, **Assign end-user roles**, **Manage users**, **Manage roles**, **Manage policies**, **Manage security**, **Manage AI configuration**, **Manage usage limits**, **Manage HiveMind knowledge**, **Manage departments**, **View all usage** or **View configuration** |
+| Open the Roles page                                                 | Any of **Manage administrator roles**, **Assign end-user roles**, **Manage users**, **Manage roles**, **Manage policies**, **Manage security**, **Manage AI configuration**, **Manage usage limits**, **Manage Enterprise wiki knowledge**, **Manage departments**, **View all usage** or **View configuration** |
 | Create, change and delete end-user roles                            | **Assign end-user roles** (`manage_role_assignments`) or **Manage administrator roles**                                                                                                                                                                                                                   |
 | Create, change, assign or delete a role with any console permission | **Manage administrator roles** (`manage_admin_roles`), held by Global Administrator                                                                                                                                                                                                                       |
 | Change who a built-in role applies to                               | **Manage administrator roles**                                                                                                                                                                                                                                                                            |
@@ -238,7 +238,7 @@ Every deployment has these roles, marked **System**. You cannot delete or rename
 | **Device Administrator**          | Device enrolment, enrolled devices, user keys and the agent fleet                                             |
 | **AI Administrator**              | Models, personas, instructions, MCP servers, plugins, web search, integration keys, bot hosts and evaluations |
 | **Usage & Billing Administrator** | Token limits, budgets, quotas and departments; reads usage and exports chargeback reports                     |
-| **Knowledge Administrator**       | HiveMind Wiki administration (Enterprise, coming soon)                                                        |
+| **Knowledge Administrator**       | Enterprise knowledge wiki administration (coming soon)                                                        |
 | **Global Reader**                 | Opens every console page read-only. Cannot change anything or read conversation content.                      |
 | **Audit Reader**                  | The audit trail and operational logs only                                                                     |
 | **User**                          | Everyone. Signs in to the Ellmgate apps only                                                                  |
@@ -276,7 +276,7 @@ A role with administrator permissions (**Sign in to the management console** or 
 | Configuration              | Manage devices                    | `manage_devices`                  | Community  |
 | Configuration              | Manage AI configuration           | `manage_ai`                       | Community  |
 | Configuration              | Manage the platform               | `manage_platform`                 | Community  |
-| Configuration              | Manage HiveMind knowledge         | `manage_knowledge`                | Enterprise |
+| Configuration              | Manage Enterprise wiki knowledge  | `manage_knowledge`                | Enterprise |
 | Configuration              | View configuration                | `view_configuration`              | Community  |
 | Usage & departments        | Manage usage limits               | `manage_usage`                    | Community  |
 | Usage & departments        | Manage departments                | `manage_departments`              | Community  |

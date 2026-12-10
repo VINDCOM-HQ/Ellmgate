@@ -31,6 +31,10 @@ fn approval_metadata(value: Option<&Value>) -> ApprovalMetadata {
     }
 }
 
+fn allow_for_session(info: &Value) -> bool {
+    opt_bool(info, "allowForSession").unwrap_or(false)
+}
+
 pub(crate) fn approval(info: &Value) -> ApprovalRequest {
     ApprovalRequest {
         id: text(info, "id"),
@@ -38,7 +42,12 @@ pub(crate) fn approval(info: &Value) -> ApprovalRequest {
         permission: text(info, "permission"),
         patterns: strings(info, "patterns"),
         metadata: approval_metadata(info.get("metadata")),
-        always_patterns: strings(info, "always"),
+        always_patterns: if allow_for_session(info) {
+            strings(info, "always")
+        } else {
+            Vec::new()
+        },
+        allow_for_session: allow_for_session(info),
         forced: opt_bool(info, "forced"),
         tool_call: tool_call(info.get("tool")),
     }

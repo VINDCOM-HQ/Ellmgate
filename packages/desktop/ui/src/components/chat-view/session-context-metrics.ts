@@ -35,13 +35,11 @@ type Metrics = {
   context: Context | undefined
 }
 
-const cache = new WeakMap<SessionMessage[], WeakMap<Provider[], Metrics>>()
-
 const tokenTotal = (msg: ReplyMessage) => {
   return msg.usage.inputTokens + msg.usage.cacheReadTokens + msg.usage.cacheWriteTokens
 }
 
-const lastAssistantWithTokens = (messages: SessionMessage[]) => {
+const lastAssistantWithTokens = (messages: readonly SessionMessage[]) => {
   let latest: ReplyMessage | undefined
   for (const msg of messages) {
     if (msg.role !== "assistant") continue
@@ -54,7 +52,10 @@ const lastAssistantWithTokens = (messages: SessionMessage[]) => {
   return latest
 }
 
-const build = (messages: SessionMessage[], providers: Provider[]): Metrics => {
+export const getSessionContextMetrics = (
+  messages: readonly SessionMessage[],
+  providers: readonly Provider[],
+): Metrics => {
   const totalCost = messages.reduce((sum, msg) => sum + (msg.role === "assistant" ? msg.cost : 0), 0)
   const message = lastAssistantWithTokens(messages)
   if (!message) return { totalCost, context: undefined }
@@ -82,18 +83,4 @@ const build = (messages: SessionMessage[], providers: Provider[]): Metrics => {
       usage: limit ? Math.round((total / limit) * 100) : null,
     },
   }
-}
-
-export function getSessionContextMetrics(messages: SessionMessage[], providers: Provider[]) {
-  const byProvider = cache.get(messages)
-  if (byProvider) {
-    const hit = byProvider.get(providers)
-    if (hit) return hit
-  }
-
-  const value = build(messages, providers)
-  const next = byProvider ?? new WeakMap<Provider[], Metrics>()
-  next.set(providers, value)
-  if (!byProvider) cache.set(messages, next)
-  return value
 }

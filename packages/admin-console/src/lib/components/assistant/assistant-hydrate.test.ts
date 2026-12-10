@@ -47,6 +47,11 @@ describe("hydrateChatState", () => {
     expect(state.hiddenMessageIds.has("c1")).toBe(true)
   })
 
+  it("shows the request failure when a stored reply ended without text", () => {
+    const state = hydrateChatState([message("a1", { finishReason: "tool_calls" })])
+    expect(state.messages[0]?.error).toBe("Assistant request failed")
+  })
+
   it("shows its own text for the failure code of a failed reply", () => {
     const state = hydrateChatState([message("a1", { errorCode: "assistant_request_failed" })])
     expect(state.messages[0]?.error).toBe("Assistant request failed")

@@ -8,7 +8,8 @@ pub async fn session_prompt_async(
 ) -> Response {
     let mut clock = crate::turn_timing::PhaseClock::start("prompt", &session_id);
     let directory = config::request_directory(&headers);
-    let worktree = crate::project::worktree(&directory);
+    crate::project::warm_project_id(&directory).await;
+    let worktree = crate::project::worktree_off_runtime(&directory).await;
     let cwd = resolve_session_cwd(&directory, &worktree, &session_id);
     clock.mark("worktree");
     let input: Value = if body.is_empty() {
@@ -19,7 +20,7 @@ pub async fn session_prompt_async(
     if let Err(rejection) = crate::ids::message_input(&input) {
         return rejection.into_response();
     }
-    let input = with_resolved_agent(&directory, &headers, input);
+    let input = with_resolved_agent(&directory, &headers, input).await;
 
     if let Some(refusal) = crate::prompt_gate::prompt_refusal(&directory, &input).await {
         return refusal.into_response();
@@ -398,7 +399,8 @@ pub async fn session_command(
     body: axum::body::Bytes,
 ) -> Response {
     let directory = config::request_directory(&headers);
-    let worktree = crate::project::worktree(&directory);
+    crate::project::warm_project_id(&directory).await;
+    let worktree = crate::project::worktree_off_runtime(&directory).await;
     let cwd = resolve_session_cwd(&directory, &worktree, &session_id);
     let input: Value = if body.is_empty() {
         json!({})
@@ -408,7 +410,7 @@ pub async fn session_command(
     if let Err(rejection) = crate::ids::message_input(&input) {
         return rejection.into_response();
     }
-    let input = with_turn_message_id(with_resolved_agent(&directory, &headers, input));
+    let input = with_turn_message_id(with_resolved_agent(&directory, &headers, input).await);
     let plan = match plan_command(&state, &directory, &session_id, &input).await {
         Ok(plan) => plan,
         Err(failure) => return failure.into_response(),
@@ -487,7 +489,8 @@ pub(crate) async fn session_summarize(
     request: CompactionRequest,
 ) -> Response {
     let directory = config::request_directory(&headers);
-    let worktree = crate::project::worktree(&directory);
+    crate::project::warm_project_id(&directory).await;
+    let worktree = crate::project::worktree_off_runtime(&directory).await;
     let cwd = resolve_session_cwd(&directory, &worktree, &session_id);
 
     if let Some(refusal) =
@@ -509,11 +512,12 @@ pub(crate) async fn session_summarize(
         .map(|message| message.get("info").unwrap_or(&Value::Null))
         .find(|info| info.get("role").and_then(Value::as_str) == Some("user"))
         .and_then(|info| info.get("agent").and_then(Value::as_str));
-    let current_agent = crate::agent_controls::requested_or_default(
+    let current_agent = crate::agent_controls::requested_or_default_off_runtime(
         &directory,
         last_user_agent,
         crate::agent_controls::request_client(&headers),
-    );
+    )
+    .await;
 
     let message_id = id_mint::mint_string(crate::id_mint::EidKind::Message);
     let user_message = json!({

@@ -25,8 +25,11 @@ pub mod openai_compat;
 pub mod personas;
 pub mod responses;
 pub mod sealed_content;
+pub mod session_delete;
+pub mod session_download;
 pub mod session_memory_consent;
 pub mod session_messages;
+pub mod session_policy_hold;
 pub mod session_update;
 pub mod sessions;
 pub mod shared;
@@ -104,8 +107,16 @@ pub fn native_routes() -> Router<AppState> {
             get(sessions::list_messages),
         )
         .route(
+            "/api/v1/sessions/{sessionId}/download",
+            get(session_download::download),
+        )
+        .route(
             "/api/v1/sessions/{sessionId}/turns",
             post(chat::post_chat_native),
+        )
+        .route(
+            "/api/v1/sessions/{sessionId}/policy-hold/acknowledgement",
+            post(session_policy_hold::acknowledge),
         )
         .route(
             "/api/v1/sessions/{sessionId}/approvals/{approvalId}/decision",
@@ -123,7 +134,10 @@ pub fn native_routes() -> Router<AppState> {
         )
         .route(
             "/api/v1/sessions/{sessionId}/shares",
-            post(shared::create_share).delete(shared::revoke_share),
+            post(shared::create_share)
+                .get(shared::share_access)
+                .patch(shared::update_share_access)
+                .delete(shared::revoke_share),
         )
         .route("/api/v1/shares/{shareId}", get(shared::view_shared))
         .route(
@@ -131,6 +145,7 @@ pub fn native_routes() -> Router<AppState> {
             get(shared::shared_messages),
         )
         .route("/api/v1/share-audience", get(shared::share_audience))
+        .route("/api/v1/share-policy", get(shared::share_policy))
         .route(
             "/api/v1/sessions/{sessionId}/messages/{messageId}",
             delete(messages::delete_one),

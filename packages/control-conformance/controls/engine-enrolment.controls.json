@@ -13,11 +13,11 @@
         "page /device-enrollment"
       ],
       "surfaces": ["engine", "desktop"],
-      "proofs": [
+      "proofs": [],
+      "waivers": [
         {
           "surface": "desktop",
-          "test": "packages/desktop/test/enrollment.test.ts",
-          "name": "shows the console's refusal of a used up, expired or capped enrolment token as its fixed message"
+          "reason": "Desktop no longer enrols or unenrols a device: both need administrator rights and run outside the app, so an enrolment token and its class, activation count, expiry, hourly cap and MAK requirement never reach a Desktop screen. Desktop only reads the enrolment status (packages/desktop/test/enrollment.test.ts, \"only reads the enrolment status and offers no way to enrol or unenrol\"). The token limits are proved on the engine surface."
         }
       ]
     },

@@ -95,13 +95,6 @@ fn normalised_for_shell(command: &str, shell: &str) -> crate::shell_parser::Norm
     crate::shell_parser::normalise_command(command, detected)
 }
 
-pub fn normalised_command(
-    command: &str,
-    directory: &str,
-) -> crate::shell_parser::NormalisedCommand {
-    normalised_for_shell(command, &shell(directory))
-}
-
 pub(crate) fn normalised_command_for_shell(
     command: &str,
     shell: &str,
@@ -168,6 +161,13 @@ fn checked_workdir(ctx: &ToolContext, workdir: &str) -> anyhow::Result<String> {
     Ok(canonical.to_string_lossy().into_owned())
 }
 
+pub(crate) fn run_folder(args: &Value, ctx: &ToolContext) -> anyhow::Result<String> {
+    match args.get("workdir").and_then(Value::as_str) {
+        Some(value) if !value.is_empty() => checked_workdir(ctx, value),
+        _ => Ok(crate::session_cwd::get(&ctx.session_id, &ctx.cwd)),
+    }
+}
+
 pub fn execute(args: &Value, ctx: &ToolContext) -> anyhow::Result<ToolResult> {
     execute_with_shell(args, ctx, &shell(&ctx.directory))
 }
@@ -184,10 +184,8 @@ pub(crate) fn execute_with_shell(
     let timeout_ms = timeout_ms(args)?;
     let shell_path = super::trusted_program::shell_program(shell_name)?;
     super::shell_invocation::validate_command(&shell_path, command)?;
-    let cwd = match args.get("workdir").and_then(Value::as_str) {
-        Some(value) if !value.is_empty() => checked_workdir(ctx, value)?,
-        _ => crate::session_cwd::get(&ctx.session_id, &ctx.cwd),
-    };
+    let cwd = run_folder(args, ctx)?;
+    crate::capability::script_pins::verify(&ctx.session_id, command, &cwd)?;
     let description = args
         .get("description")
         .and_then(Value::as_str)
@@ -208,6 +206,13 @@ pub(crate) fn execute_with_shell(
         web_policy_directory: Some(&ctx.directory),
         timeout: Some(Duration::from_millis(timeout_ms + 100)),
         cancel: None,
+        stop_session: Some(&ctx.session_id),
+        background_owner: (!ctx.session_id.is_empty()).then_some(
+            super::governed_shell::BackgroundOwner {
+                session_id: &ctx.session_id,
+                description: &description,
+            },
+        ),
     })
     .map_err(super::governed_shell::RunError::into_tool_error)?;
 
@@ -215,6 +220,7 @@ pub(crate) fn execute_with_shell(
     let note = shell_note(shell_name, configured_shell().as_deref());
     output.push_str(&outcome.stderr);
     output.push_str(&outcome.egress_note);
+    output.push_str(&outcome.background_note);
     if let Some(note) = note {
         output.push_str(note);
     }
@@ -223,8 +229,11 @@ pub(crate) fn execute_with_shell(
             "\n\n<bash_metadata>\nbash tool terminated command after exceeding timeout {timeout_ms} ms\n</bash_metadata>"
         ));
     }
+    if outcome.cancelled {
+        return Err(crate::tool_execution_audit::stopped_while_running());
+    }
 
-    let reported_cwd = if outcome.timed_out {
+    let reported_cwd = if outcome.timed_out || outcome.cancelled {
         cwd
     } else {
         outcome
@@ -272,10 +281,15 @@ mod tests {
             let lock = crate::config_get::managed_config_test_lock()
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
-            let empty =
-                std::env::temp_dir().join(format!("ellmgate-sandbox-free-{}", std::process::id()));
-            let _ = std::fs::create_dir_all(&empty);
-            let managed_scope = crate::enrollment::console::ManagedDirScope::enter(&empty);
+            let managed = std::env::temp_dir()
+                .join(format!("ellmgate-bash-tool-managed-{}", std::process::id()));
+            let _ = std::fs::create_dir_all(&managed);
+            let config = json!({
+                "elevatedExecution": crate::elevated_execution::escalation_follows_controls_for_test(),
+            });
+            std::fs::write(managed.join("ellmgate.json"), config.to_string())
+                .expect("write managed config");
+            let managed_scope = crate::enrollment::console::ManagedDirScope::enter(&managed);
             Self {
                 _managed: managed_scope,
                 _lock: lock,
@@ -479,6 +493,68 @@ mod tests {
             .and_then(Value::as_str)
             .unwrap_or_else(|| panic!("{context}: metadata has no cwd: {metadata}"));
         assert_native_same_dir(reported, expected, context);
+    }
+
+    #[test]
+    fn stopping_the_turn_kills_a_running_command_promptly() {
+        let _guard = SandboxFree::new();
+        let session_id = "bash-stop-kills-command";
+        crate::session_cwd::reset(session_id);
+        let token = crate::abort::register(session_id);
+        let stopper = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            token.cancel();
+        });
+        let started = std::time::Instant::now();
+        let result = run_bash(
+            &json!({ "command": "sleep 30", "timeout": 60000 }),
+            &ctx_for(session_id),
+        );
+        stopper.join().unwrap();
+        crate::abort::clear(session_id);
+        crate::session_cwd::reset(session_id);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "took {:?}",
+            started.elapsed()
+        );
+        let stopped = result.expect_err("a stopped command is reported as stopped");
+        assert_eq!(
+            crate::tool_execution_audit::outcome_of::<()>(&Err(stopped)),
+            Some(crate::tool_execution_audit::ExecutionOutcome::Cancelled)
+        );
+    }
+
+    #[test]
+    fn a_follow_up_message_lets_a_running_command_finish() {
+        let _guard = SandboxFree::new();
+        let session_id = "bash-steer-keeps-command";
+        crate::session_cwd::reset(session_id);
+        let _token = crate::abort::register(session_id);
+        let steerer = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            crate::abort::steer(session_id);
+        });
+        let result = run_bash(
+            &json!({ "command": "sleep 1 && echo finished", "timeout": 60000 }),
+            &ctx_for(session_id),
+        );
+        steerer.join().unwrap();
+        crate::abort::clear(session_id);
+        crate::session_cwd::reset(session_id);
+        let result = result.expect("a steer never stops the command");
+        assert!(result.output.contains("finished"), "{}", result.output);
+    }
+
+    #[test]
+    fn a_command_runs_to_completion_when_the_turn_is_not_stopped() {
+        let _guard = SandboxFree::new();
+        let session_id = "bash-not-stopped";
+        let _token = crate::abort::register(session_id);
+        let result = run_bash(&json!({ "command": "echo done" }), &ctx_for(session_id)).unwrap();
+        crate::abort::clear(session_id);
+        crate::session_cwd::reset(session_id);
+        assert_eq!(result.output.trim(), "done");
     }
 
     fn ctx_for(session_id: &str) -> ToolContext {

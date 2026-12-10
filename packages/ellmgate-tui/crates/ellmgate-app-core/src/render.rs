@@ -28,6 +28,24 @@ pub fn error_lines(entry: &Entry, theme: &Theme, width: usize) -> Vec<Line<'stat
     lines
 }
 
+pub fn policy_stop_lines(entry: &Entry, theme: &Theme, width: usize) -> Vec<Line<'static>> {
+    let Some(notice) = entry
+        .policy_stop()
+        .and_then(|(reason, class)| crate::policy_text::policy_stop_notice(reason, class))
+    else {
+        return Vec::new();
+    };
+    let mut lines = vec![
+        Line::from(""),
+        Line::from(Span::styled(
+            "  ■ stopped by your organisation's policy",
+            theme.conn_warn,
+        )),
+    ];
+    lines.extend(preview_lines(&notice, width, theme.text, 4, 4));
+    lines
+}
+
 pub fn header_line(role: &str, agent: Option<&str>, theme: &Theme) -> Line<'static> {
     let (text, style) = match role {
         "user" => (String::from("▎ you"), theme.role_user),

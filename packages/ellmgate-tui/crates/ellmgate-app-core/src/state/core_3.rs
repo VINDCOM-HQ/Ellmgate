@@ -61,7 +61,7 @@ impl AppState {
             "Press / for commands and @ to attach a file.",
             "Ctrl+P opens the command palette · /resume switches sessions.",
             "Queue a message while the agent works: it sends on the next safe turn.",
-            "Shift+Tab cycles mode · /variant cycles reasoning effort · /model picks a model.",
+            "Tab / Shift+Tab switch agent · /variant cycles reasoning effort · /model picks a model.",
             "Start a line with ! to run a one-shot shell command.",
             "Shift+Enter or Ctrl+J adds a new line · Ctrl+G edits the prompt in $EDITOR.",
             "Ctrl+R searches your prompt history · Up/Down recall it.",
@@ -181,6 +181,5 @@ impl AppState {
         Some(((used.saturating_mul(100)) / limit).min(100) as u8)
     }
 
-    pub(super) const PERMISSION_ASK_OPTIONS: usize = 4;
     pub(super) const PERMISSION_CONFIRM_OPTIONS: usize = 2;
 }

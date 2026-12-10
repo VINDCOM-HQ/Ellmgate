@@ -3,6 +3,7 @@ import { z } from "zod"
 import { ConfigSignature } from "@vindcom/platform-core/security/config-signature"
 import { requireAuth, requireRole, validateCsrf, type AuthContext } from "#lib/server/auth.ts"
 import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { LocalAdmin } from "#lib/server/local-admin.ts"
 import { resolveOwner, type OwnerContext } from "#lib/server/disaster-recovery/owner.ts"
@@ -17,6 +18,8 @@ import {
 const NO_STORE = { "Cache-Control": "no-store" }
 const RESOURCE = "deployment_recovery_key"
 const Password = z.string().min(1).max(512)
+const GENERATED_FIELDS = ["kid", "publicKey", "source"] as const
+const ROTATED_FIELDS = ["kid", "publicKey", "source", "rotatedFromKid", "rotationSig"] as const
 
 const GenerateRequest = z.strictObject({ password: Password.optional() })
 const RotationRequest = z.strictObject({
@@ -72,9 +75,10 @@ async function generate(auth: AuthContext, request: Request, owner: OwnerContext
       "recovery_key_exists",
     )
   }
-  await auditLog(auth, request, 200, {
+  await recordConsoleChange(auth, request, 200, {
     resource: RESOURCE,
     action: `${RESOURCE}.generated`,
+    fields: GENERATED_FIELDS,
     details: { kid: result.sheet.kid },
   })
   return Response.json(
@@ -91,9 +95,10 @@ async function rotate(
 ): Promise<Response> {
   try {
     const status = await rotateRecoveryKey({ tenantId: auth.tenantId, link: rotation, actorId: owner.userUuid })
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       resource: RESOURCE,
       action: `${RESOURCE}.rotated`,
+      fields: ROTATED_FIELDS,
       details: { kid: rotation.kid },
     })
     return Response.json({ data: { status } }, { headers: NO_STORE })

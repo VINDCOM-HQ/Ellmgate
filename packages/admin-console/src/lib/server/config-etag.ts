@@ -28,6 +28,8 @@ import {
   sessionExportPolicyTable,
   networkProxySettingsTable,
   loggingSettingsTable,
+  documentSettingsTable,
+  policyBlockSettingsTable,
 } from "#schema"
 import { computeETag, missingTableFallback, safeTableFallback } from "#lib/server/api-utils.ts"
 import { env } from "#runtime-env"
@@ -73,6 +75,7 @@ export function buildConfigETagInput(
   subjectDigest = "",
   modelLimitsDigest = "",
   sandboxDigest = "",
+  auditRecordingPart = "",
 ): (number | string)[] {
   const base = [
     `formatVersion:${ManagedConfigV2.FORMAT_VERSION}`,
@@ -86,7 +89,8 @@ export function buildConfigETagInput(
   ]
   const withSubject = subjectDigest === "" ? base : [...base, `subject:${subjectDigest}`]
   const withLimits = modelLimitsDigest === "" ? withSubject : [...withSubject, `modelLimits:${modelLimitsDigest}`]
-  return sandboxDigest === "" ? withLimits : [...withLimits, `sandbox:${sandboxDigest}`]
+  const withSandbox = sandboxDigest === "" ? withLimits : [...withLimits, `sandbox:${sandboxDigest}`]
+  return auditRecordingPart === "" ? withSandbox : [...withSandbox, `auditRecording:${auditRecordingPart}`]
 }
 
 export type SandboxPolicyDigestRow = {
@@ -319,6 +323,8 @@ async function collectConfigTimestamps(tenantId: string): Promise<number[]> {
     sessionExportPolicyRows,
     networkProxyRows,
     loggingRows,
+    documentSettingsRows,
+    policyBlockRows,
   ] = await Promise.all([
     db().select({ updatedAt: tenantTable.updatedAt }).from(tenantTable).where(eq(tenantTable.id, tenantId)).limit(1),
     db().select({ updatedAt: roleTable.updatedAt }).from(roleTable).where(eq(roleTable.tenantId, tenantId)),
@@ -415,6 +421,17 @@ async function collectConfigTimestamps(tenantId: string): Promise<number[]> {
       .from(loggingSettingsTable)
       .where(eq(loggingSettingsTable.tenantId, tenantId))
       .catch(missingTableFallback([] as TimestampRow[])),
+    db()
+      .select({ updatedAt: documentSettingsTable.updatedAt })
+      .from(documentSettingsTable)
+      .where(eq(documentSettingsTable.tenantId, tenantId))
+      .catch(missingTableFallback([] as TimestampRow[])),
+    withTenantDbTransaction(tenantId, (tx) =>
+      tx
+        .select({ updatedAt: policyBlockSettingsTable.updatedAt })
+        .from(policyBlockSettingsTable)
+        .where(eq(policyBlockSettingsTable.tenantId, tenantId)),
+    ).catch(missingTableFallback([] as TimestampRow[])),
   ])
 
   return [
@@ -439,6 +456,8 @@ async function collectConfigTimestamps(tenantId: string): Promise<number[]> {
     ...sessionExportPolicyRows,
     ...networkProxyRows,
     ...loggingRows,
+    ...documentSettingsRows,
+    ...policyBlockRows,
   ].map((r) => r.updatedAt?.getTime() ?? 0)
 }
 
@@ -447,6 +466,7 @@ export async function computeConfigETag(
   resolvedWebPacks?: ManagedWebSearchPacks,
   subjectDigest = "",
   resolvedEnterpriseEtagParts?: readonly string[],
+  auditRecordingPart = "",
 ): Promise<string> {
   const [timestamps, policyRevision, principalDigest, enterpriseEtagParts, webPacks, modelLimitsDigest, sandboxDigest] =
     await Promise.all([
@@ -470,6 +490,7 @@ export async function computeConfigETag(
       subjectDigest,
       modelLimitsDigest,
       sandboxDigest,
+      auditRecordingPart,
     ),
   )
 }

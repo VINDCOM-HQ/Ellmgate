@@ -78,16 +78,27 @@ pub async fn list_sessions(
     workspace: Workspace,
     V1Query(query): V1Query<SessionQuery>,
 ) -> ApiResult<Json<Page<AgentSession>>> {
+    crate::blocking::spawn_blocking(move || session_listing(&state, &workspace, &query))
+        .await
+        .map_err(|_| ApiError::new(crate::api_errors::ErrorCode::InternalError))?
+}
+
+fn session_listing(
+    state: &AppState,
+    workspace: &Workspace,
+    query: &SessionQuery,
+) -> ApiResult<Json<Page<AgentSession>>> {
     let repository = state.storage.repository()?;
+    crate::snapshot_queue::warm(state, workspace.as_str());
     let term = query.query.as_ref().map(|search| search.to_lowercase());
     let mut sessions: Vec<Value> = repository
         .sessions(&workspace.project())?
         .into_iter()
-        .filter(|session| matches(session, &query, term.as_deref()))
+        .filter(|session| matches(session, query, term.as_deref()))
         .collect();
     sessions.sort_by_key(|session| std::cmp::Reverse(updated_ms(session)));
     let sessions = if query.recoverable.unwrap_or(false) {
-        recoverable(&state, &workspace, repository.as_ref(), sessions)
+        recoverable(state, workspace, repository.as_ref(), sessions)
     } else {
         sessions
     };
@@ -123,6 +134,7 @@ pub async fn create_session_handler(
     }
     state.storage.repository()?;
     crate::agents_md::sync_in_background(workspace.as_str());
+    crate::snapshot_queue::warm(&state, workspace.as_str());
     let record = create_session(
         &state,
         workspace.as_str(),
@@ -243,6 +255,7 @@ pub async fn delete_session(
     Path(id): Path<String>,
 ) -> ApiResult<StatusCode> {
     found(&state, workspace.as_str(), &id)?;
+    crate::snapshot_queue::settle_directory(&state, workspace.as_str()).await;
     remove_session(&state, workspace.as_str(), &workspace.project(), &id);
     Ok(StatusCode::NO_CONTENT)
 }
@@ -332,6 +345,7 @@ pub async fn fork_session(
     let directory = workspace.as_str();
     let project = workspace.project();
     let original = found(&state, directory, &id)?;
+    crate::snapshot_queue::settle_directory(&state, directory).await;
     let title = forked_title(
         original
             .get("title")

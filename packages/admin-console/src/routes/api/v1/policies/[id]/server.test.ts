@@ -9,6 +9,7 @@ import { describeItemRouteSemantics } from "#lib/server/item-route-semantics.tes
 import * as actualAuth from "#lib/server/auth.ts"
 import * as actualAudit from "#lib/server/audit.ts"
 import * as actualPublisher from "#lib/server/config-publisher.ts"
+import * as actualDepartmentAuth from "#lib/server/department-auth.ts"
 
 const access = createAccessSimulator()
 const HOME_ID = "11111111-0000-4000-8000-000000000001"
@@ -26,13 +27,17 @@ mock.module("#lib/server/auth.ts", () => ({
   requireAuth: access.requireAuth,
   requireRole: access.requireRole,
 }))
+mock.module("#lib/server/department-auth.ts", () => ({
+  ...actualDepartmentAuth,
+  requireAnyPermission: access.requireAnyPermission,
+}))
 mock.module("#lib/server/audit.ts", () => ({ ...actualAudit, auditLog: async () => undefined }))
 mock.module("#lib/server/config-publisher.ts", () => ({
   ...actualPublisher,
   ConfigPublisher: { ...actualPublisher.ConfigPublisher, publishConfigChanged: () => undefined },
 }))
 
-mock.module("#db", () => ({ db: fake.db }))
+mock.module("#db", () => ({ db: fake.db, withTenantDbTransaction: fake.withTenantDbTransaction }))
 
 const route = await import("./+server")
 

@@ -93,7 +93,8 @@ describe("POST /api/v1/users/{id}/password-reset", () => {
         action: "user.password_reset",
         resource: "user",
         resourceId: TARGET_ID,
-        details: { outcome: "denied", status: 403, code: "owner_required" },
+        forceLog: true,
+        details: { outcome: "denied", status: 403, code: "owner_required", change: { v: 1, fields: [], masked: [] } },
       },
     ])
     expect(auditStatuses).toEqual([403])
@@ -127,6 +128,9 @@ describe("POST /api/v1/users/{id}/password-reset", () => {
     expect(serialised).not.toContain("Generated-Temp-Secret-1")
     expect(serialised).not.toContain("admin-password-123")
     expect(audits[0]?.details).toMatchObject({ sessionsRevoked: 1, refreshTokensRevoked: 2, credentialVersion: 3 })
+    expect(audits[0]?.details).toMatchObject({
+      change: { v: 1, fields: ["password", "mustChangePassword"], masked: ["password", "mustChangePassword"] },
+    })
   })
 
   it("refuses a member", async () => {

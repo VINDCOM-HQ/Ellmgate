@@ -1,11 +1,11 @@
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link"
 import { splitEnrollmentLinks } from "../enrollment/deep-link"
-import { runEnrollmentLink } from "../enrollment/service"
+import { refuseEnrollmentLink } from "../enrollment/service"
 import { DEEP_LINK_EVENT, enqueueDeepLinks } from "./deep-link-queue"
 
 function routeIncoming(urls: string[]): void {
   const { enrollment, other } = splitEnrollmentLinks(urls)
-  if (enrollment[0]) void runEnrollmentLink(enrollment[0])
+  if (enrollment.length > 0) refuseEnrollmentLink()
   if (other.length === 0) return
   const forwarded = [...other]
   enqueueDeepLinks(window, forwarded)

@@ -73,4 +73,3 @@ describe("isLicenseCheckStale on the console clock", () => {
     expect(isLicenseCheckStale({ lastLicenseCheckAt, licenseKeyEnc: "enc:stored-key" })).toBe(true)
   })
 })
-

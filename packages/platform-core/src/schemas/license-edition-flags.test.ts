@@ -17,7 +17,7 @@ const enterprise = {
 }
 
 describe("edition flags", () => {
-  it.each(["evaluations", "gatewayRequestLog", "auditExport"] as const)("%s is an Enterprise catalogue flag", (key) => {
+  it.each(["evaluations", "gatewayRequestLog", "auditExport", "documentRendering"] as const)("%s is an Enterprise catalogue flag", (key) => {
     expect(License.FEATURE_CATALOG.find((entry) => entry.key === key)?.minTier).toBe("enterprise")
     expect(License.DEFAULT_FEATURES.community[key]).toBe(false)
     expect(License.DEFAULT_FEATURES.enterprise[key]).toBe(true)
@@ -33,7 +33,7 @@ describe("edition flags", () => {
   })
 
   it("fills flags missing from an older Enterprise licence from the tier defaults", () => {
-    const issued = License.featuresForTier("enterprise", { hiveMind: true })
+    const issued = License.featuresForTier("enterprise", { advisor: true })
     expect(License.hasFeature(issued, "evaluations")).toBe(true)
     expect(License.hasFeature(issued, "gatewayRequestLog")).toBe(true)
     const communityIssued = License.featuresForTier("community", { consoleAssistant: true })

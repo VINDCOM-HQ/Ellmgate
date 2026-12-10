@@ -15,6 +15,8 @@ export function panelFailureText(code: PanelFailureCode): string {
       return "The agent could not be started."
     case "request_failed":
       return "The request failed. Try again."
+    case "policy_hold_acknowledge_failed":
+      return "The chat could not be resumed. Check your connection and try again."
   }
 }
 

@@ -24,6 +24,20 @@ Each event is one row in the console's `audit_trail` table.
 | `chain_seq`, `prev_hash`, `row_hash` | The row's place in the hash chain                                                                                   |
 | `signature`, `signed_at`             | HMAC-SHA256 signature with the deployment's audit signing key                                                       |
 
+### Console Changes
+
+Every change made through the console carries `details.change`:
+
+| Field          | Meaning                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `v`            | Format version, `1`                                                                                                             |
+| `fields`       | Names of the fields that changed, such as `enabled` or `components.gateway`. Never their values.                               |
+| `masked`       | The changed fields that hold secrets, keys, tokens, personal data or content. Their values are never recorded in any edition. |
+| `valuesDigest` | Enterprise with **Audit trail** only: SHA-256 of the masked before and after values kept in the change history                |
+| `restoreOf`    | On a restore: the ID of the audit record whose version was restored                                                             |
+
+A restore is recorded with the action `restore` and `details.restoredFrom`. Reading a change history records `read` on `console_change_history`.
+
 Reads (`GET`) are not recorded unless the route asks for it. For other API requests without a named action, the action is `create`, `update` or `delete` from the HTTP method, and the resource comes from the path: `/api/v1/integration-access-keys/{id}/rotations` becomes `integration-access-keys.rotations`.
 
 ### Integrity
@@ -46,6 +60,7 @@ Reads (`GET`) are not recorded unless the route asks for it. For other API reque
 | `auth_failure_aggregate`                                                                                                                                   | `api_access`              | Summary of sampled unauthenticated failures                                                                                                                                                                              |
 | `access_denied`                                                                                                                                            | `api_access`              | A request refused for lack of a permission, with the permission needed                                                                                                                                                   |
 | `local.app_sign_in`                                                                                                                                        | `auth`                    | A client signed in with a local account                                                                                                                                                                                  |
+| `oidc.token_grant`                                                                                                                                         | `auth`                    | The console issued tokens to a client, with `clientId` and `grantType` (`authorization_code`, `refresh_token` or `token_exchange`). Never the tokens or the code.                                                        |
 | `password.change`                                                                                                                                          | `user_password`           | A person changed their password                                                                                                                                                                                          |
 | `local_admin_break_glass`                                                                                                                                  | `admin_console_login`     | The owner used a local account while an identity provider is configured                                                                                                                                                  |
 | `admin_rls_bypass_arm`, `admin_rls_bypass_disarm`                                                                                                          | `admin_console_rls`       | Row-level security break-glass turned on or off                                                                                                                                                                          |
@@ -88,17 +103,19 @@ Reads (`GET`) are not recorded unless the route asks for it. For other API reque
 
 ## Keys and Secrets
 
-| Action                                                                         | Resource                        | Meaning                                        |
-| ------------------------------------------------------------------------------ | ------------------------------- | ---------------------------------------------- |
-| `config_signing_key.rotation_prepared`, `config_signing_key.rotation_promoted` | `config_signing_key`            | Config signing key rotation                    |
-| `create`                                                                       | `security.tenant-key.rotations` | Data key rotated                               |
-| `key_rotation_overdue`                                                         | `tenant_data_key`               | The data key is past its rotation period       |
-| `deployment_recovery_key.generated`, `.rotated`, `.refused`                    | `deployment_recovery_key`       | Recovery key lifecycle                         |
-| `disaster_recovery.restored`                                                   | None                            | A console rebuilt with the recovery key        |
-| `gateway.credential.access`                                                    | `llm_provider`                  | The gateway fetched a provider credential      |
-| `gateway.mcp_oauth_client.secret.access`                                       | `mcp_oauth_client`              | The gateway fetched an MCP OAuth client secret |
-| `decrypt`                                                                      | Varies                          | A service read a stored secret                 |
-| `siem_export.signing_secret.rotated`                                           | `siem_export`                   | SIEM signing secret rotated                    |
+| Action                                                                         | Resource                        | Meaning                                                                                                     |
+| ------------------------------------------------------------------------------ | ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `config_signing_key.rotation_prepared`, `config_signing_key.rotation_promoted` | `config_signing_key`            | Config signing key rotation                                                                                 |
+| `create`                                                                       | `security.tenant-key.rotations` | Data key rotated                                                                                            |
+| `key_rotation_overdue`                                                         | `tenant_data_key`               | The data key is past its rotation period                                                                    |
+| `deployment_recovery_key.generated`, `.rotated`, `.refused`                    | `deployment_recovery_key`       | Recovery key lifecycle                                                                                      |
+| `disaster_recovery.restored`                                                   | None                            | A console rebuilt with the recovery key                                                                     |
+| `gateway.credential.access`                                                    | `llm_provider`                  | The gateway fetched a provider credential                                                                   |
+| `gateway.mcp_oauth_client.secret.access`                                       | `mcp_oauth_client`              | The gateway fetched an MCP OAuth client secret                                                              |
+| `decrypt`                                                                      | Varies                          | A service read a stored secret                                                                              |
+| `siem_export.signing_secret.rotated`                                           | `siem_export`                   | SIEM signing secret rotated                                                                                 |
+| `audit_trail.fingerprint_key_rotated`                                          | `audit_fingerprint_key`         | Audit fingerprint key rotated, with the new version                                                         |
+| `audit_trail.fingerprint_lookup`                                               | `audit_trail`                   | Someone computed fingerprints to search the trail, with the kind and the number of values, never the values |
 
 ---
 
@@ -146,67 +163,88 @@ Reads (`GET`) are not recorded unless the route asks for it. For other API reque
 | `session_export.upload`, `.upload_blocked`, `.upload_replayed`, `.view`, `.read_content`, `.update`, `.revoke`, `.delete`, `.list` | Session exports              |
 | `session_export.legal_hold_set`, `.legal_hold_released`, `.purge`                                                                  | Holds and retention          |
 | `session_export.policy_read`, `.policy_update`, `.audience_candidates`, `.denied`, `.rate_limited`                                 | Policy and refusals          |
-| `session_export.gateway_register`, `.gateway_authorize`, `.gateway_delete`                                                         | Gateway side of WebUI shares |
+| `session_export.gateway_register`, `.gateway_authorize`, `.gateway_delete`, `.gateway_view`, `.gateway_update`                     | Gateway side of WebUI shares |
 | `assistant_message`, `assistant_message.error`, `assistant_compaction`                                                             | Console assistant use        |
 
 ---
 
 ## Gateway Events
 
-The gateway sends these to the console with the system actor.
+The gateway sends these to the console with the system actor, except `gateway.session.delete` and `gateway.session.download`, which name the person who deleted or downloaded the chats.
 
-| Action                                                                              | Resource                    | Meaning                                                                                                                                             |
-| ----------------------------------------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gateway.chat.success`, `.cancelled`, `.error`, `.policy_denied`, `.quota_exceeded` | `llm_chat`                  | Outcome of each model call, with model, provider, token counts, duration, client, integration key and attachment counts. Never the prompt or reply. |
-| `gateway.session_crypto.scan`, `.purge`, `.reseal_title`                            | `gateway_session_crypto`    | Sealed WebUI content scanned, purged or re-sealed                                                                                                   |
-| `gateway.session_retention.purge`                                                   | `gateway_session_retention` | WebUI conversations removed by retention                                                                                                            |
-| `gateway.usage_provisional.dead_lettered`                                           | `gateway_usage_provisional` | A usage entry could not be settled. Shown as "Usage accounting entry needs review".                                                                 |
+| Action                                                                              | Resource                    | Meaning                                                                                                                                                                                                                                              |
+| ----------------------------------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gateway.chat.success`, `.cancelled`, `.error`, `.policy_denied`, `.quota_exceeded` | `llm_chat`                  | Outcome of each model call, with model, provider, token counts, duration, client, integration key and attachment counts. Never the prompt or reply.                                                                                                  |
+| `gateway.session_crypto.scan`, `.purge`, `.reseal_title`                            | `gateway_session_crypto`    | Sealed WebUI content scanned, purged or re-sealed                                                                                                                                                                                                    |
+| `gateway.session.delete`                                                            | `gateway_session`           | A person deleted one WebUI conversation or all of theirs. The details hold the scope (`one` or `all`) and the number of conversations and shared copies removed, never titles or content.                                                            |
+| `gateway.session.download`                                                          | `gateway_session`           | A person downloaded one of their WebUI conversations as Markdown (**Export**). The resource id is the conversation id; the details hold the number of messages and the format, never titles or content.                                              |
+| `gateway.session_retention.purge`                                                   | `gateway_session_retention` | WebUI conversations removed by retention                                                                                                                                                                                                             |
+| `gateway.usage_provisional.dead_lettered`                                           | `gateway_usage_provisional` | A usage entry could not be settled. Shown as "Usage accounting entry needs review".                                                                                                                                                                  |
+| `gateway.audit.dropped`                                                             | `gateway_audit_outbox`      | The gateway dropped audit events before the console recorded them (queue full or refused for 7 days). Counts per event kind and reason with the first and last time, never ids or content. Shown as "Gateway audit events dropped before recording". |
 
 ---
 
 ## Agent Events from Devices
 
-Devices upload tool permission decisions as `agent.<category>.<action>` on resource `agent_pep`: `agent.tool_call.allowed`, `agent.tool_call.denied`, `agent.tool_call.ask_approved` and `agent.tool_call.ask_rejected`. The Desktop app and the VS Code extension add their sign-in events (`agent.auth.login_success`, `agent.auth.login_failure`, `agent.auth.token_refresh_failure`, `agent.auth.logout`, `agent.auth.upn_hostname_mismatch`) and local security checks (`agent.config.integrity_failure` when the Desktop sandbox state fails its integrity check, `agent.security.policy_violation` when it refuses a process posing as its engine), in every edition. The details carry a hashed device ID, the client type, the event ID below and, for these client events, a short reason code. The person is the signed-in account that uploaded the event; host names, addresses and names are not stored.
+Devices upload tool events as `agent.<category>.<action>` on resource `agent_pep`. Denials, approvals and the elevated execution and hold events are recorded in every edition; allowed calls and tool runs need an Enterprise licence that includes **Audit trail**:
+
+- **Permission decisions:** `agent.tool_call.denied`, `agent.tool_call.ask_approved` and `agent.tool_call.ask_rejected`, and with **Audit trail** `agent.tool_call.allowed`. An allow is recorded for shell commands, file edits and writes, reads, `glob`, `grep` and `list` searches, web fetches, folders outside the workspace and every MCP tool.
+- **Elevated execution:** `agent.tool_call.elevated_refused` when a local tool was refused because the engine runs with administrator or root rights and the organisation does not allow it, and `agent.tool_call.elevated_session` once per session that used local tools elevated under an exception ([Elevated Execution](/admin-console/elevated-execution)).
+- **Repeated blocks:** `agent.tool_call.repeated_block` when repeated organisation blocks put the session on hold until the person acknowledges them ([Policies](/admin-console/policies)).
+- **Tool runs:** with **Audit trail**, `agent.tool_call.executed` for every tool the agent ran, with the tool name, the session, `outcome` (`success`, `error`, or `cancelled` when the person stopped the turn or dismissed a question) and `latencyMs`. A call the permission check refused has its denied or rejected record and no run record.
+
+The TUI, the Desktop app and the VS Code extension add their sign-in events (`agent.auth.login_success`, `agent.auth.login_failure`, `agent.auth.token_refresh_failure`, `agent.auth.logout`, and `agent.auth.upn_hostname_mismatch` from VS Code) and local security checks (`agent.config.integrity_failure` when the Desktop sandbox state fails its integrity check, `agent.security.policy_violation` when it refuses a process posing as its engine). The details carry a hashed device ID, the client type, the event ID below and, for client events, a short reason code. The person is the signed-in account that uploaded the event; host names, addresses and names are not stored.
+
+Tool events never carry arguments, commands, paths, file content or output. With **Audit trail**, a decision carries `pattern`, a keyed fingerprint of the matched command or path in the form `hkdf-hmac-sha256:v<key version>:<hex>`, computed with the deployment's audit pattern key, which the console sends to devices in their signed configuration. Failed sign-ins are fingerprinted with a separate username key that never leaves the console, so the key on a device cannot be used to test guesses against `usernameHash`. Without the key nobody can test a guess against the fingerprint; an administrator with **View audit trail** can compute the fingerprint of a command or path they suspect and filter the trail by it (see [Audit Trail](/admin-console/audit-trail#looking-up-a-fingerprint)). A device that has not yet received the key records the decision without a `pattern`. Events recorded before the purpose keys carry `hmac-sha256:v<key version>:<hex>`, events recorded before keyed fingerprints carry the older unkeyed form `sha256:<hex>`, and failed sign-ins recorded before then carry a bare SHA-256 `usernameHash`; the lookup returns those forms too.
+
+The console checks each device's records as they arrive and writes what it finds on the resource `agent_audit`, in every edition: `agent.audit.chain_break` and `agent.audit.key_changed` when a device's signed chain breaks or its signing key changes, `agent.audit.record_invalid` when a record cannot be read, `agent.audit.sequence_gap`, `.sequence_reused` and `.sequence_regressed` when a device's numbering skips, repeats or goes back, and, for devices that write to the operating system log only, `agent.audit.os_log_report` for each verified report of what the device wrote, `agent.audit.report_gap` when reports do not join up and `agent.audit.report_unverified` when a report is unsigned or its signature does not hold. None of these carry content.
 
 ### Operating System Event IDs
 
 Agent events also have numeric IDs for SIEM rules. Copying audit events to the operating system log, so your security team's collectors can pick them up, is an Enterprise capability under **Audit export** (`auditExport`).
 
-| ID                           | Event                                                                         | Level                |
-| ---------------------------- | ----------------------------------------------------------------------------- | -------------------- |
-| 1000, 1001                   | Sign-in succeeded, failed                                                     | Information, Warning |
-| 1002, 1003                   | Token refresh succeeded, failed                                               | Information, Warning |
-| 1004                         | Sign-out                                                                      | Information          |
-| 1005                         | Account name and host name mismatch                                           | Warning              |
-| 2000                         | Tool call allowed                                                             | Information          |
-| 2001                         | Tool call denied                                                              | Warning              |
-| 2002, 2003                   | Tool approval granted, rejected                                               | Information, Warning |
-| 2004                         | Tool executed                                                                 | Information          |
-| 3000, 3001                   | Configuration loaded, updated                                                 | Information          |
-| 3002                         | Configuration error                                                           | Error                |
-| 3003                         | Policy applied                                                                | Information          |
-| 3004                         | Configuration integrity failure                                               | Error                |
-| 4000, 4001                   | Session created, completed                                                    | Information          |
-| 4002                         | Session error                                                                 | Error                |
-| 4003, 4004                   | Session compacted, shared                                                     | Information          |
-| 5000                         | Model used                                                                    | Information          |
-| 5001                         | Model denied                                                                  | Warning              |
-| 5002                         | Provider error                                                                | Error                |
-| 7000                         | Usage report received                                                         | Information          |
-| 7001                         | Usage limit exceeded                                                          | Warning              |
-| 7002 to 7004                 | Usage limit created, updated, removed                                         | Information          |
-| 8000, 8001, 8010, 8011, 8020 | Credential key derived, stored, encrypted, decrypted, redacted                | Information          |
-| 8012                         | Credential decryption failed                                                  | Error                |
-| 9000, 9002, 9007, 9009, 9011 | Secret, prompt injection, policy violation, card data, personal data detected | Warning              |
-| 9001, 9008, 9010, 9012       | Secret redacted, term masked, card data redacted, personal data redacted      | Information          |
-| 9003                         | Prompt injection blocked                                                      | Warning              |
-| 9004, 9005                   | Reserved. Vulnerability scanning has been removed from the product.           | None                 |
-| 9006                         | Canary token leaked                                                           | Error                |
-| 9100                         | Advisor passed                                                                | Information          |
-| 9101, 9102                   | Advisor intervened, failed closed                                             | Warning              |
-| 9103                         | Advisor provider error                                                        | Error                |
+The **Emitted** column says whether anything in this release writes the event. A reserved ID is kept in the catalogue so SIEM rules stay stable, but nothing sends it today.
 
-Security (9000 to 9012) and Advisor (9100 to 9103) events come from Enterprise features. An unknown event is written as 9999.
+| ID                           | Event                                                                    | Level                | Emitted                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------- |
+| 1000, 1001                   | Sign-in succeeded, failed                                                | Information, Warning | Yes: TUI, Desktop, VS Code                                                                  |
+| 1002                         | Token refresh succeeded                                                  | Information          | Reserved: the engine accepts it, no client sends it                                         |
+| 1003                         | Token refresh failed                                                     | Warning              | Yes: TUI, Desktop, VS Code                                                                  |
+| 1004                         | Sign-out                                                                 | Information          | Yes: TUI, Desktop, VS Code                                                                  |
+| 1005                         | Account name and host name mismatch                                      | Warning              | Yes: VS Code                                                                                |
+| 2000                         | Tool call allowed                                                        | Information          | Yes: engine                                                                                 |
+| 2001                         | Tool call denied                                                         | Warning              | Yes: engine                                                                                 |
+| 2002, 2003                   | Tool approval granted, rejected                                          | Information, Warning | Yes: engine                                                                                 |
+| 2004                         | Tool executed                                                            | Information          | Yes: engine, one per tool run                                                               |
+| 2005                         | Repeated organisation blocks put the session on hold                     | Warning              | Yes: engine                                                                                 |
+| 2006                         | Local tool refused because the engine runs with administrator rights     | Warning              | Yes: engine                                                                                 |
+| 2007                         | Session ran local tools with administrator rights under an exception     | Warning              | Yes: engine, once per session                                                               |
+| 3000, 3001                   | Configuration loaded, updated                                            | Information          | Reserved                                                                                    |
+| 3002                         | Configuration error                                                      | Error                | Reserved                                                                                    |
+| 3003                         | Policy applied                                                           | Information          | Reserved                                                                                    |
+| 3004                         | Configuration integrity failure                                          | Error                | Yes: engine (audit queue, OS log spool and lost records) and Desktop (sandbox state)        |
+| 4000, 4001                   | Session created, completed                                               | Information          | Reserved                                                                                    |
+| 4002                         | Session error                                                            | Error                | Reserved                                                                                    |
+| 4003, 4004                   | Session compacted, shared                                                | Information          | Reserved                                                                                    |
+| 5000                         | Model used                                                               | Information          | Reserved; model use is recorded by the gateway as `gateway.chat.*`                          |
+| 5001                         | Model denied                                                             | Warning              | Reserved                                                                                    |
+| 5002                         | Provider error                                                           | Error                | Reserved                                                                                    |
+| 7000                         | Usage report received                                                    | Information          | Reserved                                                                                    |
+| 7001                         | Usage limit exceeded                                                     | Warning              | Reserved                                                                                    |
+| 7002 to 7004                 | Usage limit created, updated, removed                                    | Information          | Reserved                                                                                    |
+| 8000, 8001, 8010, 8011, 8020 | Credential key derived, stored, encrypted, decrypted, redacted           | Information          | Reserved                                                                                    |
+| 8012                         | Credential decryption failed                                             | Error                | Reserved                                                                                    |
+| 9007                         | Policy violation                                                         | Warning              | Yes: engine (Linux sandbox unavailable) and Desktop (web view sandbox, refused socket peer) |
+| 9000, 9002, 9009, 9011       | Secret, prompt injection, card data, personal data detected              | Warning              | Reserved                                                                                    |
+| 9001, 9008, 9010, 9012       | Secret redacted, term masked, card data redacted, personal data redacted | Information          | Reserved                                                                                    |
+| 9003                         | Prompt injection blocked                                                 | Warning              | Reserved                                                                                    |
+| 9004, 9005                   | Reserved. Vulnerability scanning has been removed from the product.      | None                 | Reserved                                                                                    |
+| 9006                         | Canary token leaked                                                      | Error                | Reserved                                                                                    |
+| 9100                         | Advisor passed                                                           | Information          | Reserved                                                                                    |
+| 9101, 9102                   | Advisor intervened, failed closed                                        | Warning              | Reserved                                                                                    |
+| 9103                         | Advisor provider error                                                   | Error                | Reserved                                                                                    |
+
+No device sends the reserved security (9000 to 9006, 9008 to 9012) or Advisor (9100 to 9103) IDs in this release. An event whose ID does not match this catalogue is refused: the console rejects it at upload, and the operating system log writer does not write it.
 
 On Windows the events go to the `Ellmgate-Audit/Operational` event log, which only the Ellmgate audit broker service can write. Every entry carries a sequence number, the hash of the entry before it, its own hash and a signature, and names the Windows account of the engine that sent it (`CallerSid`). The broker adds its own events:
 

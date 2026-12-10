@@ -10,11 +10,9 @@ import {
 
 export function useSidebarLayout(options: { chat: ReturnType<typeof useGatewayChat>; health: () => WebuiHealth }) {
   const { chat, health } = options
-  const [sidebarPanel, setSidebarPanel] = createSignal<"chats" | "projects">("chats")
   const [sidebarCollapsed, setSidebarCollapsed] = createSignal(readSidebarCollapsed())
   const [detailsPopoverOpen, setDetailsPopoverOpen] = createSignal(false)
   const [userProfileOpen, setUserProfileOpen] = createSignal(false)
-  const [collapsedProjectsOpen, setCollapsedProjectsOpen] = createSignal(false)
   const [sessionsListExpanded, setSessionsListExpanded] = createSignal(readSessionsListExpanded())
 
   function toggleSessionsListExpanded() {
@@ -31,7 +29,6 @@ export function useSidebarLayout(options: { chat: ReturnType<typeof useGatewayCh
       persistSidebarCollapsed(next)
       if (!next) {
         setDetailsPopoverOpen(false)
-        setCollapsedProjectsOpen(false)
       }
       return next
     })
@@ -40,26 +37,17 @@ export function useSidebarLayout(options: { chat: ReturnType<typeof useGatewayCh
   function onChatsTabClick() {
     if (sidebarCollapsed()) {
       setDetailsPopoverOpen(false)
-      setCollapsedProjectsOpen(false)
     }
-    if (sidebarPanel() === "chats") {
-      if (health().state === "ok") void chat.createSession()
-    } else {
-      setSidebarPanel("chats")
-    }
+    if (health().state === "ok") void chat.createSession()
   }
 
   return {
-    sidebarPanel,
-    setSidebarPanel,
     sidebarCollapsed,
     setSidebarCollapsed,
     detailsPopoverOpen,
     setDetailsPopoverOpen,
     userProfileOpen,
     setUserProfileOpen,
-    collapsedProjectsOpen,
-    setCollapsedProjectsOpen,
     sessionsListExpanded,
     setSessionsListExpanded,
     toggleSessionsListExpanded,

@@ -9,6 +9,10 @@ let licensed = true
 let editionPresent = true
 const recorded: Array<{ tenantId: string; userId: string; enrollmentId: string | null; hostname: string }> = []
 const audits: number[] = []
+const notified: Array<{ deviceId: string; count: number }> = []
+let notice: { tenantId: string; deviceId: string; hostname: string; userEmail: string; findings: unknown[] } | null =
+  null
+let notifyFails = false
 
 let authenticated = true
 let suspended = false
@@ -29,7 +33,8 @@ mock.module("#lib/server/enrollment/definitive-refusal.ts", () => ({
 import * as actualAgentCaller from "#lib/server/agent-caller.ts"
 mock.module("#lib/server/agent-caller.ts", () => ({
   ...actualAgentCaller,
-  findAgentCallerUser: async () => (provisioned ? { id: "user-1", suspendedAt: suspended ? new Date() : null } : undefined),
+  findAgentCallerUser: async () =>
+    provisioned ? { id: "user-1", suspendedAt: suspended ? new Date() : null } : undefined,
 }))
 mock.module("#lib/server/enrollment/request-gate.ts", () => ({
   enrollmentGate: async (_request: Request, purpose: string) => {
@@ -64,6 +69,12 @@ mock.module("#lib/server/enterprise/loaders/shadow-ai.ts", () => ({
           enrollmentId: input.enrollmentId,
           hostname: input.report.hostname,
         })
+        return notice
+      },
+      notifyNewFindings: async (given: { deviceId: string; findings: unknown[] }, host: { mail: unknown }) => {
+        expect(host.mail).toBeDefined()
+        notified.push({ deviceId: given.deviceId, count: given.findings.length })
+        if (notifyFails) throw new Error("mail down")
       },
     }
   },
@@ -118,6 +129,9 @@ describe("POST /api/v1/device/shadow-ai", () => {
     gate.refusal = null
     gate.activation = null
     recorded.length = 0
+    notified.length = 0
+    notice = null
+    notifyFails = false
     audits.length = 0
     useDedupeStore(createMemoryDedupeStore())
   })
@@ -264,5 +278,34 @@ describe("POST /api/v1/device/shadow-ai", () => {
     } as never)
     expect(response.status).toBe(400)
     expect(recorded).toEqual([])
+  })
+
+  it("raises alerts for new findings needing action without waiting, and never fails the report for them", async () => {
+    notice = {
+      tenantId: "tenant-1",
+      deviceId: "d1",
+      hostname: "dev-laptop",
+      userEmail: "dev@example.test",
+      findings: [{ componentId: "cli.ollama.ollama" }],
+    }
+    notifyFails = true
+    const response = await post(report("alert-host"), Bun.randomUUIDv7())
+    expect(response.status).toBe(202)
+    await Promise.resolve()
+    expect(notified).toEqual([{ deviceId: "d1", count: 1 }])
+  })
+
+  it("raises no alert when the report adds nothing that needs action, or is a replay", async () => {
+    const key = Bun.randomUUIDv7()
+    expect((await post(report("quiet-host"), key)).status).toBe(202)
+    notice = {
+      tenantId: "tenant-1",
+      deviceId: "d1",
+      hostname: "quiet-host",
+      userEmail: "x@example.test",
+      findings: [{}],
+    }
+    expect((await post(report("quiet-host"), key)).status).toBe(200)
+    expect(notified).toEqual([])
   })
 })

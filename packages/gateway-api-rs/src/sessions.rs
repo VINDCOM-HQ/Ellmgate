@@ -33,6 +33,67 @@ pub struct SessionSummary {
     pub updated_at: Instant,
     #[serde(default, skip_serializing_if = "is_false")]
     pub sealed_content_unavailable: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub shared: bool,
+    pub policy_hold: Option<PolicyHold>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum PolicyHoldReason {
+    PolicyBlocked,
+    PolicyBlockLimit,
+    SessionLimit,
+}
+
+impl PolicyHoldReason {
+    pub const ALL: [Self; 3] = [
+        Self::PolicyBlocked,
+        Self::PolicyBlockLimit,
+        Self::SessionLimit,
+    ];
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::PolicyBlocked => "policy_blocked",
+            Self::PolicyBlockLimit => "policy_block_limit",
+            Self::SessionLimit => "session_limit",
+        }
+    }
+
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|reason| reason.as_str() == name)
+    }
+
+    #[must_use]
+    pub const fn needs_acknowledgement(self) -> bool {
+        matches!(self, Self::SessionLimit)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct PolicyHold {
+    pub class: String,
+    pub held_at: Instant,
+    pub reason: PolicyHoldReason,
+    pub acknowledgement_required: bool,
+}
+
+impl PolicyHold {
+    #[must_use]
+    pub fn new(class: String, held_at: Instant, reason: PolicyHoldReason) -> Self {
+        Self {
+            class,
+            held_at,
+            reason,
+            acknowledgement_required: reason.needs_acknowledgement(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -226,6 +287,38 @@ pub struct SummarizeSessionRequest {
     pub model_id: String,
     #[serde(default, skip_serializing_if = "is_false")]
     pub auto: bool,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum SessionDownloadFormat {
+    #[default]
+    Markdown,
+}
+
+impl SessionDownloadFormat {
+    #[must_use]
+    pub const fn media_type(self) -> &'static str {
+        match self {
+            Self::Markdown => "text/markdown",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct SessionDownload {
+    pub session_id: Uuid,
+    pub title: String,
+    pub format: SessionDownloadFormat,
+    pub media_type: String,
+    pub exported_at: Instant,
+    pub message_count: u32,
+    pub content: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub sealed_content_unavailable: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

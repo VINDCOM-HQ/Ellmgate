@@ -23,6 +23,7 @@ COPY packages/sse-rs ./packages/sse-rs
 COPY packages/declarative-rs ./packages/declarative-rs
 COPY packages/engine-config-rs ./packages/engine-config-rs
 COPY release/version.json ./release/version.json
+COPY packages/platform-core/src/schemas/policy-capabilities.json packages/platform-core/src/schemas/policy-readonly-allowlist.json packages/platform-core/src/schemas/policy-refusal-classes.json packages/platform-core/src/schemas/policy-tool-defaults.json ./packages/platform-core/src/schemas/
 ARG ELLMGATE_VERSION
 RUN mkdir -p packages/gateway/src packages/gateway/crates/core/src packages/gateway/crates/process-limits/src packages/platform-log-rs/src packages/web-category-pack/src \
     && echo 'fn main() {}' > packages/gateway/src/main.rs \

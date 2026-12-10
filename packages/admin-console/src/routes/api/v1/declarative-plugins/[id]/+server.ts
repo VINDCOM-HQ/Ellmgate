@@ -3,30 +3,18 @@ import { and, eq } from "drizzle-orm"
 import { withTenantDbTransaction } from "#db"
 import { declarativePluginTable } from "#schema"
 import { requireAuth, requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, parseInput, handleError, apiErrorResponse } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { encryptTenantField, readTenantField } from "#lib/server/secret-fields.ts"
 import { validateDeclarativePluginIdentity } from "#lib/server/declarative-plugin-validation.ts"
+import { DeclarativePluginInput } from "#lib/server/declarative-plugin-input.ts"
 import type { RequestHandler } from "./$types"
 import { invalidRequest } from "@vindcom/platform-core/http/api-error"
 
 const MASKED_SENTINEL = "••••••"
 
 const PluginId = z.string().uuid()
-
-const namePattern = /^[a-z0-9][a-z0-9-]*$/
-
-const updateSchema = z
-  .object({
-    name: z.string().min(1).max(128).regex(namePattern).optional(),
-    description: z.string().max(512).optional(),
-    manifest: z.record(z.string(), z.unknown()).optional(),
-    allowedHosts: z.array(z.string().min(1)).max(64).optional(),
-    secrets: z.record(z.string(), z.string()).optional(),
-    enabled: z.boolean().optional(),
-  })
-  .strict()
 
 export const GET: RequestHandler = async ({ request, params }) => {
   try {
@@ -59,7 +47,7 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
   try {
     const auth = await requireRole(request, "manage_ai")
     const id = parseInput(PluginId, params.id)
-    const body = await parseBody(request, updateSchema)
+    const body = await parseBody(request, DeclarativePluginInput.Update)
 
     const [existing] = await withTenantDbTransaction(auth.tenantId, (tx) =>
       tx
@@ -112,7 +100,7 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
         .returning(),
     )
 
-    await auditLog(auth, request, 200)
+    await recordConsoleChange(auth, request, 200, { resourceId: id, before: existing, after: updated ?? null })
     ConfigPublisher.publishConfigChanged(auth.tenantId, "declarativePlugins")
     const storedSecrets = await readTenantField<Record<string, string>>(
       updated!.secretsEnc,
@@ -142,7 +130,7 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
     if (!deleted) {
       return apiErrorResponse({ status: 404, message: "Declarative plugin not found" })
     }
-    await auditLog(auth, request, 204)
+    await recordConsoleChange(auth, request, 204, { resourceId: deleted.id, before: deleted, after: null })
     ConfigPublisher.publishConfigChanged(auth.tenantId, "declarativePlugins")
     return new Response(null, { status: 204 })
   } catch (e) {

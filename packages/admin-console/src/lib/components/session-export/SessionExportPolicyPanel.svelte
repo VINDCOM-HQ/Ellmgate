@@ -8,6 +8,7 @@
   import type { SessionExport } from "@vindcom/platform-core/schemas/session-export"
   import {
     ADMIN_CONTENT_ACCESS_OPTIONS,
+    chatDownloadAllowed,
     maxTtlLimitDays,
     policyPurposes,
     policyReadOnly,
@@ -285,6 +286,20 @@
           <p class="text-xs text-[var(--ellmgate-text-secondary)]">Administrators can always delete unless an export is on legal hold.</p>
         </div>
         <Toggle label="Owners can delete" checked={policy.ownerCanDelete} disabled={readOnly} onchange={(value) => update({ ownerCanDelete: value })} />
+      </div>
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <span class="text-sm font-medium text-[var(--ellmgate-text)]">People can download their own chats</span>
+          <p class="text-xs text-[var(--ellmgate-text-secondary)]">
+            Off hides Export in the WebUI and refuses downloads. Every download is recorded in the audit trail.
+          </p>
+        </div>
+        <Toggle
+          label="People can download their own chats"
+          checked={chatDownloadAllowed(policy)}
+          disabled={readOnly}
+          onchange={(value) => update({ ownerCanDownload: value })}
+        />
       </div>
     </div>
 

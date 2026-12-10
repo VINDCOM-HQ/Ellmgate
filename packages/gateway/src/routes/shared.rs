@@ -1,3 +1,4 @@
+mod access;
 mod console;
 mod store;
 #[cfg(test)]
@@ -18,7 +19,8 @@ use ellmgate_gateway_api::share::{
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::admin::AdminClient;
+use crate::admin::{AdminClient, SessionDeleteAuditEvent, SessionDeleteScope};
+use crate::audit_outbox::{AuditOutbox, AuditRecord};
 use crate::auth::AuthedUser;
 use crate::crypto::RootKek;
 use crate::db::Db;
@@ -27,11 +29,16 @@ use crate::ids::UserId;
 use crate::routes::chat::{enforce_active, enforce_license};
 use crate::routes::house_reply::{Cursor, page_of, page_size};
 use crate::sealed_read;
+use gateway_core::service_refusal::ServiceRefusal;
 use gateway_core::session_export::{
     MAX_AUDIENCE_QUERY_CHARS, MAX_TITLE_CHARS, MAX_TTL_DAYS, SessionExportAuthorization,
     SessionExportDeletion, SessionExportPrincipal, SessionExportRegisterRequest,
 };
 
+pub use access::{
+    SHARE_AUDIENCE_ON_LEGAL_HOLD, share_access, share_access_for, share_policy,
+    update_share_access, update_share_access_for, validate_update_body,
+};
 pub use console::ShareConsole;
 
 const FALLBACK_TITLE: &str = "Shared chat";
@@ -342,11 +349,105 @@ pub async fn revoke_share_for(
             info!(export = %export_id, "share revoked locally; export retained under legal hold");
             store::mark_revoked(db, authed, export_id).await
         }
+        Ok(SessionExportDeletion::Refused { .. }) => {
+            store::mark_revoked(db, authed, export_id).await?;
+            Err(GatewayError::AdminConsoleUnavailable)
+        }
         Err(error) => {
             store::mark_revoked(db, authed, export_id).await?;
             Err(error)
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShareRelease {
+    NotShared,
+    Released,
+    Held,
+}
+
+pub const SHARED_COPY_ON_LEGAL_HOLD: ServiceRefusal = ServiceRefusal::new(
+    StatusCode::CONFLICT,
+    "legal_hold",
+    "This chat's shared copy is on legal hold, so the chat cannot be deleted. Archive it instead.",
+);
+
+#[derive(Clone, Copy)]
+pub struct ReleaseAudit<'a> {
+    pub outbox: &'a AuditOutbox,
+    pub scope: SessionDeleteScope,
+}
+
+impl ReleaseAudit<'_> {
+    fn record(&self, authed: &AuthedUser) -> Result<AuditRecord> {
+        AuditRecord::session_delete(&SessionDeleteAuditEvent::new(
+            authed.user(),
+            self.scope,
+            0,
+            1,
+        ))
+    }
+}
+
+pub async fn release_export_for_delete(
+    db: &Db,
+    console: &dyn ShareConsole,
+    authed: &AuthedUser,
+    export_id: Uuid,
+    audit: Option<ReleaseAudit<'_>>,
+) -> Result<ShareRelease> {
+    let record = audit.map(|audit| audit.record(authed)).transpose()?;
+    match console.delete(export_id, &principal_of(authed)).await? {
+        SessionExportDeletion::Deleted | SessionExportDeletion::NotFound => {
+            let staged = audit
+                .zip(record.as_ref())
+                .map(|(audit, record)| (audit.outbox, record));
+            store::release_owned(db, authed, export_id, staged).await?;
+            Ok(ShareRelease::Released)
+        }
+        SessionExportDeletion::LegalHold => {
+            info!(export = %export_id, "chat delete refused; export retained under legal hold");
+            Ok(ShareRelease::Held)
+        }
+        SessionExportDeletion::Refused { .. } => Err(GatewayError::AdminConsoleUnavailable),
+    }
+}
+
+pub async fn export_on_legal_hold(
+    console: &dyn ShareConsole,
+    authed: &AuthedUser,
+    export_id: Uuid,
+) -> Result<bool> {
+    let held = console
+        .access(export_id, &principal_of(authed))
+        .await?
+        .is_some_and(|view| view.legal_hold);
+    if held {
+        info!(export = %export_id, "chat delete refused before any release; export on legal hold");
+    }
+    Ok(held)
+}
+
+pub async fn release_share_for_delete(
+    db: &Db,
+    console: &dyn ShareConsole,
+    authed: &AuthedUser,
+    session_id: Uuid,
+    audit: Option<ReleaseAudit<'_>>,
+) -> Result<ShareRelease> {
+    match store::owned_export(db, authed, session_id).await? {
+        Some(export_id) => release_export_for_delete(db, console, authed, export_id, audit).await,
+        None => Ok(ShareRelease::NotShared),
+    }
+}
+
+pub async fn owned_exports(db: &Db, authed: &AuthedUser) -> Result<Vec<Uuid>> {
+    store::owned_exports(db, authed).await
+}
+
+pub async fn session_has_share(db: &Db, authed: &AuthedUser, session_id: Uuid) -> Result<bool> {
+    store::session_has_share(db, authed.tenant(), authed.user(), session_id).await
 }
 
 pub async fn create_share(

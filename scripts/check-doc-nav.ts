@@ -15,6 +15,7 @@ export const ROUTE_TO_GUIDE: Readonly<Record<string, readonly string[]>> = {
   "/identity-provider": ["platform/identity-and-sso"],
   "/policies": ["admin-console/policies"],
   "/sandbox-policies": ["admin-console/sandbox-policies"],
+  "/elevated-execution": ["admin-console/elevated-execution"],
   "/models": ["admin-console/models"],
   "/personas": ["admin-console/personas"],
   "/config-lists": ["admin-console/instructions"],
@@ -58,7 +59,7 @@ export const SIDEBAR_REQUIRED_PAGES: readonly string[] = [
 ]
 
 export const HELD_BACK_ROUTES: Readonly<Record<string, string>> = {
-  "/wiki": "the HiveMind Wiki is coming soon; its guide is held back until release",
+  "/wiki": "the Enterprise wiki is coming soon; its guide is held back until release",
 }
 
 export function isHeldBack(href: string): boolean {

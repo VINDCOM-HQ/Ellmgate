@@ -158,8 +158,11 @@ describe("PATCH /api/v1/advisor-config highRiskTools", () => {
     await PATCH(putEvent({ highRiskTools: ["new_tool"] }))
     expect(state.audits).toHaveLength(1)
     expect(state.audits[0]?.action).toBe("advisor_config.update")
-    expect(JSON.stringify(state.audits[0]?.details)).toContain("highRiskTools")
-    expect(JSON.stringify(state.audits[0]?.details)).toContain("new_tool")
+    expect(state.audits[0]?.details).toEqual(
+      expect.objectContaining({ change: { v: 1, fields: ["highRiskTools"], masked: [] } }),
+    )
+    expect(JSON.stringify(state.audits[0]?.details)).not.toContain("new_tool")
+    expect(JSON.stringify(state.audits[0]?.details)).not.toContain("old_tool")
   })
 
   it.each([[["rm -rf"]], [["../etc"]], [["tool\u0000name"]], [[""]], [["x".repeat(129)]], [["_leading_underscore"]]])(

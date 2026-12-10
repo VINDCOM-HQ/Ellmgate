@@ -8,6 +8,10 @@ const SOURCE_LABELS: Readonly<Record<ShadowAiSource, string>> = {
   browser_extension: "Browser extensions",
   model_file: "Model files",
   sdk_package: "SDK packages",
+  ai_agent: "AI agents",
+  mcp_server: "MCP servers",
+  agent_plugin: "Agent plugins",
+  api_key: "AI API keys",
 }
 
 const STATUS_TEXT: Readonly<Record<ShadowAiReportView["status"], string>> = {

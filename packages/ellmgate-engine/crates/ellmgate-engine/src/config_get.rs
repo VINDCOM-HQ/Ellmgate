@@ -430,6 +430,7 @@ pub(crate) fn config_get_with(directory: &str, managed: &Value) -> Value {
         "advisor",
         "dlp",
         crate::managed_log_level::LOGGING_KEY,
+        crate::office_preview::DOCUMENTS_KEY,
     ] {
         match managed_field(managed, key) {
             Some(value) => {

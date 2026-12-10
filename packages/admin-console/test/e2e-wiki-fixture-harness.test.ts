@@ -7,21 +7,25 @@ import {
   answerWikiFixture,
   wikiFixtureHarnessApplies,
   type WikiFixtureDeps,
+  type WikiFixtureMintRequest,
 } from "../scripts/vite-e2e-wiki-fixture"
 
 const minted: string[] = []
+const requests: WikiFixtureMintRequest[] = []
 
 function deps(enabled: boolean): WikiFixtureDeps {
   return {
     enabled: async () => enabled,
-    mint: async (role) => {
+    mint: async (request) => {
+      const { role } = request
       minted.push(role)
+      requests.push(request)
       return {
         sessionId: `fixture-session-${minted.length}`,
         csrfToken: "fixture-csrf",
         tenantId: "eeeeeeee-0000-4000-8000-e2e0000000e1",
         role,
-        hiveMind: role === "enterprise",
+        enterprise: role === "enterprise",
       }
     },
   }
@@ -73,13 +77,37 @@ describe("e2e wiki fixture harness endpoint", () => {
     minted.length = 0
     const reply = await answer("POST", WIKI_FIXTURE_SESSIONS_PATH, '{"role":"enterprise"}')
     expect(reply?.status).toBe(201)
-    expect(reply?.body).toMatchObject({ data: { sessionId: "fixture-session-1", role: "enterprise", hiveMind: true } })
+    expect(reply?.body).toMatchObject({ data: { sessionId: "fixture-session-1", role: "enterprise", enterprise: true } })
     expect(minted).toEqual(["enterprise"])
   })
 
-  it("refuses an unknown role, an unknown field or a body that is not JSON with 400", async () => {
+  it("mints the session for the Playwright worker that asked", async () => {
+    requests.length = 0
+    expect((await answer("POST", WIKI_FIXTURE_SESSIONS_PATH, '{"role":"enterprise","worker":3}'))?.status).toBe(201)
+    expect((await answer("POST", WIKI_FIXTURE_SESSIONS_PATH, '{"role":"enterprise"}'))?.status).toBe(201)
+    expect(requests.map((request) => request.worker)).toEqual([3, undefined])
+  })
+
+  it("mints a session that also holds the AI Administrator role only when asked", async () => {
+    requests.length = 0
+    const body = '{"role":"enterprise","worker":1,"withAiAdministrator":true}'
+    expect((await answer("POST", WIKI_FIXTURE_SESSIONS_PATH, body))?.status).toBe(201)
+    expect((await answer("POST", WIKI_FIXTURE_SESSIONS_PATH, '{"role":"enterprise","worker":1}'))?.status).toBe(201)
+    expect(requests.map((request) => request.withAiAdministrator)).toEqual([true, undefined])
+  })
+
+  it("refuses an unknown role, an unknown field, a worker that is not a small whole number or a body that is not JSON with 400", async () => {
     minted.length = 0
-    for (const body of ['{"role":"owner"}', '{"role":"community","tenantId":"x"}', "{"]) {
+    for (const body of [
+      '{"role":"owner"}',
+      '{"role":"community","tenantId":"x"}',
+      '{"role":"enterprise","worker":-1}',
+      '{"role":"enterprise","worker":1.5}',
+      '{"role":"enterprise","worker":"1"}',
+      '{"role":"enterprise","worker":64}',
+      '{"role":"enterprise","withAiAdministrator":"yes"}',
+      "{",
+    ]) {
       expect((await answer("POST", WIKI_FIXTURE_SESSIONS_PATH, body))?.status).toBe(400)
     }
     expect(minted).toEqual([])

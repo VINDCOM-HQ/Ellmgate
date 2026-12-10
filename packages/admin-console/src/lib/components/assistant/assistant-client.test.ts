@@ -81,6 +81,52 @@ describe("assistant client", () => {
     expect(new Headers(calls[0]?.init?.headers).get("idempotency-key")).toBe(KEY)
   })
 
+  it("reads the caller's sessions from the sessions collection", async () => {
+    const session = {
+      id: SESSION,
+      title: "Console assistant",
+      providerId: "openai",
+      modelId: "gpt-test",
+      createdAt: "2026-11-18T00:00:00.000Z",
+      updatedAt: "2026-11-18T01:00:00.000Z",
+    }
+    const { calls, fetchConsole } = recorder((path) =>
+      json(path.endsWith("/sessions") ? { data: [session] } : { data: [] }),
+    )
+    const client = createAssistantClient(fetchConsole, async () => json({ data: [] }))
+    expect(await client.sessions()).toEqual([session])
+    expect(calls[0]?.path).toBe("/api/v1/assistant/sessions")
+    expect(calls[0]?.init).toBeUndefined()
+  })
+
+  it("clears and deletes a session with DELETE", async () => {
+    const { calls, fetchConsole } = recorder(() => new Response(null, { status: 204 }))
+    const client = createAssistantClient(fetchConsole, async () => json({ data: [] }))
+    await client.clearSession(SESSION)
+    await client.deleteSession(SESSION)
+    expect(calls.map((call) => ({ path: call.path, method: call.init?.method }))).toEqual([
+      { path: `/api/v1/assistant/sessions/${SESSION}/messages`, method: "DELETE" },
+      { path: `/api/v1/assistant/sessions/${SESSION}`, method: "DELETE" },
+    ])
+  })
+
+  it("renames a session with PATCH", async () => {
+    const session = {
+      id: SESSION,
+      title: "Fleet usage",
+      providerId: "openai",
+      modelId: "gpt-test",
+      createdAt: "2026-11-18T00:00:00.000Z",
+      updatedAt: "2026-11-18T01:00:00.000Z",
+    }
+    const { calls, fetchConsole } = recorder(() => json({ data: session }))
+    const client = createAssistantClient(fetchConsole, async () => json({ data: [] }))
+    expect(await client.renameSession(SESSION, "Fleet usage")).toEqual(session)
+    expect(calls[0]?.path).toBe(`/api/v1/assistant/sessions/${SESSION}`)
+    expect(calls[0]?.init?.method).toBe("PATCH")
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ title: "Fleet usage" })
+  })
+
   it("reads the transcript through the newest-first page follower", async () => {
     const paths: string[] = []
     const client = createAssistantClient(

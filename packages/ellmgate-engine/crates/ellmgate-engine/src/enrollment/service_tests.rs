@@ -26,7 +26,6 @@ fn policy(console: &AdminConsole, edit: impl FnOnce(&mut MachinePolicy)) -> Poli
         expected_deployment_id: None,
         pinned_keys: Vec::new(),
         allow_user_enrollment: true,
-        allow_user_unenroll: true,
         proxy_url: None,
         proxy_bypass: Vec::new(),
         trusted_ca_certificates: Vec::new(),
@@ -454,14 +453,28 @@ async fn an_expired_enrolment_can_no_longer_be_confirmed() {
 }
 
 #[test]
-fn unenrolment_follows_machine_policy_and_errors_carry_no_detail() {
-    let console = AdminConsole::parse("https://console.example.com").expect("console");
-    assert!(may_unenroll_user(&PolicyInput::Absent));
-    assert!(may_unenroll_user(&policy(&console, |_| {})));
-    assert!(!may_unenroll_user(&policy(&console, |policy| {
-        policy.allow_user_unenroll = false
-    })));
-    assert!(!may_unenroll_user(&PolicyInput::Rejected));
+fn administrator_refusals_are_coded_and_tell_the_person_to_ask_it() {
+    for (error, code, message) in [
+        (
+            ServiceError::EnrollmentNeedsAdministrator,
+            "elevation_required",
+            "Enrolment needs administrator rights. Ask your IT administrator to enrol this device.",
+        ),
+        (
+            ServiceError::UnenrollForbidden,
+            "unenroll_forbidden",
+            "Unenrolling this device needs administrator rights. Ask your IT administrator.",
+        ),
+    ] {
+        assert_eq!(error.status(), 403);
+        assert_eq!(error.code(), code);
+        assert_eq!(error.message(), message);
+    }
+    assert_eq!(ServiceError::ElevationRequired.code(), "elevation_required");
+}
+
+#[test]
+fn errors_carry_no_detail() {
     let unavailable = ServiceError::Unavailable {
         retry_after: Some(42),
     };

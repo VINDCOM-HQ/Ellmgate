@@ -6,7 +6,6 @@ use axum::routing::post;
 use axum::{Json, Router};
 use secrecy::SecretString;
 use tokio::net::TcpListener;
-use tokio::sync::mpsc;
 
 use super::*;
 use crate::auth::AuthedUser;
@@ -53,6 +52,24 @@ async fn record_tool_call(
     Json(serde_json::json!({ "data": { "output": "ok" } }))
 }
 
+async fn record_task_resolution(
+    State(recorder): State<ConsoleRecorder>,
+    Json(body): Json<serde_json::Value>,
+) -> Json<serde_json::Value> {
+    recorder
+        .seen
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(body);
+    Json(serde_json::json!({
+        "data": {
+            "subagentType": "explore",
+            "systemPrompt": "You explore.",
+            "userContent": "[Task: Look]\n\nLook around"
+        }
+    }))
+}
+
 async fn console() -> (HttpAdminClient, ConsoleRecorder) {
     let recorder = ConsoleRecorder::default();
     let app = Router::new()
@@ -64,6 +81,10 @@ async fn console() -> (HttpAdminClient, ConsoleRecorder) {
             "/internal/v1/gateway/users/{user}/agent-tools/calls",
             post(record_tool_call),
         )
+        .route(
+            "/internal/v1/gateway/users/{user}/agent-tools/task-resolutions",
+            post(record_task_resolution),
+        )
         .layer(axum::extract::DefaultBodyLimit::max(8 * 1024 * 1024))
         .with_state(recorder.clone());
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
@@ -73,6 +94,7 @@ async fn console() -> (HttpAdminClient, ConsoleRecorder) {
     });
     let client = HttpAdminClient {
         outbox: None,
+        audit_outbox: None,
         deployment_tenant: Some(TenantId::new(DEPLOYMENT_TENANT)),
         base_url: format!("http://{addr}"),
         service_token: SecretString::from("gateway-service-token"),
@@ -191,23 +213,54 @@ async fn tool_arguments_at_the_limit_reach_the_console() {
     assert_eq!(bodies[0]["personaName"], "build");
 }
 
+fn task_resolution(arguments: &str) -> AgentTaskResolutionRequest<'_> {
+    AgentTaskResolutionRequest {
+        arguments,
+        persona_name: "build",
+        provider_id: "openai",
+        model_id: "gpt-5",
+    }
+}
+
 #[tokio::test]
-async fn oversized_task_arguments_are_refused_without_opening_the_stream() {
+async fn oversized_task_arguments_are_refused_without_asking_the_console() {
     let (client, recorder) = console().await;
-    let (delta_tx, _delta_rx) = mpsc::unbounded_channel();
+    let arguments = arguments_of(100_001);
     let error = client
-        .call_agent_tool_task_stream(
-            &user(),
-            &arguments_of(100_001),
-            "build",
-            None,
-            None,
-            delta_tx,
-        )
+        .resolve_agent_task_plan(&user(), &task_resolution(&arguments))
         .await
         .expect_err("refused");
     assert_eq!(internal_message(error), ARGUMENTS_TOO_LARGE);
     assert!(recorder.bodies().is_empty());
+}
+
+#[tokio::test]
+async fn a_task_resolution_sends_the_turn_model_and_reads_the_plan() {
+    let (client, recorder) = console().await;
+    let arguments = arguments_of(100_000);
+    let plan = client
+        .resolve_agent_task_plan(&user(), &task_resolution(&arguments))
+        .await
+        .expect("resolved");
+    assert_eq!(
+        plan,
+        AgentTaskPlan {
+            subagent_type: "explore".into(),
+            system_prompt: "You explore.".into(),
+            user_content: "[Task: Look]\n\nLook around".into(),
+        }
+    );
+    let bodies = recorder.bodies();
+    assert_eq!(bodies.len(), 1);
+    assert_eq!(
+        bodies[0],
+        serde_json::json!({
+            "arguments": arguments,
+            "personaName": "build",
+            "providerId": "openai",
+            "modelId": "gpt-5"
+        })
+    );
 }
 
 #[test]

@@ -70,7 +70,7 @@ fn the_exact_tool_name_beats_the_tool_glob_whatever_the_action() {
     assert_eq!(
         wider.verdict("lookup_find", "{}"),
         ToolVerdict::Ask {
-            session_approval: false
+            session_approval: true
         }
     );
     assert_eq!(wider.verdict("lookup_list", "{}"), ToolVerdict::Deny);
@@ -83,7 +83,7 @@ fn the_more_specific_key_decides_whatever_the_stored_order() {
     assert_eq!(
         persona.verdict("lookup_list", "{}"),
         ToolVerdict::Ask {
-            session_approval: false
+            session_approval: true
         }
     );
     let narrower = rules(vec![
@@ -177,7 +177,7 @@ fn a_forged_argument_value_does_not_reach_a_narrower_allow() {
             r#"{"mode":"read;path=docs/x","path":"/etc/passwd"}"#
         ),
         ToolVerdict::Ask {
-            session_approval: false
+            session_approval: true
         }
     );
     assert_eq!(
@@ -195,7 +195,7 @@ fn a_star_in_an_allow_pattern_does_not_cross_into_another_field() {
     assert_eq!(
         persona.verdict("lookup_find", r#"{"path":"docs/a","purge":true}"#),
         ToolVerdict::Ask {
-            session_approval: false
+            session_approval: true
         }
     );
     assert_eq!(
@@ -241,13 +241,13 @@ fn the_managed_web_tools_match_their_url_and_query_as_on_the_engine() {
     assert_eq!(
         persona.verdict("webfetch", r#"{"url":"https://other.example.com/a"}"#),
         ToolVerdict::Ask {
-            session_approval: false
+            session_approval: true
         }
     );
     assert_eq!(
         persona.verdict("websearch", r#"{"query":"the secret plans"}"#),
         ToolVerdict::Ask {
-            session_approval: false
+            session_approval: true
         }
     );
     assert_eq!(
@@ -267,12 +267,19 @@ fn the_task_tool_matches_the_sub_agent_it_runs_as_on_the_engine() {
 }
 
 #[test]
-fn an_ask_rule_asks_once_and_ask_allow_session_offers_the_session() {
-    let persona = rules(vec![("lookup_find", action("ask"))]);
+fn an_ask_rule_offers_the_session_and_ask_every_time_never_does() {
+    let persona = rules(vec![("lookup_find", action("ask_every_time"))]);
     assert_eq!(
         persona.verdict("lookup_find", "{}"),
         ToolVerdict::Ask {
             session_approval: false
+        }
+    );
+    let persona = rules(vec![("lookup_find", action("ask"))]);
+    assert_eq!(
+        persona.verdict("lookup_find", "{}"),
+        ToolVerdict::Ask {
+            session_approval: true
         }
     );
     let persona = rules(vec![("lookup_*", action("ask_allow_session"))]);
@@ -317,7 +324,7 @@ fn a_pattern_ask_rule_asks_only_for_matching_arguments() {
     assert_eq!(
         persona.verdict("lookup_find", r#"{"q":"secret-plan"}"#),
         ToolVerdict::Ask {
-            session_approval: false
+            session_approval: true
         }
     );
     assert_eq!(
@@ -342,7 +349,7 @@ fn the_fingerprint_changes_with_any_rule_and_not_with_map_order() {
 fn fixture_verdict(verdict: &serde_json::Value) -> ToolVerdict {
     match verdict.as_str() {
         Some("ask") => ToolVerdict::Ask {
-            session_approval: false,
+            session_approval: true,
         },
         Some("ask_allow_session") => ToolVerdict::Ask {
             session_approval: true,
@@ -389,7 +396,7 @@ fn a_path_argument_that_climbs_out_of_an_allowed_folder_is_not_allowed() {
         assert_eq!(
             persona.verdict("lookup_find", climbing),
             ToolVerdict::Ask {
-                session_approval: false
+                session_approval: true
             },
             "{climbing}"
         );

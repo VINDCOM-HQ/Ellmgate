@@ -20,9 +20,13 @@ import {
   EngineRefusalError,
   engineDataOf,
   engineHeaders,
+  engineHeadersWithoutWorkspace,
   engineUrl,
   refusalMessage,
+  refusalOf,
 } from "./engine-v1"
+import { zAgentSession, zBackgroundProcessList, zExecutionStatus } from "@ellmgate-ai/sdk/engine-zod"
+import { z } from "zod"
 import { parseEventData } from "./engine-events"
 import { IDEMPOTENCY_KEY_HEADER, idempotencyKey } from "@ellmgate-ai/sdk/request-id"
 import { isEventStream, readSseStream } from "@ellmgate-ai/util/sse"
@@ -41,6 +45,22 @@ import {
 
 export { composePromptText, mainAgentsFrom, parseSlashInvocation, type FileDiff } from "./agent-wire"
 export { parseEventData } from "./engine-events"
+
+export const POLICY_REFUSAL_CODES: ReadonlySet<string> = new Set(["policy_hold", "engine_update_required"])
+
+export type PolicyHold = NonNullable<z.infer<typeof zAgentSession>["policyHold"]>
+export type BackgroundProcess = z.infer<typeof zBackgroundProcessList>["data"][number]
+export type ExecutionStatus = z.infer<typeof zExecutionStatus>
+
+const EFFECTIVE_SETTINGS_PATH = "/settings/effective"
+const ExecutionOfSettings = z.object({ execution: zExecutionStatus })
+
+function turnRefusal(status: number, body: unknown, fallback: string): Error {
+  const refusal = refusalOf(status, body)
+  if (refusal && POLICY_REFUSAL_CODES.has(refusal.code))
+    return new EngineRefusalError(status, refusal.code, refusal.message)
+  return new Error(deviceKeyRefusalMessage(body) ?? refusal?.message ?? fallback)
+}
 
 export interface AgentBridgeSink {
   onEvent(frame: EngineFrame): void
@@ -199,10 +219,7 @@ export class AgentBridge implements vscode.Disposable {
       ...(agent ? { agent } : {}),
     })
     if (response.ok) return
-    const body = await jsonBody(response)
-    throw new Error(
-      deviceKeyRefusalMessage(body) ?? refusalMessage(response.status, body, `Prompt failed (${response.status})`),
-    )
+    throw turnRefusal(response.status, await jsonBody(response), `Prompt failed (${response.status})`)
   }
 
   private async findEngineCommand(name: string): Promise<string | undefined> {
@@ -227,7 +244,7 @@ export class AgentBridge implements vscode.Disposable {
       ...(agent ? { agent } : {}),
     })
     const body = await jsonBody(response)
-    if (!response.ok) throw new Error(refusalMessage(response.status, body, `Command failed (${response.status})`))
+    if (!response.ok) throw turnRefusal(response.status, body, `Command failed (${response.status})`)
   }
 
   async submitShell(command: string, agent?: string): Promise<void> {
@@ -240,7 +257,7 @@ export class AgentBridge implements vscode.Disposable {
     })
     const body = await jsonBody(response)
     if (!response.ok) {
-      throw new Error(refusalMessage(response.status, body, `Shell command failed (${response.status})`))
+      throw turnRefusal(response.status, body, `Shell command failed (${response.status})`)
     }
   }
 
@@ -264,6 +281,50 @@ export class AgentBridge implements vscode.Disposable {
     if (response.ok) return
     const body = await jsonBody(response)
     throw EngineRefusalError.from(response.status, body, `The engine did not take the decision (${response.status})`)
+  }
+
+  async policyHold(sessionId: string): Promise<PolicyHold | null> {
+    const response = await this.get(`/sessions/${encodeURIComponent(sessionId)}`)
+    if (!response.ok) return null
+    const session = zAgentSession.safeParse(engineDataOf(await jsonBody(response)))
+    return session.success ? (session.data.policyHold ?? null) : null
+  }
+
+  async executionStatus(): Promise<ExecutionStatus | null> {
+    const response = await this.request(engineUrl(this.connection, EFFECTIVE_SETTINGS_PATH), {
+      headers: engineHeadersWithoutWorkspace(this.connection, JSON_ACCEPT),
+    })
+    if (!response.ok) return null
+    const settings = ExecutionOfSettings.safeParse(engineDataOf(await jsonBody(response)))
+    return settings.success ? settings.data.execution : null
+  }
+
+  async acknowledgePolicyHold(sessionId: string): Promise<void> {
+    const response = await this.send("POST", `/sessions/${encodeURIComponent(sessionId)}/policy-hold/acknowledgement`)
+    if (response.ok) return
+    throw EngineRefusalError.from(
+      response.status,
+      await jsonBody(response),
+      `The engine did not take it (${response.status})`,
+    )
+  }
+
+  async listBackgroundProcesses(sessionId: string): Promise<BackgroundProcess[]> {
+    const response = await this.get(`/sessions/${encodeURIComponent(sessionId)}/background-processes`)
+    if (!response.ok) return []
+    const list = zBackgroundProcessList.safeParse(await jsonBody(response))
+    return list.success ? list.data.data : []
+  }
+
+  async stopBackgroundProcess(sessionId: string, processId: string): Promise<void> {
+    const path = `/sessions/${encodeURIComponent(sessionId)}/background-processes/${encodeURIComponent(processId)}`
+    const response = await this.send("DELETE", path)
+    if (response.ok || response.status === 404) return
+    throw EngineRefusalError.from(
+      response.status,
+      await jsonBody(response),
+      `The engine did not stop it (${response.status})`,
+    )
   }
 
   async replyQuestion(questionId: string, answers: string[][]): Promise<void> {

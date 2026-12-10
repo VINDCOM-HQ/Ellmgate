@@ -4,26 +4,13 @@ import { validationError } from "@vindcom/platform-core/http/api-error"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
 import { ApiError, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { allRecentPollersSupportLogging, readGatewayPollers } from "#lib/server/enrollment/gateway-pollers.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { resolveAdminActor } from "#lib/server/enrollment/admin-actor.ts"
 import { loadLoggingSettings, saveLoggingSettings } from "#lib/server/logging-settings.ts"
 import type { RequestHandler } from "./$types"
 
 const NO_STORE = { "Cache-Control": "no-store" }
-
-function auditView(view: LoggingSettings.View) {
-  return { level: view.level, components: view.components, debugUntil: view.debugUntil }
-}
-
-function changedFields(before: LoggingSettings.View, after: LoggingSettings.View): string[] {
-  const level = before.level === after.level ? [] : ["level"]
-  const components = LoggingSettings.COMPONENTS.filter(
-    (component) => before.components[component] !== after.components[component],
-  ).map((component) => `components.${component}`)
-  const debugUntil = before.debugUntil === after.debugUntil ? [] : ["debugUntil"]
-  return [...level, ...components, ...debugUntil]
-}
 
 function requireDebugWindow(update: LoggingSettings.Update, now: number): void {
   if (update.debugUntil === undefined) return
@@ -60,15 +47,12 @@ export const PATCH: RequestHandler = async ({ request }) => {
     await requireLoggingCapableGateways(update, now)
     const actor = await resolveAdminActor(auth)
     const saved = await saveLoggingSettings(auth.tenantId, update, actor.userUuid)
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       resource: "logging",
       resourceId: auth.tenantId,
       action: "logging.updated",
-      details: {
-        changed: changedFields(saved.before, saved.after),
-        before: auditView(saved.before),
-        after: auditView(saved.after),
-      },
+      before: saved.before,
+      after: saved.after,
     })
     void ConfigPublisher.publishConfigChanged(auth.tenantId, "logging")
     return Response.json({ data: saved.after }, { headers: NO_STORE })

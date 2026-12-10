@@ -1,14 +1,21 @@
 import { describe, expect, it } from "bun:test"
+import { readFileSync, readdirSync } from "node:fs"
 import path from "node:path"
 import {
   ENGINE_ENROLLMENT_DIRECTORY,
   EnrollmentLifecycle,
   FIXTURE_DIRECTORY,
+  MDM_ROOT,
+  RETIRED_POLICY_FIELDS,
+  RETIRED_VALUE_PATTERN,
   encodeRegistry,
   engineDocument,
   loadContract,
   parsePolicy,
+  withoutRetiredFields,
 } from "./contract"
+
+const SEED_PARSER = path.join("common", "ellmgate-enrollment-policy.sh")
 
 interface FixtureCase {
   readonly name: string
@@ -36,10 +43,12 @@ describe("MDM policy value contract", () => {
     expect(contract.values.map((entry) => [entry.name, entry.field])).toEqual(enginePairs)
   })
 
-  it("covers every field of the shared EnrollmentPolicy schema and nothing else", async () => {
+  it("covers every field of the shared EnrollmentPolicy schema except the retired ones, and nothing else", async () => {
     const contract = await loadContract()
+    const schemaFields = Object.keys(EnrollmentLifecycle.Policy.shape)
+    for (const retired of RETIRED_POLICY_FIELDS) expect(schemaFields).toContain(retired)
     expect(contract.values.map((entry) => entry.field).sort()).toEqual(
-      Object.keys(EnrollmentLifecycle.Policy.shape).sort(),
+      schemaFields.filter((field) => !RETIRED_POLICY_FIELDS.includes(field)).sort(),
     )
     expect(contract.values.filter((entry) => entry.required).map((entry) => entry.field)).toEqual(["consoleUrl"])
   })
@@ -62,7 +71,18 @@ describe("MDM policy value contract", () => {
     expect(rustConstant(source, "MACHINE_RECORD_FILE")).toBe(contract.machineRecordFile)
   })
 
-  it("can express every valid golden policy through managed values and reads it back unchanged", async () => {
+  it("names no retired policy value in any template", () => {
+    const files = readdirSync(MDM_ROOT, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => path.relative(MDM_ROOT, path.join(entry.parentPath, entry.name)))
+      .filter((file) => !file.startsWith(`test${path.sep}`) && file !== SEED_PARSER)
+    expect(files.length).toBeGreaterThan(10)
+    for (const file of files) {
+      expect(readFileSync(path.join(MDM_ROOT, file), "utf8"), file).not.toMatch(RETIRED_VALUE_PATTERN)
+    }
+  })
+
+  it("can express every valid golden policy, retired fields aside, through managed values and reads it back unchanged", async () => {
     const contract = await loadContract()
     const fixture = (await Bun.file(path.join(FIXTURE_DIRECTORY, "enrollment-policy.json")).json()) as {
       valid: FixtureCase[]
@@ -70,14 +90,20 @@ describe("MDM policy value contract", () => {
     }
     expect(fixture.valid.length).toBeGreaterThan(0)
     for (const testCase of fixture.valid) {
-      const document = engineDocument(contract, encodeRegistry(contract, testCase.value))
+      const document = engineDocument(contract, encodeRegistry(contract, withoutRetiredFields(testCase.value)))
       const parsed = parsePolicy(document)
-      expect(parsed, testCase.name).toEqual({ success: true, data: testCase.expected as EnrollmentLifecycle.Policy })
+      expect(parsed.success, testCase.name).toBe(true)
+      expect(parsed.success ? withoutRetiredFields(parsed.data) : undefined, testCase.name).toEqual(
+        withoutRetiredFields(testCase.expected ?? {}),
+      )
     }
   })
 
-  it("cannot express a policy that carries a token or an unknown field", async () => {
+  it("cannot express a policy that carries a token, an unknown field or a retired field", async () => {
     const contract = await loadContract()
+    for (const retired of RETIRED_POLICY_FIELDS) {
+      expect(() => encodeRegistry(contract, { consoleUrl: "https://console.example.com", [retired]: false })).toThrow()
+    }
     expect(() => encodeRegistry(contract, { consoleUrl: "https://console.example.com", token: "egt_a.b" })).toThrow()
     expect(() =>
       encodeRegistry(contract, { consoleUrl: "https://console.example.com", enrollmentSecret: "x" }),

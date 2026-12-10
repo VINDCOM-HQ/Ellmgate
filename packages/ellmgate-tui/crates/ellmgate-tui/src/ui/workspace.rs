@@ -497,6 +497,8 @@ pub(super) fn draw_footer(frame: &mut ratatui::Frame, area: Rect, app: &AppState
     if app.accessibility {
         let status = if app.pending_permission_count() > 0 {
             "awaiting approval"
+        } else if app.current_session_held() {
+            "sending paused by organisation policy"
         } else if app.is_current_busy() {
             "responding"
         } else {
@@ -517,6 +519,13 @@ pub(super) fn draw_footer(frame: &mut ratatui::Frame, area: Rect, app: &AppState
     let perms = app.pending_permission_count();
     if perms > 0 {
         spans.push(Span::styled(format!("  ⚠ {perms} PERM"), theme.tool_err));
+    }
+
+    if app.current_session_held() {
+        spans.push(Span::styled(
+            format!("  ⚠ {}", crate::state::POLICY_HOLD_LABEL),
+            theme.tool_err,
+        ));
     }
 
     let queued = app.queued_count();
@@ -611,7 +620,15 @@ pub(super) fn context_gauge_style(percent: u8, theme: &Theme) -> Style {
 
 pub(super) fn footer_hint(app: &AppState) -> &'static str {
     if app.pending_permission_count() > 0 {
-        "y allow · a always · n reject"
+        app.permission_key_hint()
+    } else if let Some(view) = app.policy_hold_view() {
+        if view.retry {
+            "r retry · c continue · esc review"
+        } else {
+            "c continue · esc review"
+        }
+    } else if app.current_session_held() {
+        "sending paused · enter to choose retry or continue"
     } else if app.shell_mode {
         "! shell · enter run · esc cancel"
     } else if app.shell.is_some() {
@@ -627,7 +644,7 @@ pub(super) fn footer_hint(app: &AppState) -> &'static str {
     } else if app.focus == Focus::Transcript {
         "drag to select · right-click copy · j/k scroll · i compose · esc sessions"
     } else {
-        "Shift+Tab cycles mode · / commands · @ files"
+        "Tab / Shift+Tab switch agent · / commands · @ files"
     }
 }
 

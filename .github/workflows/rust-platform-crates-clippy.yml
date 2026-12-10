@@ -9,6 +9,7 @@ on:
       - packages/process-self-rs/**
       - packages/engine-api-rs/src/netproxy.rs
       - packages/web-category-pack/**
+      - packages/office-rs/**
       - .github/workflows/rust-platform-crates-clippy.yml
   pull_request:
     branches: [develop]
@@ -18,6 +19,7 @@ on:
       - packages/process-self-rs/**
       - packages/engine-api-rs/src/netproxy.rs
       - packages/web-category-pack/**
+      - packages/office-rs/**
       - .github/workflows/rust-platform-crates-clippy.yml
   workflow_dispatch:
 
@@ -35,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate: [sandbox-win, sandbox-netproxy, web-category-pack]
+        crate: [sandbox-win, sandbox-netproxy, web-category-pack, office-rs]
     defaults:
       run:
         shell: bash
@@ -61,5 +63,5 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Unit tests of the platform-neutral modules (cargo test --locked)
-        if: matrix.crate == 'sandbox-win'
+        if: matrix.crate == 'sandbox-win' || matrix.crate == 'office-rs'
         run: cargo test --locked

@@ -150,9 +150,13 @@ describe("PATCH /api/v1/agents-md/templates/[id]", () => {
     expect(calls[0]?.update).toEqual({ content: "# New\n" })
     expect(harness.published).toEqual([{ tenantId: TENANT, source: "agents-md" }])
     const details = harness.audits[0]?.details ?? {}
-    expect(details.before).toMatchObject({ name: "Team", sha256: "a".repeat(64), bytes: 6 })
-    expect(details.after).toMatchObject({ name: "Team", sha256: "b".repeat(64), bytes: 6 })
+    expect(details).toEqual({
+      section: "agents-md",
+      entity: "template",
+      change: { v: 1, fields: ["content", "contentSha256"], masked: ["content", "contentSha256"] },
+    })
     expect(JSON.stringify(details)).not.toContain("# New")
+    expect(JSON.stringify(details)).not.toContain("b".repeat(64))
   })
 })
 
@@ -176,7 +180,8 @@ describe("DELETE /api/v1/agents-md/templates/[id]", () => {
     expect(response.status).toBe(204)
     expect(await response.text()).toBe("")
     expect(response.headers.get("cache-control")).toBe("no-store")
-    expect(harness.audits[0]?.details?.after).toBeNull()
+    expect(harness.audits[0]?.details?.after).toBeUndefined()
+    expect((harness.audits[0]?.details?.change as { fields: string[] }).fields).toContain("content")
     expect(harness.published).toEqual([{ tenantId: TENANT, source: "agents-md" }])
   })
 })

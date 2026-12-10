@@ -288,19 +288,10 @@ export const SessionStore = {
     }
 
     await redis.del(`${SESSION_PREFIX}${sessionId}`)
-
-    const { wipeChatForAuthSession } = await import("./chat-session-cleanup")
-    await wipeChatForAuthSession(sessionId)
   },
 
   async destroyAllForUser(tenantId: string, userId: string): Promise<number> {
-    const revoked = await SessionStore.revokeAllForUser(tenantId, userId)
-    if (revoked === 0) return 0
-
-    const { wipeChatForUser } = await import("./chat-session-cleanup")
-    await wipeChatForUser(tenantId, userId)
-
-    return revoked
+    return SessionStore.revokeAllForUser(tenantId, userId)
   },
 
   async revokeAllForUser(tenantId: string, userId: string): Promise<number> {

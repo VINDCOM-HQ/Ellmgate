@@ -31,26 +31,31 @@
     "version": "2026-11-15T00:00:00.000Z",
     "toolPermissions": [
       {
+        "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1b01",
         "permission": "read",
         "pattern": "*",
         "action": "allow"
       },
       {
+        "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1b02",
         "permission": "edit",
         "pattern": "*",
         "action": "ask_allow_session"
       },
       {
+        "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1b03",
         "permission": "bash",
         "pattern": "*",
         "action": "ask"
       },
       {
+        "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1b04",
         "permission": "bash",
         "pattern": "git status",
         "action": "allow"
       },
       {
+        "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1b05",
         "permission": "bash",
         "pattern": "rm *",
         "intent": "delete",
@@ -60,12 +65,14 @@
         "action": "deny"
       },
       {
+        "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1b06",
         "permission": "webfetch",
         "pattern": "*",
         "urlPattern": "https://*.example.com/*",
         "action": "ask"
       },
       {
+        "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1b07",
         "permission": "bash",
         "pattern": "env *",
         "intent": "env",
@@ -420,18 +427,16 @@
       "bypass": ["*.corp.example"]
     },
     "trustedCaCertificates": ["-----BEGIN CERTIFICATE-----\nFIXTURE\n-----END CERTIFICATE-----"],
+    "documents": { "pagePreviewsToModel": true },
     "logging": {
       "level": "info",
       "components": { "engine": "debug", "netproxy": "warn" },
       "debugUntil": "2030-01-01T00:00:00.000Z"
     },
     "extensions": {
-      "hiveMind": {
+      "exampleExtension": {
         "enabled": true,
-        "participationMode": "enabled",
-        "collections": [],
-        "projects": [],
-        "teams": []
+        "labels": []
       }
     }
   }

@@ -181,7 +181,7 @@ async fn the_human_is_still_asked_and_still_obeyed_with_the_gateway_down() {
         let inventory = inventory.clone();
         let dead = dead.clone();
         let session_id = session_id.to_string();
-        async move { dispatch(Some(&dead), &inventory, &session_id, &[]).await }
+        async move { dispatch(Some(&dead), &inventory, &session_id, &ruleset("ask")).await }
     });
 
     let request_id = tokio::time::timeout(Duration::from_secs(5), async {
@@ -226,7 +226,7 @@ async fn the_human_is_still_asked_and_still_obeyed_with_the_gateway_down() {
     );
 }
 
-fn every_local_tool_still_works(label: &str) {
+async fn every_local_tool_still_works(label: &str) {
     let root = std::env::temp_dir().join(format!("ellmgate-mcp-seam-{label}"));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("a workspace for the local tools");
@@ -241,12 +241,21 @@ fn every_local_tool_still_works(label: &str) {
     let path = root.join("notes.txt");
     let path_text = path.to_string_lossy().to_string();
 
-    let bash = ellmgate_engine::tools::dispatch(
-        "bash",
+    let bash_rules = vec![json!({ "permission": "bash", "action": "allow", "pattern": "*" })];
+    let (bash, _) = ellmgate_engine::prompt::dispatch_bash_through_the_gate(
+        &directory,
+        &bash_rules,
         &json!({ "command": "echo mcp-is-refused-but-bash-is-not", "description": "probe" }),
-        &context,
+        ToolContext {
+            session_id: context.session_id.clone(),
+            message_id: context.message_id.clone(),
+            worktree: context.worktree.clone(),
+            cwd: context.cwd.clone(),
+            directory: context.directory.clone(),
+        },
     )
-    .expect("bash must still run");
+    .await;
+    let bash = bash.expect("bash must still run");
     assert!(
         bash.output.contains("mcp-is-refused-but-bash-is-not"),
         "bash produced {:?}",
@@ -334,7 +343,7 @@ async fn an_unreachable_gateway_closes_mcp_and_leaves_every_other_tool_working()
     );
     assert!(!halt, "a stale policy is not a user rejection");
 
-    every_local_tool_still_works("unreachable");
+    every_local_tool_still_works("unreachable").await;
 }
 
 #[tokio::test]
@@ -382,5 +391,5 @@ async fn an_inventory_past_the_staleness_ceiling_closes_mcp_without_touching_the
         server.paths()
     );
 
-    every_local_tool_still_works("ceiling");
+    every_local_tool_still_works("ceiling").await;
 }

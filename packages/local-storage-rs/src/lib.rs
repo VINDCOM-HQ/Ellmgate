@@ -35,6 +35,9 @@ pub mod managed_paths;
 pub mod os_account;
 mod os_key_source;
 mod private_fs;
+pub mod privilege;
+#[cfg(target_os = "windows")]
+pub mod process_job;
 #[cfg(unix)]
 pub mod provided_key;
 pub mod real_data_guard;

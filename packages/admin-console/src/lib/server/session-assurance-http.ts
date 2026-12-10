@@ -3,7 +3,7 @@ import { requireRole, validateCsrf, type AuthContext } from "#lib/server/auth.ts
 import { handleError, parseBody, apiErrorResponse } from "#lib/server/api-utils.ts"
 import { resolveAuthMode } from "#lib/server/auth-mode.ts"
 import { requireIdentityProviderLicence } from "#lib/server/identity-provider-licence.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { LocalAuth } from "#lib/server/local-auth.ts"
 import { resolveAdminActor } from "#lib/server/enrollment/admin-actor.ts"
 import { requireOwnerStepUp } from "#lib/server/enrollment/owner-step-up.ts"
@@ -75,10 +75,13 @@ export async function confirmSessionAssuranceDowngrade(request: Request): Promis
     const change = await AgentSessionAssurance.confirmDowngrade(auth.tenantId, await IdentityProviderIssuer.current())
     if (change === "pinned") return conflict("session_assurance_pinned")
     if (change === "nothing_pending") return conflict("no_pending_downgrade")
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       action: "agent_session_assurance_confirm_downgrade",
       resource: RESOURCE,
-      details: { ...change },
+      resourceKey: change.issuer,
+      before: { level: change.from },
+      after: { level: change.to },
+      details: { issuer: change.issuer, cause: change.cause },
     })
     return Response.json({ data: change }, { headers: NO_STORE })
   } catch (e) {
@@ -101,10 +104,13 @@ export async function setSessionAssurancePin(request: Request): Promise<Response
     if (change === "not_idp_auth_time") return conflict("idp_auth_time_missing")
     if (change === "idp_auth_time_unobserved" || change === "identity_provider_required") return conflict(change)
     if (change !== "unchanged") {
-      await auditLog(auth, request, 200, {
+      await recordConsoleChange(auth, request, 200, {
         action: "agent_session_assurance_pin",
         resource: RESOURCE,
-        details: { ...change },
+        resourceKey: change.issuer,
+        before: { pinned: change.from },
+        after: { pinned: change.to },
+        details: { issuer: change.issuer, unobserved: change.unobserved },
       })
     }
     return Response.json({ data: { pinned: body.pinned } }, { headers: NO_STORE })

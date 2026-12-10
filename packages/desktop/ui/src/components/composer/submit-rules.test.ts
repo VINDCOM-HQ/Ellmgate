@@ -42,11 +42,16 @@ describe("submit rules", () => {
     expect(worktreeChoice(undefined)).toEqual({ kind: "project" })
     expect(worktreeChoice("main")).toEqual({ kind: "project" })
     expect(worktreeChoice("create")).toEqual({ kind: "create" })
+    expect(worktreeChoice("")).toEqual({ kind: "project" })
     expect(worktreeChoice("/repo/wt")).toEqual({ kind: "existing", directory: "/repo/wt" })
   })
 
   test("sendBlockNotice picks loading or pending copy", () => {
     expect(sendBlockNotice("config_loading").title).toBe("compose.wait.loading.title")
     expect(sendBlockNotice("config_pending").description).toBe("compose.wait.pending")
+    expect(sendBlockNotice("folder_resolving")).toEqual({
+      title: "compose.wait.folder.title",
+      description: "compose.wait.folder",
+    })
   })
 })

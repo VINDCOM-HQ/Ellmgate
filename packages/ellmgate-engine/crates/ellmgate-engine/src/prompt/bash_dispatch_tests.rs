@@ -29,12 +29,14 @@ async fn wait_for_pending_permission(session_id: &str) -> String {
 }
 
 #[test]
-fn rm_dash_f_and_rm_dash_rf_classify_to_the_identical_capability_category() {
-    let rf = crate::command_safety::classify("rm -rf /tmp/x");
-    let f = crate::command_safety::classify("rm -f /tmp/x");
-    assert!(rf.contains(crate::command_safety::Category::FileDelete));
-    assert!(f.contains(crate::command_safety::Category::FileDelete));
-    assert_eq!(rf.category_names(), f.category_names());
+fn rm_dash_f_and_rm_dash_rf_classify_to_the_identical_capability() {
+    let rf = crate::capability::analyse_and_pin("rm -rf /tmp/x", "/bin/bash", "/tmp").0;
+    let f = crate::capability::analyse_and_pin("rm -f /tmp/x", "/bin/bash", "/tmp").0;
+    assert!(
+        rf.capabilities
+            .contains(&crate::capability::Capability::FileDelete)
+    );
+    assert_eq!(rf.capabilities, f.capabilities);
 }
 
 #[tokio::test]

@@ -78,7 +78,7 @@ export const BUILT_IN_ROLES: readonly BuiltInRoleDefinition[] = [
   ),
   administrator(
     "Knowledge Administrator",
-    "Administers the HiveMind Wiki. Its pages need an Enterprise licence.",
+    "Administers the Enterprise knowledge wiki. Its pages need an Enterprise licence.",
     ["manage_knowledge"],
     true,
   ),

@@ -47,6 +47,7 @@ export function legacyUnit(paths: BinaryPaths, repoRoot: string): BuildUnit {
     ],
     debFields: () => [["Depends", [...PACKAGES.base.debDepends, ...PACKAGES.desktop.debDepends].join(", ")]],
     rpmRequires: BASE_RPM_REQUIRES,
+    machineUnits: [],
   }
 }
 

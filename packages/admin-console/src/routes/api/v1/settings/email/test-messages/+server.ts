@@ -1,6 +1,6 @@
 import { requireRole, validateCsrf, type AuthContext } from "#lib/server/auth.ts"
 import { handleError, parseBody } from "#lib/server/api-utils.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { mailLimits } from "#lib/server/email/mail-limits.ts"
 import { sendMail } from "#lib/server/email/mail-sender.ts"
 import {
@@ -16,10 +16,11 @@ import {
 import type { RequestHandler } from "./$types"
 
 async function auditTestSend(auth: AuthContext, request: Request, status: number, outcome: string): Promise<void> {
-  await auditLog(auth, request, status, {
+  await recordConsoleChange(auth, request, status, {
     resource: "email_settings",
     resourceId: auth.tenantId,
     action: "email_settings.test_sent",
+    fields: [],
     details: { recipientCount: 1, outcome },
   })
 }

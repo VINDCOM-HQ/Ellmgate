@@ -24,7 +24,17 @@ mock.module("#lib/server/department-auth.ts", () => ({
   requireAnyPermission: access.requireAnyPermission,
 }))
 
-mock.module("#lib/server/audit.ts", () => ({ auditLog: async () => undefined }))
+const auditDetails: Array<Record<string, unknown> | undefined> = []
+mock.module("#lib/server/audit.ts", () => ({
+  auditLog: async (
+    _auth: unknown,
+    _request: Request,
+    _status: number,
+    options?: { details?: Record<string, unknown> },
+  ) => {
+    auditDetails.push(options?.details)
+  },
+}))
 
 let listedPolicies: Array<Record<string, unknown>> = []
 let currentWarnings: Array<Record<string, unknown>> = []
@@ -138,6 +148,7 @@ const KEY_ID = "d0000000-0000-4000-8000-000000000004"
 describe("POST /api/v1/gateway-budget-policies for every caller", () => {
   beforeEach(() => {
     upserts.length = 0
+    auditDetails.length = 0
     upsertResult = { ok: true, policy: { id: "c0000000-0000-4000-8000-000000000001" } }
     access.signIn(adminPrincipal())
   })
@@ -171,6 +182,20 @@ describe("POST /api/v1/gateway-budget-policies for every caller", () => {
       (await POST(createEvent({ integrationAccessKeyId: KEY_ID, periodType: "daily", requestLimit: 1 }))).status,
     ).toBe(201)
     expect(upserts[0]!.scope).toEqual({ scopeType: "integration_key", integrationAccessKeyId: KEY_ID })
+  })
+
+  it("records the changed budget fields by name when an existing budget is updated", async () => {
+    const policyId = "c0000000-0000-4000-8000-000000000001"
+    listedPolicies = [{ id: policyId, scopeType: "tenant", periodType: "daily", requestLimit: 5, enabled: true }]
+    upsertResult = {
+      ok: true,
+      policy: { id: policyId, scopeType: "tenant", periodType: "daily", requestLimit: 9, enabled: true },
+    }
+    expect((await POST(createEvent({ scopeType: "tenant", periodType: "daily", requestLimit: 9 }))).status).toBe(201)
+    listedPolicies = []
+    expect(auditDetails[0]).toEqual(
+      expect.objectContaining({ change: expect.objectContaining({ v: 1, fields: ["requestLimit"], masked: [] }) }),
+    )
   })
 
   it("refuses a scope without its subject, a subject for another scope and a missing scope", async () => {

@@ -36,6 +36,7 @@ pub(crate) enum ServiceError {
     ConsoleMisconfigured,
     UserEnrollmentDisabled,
     UnenrollForbidden,
+    EnrollmentNeedsAdministrator,
     ElevationRequired,
     NoPending,
     FingerprintMismatch,
@@ -51,7 +52,10 @@ impl ServiceError {
     pub(crate) fn status(self) -> u16 {
         match self {
             Self::InvalidRequest | Self::InvalidToken | Self::InsecureConsole => 400,
-            Self::UserEnrollmentDisabled | Self::UnenrollForbidden | Self::ElevationRequired => 403,
+            Self::UserEnrollmentDisabled
+            | Self::UnenrollForbidden
+            | Self::EnrollmentNeedsAdministrator
+            | Self::ElevationRequired => 403,
             Self::ConsoleMismatch
             | Self::ConsoleMisconfigured
             | Self::NoPending
@@ -73,7 +77,7 @@ impl ServiceError {
             Self::ConsoleMisconfigured => "console_misconfigured",
             Self::UserEnrollmentDisabled => "user_enrollment_disabled",
             Self::UnenrollForbidden => "unenroll_forbidden",
-            Self::ElevationRequired => "elevation_required",
+            Self::EnrollmentNeedsAdministrator | Self::ElevationRequired => "elevation_required",
             Self::NoPending => "no_pending_enrollment",
             Self::FingerprintMismatch => "fingerprint_mismatch",
             Self::Refused => "enrollment_refused",
@@ -98,7 +102,10 @@ impl ServiceError {
                 "Your organisation does not allow users to enrol this device."
             }
             Self::UnenrollForbidden => {
-                "Your organisation does not allow users to unenrol this device. Ask IT."
+                "Unenrolling this device needs administrator rights. Ask your IT administrator."
+            }
+            Self::EnrollmentNeedsAdministrator => {
+                "Enrolment needs administrator rights. Ask your IT administrator to enrol this device."
             }
             Self::ElevationRequired => "Machine enrolment changes need administrator rights.",
             Self::NoPending => "There is no enrolment waiting for confirmation.",
@@ -282,14 +289,6 @@ fn user_policy(policy: &PolicyInput) -> Result<UserPolicy, ServiceError> {
             expected_deployment: policy.expected_deployment_id.clone(),
         }),
         PolicyInput::Usable(_) | PolicyInput::Rejected => Err(ServiceError::UserEnrollmentDisabled),
-    }
-}
-
-pub(crate) fn may_unenroll_user(policy: &PolicyInput) -> bool {
-    match policy {
-        PolicyInput::Absent => true,
-        PolicyInput::Usable(policy) => policy.allow_user_unenroll,
-        PolicyInput::Rejected => false,
     }
 }
 

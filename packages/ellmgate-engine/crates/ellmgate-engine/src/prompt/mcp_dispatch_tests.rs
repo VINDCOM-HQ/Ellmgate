@@ -100,7 +100,8 @@ async fn dispatch_mcp_tool_respects_deny_policy_before_dispatching() {
     let directory = "/tmp/mcp-dispatch-test-deny";
     let session_id = "session-mcp-dispatch-deny";
     let tool_name = "test_mcp_dispatch_deny_tool";
-    let ruleset = vec![json!({ "permission": tool_name, "action": "deny", "pattern": "*" })];
+    let ruleset =
+        vec![json!({ "permission": tool_name, "action": "deny", "pattern": "*", "managed": true })];
     let client = reqwest::Client::new();
     let inventory = fresh(tool_name, crate::mcp_client::Severity::Read);
 
@@ -111,11 +112,37 @@ async fn dispatch_mcp_tool_respects_deny_policy_before_dispatching() {
     )
     .await;
 
-    let error = result.expect_err("a denied MCP tool call must not succeed");
-    assert_eq!(error.to_string(), "Organisation Policy Denial");
+    let error = result
+        .as_ref()
+        .expect_err("a denied MCP tool call must not succeed");
+    assert_eq!(
+        error.to_string(),
+        crate::tool_refusal::blocked_sentence(ellmgate_engine_api::block::RefusalClass::Tool)
+    );
     assert!(
         !halt,
-        "a policy denial is not a user rejection and must not halt the run loop"
+        "the dispatcher never halts on a denial; the organisation block setting decides"
+    );
+    let end_turn = super::declarative_dispatch_tests::end_of_turn_after(
+        session_id,
+        crate::policy_block::BlockMode::EndTurn,
+        &result,
+        &ruleset,
+    );
+    assert_eq!(
+        end_turn.map(|end| end.reason),
+        Some(ellmgate_engine_api::session::PolicyHoldReason::PolicyBlocked),
+        "end_turn: the organisation block ends the turn"
+    );
+    assert_eq!(
+        super::declarative_dispatch_tests::end_of_turn_after(
+            session_id,
+            crate::policy_block::BlockMode::Continue,
+            &result,
+            &ruleset,
+        ),
+        None,
+        "continue: one block is under the per-turn limit, so the turn goes on"
     );
 }
 
@@ -628,7 +655,7 @@ async fn dispatch_mcp_tool_bare_reject_halts_and_uses_plain_wording() {
         let tool_name = tool_name.to_string();
         async move {
             let client = reqwest::Client::new();
-            let inventory = fresh(&tool_name, crate::mcp_client::Severity::Read);
+            let inventory = fresh(&tool_name, crate::mcp_client::Severity::Unknown);
             dispatch_mcp_tool(
                 call(&client, &inventory, &directory, &session_id, &[]),
                 &tool_name,
@@ -667,7 +694,7 @@ async fn dispatch_mcp_tool_reject_with_reason_continues_and_folds_in_feedback() 
         let tool_name = tool_name.to_string();
         async move {
             let client = reqwest::Client::new();
-            let inventory = fresh(&tool_name, crate::mcp_client::Severity::Read);
+            let inventory = fresh(&tool_name, crate::mcp_client::Severity::Unknown);
             dispatch_mcp_tool(
                 call(&client, &inventory, &directory, &session_id, &[]),
                 &tool_name,

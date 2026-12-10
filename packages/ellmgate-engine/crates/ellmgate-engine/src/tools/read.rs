@@ -3,6 +3,7 @@ use std::path::Path;
 use serde_json::Value;
 
 use ellmgate_engine_api::tool_metadata::{LineWindow, ReadMetadata};
+use ellmgate_office::{Format, OfficeError, ReadOptions, read_view};
 
 use super::{ToolContext, ToolResult, relative_to, resolve_path};
 
@@ -16,6 +17,7 @@ pub const DESCRIPTION: &str = include_str!("../../assets/tools/read.txt");
 const SNIFF_BYTES: usize = 8192;
 const MAX_CONTROL_SHARE_PERCENT: usize = 10;
 const SUGGESTION_COUNT: usize = 3;
+pub(super) const MAX_OFFICE_BYTES: u64 = 200 * 1024 * 1024;
 
 fn is_stray_control(byte: u8) -> bool {
     byte < 0x20 && !matches!(byte, b'\t' | b'\n' | b'\r' | 0x0c | 0x1b)
@@ -98,6 +100,31 @@ fn whole_number(args: &Value, key: &str) -> Option<usize> {
         .and_then(|value| usize::try_from(value).ok())
 }
 
+fn office_text(path: &Path, format: Format, args: &Value) -> anyhow::Result<String> {
+    let size = std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
+    if size > MAX_OFFICE_BYTES {
+        return Err(anyhow::anyhow!(
+            "{} is {} MiB; Office and PDF files over {} MiB are not read.",
+            shown_path(path),
+            size / (1024 * 1024),
+            MAX_OFFICE_BYTES / (1024 * 1024)
+        ));
+    }
+    let raw = super::path_guard::read_file(path)?;
+    let options = ReadOptions {
+        range: args
+            .get("range")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .filter(|range| !range.trim().is_empty()),
+        max_lines: None,
+    };
+    read_view(format, &raw, &options).map_err(|error| match error {
+        OfficeError::Invalid(detail) => anyhow::anyhow!("{detail}"),
+        other => anyhow::anyhow!("{} could not be read: {other}", shown_path(path)),
+    })
+}
+
 pub fn execute(args: &Value, ctx: &ToolContext) -> anyhow::Result<ToolResult> {
     let file_path = args
         .get("filePath")
@@ -114,14 +141,19 @@ pub fn execute(args: &Value, ctx: &ToolContext) -> anyhow::Result<ToolResult> {
     if !path.exists() {
         return Err(missing_file(&path));
     }
-    let raw = super::path_guard::read_file(&path)?;
-    if looks_binary(&raw) {
-        return Err(anyhow::anyhow!(
-            "{} holds binary data, so it was not read.",
-            shown_path(&path)
-        ));
-    }
-    let text = String::from_utf8_lossy(&raw);
+    let text = match Format::from_path(&path) {
+        Some(format) => office_text(&path, format, args)?,
+        None => {
+            let raw = super::path_guard::read_file(&path)?;
+            if looks_binary(&raw) {
+                return Err(anyhow::anyhow!(
+                    "{} holds binary data, so it was not read.",
+                    shown_path(&path)
+                ));
+            }
+            String::from_utf8_lossy(&raw).into_owned()
+        }
+    };
     let window = ReadWindow {
         label: &title,
         start: whole_number(args, "offset").unwrap_or(0),

@@ -360,6 +360,7 @@ describe("POST /api/v1/mcp-connection-tests", () => {
     expect(res.status).toBe(200)
     expect(auditCalls.length).toBe(1)
     expect(auditCalls[0]?.status).toBe(200)
+    expect(auditCalls[0]?.details?.change).toEqual({ v: 1, fields: [], masked: [] })
     expect(JSON.stringify(auditCalls)).not.toContain(STORED_TOKEN)
     expect(JSON.stringify(auditCalls)).not.toContain(STORED_URL)
   })

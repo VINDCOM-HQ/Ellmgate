@@ -64,6 +64,8 @@ ellmgate-tui enrollment status [--json]
 ellmgate-tui unenroll [--yes]
 ```
 
+`enroll` and `unenroll` need administrator rights: run them from an elevated administrator shell or as root. Without them the engine refuses with `Enrolment needs administrator rights. Ask your IT administrator to enrol this device.` or `Unenrolling this device needs administrator rights. Ask your IT administrator.` `enrollment status` works for anyone.
+
 IT and installers use the device-wide forms, run as SYSTEM or root:
 
 ```bash

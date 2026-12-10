@@ -5,8 +5,9 @@ import type { ToolApprovalDecisionKind, ToolApprovalDecisionResult } from "@/api
 import type { PendingToolApproval } from "@/hooks/gateway-chat-stream"
 
 export const APPROVAL_PAUSED_TEXT = "The agent is paused until you answer."
+export const APPROVAL_SESSION_LABEL = "Allow for this session"
 export const APPROVAL_SESSION_HINT =
-  "Always allow covers this tool with these kinds of arguments for the rest of this chat."
+  "Allow for this session covers only this exact call (this tool with these same arguments) for the rest of this chat."
 export const APPROVAL_ALWAYS_REFUSED_TEXT = "Your administrator requires approval every time this tool is used."
 export const APPROVAL_SEND_FAILED_TEXT = "Your answer could not be sent. Try again."
 export const APPROVAL_STALE_TEXT = "That tool request is no longer waiting for an answer."
@@ -109,6 +110,7 @@ export function ToolApprovalPrompt(props: {
           onDecide={(decision) => void answer(decision)}
           disabled={phase() !== "idle"}
           allowAlways={offerAlways()}
+          alwaysLabel={APPROVAL_SESSION_LABEL}
           askReason={false}
         />
       </div>

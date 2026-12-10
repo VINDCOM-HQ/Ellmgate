@@ -194,3 +194,44 @@ fn an_invalid_assertion_refusal_from_the_gateway_drops_the_cached_certificate() 
     assert!(assertion_headers("POST", url, "bearer-a", now()).is_none());
     forget();
 }
+
+#[test]
+fn another_threads_sign_out_leaves_this_threads_certificate_and_session_alone() {
+    let _lock = cache_test_lock();
+    forget();
+    let key = DeviceSigningKey::from_test_seed([24; 32]);
+    let anchor = anchor();
+    assert!(accept(
+        &cert_for(&key, "asserted"),
+        &CertInputs {
+            anchor: &anchor,
+            subject: SUBJECT,
+            user_key_id: REGISTERED_KEY_ID,
+            key: &key,
+            now_seconds: now(),
+        }
+    ));
+    let started = session();
+    std::thread::spawn(forget).join().expect("other thread");
+    assert_eq!(session(), started);
+    assert!(
+        assertion_headers(
+            "POST",
+            "https://gateway.example.com/api/v1/chat",
+            "bearer-a",
+            now()
+        )
+        .is_some()
+    );
+    forget();
+}
+
+#[tokio::test]
+async fn blocking_work_shares_the_certificate_state_of_the_task_that_started_it() {
+    forget();
+    let started = session();
+    crate::blocking::spawn_blocking(forget)
+        .await
+        .expect("blocking work");
+    assert_eq!(session(), started.wrapping_add(1));
+}

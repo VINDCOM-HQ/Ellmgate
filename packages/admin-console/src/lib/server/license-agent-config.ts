@@ -38,7 +38,7 @@ export function agentSecuritySection(config: SecurityConfig.Managed): ManagedCon
       validateLuhn: config.pciProtection.validateLuhn,
     },
     piiProtection: { enabled: config.piiProtection.enabled, action: config.piiProtection.action },
-    shadowAiDiscovery: ShadowAiSettings.normalise(config.shadowAiDiscovery),
+    shadowAiDiscovery: ShadowAiSettings.delivered(ShadowAiSettings.normalise(config.shadowAiDiscovery)),
     allowOpenTelemetryExport: config.allowOpenTelemetryExport,
     allowOperationalLogExport: config.allowOperationalLogExport,
     allowObservabilityContentAccess: config.allowObservabilityContentAccess,

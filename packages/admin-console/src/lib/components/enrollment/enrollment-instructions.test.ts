@@ -43,12 +43,22 @@ describe("EnrollmentInstructions", () => {
     ])
     expect(instructions.fingerprint).toBe("56e1 4d7e 3cb7 b2c6 3d51 1acf 3870 4003")
     expect(instructions.steps.map((entry) => entry.title)).toEqual([
-      "Desktop app",
-      "VS Code",
+      "Administrator rights",
       "Terminal (TUI)",
       "One enrolment per user",
       "WebUI",
     ])
+  })
+
+  it("tells IT that enrolment needs administrator rights and never sends people to the Desktop app or VS Code", () => {
+    for (const development of [false, true]) {
+      const instructions = build({ development })
+      expect(step(instructions, "Administrator rights")?.text).toContain("needs administrator rights")
+      expect(step(instructions, "Terminal (TUI)")?.text).toContain("elevated administrator shell")
+      const text = instructions.steps.map((entry) => `${entry.text} ${entry.note ?? ""}`).join(" ")
+      expect(text).not.toContain("Enrol Device")
+      expect(text).not.toContain("Settings, Device enrolment")
+    }
   })
 
   it("never tells anyone to run the Desktop binary or to put the token on the command line", () => {
@@ -98,7 +108,7 @@ describe("EnrollmentInstructions", () => {
     expect(commands(development)).toContain(
       `bun run --cwd packages/ellmgate-tui dev:community -- enroll ${CONSOLE} --token-stdin --fingerprint ${FINGERPRINT}`,
     )
-    expect(step(development, "Development checkout")?.note).toContain("do not register ellmgate:// links")
+    expect(step(development, "Development checkout")?.note).toContain("elevated administrator shell")
   })
 
   it("tells MDM admins to redeem bulk tokens as machine enrolments with the deployment values", () => {

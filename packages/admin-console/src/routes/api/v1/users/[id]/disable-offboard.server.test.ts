@@ -176,6 +176,11 @@ describe("PATCH /api/v1/users/{id} revokes sign-ins and agent tokens when a user
         refreshTokensRevoked: 1,
         credentialVersion: 7,
         tokensValidAfter: BUMPED_AT.toISOString(),
+        change: {
+          v: 1,
+          fields: ["enabled", "credentialVersion", "tokensValidAfter"],
+          masked: ["credentialVersion", "tokensValidAfter"],
+        },
       },
     })
   })
@@ -209,6 +214,13 @@ describe("PATCH /api/v1/users/{id} revokes sign-ins and agent tokens when a user
   test("re-enabling is awaited and audited as user.enable on the user", async () => {
     state.existing = { ...state.existing, enabled: false }
     expect((await patch({ enabled: true })).status).toBe(200)
-    expect(state.audits).toEqual([{ action: "user.enable", resource: "user", resourceId: USER }])
+    expect(state.audits).toEqual([
+      expect.objectContaining({
+        action: "user.enable",
+        resource: "user",
+        resourceId: USER,
+        details: { change: expect.objectContaining({ v: 1, fields: expect.arrayContaining(["enabled"]) }) },
+      }),
+    ])
   })
 })

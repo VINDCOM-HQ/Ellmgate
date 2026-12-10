@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm"
 import { withTenantDbTransaction } from "#db"
 import { declarativePluginTable } from "#schema"
 import { requireAuth, requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { apiErrorResponse, createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { encryptTenantField, readTenantField } from "#lib/server/secret-fields.ts"
@@ -93,7 +93,7 @@ export const POST: RequestHandler = async ({ request }) => {
           .returning(),
       )
 
-      await auditLog(auth, request, 201)
+      await recordConsoleChange(auth, request, 201, { resourceId: created!.id, before: null, after: created! })
       ConfigPublisher.publishConfigChanged(auth.tenantId, "declarativePlugins")
       return createdResponse(request, created!.id, { data: await maskRow(created!, auth.tenantId) })
     })

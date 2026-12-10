@@ -33,6 +33,7 @@ const RESOURCE_LABELS: Record<string, string> = {
   "token-limits": "token limit",
   token_limit: "token limit",
   "sandbox-policies": "sandbox policy",
+  elevated_execution_entry: "elevated execution entry",
   tenant: "tenant settings",
   "config-packs": "config pack",
   "config-lists": "config list",
@@ -126,9 +127,40 @@ const TOOL_APPROVAL_TITLES: Readonly<Record<string, string>> = {
   timed_out: "Tool approval timed out unanswered",
   abandoned: "Tool approval abandoned when the chat closed",
   unavailable: "Tool call refused: approval needs a client that can ask",
+  policy_denied: "Tool call blocked by organisation policy",
+  repeated_block: "Chat paused after repeated organisation policy blocks",
+  policy_hold_acknowledged: "Paused chat resumed by the person",
+  block_count_unavailable: "Session block limit not applying: block counter unavailable",
 }
 
+const ACTION_TITLES: Readonly<Record<string, string>> = {
+  "oidc.token_grant": "Tokens issued to a client",
+  "session_export.gateway_view": "Shared chat audience viewed in the web app",
+  "session_export.gateway_update": "Shared chat audience changed in the web app",
+  "gateway.session.download": "Chat downloaded from the web app",
+  "gateway.session.delete": "Chat deleted in the web app",
+  "audit_trail.fingerprint_key_rotated": "Audit fingerprint key rotated",
+  "audit_trail.fingerprint_lookup": "Audit fingerprints computed for a lookup",
+  "gateway.audit.dropped": "Gateway audit events dropped before recording",
+  "agent.audit.chain_break": "Device audit record chain broken",
+  "agent.audit.key_changed": "Device audit signing key changed",
+  "agent.audit.record_invalid": "Device audit record failed verification",
+  "agent.audit.report_gap": "Device OS log report does not continue the chain",
+  "agent.audit.report_unverified": "Device OS log report was not signed by the device key",
+  "agent.audit.os_log_report": "Device reported audit records kept in its OS log",
+}
+
+const DEVICE_AUDIT_SECURITY_ACTIONS: ReadonlySet<string> = new Set([
+  "agent.audit.chain_break",
+  "agent.audit.key_changed",
+  "agent.audit.record_invalid",
+  "agent.audit.report_gap",
+  "agent.audit.report_unverified",
+])
+
 export function auditActionLabel(action: string): string | undefined {
+  const exact = ACTION_TITLES[action]
+  if (exact) return exact
   if (!action.startsWith(TOOL_APPROVAL_PREFIX)) return undefined
   return TOOL_APPROVAL_TITLES[action.slice(TOOL_APPROVAL_PREFIX.length)] ?? "Tool approval"
 }
@@ -234,6 +266,28 @@ export function formatAuditDetail(entry: AuditActivityEntry): string | undefined
     }
   }
 
+  if (entry.action === "gateway.audit.dropped") {
+    const dropped = entry.details?.dropped
+    if (typeof dropped === "number") {
+      parts.push(`${dropped} event${dropped === 1 ? "" : "s"} dropped`)
+    }
+  }
+
+  if (entry.action === "agent.audit.os_log_report") {
+    const records = entry.details?.records
+    if (typeof records === "number") {
+      parts.push(`${records} record${records === 1 ? "" : "s"} in the OS log`)
+    }
+  }
+
+  if (entry.action === "agent.audit.report_gap") {
+    const expected = entry.details?.expectedSequence
+    const first = entry.details?.firstSequence
+    if (typeof expected === "number" && typeof first === "number") {
+      parts.push(`expected sequence ${expected}, reported from ${first}`)
+    }
+  }
+
   if (entry.action === "gateway.usage_provisional.dead_lettered") {
     const attempts = entry.details?.attempts
     if (typeof attempts === "number") {
@@ -266,6 +320,8 @@ export function auditVisualKind(entry: AuditActivityEntry): AuditVisualKind {
     return "security"
   }
   if (entry.resource === "gateway_usage_provisional") return "security"
+  if (entry.action === "gateway.audit.dropped") return "security"
+  if (DEVICE_AUDIT_SECURITY_ACTIONS.has(entry.action)) return "security"
   if (
     entry.action.includes("credential") ||
     entry.action.includes("secret") ||

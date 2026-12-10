@@ -90,7 +90,7 @@ describe("export preflight against a temporary repository", () => {
     writeFileSync(join(root, ".gitignore"), "*.local.ts\nlogs/\n")
     writeFile(root, "packages/a/src/debug.local.ts")
     writeFile(root, "packages/a/logs/run.log")
-    writeFile(root, "ee/hivemind/src/new.ts")
+    writeFile(root, "ee/example-feature/src/new.ts")
     writeFile(root, "internal/plan.md")
     writeFile(root, "notes/draft.md")
     expect(exportProblems(root, join(root, "..", "out"))).toEqual([])
@@ -101,11 +101,13 @@ describe("manifestRewrittenByExport", () => {
   const withPackage = parseEditions({
     enterpriseRoot: "ee",
     communityExport: { excludePaths: ["ee"] },
-    enterprise: [{ id: "hivemind", path: "ee/hivemind", npm: "@vindcom/hivemind" }],
+    enterprise: [{ id: "example-feature", path: "ee/example-feature", npm: "@vindcom/example-feature" }],
   })
 
   it("reports a manifest that names an Enterprise package or workspace", () => {
-    expect(manifestRewrittenByExport({ dependencies: { "@vindcom/hivemind": "workspace:*" } }, withPackage)).toBe(true)
+    expect(
+      manifestRewrittenByExport({ dependencies: { "@vindcom/example-feature": "workspace:*" } }, withPackage),
+    ).toBe(true)
     expect(manifestRewrittenByExport({ workspaces: ["packages/*", "ee/*"] }, withPackage)).toBe(true)
   })
 

@@ -1,4 +1,4 @@
-import { createResource, onCleanup, type Accessor } from "solid-js"
+import { createSignal, onCleanup, type Accessor } from "solid-js"
 import {
   shadowAiReportView,
   type DeviceReportSource,
@@ -17,6 +17,10 @@ export const DEVICE_REPORT_SOURCE_KEYS = {
   browser_extension: "deviceReport.source.browserExtension",
   model_file: "deviceReport.source.modelFile",
   sdk_package: "deviceReport.source.sdkPackage",
+  ai_agent: "deviceReport.source.aiAgent",
+  mcp_server: "deviceReport.source.mcpServer",
+  agent_plugin: "deviceReport.source.agentPlugin",
+  api_key: "deviceReport.source.apiKey",
 } as const satisfies Record<ShadowAiSource, string>
 
 export const DEVICE_REPORT_STATUS_KEYS = {
@@ -50,17 +54,29 @@ export function deviceReportStatusText(
   return view.sentAt === undefined ? t(key) : t(key, { time: formatTime(view.sentAt) })
 }
 
+export function createDeviceReportPoll(
+  load: () => Promise<ShadowAiReportView | undefined>,
+  refreshMs: number = REFRESH_MS,
+): Accessor<ShadowAiReportView | undefined> {
+  const [report, setReport] = createSignal<ShadowAiReportView>()
+  const refresh = async () => {
+    try {
+      const view = await load()
+      setReport(() => view)
+    } catch {
+      setReport(undefined)
+    }
+  }
+  void refresh()
+  const timer = setInterval(() => void refresh(), refreshMs)
+  onCleanup(() => clearInterval(timer))
+  return report
+}
+
 export function useDeviceReport(): Accessor<ShadowAiReportView | undefined> {
   const engine = useEngineClient()
-  const [report, { refetch }] = createResource(async () => {
-    try {
-      const answer = await engine.client.listDeviceReports()
-      return shadowAiReportView(answer.data?.data)
-    } catch {
-      return undefined
-    }
+  return createDeviceReportPoll(async () => {
+    const answer = await engine.client.listDeviceReports()
+    return shadowAiReportView(answer.data?.data)
   })
-  const timer = setInterval(() => void refetch(), REFRESH_MS)
-  onCleanup(() => clearInterval(timer))
-  return () => report.latest
 }

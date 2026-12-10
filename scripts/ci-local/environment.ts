@@ -16,7 +16,8 @@ import {
   BASE_IMAGES,
   containerLauncher,
   dockerDesktopPath,
-  GITHUB_REMOTE,
+  type GithubRepository,
+  githubRemote,
   runnerDockerfile,
   runnerImageTag,
   type UbuntuRelease,
@@ -112,12 +113,12 @@ export function workRoot(): string {
   return root
 }
 
-export function prepareCheckout(repo: string, root: string, sha: string): string {
+export function prepareCheckout(repo: string, root: string, sha: string, repository: GithubRepository): string {
   const checkout = join(root, "checkout")
   if (!existsSync(join(checkout, ".git"))) {
     git(root, ["clone", "--no-local", "--quiet", "--no-checkout", repo, checkout])
-    git(checkout, ["remote", "set-url", "origin", GITHUB_REMOTE])
   }
+  git(checkout, ["remote", "set-url", "origin", githubRemote(repository)])
   git(checkout, ["fetch", "--quiet", "--no-tags", repo, sha])
   resetCheckout(checkout, sha)
   return checkout

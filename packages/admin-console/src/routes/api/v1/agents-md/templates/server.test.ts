@@ -144,15 +144,16 @@ describe("POST /api/v1/agents-md/templates", () => {
     expect(harness.published).toEqual([{ tenantId: TENANT, source: "agents-md" }])
     expect(harness.audits).toHaveLength(1)
     const details = harness.audits[0]?.details ?? {}
-    expect(details.before).toBeNull()
-    expect(details.after).toEqual({
-      id: "00000000-0000-4000-8000-0000000000a1",
-      description: "",
-      isDefault: true,
-      name: "Team",
-      sha256: "f".repeat(64),
-      bytes: 8,
+    expect(details).toEqual({
+      section: "agents-md",
+      entity: "template",
+      change: {
+        v: 1,
+        fields: expect.arrayContaining(["name", "description", "content", "isDefault", "contentSha256"]),
+        masked: expect.arrayContaining(["content", "contentSha256"]),
+      },
     })
+    expect((details.change as { masked: string[] }).masked).toHaveLength(2)
     expect(JSON.stringify(details)).not.toContain("# Rules")
   })
 })

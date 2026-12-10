@@ -3,15 +3,15 @@ title: "Agents Monitoring"
 description: "Audit the clients registered to your deployment, see who is online, and revoke a lost or compromised device."
 ---
 
-The **Agents** page gives you a live view of every agent registration in your organisation. You can see which devices are online, who is using them, how much that user has consumed this month, and when each device last checked in. The page refreshes automatically every 30 seconds, so you can leave it open as a live dashboard.
+The **Agent Fleet** page (**Agents** in the sidebar, `/agents`) gives you a live view of every device and integration that runs an Ellmgate agent in your organisation. You can see which devices are online, who is using them, which clients need an update, how much each user has consumed this month, and when each device last checked in. The page refreshes automatically every 30 seconds; **Refresh now** in the header refreshes it at once, and the **Help** button opens a short guide to reading the page.
 
-Use this page to verify rollout success, identify inactive devices, troubleshoot connectivity, clean up stale records and revoke a lost or compromised device.
+Use this page to verify rollout success, see which clients need an update, identify inactive devices, troubleshoot connectivity, clean up stale records and revoke a lost or compromised device.
 
 ---
 
 ## Who Can See It
 
-The Agents page and its read API (`GET /api/v1/agents`, `GET /api/v1/agents/{id}`) are open to administrators and to members whose role carries **View the agent fleet** (`view_fleet`), **View all usage** (`view_all_usage`) or **Manage devices** (`manage_devices`). The sidebar entry and the console assistant's `list_agents` tool follow the same rule. Everyone else gets 403. An agent id that is not a valid id returns 400.
+The Agents page, each device's detail page and their read APIs (`GET /api/v1/agents`, `GET /api/v1/agents/{id}`, `GET /api/v1/fleet-compatibility`) are open to administrators and to members whose role carries **View the agent fleet** (`view_fleet`), **View all usage** (`view_all_usage`) or **Manage devices** (`manage_devices`). The sidebar entry and the console assistant's `list_agents` tool follow the same rule. Everyone else gets 403. An agent id that is not a valid id returns 400.
 
 Clean up, revoke and restore need **Manage devices** (`manage_devices`).
 
@@ -41,42 +41,74 @@ A device credential belongs to one user. Another user's token presented with it 
 
 ---
 
-## Summary Cards
+## Overview Cards
 
-| Card             | Description                                                                              |
-| ---------------- | ---------------------------------------------------------------------------------------- |
-| **Total**        | Every registration on record                                                             |
-| **Online**       | Registrations that checked in within the last 2 minutes                                  |
-| **Stale**        | Registrations that last checked in between 2 and 10 minutes ago                          |
-| **Offline**      | Registrations that have not checked in for 10 minutes or more, excluding revoked devices |
-| **Fleet Tokens** | Input plus output tokens used by all users in the current UTC calendar month             |
-| **Fleet Cost**   | Estimated cost in USD for all users in the current UTC calendar month                    |
+| Card                 | What it shows                                                                                                                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Connection**       | How many agents are registered, with a count for **Online** (a heartbeat in the last 2 minutes), **Stale** (2 to 10 minutes) and **Offline** (10 minutes or more). Select a count to show only those agents |
+| **Client updates**   | How many clients need attention, with a count for each [update status](#client-versions). Select a count to show only those clients                                                                         |
+| **Usage this month** | Input plus output **Tokens** and the **Estimated cost** of the signed-in users on these agents since the 1st of the month (UTC)                                                                             |
 
 The same 2 and 10 minute thresholds are used by the page, `GET /api/v1/agents` (`status` and `isOnline` fields) and the console assistant.
+
+Below the cards, **Deployment versions** lists this console's version and the policy and console contracts it sends, every gateway that reported its version in the last 24 hours, and any [reports this console does not recognise](#the-deployment-versions-card).
 
 ---
 
 ## Agent Table
 
-| Column        | Description                                                                                                                                        |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Status**    | Online, stale or offline. A red **Revoked** badge appears above the status when the device is revoked.                                             |
-| **User**      | The user's display name and email address                                                                                                          |
-| **Hostname**  | The machine name, plus the machine UPN where reported. A **UPN Mismatch** badge appears if the machine identity does not match the signed-in user. |
-| **Type**      | **Desktop**, **TUI**, **VS Code**, **WebUI**, **CLI**, or the label of an Integration Access Key                                                   |
-| **Version**   | The client version reported by the engine's host                                                                                                   |
-| **Sessions**  | Session count reported by the client                                                                                                               |
-| **Uptime**    | How long the engine has been running                                                                                                               |
-| **Tokens**    | This month's input plus output tokens for the signed-in user, across all of that user's devices                                                    |
-| **Cost**      | This month's estimated cost for the signed-in user, across all of that user's devices                                                              |
-| **Last Seen** | How long ago the device last checked in. Hover for the exact time.                                                                                 |
-| **Actions**   | **Revoke** or **Restore**, and **Clean up** for offline devices. Integrations show a **Keys** link instead.                                        |
+The **Agents** table shows how many agents there are, or how many match your filters.
+
+| Column         | Description                                                                                                                                                                                                                                          |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Device**     | The machine name, the machine UPN where reported, and a red **UPN mismatch** badge when the machine identity does not match the signed-in user. Select the name to open the device's detail page                                                     |
+| **User**       | The user's display name and email address                                                                                                                                                                                                            |
+| **Client**     | **Desktop**, **TUI**, **VS Code**, **WebUI**, **CLI**, or the label of an Integration Access Key, with the client version and, when it differs, the engine version beneath it                                                                        |
+| **Connection** | **Online**, **Stale** or **Offline**, plus a **Revoked** badge for a revoked device, and how long ago the last heartbeat arrived. Hover for the exact time                                                                                           |
+| **Update**     | The client's update status (see [Client Versions](#client-versions)). Integrations show **Not rated**. Rows that are **Update required** or **Console update required** are marked at the start of the row                                           |
+| **Activity**   | The session count reported by the client and how long its engine has been running                                                                                                                                                                    |
+| **This month** | Tokens and estimated cost for the signed-in user, across all of that user's devices                                                                                                                                                                  |
+| **Actions**    | **Restore** for a revoked device, **Clean up** for an offline one and **Revoke** otherwise. Integrations link to their key instead. For an enrolled device, **More actions** offers **Allow elevated execution…** to people with **Manage security** |
 
 Usage is shown per user because gateway usage is recorded against the user, not the device. The page reads `GET /api/v1/usage?groupBy=user` and attributes each user's total to every registration of that user. The token total follows the shared rule: input already includes cache reads and output already includes reasoning, so the figure is input plus output.
 
+Select a device name to open its detail page: app, app and engine versions, this console's version, the update status and what it means, any problem the client reported, the user, connection and last check-in. The detail page is read only. For an enrolled device, people with **Manage security** also see **Allow elevated execution…**, which opens [Elevated execution](/admin-console/elevated-execution#starting-from-a-device) with a new entry for that device and person.
+
 ### Filters
 
-Search matches user, email, hostname, machine UPN or integration label. You can filter by status, type (including **VS Code**), usage and UPN mismatch, and sort by status, last seen, hostname, user, tokens, cost, uptime or sessions.
+Search matches user, email, hostname, machine UPN or integration label. Above the table you can filter by client type (**All clients**, Desktop, TUI, VS Code, WebUI, CLI or Integration) and by usage (**Any usage**, **Has usage**, **No usage**), sort by status, last seen, hostname, user, most tokens, highest cost, longest uptime or most sessions, and switch on **UPN mismatch only**. The connection and update counts in the overview cards filter the table too. Each active filter shows as a chip you can remove; **Clear all** removes them all.
+
+---
+
+## Client Versions
+
+The console always sends your current policy in its current format. It never sends an older format to an older client, and it never refuses a client, a gateway or a request because of a version. A client that cannot enforce the current policy stops on its own and tells the person: "Your organisation's policy needs a newer version of Ellmgate. Ask your IT team to update it." Use the statuses below to plan your rollout.
+
+| Status                      | What it means                                                                                                        | What to do                                 |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| **Update required**         | The client reported that it cannot apply the current policy. It will not run until it is updated.                    | Roll out a newer version to that device.   |
+| **Console update required** | The client is newer than this console, or recently sent something this console does not recognise. It keeps working. | Update the console.                        |
+| **Update available**        | The client is older than this console but can apply the policy. Some newer features may not work on it.              | Update it when it suits you.               |
+| **Up to date**              | The client matches this console.                                                                                     | Nothing.                                   |
+| **Unknown**                 | The client has not reported its version or whether it can apply the policy.                                          | Check again after it updates or checks in. |
+
+Integration Access Keys run no engine and are not rated.
+
+Desktop, TUI and VS Code apps from before 1.1.0 cannot read a 1.1.0 console's policy, so they show **Update required** once the console is upgraded. Update them together with the console ([Upgrade Notes](/admin-console/upgrade-notes#upgrading-to-110)).
+
+### The Deployment Versions Card
+
+The **Deployment versions** card shows:
+
+- this console's version, which every client is rated against, and the policy and console contracts it sends;
+- every gateway that reported its version in the last 24 hours, marked **Update available** when it is older than the console, **Console update required** when it is newer, or **Up to date**;
+- **Reports this console does not recognise**: devices that sent something this console does not recognise in the last 7 days, with the app, client version, what happened, how often and when. The console still refuses content it cannot read and keeps only this note, never the content. The note clears when the device next sends something the console accepts.
+
+When a client or gateway is newer than the console, a device sent something the console does not recognise, a gateway is older than the console or a client will not run, a notice also appears at the top of the dashboard and of this page, with a link to the clients or gateways concerned. You can hide it for the rest of the browser session; it comes back when something changes.
+
+### For Newer Clients
+
+Every heartbeat and config response carries the header `x-ellmgate-console-contract`, the contract number this console understands, so a newer client can tell that the console is older than it needs.
 
 ---
 
@@ -113,7 +145,7 @@ The API is `POST /api/v1/agents/{id}/revocation` to revoke and `DELETE /api/v1/a
 **Clean up** removes the record of an offline device. It is housekeeping, not a block: if that device runs again, it re-registers on its next heartbeat. Use **Revoke** to block a device.
 
 - **Clean up** on a row removes that one offline registration (`DELETE /api/v1/agents/{id}`). It returns 409 for a revoked registration; restore it first.
-- **Clean up offline** in the header removes every offline registration in one go (`POST /api/v1/agent-offline-cleanups`), including devices that never sent a heartbeat. Integrations and revoked devices are kept.
+- **Clean up offline registrations**, in the **More fleet actions** menu in the header, removes every offline registration in one go (`POST /api/v1/agent-offline-cleanups`), including devices that never sent a heartbeat. Integrations and revoked devices are kept.
 
 Both need **Manage devices** and are audited as `cleanup` on resource `agent_registration`. The console also deletes registrations that have been offline for 48 hours, once an hour, skipping integrations and revoked devices.
 
@@ -121,7 +153,7 @@ Both need **Manage devices** and are audited as `cleanup` on resource `agent_reg
 
 ## Hostname Mismatch Warning
 
-A **UPN Mismatch** badge means the machine identity reported by the client does not match the signed-in user. This can happen when:
+A **UPN mismatch** badge means the machine identity reported by the client does not match the signed-in user. This can happen when:
 
 - A client was copied from one machine to another without re-enrolling
 - The machine was renamed after enrolment
@@ -156,7 +188,11 @@ See [Usage and Limits](/admin-console/usage-and-limits) for how limits are evalu
 
 ### After a New Rollout
 
-Open the Agents page and watch for new entries. Each user should appear within a minute of signing in. If an expected device does not appear, check that the machine can reach the Admin Console over HTTPS.
+Open the Agent Fleet page and watch for new entries. Each user should appear within a minute of signing in. If an expected device does not appear, check that the machine can reach the Admin Console over HTTPS.
+
+### Planning Client Updates
+
+Select **Update required** in the **Client updates** card to list the clients that have stopped until they are updated, then **Update available** for the ones to update next. Update the console first when clients or gateways show **Console update required**.
 
 ### Investigating High Usage
 

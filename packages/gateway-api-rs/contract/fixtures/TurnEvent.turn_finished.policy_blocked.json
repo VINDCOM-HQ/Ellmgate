@@ -1,0 +1,8 @@
+{
+  "event": "turn.finished",
+  "data": {
+    "finishReason": "policy_blocked",
+    "refusalClass": "network_outbound",
+    "policyHold": null
+  }
+}

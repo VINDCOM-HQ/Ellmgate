@@ -26,32 +26,3 @@ fn cost_never_charges_negative_input_when_cache_read_exceeds_input() {
     let expected = (200.0 * 0.3) / 1_000_000.0;
     assert!((value - expected).abs() < 1e-12);
 }
-
-#[test]
-fn normalised_shell_command_for_is_none_for_non_bash_permissions() {
-    assert!(normalised_shell_command_for("read", &json!({ "command": "rm -rf /" }), "").is_none());
-    assert!(
-        normalised_shell_command_for("bash:file_delete", &json!({ "command": "rm -rf /" }), "")
-            .is_none()
-    );
-}
-
-#[test]
-fn normalised_shell_command_for_is_none_without_a_command_field() {
-    assert!(normalised_shell_command_for("bash", &json!({}), "").is_none());
-}
-
-#[test]
-fn normalised_shell_command_for_extracts_the_delete_intent_for_plain_bash() {
-    let normalised =
-        normalised_shell_command_for("bash", &json!({ "command": "rm -rf /tmp/x" }), "")
-            .expect("bash permission with a command field must normalise");
-    assert!(
-        normalised
-            .intents
-            .iter()
-            .any(|intent| matches!(intent, crate::shell_parser::Intent::Delete { path, .. } if path == "/tmp/x")),
-        "expected a delete intent for /tmp/x, got {:?}",
-        normalised.intents
-    );
-}

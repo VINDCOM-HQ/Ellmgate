@@ -29,14 +29,14 @@ pub(in crate::enrollment) struct AttestOptions {
     pub(in crate::enrollment) require_tpm: bool,
 }
 
-struct Enrolled {
-    console: super::console::AdminConsole,
+pub(in crate::enrollment) struct Enrolled {
+    pub(in crate::enrollment) console: super::console::AdminConsole,
     expected_deployment: String,
-    pinned_keys: Vec<PublicKey>,
-    record: VerifiedRecord,
+    pub(in crate::enrollment) pinned_keys: Vec<PublicKey>,
+    pub(in crate::enrollment) record: VerifiedRecord,
 }
 
-fn enrolled(env: &dyn MachineEnv) -> Result<Enrolled, MachineError> {
+pub(in crate::enrollment) fn enrolled(env: &dyn MachineEnv) -> Result<Enrolled, MachineError> {
     let target = machine_target(env)?;
     let record = match env.record(&target.console) {
         MachineRecord::Verified(record) if record.source == RecordSource::Machine => record,

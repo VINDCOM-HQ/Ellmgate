@@ -199,7 +199,7 @@ describe("canary token settings API", () => {
     expect(calls).toEqual([])
   })
 
-  it("changes the rotation interval and watch period for the caller's tenant and audits before and after", async () => {
+  it("changes the rotation interval and watch period for the caller's tenant and audits which settings changed", async () => {
     const response = await patch({ rotationDays: 14, watchDays: 90 })
     expect(response.status).toBe(200)
     expect((await response.json()).data).toMatchObject({ rotationDays: 14, watchDays: 90 })
@@ -208,33 +208,20 @@ describe("canary token settings API", () => {
       expect.objectContaining({
         action: "canary_token.settings_update",
         resource: "canary_settings",
-        details: {
-          before: {
-            rotationDays: 30,
-            watchDays: 400,
-            webhookEnabled: false,
-            webhookHost: null,
-            emailEnabled: false,
-            emailRecipientCount: 0,
-          },
-          after: {
-            rotationDays: 14,
-            watchDays: 90,
-            webhookEnabled: false,
-            webhookHost: null,
-            emailEnabled: false,
-            emailRecipientCount: 0,
-          },
-        },
+        forceLog: true,
+        details: { change: { v: 1, fields: ["rotationDays", "watchDays"], masked: [] } },
       }),
     ])
   })
 
-  it("audits only the webhook host, never its path or query", async () => {
+  it("audits the webhook change as masked fields, never its URL", async () => {
     await rotateSecret()
     audits.length = 0
     await patch({ webhook: { enabled: true, url: "https://hooks.example.com/c?token=abc" } })
-    expect(audits[0]?.details).toMatchObject({ after: { webhookEnabled: true, webhookHost: "hooks.example.com" } })
+    const change = (audits[0]?.details as { change: { fields: string[]; masked: string[] } }).change
+    expect(change.fields).toEqual(["webhook"])
+    expect(change.masked).toEqual(["webhook"])
+    expect(JSON.stringify(audits)).not.toContain("hooks.example.com")
     expect(JSON.stringify(audits)).not.toContain("token=abc")
   })
 
@@ -270,7 +257,15 @@ describe("canary token settings API", () => {
     expect(response.headers.get("cache-control")).toBe("no-store")
     expect((await response.json()).data).toEqual({ secret: SECRET, rotatedAt: "2026-11-28T00:00:00.000Z" })
     expect(calls).toEqual([{ fn: "rotate", tenantId: TENANT, actor: ACTOR }])
-    expect(audits).toEqual([expect.objectContaining({ action: "canary_token.webhook_secret_rotate" })])
+    expect(audits).toEqual([
+      expect.objectContaining({
+        action: "canary_token.webhook_secret_rotate",
+        details: {
+          rotatedAt: "2026-11-28T00:00:00.000Z",
+          change: { v: 1, fields: ["webhookSecret"], masked: ["webhookSecret"] },
+        },
+      }),
+    ])
     expect(JSON.stringify(audits)).not.toContain(SECRET)
     const after = await (await read()).json()
     expect(JSON.stringify(after)).not.toContain(SECRET)
@@ -283,11 +278,16 @@ describe("canary token settings API", () => {
     expect(requiresCsrfCheck("/api/v1/security-config/canary-tokens/settings", "GET")).toBe(false)
   })
 
-  it("switches email alerts on for administrators who hold manage_security and audits the recipient count only", async () => {
+  it("switches email alerts on for administrators who hold manage_security and audits the recipient fields masked", async () => {
     const response = await patch({ email: { enabled: true, recipientUserIds: [ELIGIBLE, ACTOR] } })
     expect(response.status).toBe(200)
     expect((await response.json()).data.email).toEqual({ enabled: true, recipientUserIds: [ELIGIBLE, ACTOR] })
-    expect(audits[0]?.details).toMatchObject({ after: { emailEnabled: true, emailRecipientCount: 2 } })
+    expect(audits[0]?.details).toMatchObject({
+      change: {
+        fields: ["email.enabled", "email.recipientUserIds"],
+        masked: ["email.enabled", "email.recipientUserIds"],
+      },
+    })
     const text = JSON.stringify(audits)
     for (const value of [ELIGIBLE, ACTOR, "security-admin@corp.example", "admin@example.com"])
       expect(text).not.toContain(value)

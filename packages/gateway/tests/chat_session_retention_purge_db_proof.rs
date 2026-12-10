@@ -7,8 +7,21 @@ use ellmgate_gateway::crypto::{self, RootKek};
 use ellmgate_gateway::db::Db;
 use ellmgate_gateway::ids::{TenantId, UserId};
 use ellmgate_gateway::session_retention::{PURGE_BATCH_SIZE, purge_expired_sessions};
+use ellmgate_gateway::test_support::fake_admin::FakeAdmin;
+use gateway_core::session_export::SessionExportDeletion;
 use secrecy::SecretString;
 use uuid::Uuid;
+
+fn console(deletion: Option<SessionExportDeletion>) -> FakeAdmin {
+    FakeAdmin {
+        session_export_deletion: deletion,
+        ..FakeAdmin::default()
+    }
+}
+
+fn releasing_console() -> FakeAdmin {
+    console(Some(SessionExportDeletion::Deleted))
+}
 
 fn database_url() -> Option<String> {
     let url = std::env::var("GATEWAY_TEST_DATABASE_URL").ok()?;
@@ -253,7 +266,7 @@ async fn only_stale_sessions_for_the_tenant_are_purged_with_their_children() {
         "the stale session points its active leaf at a message, as live sessions do"
     );
 
-    let purged = purge_expired_sessions(&db, tenant, cutoff, &[])
+    let purged = purge_expired_sessions(&db, &releasing_console(), tenant, cutoff, &[], None)
         .await
         .expect("purge");
     assert_eq!(
@@ -385,9 +398,16 @@ async fn large_backlogs_are_purged_in_batches_until_empty() {
         .await
         .expect("seed_session");
 
-    let purged = purge_expired_sessions(&db, tenant, now - Duration::days(30), &[])
-        .await
-        .expect("purge");
+    let purged = purge_expired_sessions(
+        &db,
+        &releasing_console(),
+        tenant,
+        now - Duration::days(30),
+        &[],
+        None,
+    )
+    .await
+    .expect("purge");
     assert_eq!(purged.total, backlog as u64);
     assert_eq!(
         purged.per_user.get(&user.as_uuid()),
@@ -400,9 +420,16 @@ async fn large_backlogs_are_purged_in_batches_until_empty() {
         1
     );
 
-    let second = purge_expired_sessions(&db, tenant, now - Duration::days(30), &[])
-        .await
-        .expect("second purge");
+    let second = purge_expired_sessions(
+        &db,
+        &releasing_console(),
+        tenant,
+        now - Duration::days(30),
+        &[],
+        None,
+    )
+    .await
+    .expect("second purge");
     assert_eq!(second.total, 0);
 }
 
@@ -421,9 +448,16 @@ async fn the_session_being_resumed_is_never_purged() {
         .await
         .expect("seed_session");
 
-    let purged = purge_expired_sessions(&db, tenant, now - Duration::days(30), &[resumed.session])
-        .await
-        .expect("purge");
+    let purged = purge_expired_sessions(
+        &db,
+        &releasing_console(),
+        tenant,
+        now - Duration::days(30),
+        &[resumed.session],
+        None,
+    )
+    .await
+    .expect("purge");
 
     assert_eq!(purged.total, 1);
     assert_eq!(purged.per_user.get(&user.as_uuid()), Some(&1));
@@ -440,4 +474,223 @@ async fn the_session_being_resumed_is_never_purged() {
             .expect("owner counts"),
         [0, 0, 0, 0, 0]
     );
+}
+
+#[tokio::test]
+#[ignore = "requires GATEWAY_TEST_DATABASE_URL (non-superuser, non-BYPASSRLS) and applied migrations"]
+async fn a_stale_chat_whose_shared_copy_is_held_is_kept() {
+    let db = connect().await.expect("connect");
+    let kek = kek().expect("kek");
+    let tenant = TenantId::new(Uuid::new_v4());
+    let user = UserId::new(Uuid::new_v4());
+    let now = Utc::now();
+    let held = seed_session(&db, &kek, tenant, user, now - Duration::days(90), true)
+        .await
+        .expect("seed_session");
+    let unshared = seed_session(&db, &kek, tenant, user, now - Duration::days(90), false)
+        .await
+        .expect("seed_session");
+    let admin = console(Some(SessionExportDeletion::LegalHold));
+
+    let purged = purge_expired_sessions(&db, &admin, tenant, now - Duration::days(30), &[], None)
+        .await
+        .expect("purge");
+
+    assert_eq!(purged.total, 1, "only the unshared stale chat is purged");
+    assert_eq!(purged.kept_on_hold, 1);
+    assert_eq!(admin.session_export_deletes().len(), 1);
+    assert_eq!(
+        owner_counts(&db, tenant, user, &held)
+            .await
+            .expect("owner counts"),
+        [1, 1, 1, 1, 1],
+        "the held chat keeps its messages, attachments, share and tool events"
+    );
+    assert_eq!(
+        owner_counts(&db, tenant, user, &unshared)
+            .await
+            .expect("owner counts")[0],
+        0
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires GATEWAY_TEST_DATABASE_URL (non-superuser, non-BYPASSRLS) and applied migrations"]
+async fn an_unreachable_console_keeps_every_stale_shared_chat() {
+    let db = connect().await.expect("connect");
+    let kek = kek().expect("kek");
+    let tenant = TenantId::new(Uuid::new_v4());
+    let user = UserId::new(Uuid::new_v4());
+    let now = Utc::now();
+    let first = seed_session(&db, &kek, tenant, user, now - Duration::days(90), true)
+        .await
+        .expect("seed_session");
+    let second = seed_session(&db, &kek, tenant, user, now - Duration::days(80), true)
+        .await
+        .expect("seed_session");
+    let unshared = seed_session(&db, &kek, tenant, user, now - Duration::days(90), false)
+        .await
+        .expect("seed_session");
+
+    let purged = purge_expired_sessions(
+        &db,
+        &console(None),
+        tenant,
+        now - Duration::days(30),
+        &[],
+        None,
+    )
+    .await
+    .expect("purge");
+
+    assert_eq!(purged.total, 1);
+    assert_eq!(purged.kept_on_hold, 0);
+    for shared in [&first, &second] {
+        assert_eq!(
+            owner_counts(&db, tenant, user, shared)
+                .await
+                .expect("owner counts"),
+            [1, 1, 1, 1, 1]
+        );
+    }
+    assert_eq!(
+        owner_counts(&db, tenant, user, &unshared)
+            .await
+            .expect("owner counts")[0],
+        0
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires GATEWAY_TEST_DATABASE_URL (non-superuser, non-BYPASSRLS) and applied migrations"]
+async fn a_released_shared_copy_lets_the_stale_chat_go() {
+    let db = connect().await.expect("connect");
+    let kek = kek().expect("kek");
+    let tenant = TenantId::new(Uuid::new_v4());
+    let user = UserId::new(Uuid::new_v4());
+    let now = Utc::now();
+    let gone = seed_session(&db, &kek, tenant, user, now - Duration::days(90), true)
+        .await
+        .expect("seed_session");
+    let admin = console(Some(SessionExportDeletion::NotFound));
+
+    let purged = purge_expired_sessions(&db, &admin, tenant, now - Duration::days(30), &[], None)
+        .await
+        .expect("purge");
+
+    assert_eq!(purged.total, 1);
+    assert_eq!(admin.session_export_deletes().len(), 1);
+    assert_eq!(
+        owner_counts(&db, tenant, user, &gone)
+            .await
+            .expect("owner counts"),
+        [0, 0, 0, 0, 0]
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires GATEWAY_TEST_DATABASE_URL (non-superuser, non-BYPASSRLS) and applied migrations"]
+async fn a_console_refusal_for_one_export_keeps_that_chat_and_the_sweep_goes_on() {
+    let db = connect().await.expect("connect");
+    let kek = kek().expect("kek");
+    let tenant = TenantId::new(Uuid::new_v4());
+    let user = UserId::new(Uuid::new_v4());
+    let now = Utc::now();
+    let refused = seed_session(&db, &kek, tenant, user, now - Duration::days(90), true)
+        .await
+        .expect("seed_session");
+    let released = seed_session(&db, &kek, tenant, user, now - Duration::days(80), true)
+        .await
+        .expect("seed_session");
+    let admin = releasing_console();
+    *admin
+        .session_export_refusals
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = 1;
+
+    let purged = purge_expired_sessions(&db, &admin, tenant, now - Duration::days(30), &[], None)
+        .await
+        .expect("purge");
+
+    assert_eq!(purged.total, 1, "the later shared chat is still purged");
+    assert_eq!(purged.kept_refused, 1);
+    assert_eq!(admin.session_export_deletes().len(), 2);
+    assert_eq!(
+        owner_counts(&db, tenant, user, &refused)
+            .await
+            .expect("owner counts"),
+        [1, 1, 1, 1, 1]
+    );
+    assert_eq!(
+        owner_counts(&db, tenant, user, &released)
+            .await
+            .expect("owner counts"),
+        [0, 0, 0, 0, 0]
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires GATEWAY_TEST_DATABASE_URL (non-superuser, non-BYPASSRLS) and applied migrations"]
+async fn each_purge_batch_stages_its_own_retention_audit_in_the_same_transaction() {
+    use ellmgate_gateway::audit_outbox::{AuditKind, AuditOutbox};
+    use ellmgate_gateway::session_retention::BatchAudit;
+
+    let db = connect().await.expect("connect");
+    let kek = kek().expect("kek");
+    let tenant =
+        ellmgate_gateway::test_support::deployment::bound_deployment_tenant(&db, kek.clone())
+            .await
+            .expect("deployment tenant");
+    let outbox = AuditOutbox::new(db.clone(), kek.clone(), tenant);
+    outbox.clear_for_tests().await.expect("clear");
+    let first = UserId::new(Uuid::new_v4());
+    let second = UserId::new(Uuid::new_v4());
+    let now = Utc::now();
+    for user in [first, first, second] {
+        seed_session(&db, &kek, tenant, user, now - Duration::days(90), false)
+            .await
+            .expect("seed_session");
+    }
+    let shared = seed_session(&db, &kek, tenant, second, now - Duration::days(85), true)
+        .await
+        .expect("seed_session");
+    let sweep = Uuid::now_v7();
+    let audit = BatchAudit::new(&outbox, sweep, now - Duration::days(30), 30);
+
+    let purged = purge_expired_sessions(
+        &db,
+        &releasing_console(),
+        tenant,
+        now - Duration::days(30),
+        &[],
+        Some(audit),
+    )
+    .await
+    .expect("purge");
+
+    assert!(purged.total >= 4);
+    assert!(purged.audited_in_batches);
+    assert_eq!(
+        owner_counts(&db, tenant, second, &shared)
+            .await
+            .expect("owner counts")[0],
+        0
+    );
+    let staged = outbox.pending_for_tests().await.expect("pending");
+    assert!(staged.len() >= 2);
+    let mut staged_total = 0u64;
+    for (index, pending) in staged.iter().enumerate() {
+        assert_eq!(pending.record.kind(), AuditKind::SessionRetention);
+        let body: serde_json::Value =
+            serde_json::from_slice(pending.record.body()).expect("retention body");
+        staged_total += body["sessionsPurged"].as_u64().expect("count");
+        assert_eq!(body["retentionDays"], 30);
+        let index = u64::try_from(index).expect("index");
+        assert_eq!(
+            pending.record.event_key(),
+            audit.event_key(index).to_string()
+        );
+    }
+    assert_eq!(staged_total, purged.total);
+    outbox.clear_for_tests().await.expect("clear");
 }

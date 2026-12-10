@@ -265,6 +265,8 @@ async fn enqueue_buffered_responses_excludes_outcome_text_and_tool_args() {
             wire_model: "openai/gpt-4o".into(),
             finish_reason: "stop".into(),
             text_already_streamed: false,
+            refusal_class: None,
+            policy_hold: None,
         });
     enqueue_buffered_outcome_request_log(
         admin,

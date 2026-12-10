@@ -4,6 +4,7 @@ import { db } from "#db"
 import { applicationLogTable, auditTrailTable } from "#schema"
 import { siemBatchId } from "@vindcom/platform-core/schemas/siem-record"
 import { loadSiemExportEngine } from "./enterprise-loader"
+import { siemChangeValues } from "./siem-console-change"
 import { siemNdjson } from "./siem-delivery"
 import { siemExportDestination, type SiemExportDestination } from "./siem-signing-secret"
 import { ApiError } from "#lib/server/api-utils.ts"
@@ -80,7 +81,7 @@ async function boundedPayload(config: ManualSiemExportConfig): Promise<{ payload
   if (auditRows.length + logRows.length > MANUAL_EXPORT_MAX_ROWS) {
     throw new ApiError(413, "Export exceeds 5000 records; choose a narrower time range")
   }
-  const payload = siemNdjson(auditRows, logRows)
+  const payload = siemNdjson(auditRows, logRows, await siemChangeValues(config.tenantId, auditRows))
   if (Buffer.byteLength(payload, "utf8") > MANUAL_EXPORT_MAX_BYTES) {
     throw new ApiError(413, "Export exceeds 5 MiB; choose a narrower time range")
   }

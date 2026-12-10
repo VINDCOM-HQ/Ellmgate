@@ -44,25 +44,26 @@ The supported install is the root Compose file. Contributors building the servic
 
 These are read by Compose itself to build the stack.
 
-| Variable                                       | Required                          | Default                                  | Meaning                                                                    |
-| ---------------------------------------------- | --------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------- |
-| `DOCKER_TAG`                                   | Yes                               | None                                     | Release version tag for every Ellmgate image                               |
-| `DOCKER_IMAGE_ADMIN_CONSOLE`                   | No                                | `vindcomofficial/ellmgate-admin-console` | Console image repository                                                   |
-| `DOCKER_IMAGE_GATEWAY`                         | No                                | `vindcomofficial/ellmgate-gateway`       | Gateway image repository                                                   |
-| `ADMIN_CONSOLE_IMAGE_REF`, `GATEWAY_IMAGE_REF` | With `docker-compose.release.yml` | None                                     | Digest-pinned image references, `name:tag@sha256:<digest>`                 |
-| `POSTGRES_PASSWORD`                            | Yes                               | None                                     | PostgreSQL superuser password, used by the init script                     |
-| `GATEWAY_URL`                                  | Yes                               | None                                     | Passed to the console only. See [Admin Console](#required)                 |
-| `POSTGRES_ADMIN_CONSOLE_PASSWORD`              | No                                | `POSTGRES_PASSWORD`                      | Password of the `admin_console` role                                       |
-| `GATEWAY_DB_PASSWORD`                          | No                                | `POSTGRES_PASSWORD`                      | Password of the `gateway` role                                             |
-| `ADMIN_REDIS_URL`                              | No                                | `rediss://redis:6380`                    | Passed to the console as `REDIS_URL`                                       |
-| `ADMIN_CONSOLE_PORT`                           | No                                | `3000`                                   | Host port for the console. Accepts `127.0.0.1:3000`                        |
-| `GATEWAY_PORT`                                 | No                                | `8787`                                   | Host port for the gateway                                                  |
-| `POSTGRES_HOST_PORT`                           | No                                | `5432`                                   | Host port for PostgreSQL. Bind to loopback in production                   |
-| `REDIS_HOST_PORT`                              | No                                | `6379`                                   | Host port for plaintext Redis. Bind to loopback in production              |
-| `SEARXNG_PORT`                                 | No                                | `8888`                                   | Host port for SearXNG, always bound to `127.0.0.1`                         |
-| `HOST_TRUST_CERTS_DIR`                         | No                                | `./certs/trust`                          | Public CA certificates, mounted at `/app/certs` in the console and gateway |
-| `HOST_REDIS_CERTS_DIR`                         | No                                | `./certs/redis`                          | `redis.crt`, `redis.key` and `ca.crt`, mounted at `/tls` in Redis          |
-| `HOST_BRANDING_DIR`                            | No                                | `./branding`                             | Custom logos, mounted read-only at `/app/branding`                         |
+| Variable                                       | Required                          | Default                                            | Meaning                                                                    |
+| ---------------------------------------------- | --------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------- |
+| `DOCKER_TAG`                                   | Yes                               | None                                               | Release version tag for every Ellmgate image                               |
+| `DOCKER_IMAGE_ADMIN_CONSOLE`                   | No                                | `vindcomofficial/ellmgate-admin-console-community` | Console image repository                                                   |
+| `DOCKER_IMAGE_GATEWAY`                         | No                                | `vindcomofficial/ellmgate-gateway-community`       | Gateway image repository                                                   |
+| `DOCKER_IMAGE_WEBUI`                           | No                                | `vindcomofficial/ellmgate-webui-community`         | WebUI image repository                                                     |
+| `ADMIN_CONSOLE_IMAGE_REF`, `GATEWAY_IMAGE_REF` | With `docker-compose.release.yml` | None                                               | Digest-pinned image references, `name:tag@sha256:<digest>`                 |
+| `POSTGRES_PASSWORD`                            | Yes                               | None                                               | PostgreSQL superuser password, used by the init script                     |
+| `GATEWAY_URL`                                  | Yes                               | None                                               | Passed to the console only. See [Admin Console](#required)                 |
+| `POSTGRES_ADMIN_CONSOLE_PASSWORD`              | No                                | `POSTGRES_PASSWORD`                                | Password of the `admin_console` role                                       |
+| `GATEWAY_DB_PASSWORD`                          | No                                | `POSTGRES_PASSWORD`                                | Password of the `gateway` role                                             |
+| `ADMIN_REDIS_URL`                              | No                                | `rediss://redis:6380`                              | Passed to the console as `REDIS_URL`                                       |
+| `ADMIN_CONSOLE_PORT`                           | No                                | `3000`                                             | Host port for the console. Accepts `127.0.0.1:3000`                        |
+| `GATEWAY_PORT`                                 | No                                | `8787`                                             | Host port for the gateway                                                  |
+| `POSTGRES_HOST_PORT`                           | No                                | `5432`                                             | Host port for PostgreSQL. Bind to loopback in production                   |
+| `REDIS_HOST_PORT`                              | No                                | `6379`                                             | Host port for plaintext Redis. Bind to loopback in production              |
+| `SEARXNG_PORT`                                 | No                                | `8888`                                             | Host port for SearXNG, always bound to `127.0.0.1`                         |
+| `HOST_TRUST_CERTS_DIR`                         | No                                | `./certs/trust`                                    | Public CA certificates, mounted at `/app/certs` in the console and gateway |
+| `HOST_REDIS_CERTS_DIR`                         | No                                | `./certs/redis`                                    | `redis.crt`, `redis.key` and `ca.crt`, mounted at `/tls` in Redis          |
+| `HOST_BRANDING_DIR`                            | No                                | `./branding`                                       | Custom logos, mounted read-only at `/app/branding`                         |
 
 ---
 

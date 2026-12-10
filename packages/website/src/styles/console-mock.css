@@ -1,3 +1,37 @@
+.cm-rise {
+  perspective: 1800px;
+  perspective-origin: 50% 0;
+}
+
+.cm-rise .cm-root {
+  transform-origin: center top;
+  transform: rotateX(46deg) scale(0.96);
+  transition: transform 1100ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cm-rise.is-up .cm-root {
+  transform: rotateX(0deg) scale(1);
+}
+
+#console {
+  overflow: clip;
+}
+
+@media (max-width: 767.98px) {
+  .cm-rise .cm-root,
+  .cm-rise.is-up .cm-root {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-rise .cm-root,
+  .cm-rise.is-up .cm-root {
+    transform: none;
+    transition: none;
+  }
+}
+
 .cm-root {
   box-shadow: var(--elevation-3);
   --cm-inset: 0.75rem;
@@ -476,6 +510,7 @@
 }
 
 .cm-edition-switch button {
+  min-height: 2.75rem;
   border-radius: 0.5rem;
   padding: 0.375rem 1rem;
   font-size: 0.875rem;

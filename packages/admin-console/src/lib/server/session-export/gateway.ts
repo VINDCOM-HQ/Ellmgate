@@ -8,7 +8,14 @@ import { SessionExport } from "@vindcom/platform-core/schemas/session-export"
 import { ApiError, parseInput } from "#lib/server/api-utils.ts"
 import { gatewayDeploymentTenantId } from "#lib/server/gateway-tenant.ts"
 import { parseGroupsHeader } from "#lib/server/gateway-roles.ts"
-import { canAccessExport, parseExportId, resolveSubjectActor, type ExportAction, type ExportActor } from "./access"
+import {
+  canAccessExport,
+  gatewayDeleteVerdict,
+  parseExportId,
+  resolveSubjectActor,
+  type ExportAction,
+  type ExportActor,
+} from "./access"
 import { auditExport, type ExportAuditAction, type ExportAuditActor, type ExportAuditDetails } from "./audit"
 import { sealExport } from "./crypto"
 import { replaceGrants, resolveGrants } from "./grants"
@@ -37,9 +44,9 @@ export const GatewayViewerRequest = z.strictObject({
   groups: Groups,
 })
 
-type Principal = { tenantId: string; actor: ExportActor; audit: ExportAuditActor }
+export type GatewayPrincipal = { tenantId: string; actor: ExportActor; audit: ExportAuditActor }
 
-async function resolvePrincipal(subject: string, email: string, groups: readonly string[]) {
+export async function resolvePrincipal(subject: string, email: string, groups: readonly string[]) {
   const tenantId = await gatewayDeploymentTenantId()
   const actor = await resolveSubjectActor({
     tenantId,
@@ -49,11 +56,11 @@ async function resolvePrincipal(subject: string, email: string, groups: readonly
     groups,
   })
   const audit: ExportAuditActor = { tenantId, subject, email: email || "gateway-service", consoleUserId: actor.userId }
-  return { tenantId, actor, audit } satisfies Principal
+  return { tenantId, actor, audit } satisfies GatewayPrincipal
 }
 
-async function audit(
-  principal: Principal,
+export async function audit(
+  principal: GatewayPrincipal,
   request: Request,
   action: ExportAuditAction,
   status: number,
@@ -70,12 +77,17 @@ async function audit(
   })
 }
 
-async function deny(principal: Principal, request: Request, attempted: string, exportId?: string): Promise<never> {
+export async function deny(
+  principal: GatewayPrincipal,
+  request: Request,
+  attempted: string,
+  exportId?: string,
+): Promise<never> {
   await audit(principal, request, "denied", 404, exportId, { attempted })
   throw new ApiError(404, "Session export not found")
 }
 
-async function rateLimited(principal: Principal, request: Request, attempted: string, run: () => Promise<void>) {
+async function rateLimited(principal: GatewayPrincipal, request: Request, attempted: string, run: () => Promise<void>) {
   try {
     await run()
   } catch (error) {
@@ -197,8 +209,10 @@ export async function deleteGatewayExport(request: Request, rawId: string | unde
     gatewayViewerFromHeaders(request),
     "delete",
   )
-  if (!loaded || !decision?.allowed) return deny(principal, request, "gateway_delete", exportId)
-  if (loaded.row.legalHold) {
+  if (!loaded || !decision) return deny(principal, request, "gateway_delete", exportId)
+  const verdict = gatewayDeleteVerdict(principal.actor, toRecord(loaded.row), decision)
+  if (verdict === "deny") return deny(principal, request, "gateway_delete", exportId)
+  if (verdict === "held") {
     await audit(principal, request, "denied", 409, exportId, { attempted: "gateway_delete", reason: "legal_hold" })
     throw new ApiError(409, "This session export is on legal hold and cannot be deleted", "legal_hold")
   }

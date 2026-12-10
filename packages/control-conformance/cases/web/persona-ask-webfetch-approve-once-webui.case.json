@@ -114,7 +114,7 @@
       "approvalsRequested": 1,
       "approvalOffers": [
         {
-          "sessionApproval": false
+          "sessionApproval": true
         }
       ],
       "approvalRefusals": [],

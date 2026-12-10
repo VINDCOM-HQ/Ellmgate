@@ -6,6 +6,7 @@ on:
     paths:
       - packages/local-storage-rs/**
       - packages/safe-remove-rs/**
+      - packages/office-rs/**
       - packages/process-self-rs/**
       - packages/platform-log-rs/**
       - packages/engine-api-rs/**

@@ -280,7 +280,7 @@ fn write_all_keeps_plugin_secrets_out_of_the_signed_file() {
         written["extensions"],
         fixture_section("extensions", json!({}))
     );
-    assert!(written.get("hiveMind").is_none());
+    assert!(written.get("exampleExtension").is_none());
     let signature = std::fs::read_to_string(dir.join("ellmgate.json.sig")).unwrap();
     assert!(hmac_verify(
         crate::provision::MacPurpose::ManagedConfig,

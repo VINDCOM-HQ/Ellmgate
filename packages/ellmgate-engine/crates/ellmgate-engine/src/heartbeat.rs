@@ -180,24 +180,52 @@ fn heartbeat_body(
     host: &HostDetails,
     uptime_secs: u64,
     device: Option<PresentedDevice>,
+    console_contract: Option<u32>,
 ) -> HeartbeatRequest {
     let client = reported_client();
+    let accepts = |needed: u32| crate::console_contract::accepts(console_contract, needed);
     HeartbeatRequest {
         hostname: host.hostname.clone(),
         machine_upn: host.machine_upn.clone(),
         agent_type: AgentType::from_name(&client.agent_type).unwrap_or(AgentType::Tui),
         agent_version: client.agent_version,
         engine_version: Some(engine_version().to_string()),
-        config_status: config_status(crate::provision::config_format_status()),
+        config_status: config_status(crate::provision::config_format_status())
+            .filter(|status| accepts(status_contract(*status))),
+        config_contract: accepts(crate::console_contract::HEARTBEAT_CONFIG_CONTRACT)
+            .then_some(ellmgate_engine_config::ENGINE_CONTRACT),
         session_count: 0,
         uptime_seconds: uptime_secs,
         device,
+        execution: accepts(crate::console_contract::HEARTBEAT_EXECUTION).then(execution_report),
+    }
+}
+
+const fn status_contract(status: ConfigStatus) -> u32 {
+    match status {
+        ConfigStatus::ConfigFormatUnsupported => 0,
+        ConfigStatus::EngineUpdateRequired => {
+            crate::console_contract::HEARTBEAT_ENGINE_UPDATE_REQUIRED
+        }
+    }
+}
+
+fn execution_report() -> crate::device_api::heartbeat::ExecutionReport {
+    let privilege = crate::elevated_execution::privilege();
+    crate::device_api::heartbeat::ExecutionReport {
+        elevated: privilege.elevated,
+        kinds: crate::elevated_execution::report_kinds(&privilege),
     }
 }
 
 fn config_status(status: Option<&str>) -> Option<ConfigStatus> {
-    (status == Some(crate::provision::CONFIG_FORMAT_UNSUPPORTED))
-        .then_some(ConfigStatus::ConfigFormatUnsupported)
+    match status {
+        Some(crate::provision::CONFIG_FORMAT_UNSUPPORTED) => {
+            Some(ConfigStatus::ConfigFormatUnsupported)
+        }
+        Some(crate::provision::ENGINE_UPDATE_REQUIRED) => Some(ConfigStatus::EngineUpdateRequired),
+        _ => None,
+    }
 }
 
 pub async fn watch(state: AppState) {
@@ -271,7 +299,12 @@ async fn send_heartbeat(state: &AppState, host: &HostDetails, started_at: u64) {
         }
     };
     let uptime_secs = clock::now_ms().saturating_sub(started_at) / 1000;
-    let body = heartbeat_body(host, uptime_secs, device);
+    let body = heartbeat_body(
+        host,
+        uptime_secs,
+        device,
+        crate::console_contract::advertised(base_url),
+    );
 
     let url = format!("{base_url}{HEARTBEAT_PATH}");
     let request = crate::house_headers::house(state.client.post(&url))
@@ -306,6 +339,11 @@ async fn send_heartbeat(state: &AppState, host: &HostDetails, started_at: u64) {
             );
         }
         return;
+    }
+    if status_code.is_success()
+        && crate::console_contract::record_reply(base_url, response.headers())
+    {
+        wake();
     }
     if status_code.is_success() {
         crate::enrollment::user_key::refresh_device_cert(
@@ -428,6 +466,39 @@ pub(crate) fn licence_feature_in(status: Option<&Value>, name: &str) -> Option<b
         .pointer("/properties/license/features")?
         .as_object()?;
     Some(features.get(name).and_then(Value::as_bool).unwrap_or(false))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LicenceGrant {
+    pub granted: bool,
+    pub valid_until_ms: Option<u64>,
+}
+
+pub(crate) fn licence_grant(name: &str) -> Option<LicenceGrant> {
+    licence_grant_in(last_status().as_ref(), name)
+}
+
+pub(crate) fn licence_grant_in(status: Option<&Value>, name: &str) -> Option<LicenceGrant> {
+    let granted = licence_feature_in(status, name)?;
+    let licence = status?.pointer("/properties/license")?;
+    Some(LicenceGrant {
+        granted,
+        valid_until_ms: licence_valid_until_ms(licence),
+    })
+}
+
+const LICENCE_VALIDITY_FIELDS: [&str; 2] = ["expiresAt", "gracePeriodUntil"];
+
+fn licence_valid_until_ms(licence: &Value) -> Option<u64> {
+    let stated: Vec<Option<u64>> = LICENCE_VALIDITY_FIELDS
+        .iter()
+        .filter_map(|field| licence.get(*field).filter(|value| !value.is_null()))
+        .map(|value| value.as_str().and_then(clock::parse_iso8601_millis))
+        .collect();
+    if stated.iter().any(Option::is_none) {
+        return Some(0);
+    }
+    stated.into_iter().flatten().max()
 }
 
 pub(crate) fn forget_status() {

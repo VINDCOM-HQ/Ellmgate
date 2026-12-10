@@ -10,13 +10,19 @@ const PATH = "/api/v1/model-catalog/refreshes"
 const access = createAccessSimulator()
 const refreshes: number[] = []
 const failures = { next: false }
+const audits: Array<{ status: number; options: Record<string, unknown> | undefined }> = []
 
 mock.module("#lib/server/auth.ts", () => ({
   ...actualAuth,
   requireAuth: access.requireAuth,
   requireRole: access.requireRole,
 }))
-mock.module("#lib/server/audit.ts", () => ({ ...actualAudit, auditLog: async () => undefined }))
+mock.module("#lib/server/audit.ts", () => ({
+  ...actualAudit,
+  auditLog: async (_auth: unknown, _request: Request, status: number, options?: Record<string, unknown>) => {
+    audits.push({ status, options })
+  },
+}))
 mock.module("#lib/server/models-dev.ts", () => ({
   ...actualModelsDev,
   refreshModelsDevCatalog: async () => {
@@ -38,6 +44,7 @@ const refresh = () =>
 
 beforeEach(() => {
   refreshes.length = 0
+  audits.length = 0
   failures.next = false
   access.signIn(adminPrincipal())
 })
@@ -68,6 +75,17 @@ describe(PATH, () => {
     expect(Object.keys(body.data)).toEqual(["refreshedAt"])
     expect(Number.isNaN(Date.parse(body.data.refreshedAt))).toBe(false)
     expect(refreshes).toHaveLength(1)
+    expect(audits).toEqual([
+      {
+        status: 200,
+        options: expect.objectContaining({
+          resource: "model_catalog",
+          action: "catalog.refresh",
+          forceLog: true,
+          details: { change: { v: 1, fields: [], masked: [] } },
+        }),
+      },
+    ])
   })
 
   it("answers a house error when the refresh fails", async () => {

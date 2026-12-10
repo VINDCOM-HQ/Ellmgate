@@ -5,7 +5,7 @@ export const UNKNOWN_CLIENT_ADDRESS = "unknown"
 const UNKNOWN_ADDRESS_LOG_INTERVAL_MS = 60_000
 const MAPPED_IPV4_PREFIX = "::ffff:"
 
-const DIRECT_CALLER_PREFIXES = ["/internal/v1/gateway/", "/internal/v1/hivemind/"] as const
+const DIRECT_CALLER_SERVICE_ROUTE = /^\/internal\/v1\/[a-z][a-z0-9-]*\/./
 const DIRECT_CALLER_PATHS: ReadonlySet<string> = new Set([
   "/api/v1/device/bot-host/audit-events",
   "/api/v1/device/bot-host/delegations",
@@ -55,7 +55,7 @@ export function clientAddressOf(
 }
 
 export function isDirectCallerPath(pathname: string): boolean {
-  return DIRECT_CALLER_PATHS.has(pathname) || DIRECT_CALLER_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  return DIRECT_CALLER_PATHS.has(pathname) || DIRECT_CALLER_SERVICE_ROUTE.test(pathname)
 }
 
 export function socketFallbackAllowed(addressHeader: string | undefined, headers: Headers, pathname: string): boolean {

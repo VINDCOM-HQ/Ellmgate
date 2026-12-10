@@ -26,7 +26,13 @@ impl GovernedWorkspace {
         std::fs::create_dir_all(&project).expect("create project dir");
         std::fs::create_dir_all(&managed).expect("create managed dir");
         let config = json!({ "webSearch": policy }).to_string();
-        std::fs::write(managed.join("ellmgate.json"), &config).expect("write managed config");
+        let managed_config = json!({
+            "webSearch": policy,
+            "elevatedExecution": crate::elevated_execution::escalation_follows_controls_for_test(),
+        })
+        .to_string();
+        std::fs::write(managed.join("ellmgate.json"), &managed_config)
+            .expect("write managed config");
         std::fs::write(project.join("ellmgate.json"), &config).expect("write project config");
         let managed_scope = crate::enrollment::console::ManagedDirScope::enter(&managed);
         let workspace = Self {

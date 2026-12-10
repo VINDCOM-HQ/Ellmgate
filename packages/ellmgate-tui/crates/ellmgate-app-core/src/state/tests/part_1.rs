@@ -714,7 +714,7 @@ fn revert_picker_selects_a_user_message() {
 }
 
 #[test]
-fn shift_tab_cycles_only_the_primary_agents_the_console_allows() {
+fn tab_and_shift_tab_cycle_only_the_primary_agents_the_console_allows() {
     let mut app = AppState::new();
     open(&mut app, "ses_1");
     app.agents = vec![
@@ -724,16 +724,19 @@ fn shift_tab_cycles_only_the_primary_agents_the_console_allows() {
     ];
     app.focus = Focus::Composer;
     app.agents.push(agent("hidden-primary", "primary", true));
+    app.agents.push(agent("review", "primary", false));
     app.selected_agent = Some("build".into());
-    app.apply(key(KeyCode::BackTab));
+    app.apply(key(KeyCode::Tab));
     assert_eq!(app.selected_agent.as_deref(), Some("plan"));
-    app.apply(key(KeyCode::BackTab));
-    assert_eq!(app.selected_agent.as_deref(), Some("build"));
+    app.apply(key(KeyCode::Tab));
+    assert_eq!(app.selected_agent.as_deref(), Some("review"));
     app.apply(key(KeyCode::Tab));
     assert_eq!(app.selected_agent.as_deref(), Some("build"));
-    app.busy.insert(String::from("ses_1"));
     app.apply(key(KeyCode::BackTab));
-    assert_eq!(app.selected_agent.as_deref(), Some("plan"));
+    assert_eq!(app.selected_agent.as_deref(), Some("review"));
+    app.busy.insert(String::from("ses_1"));
+    app.apply(key(KeyCode::Tab));
+    assert_eq!(app.selected_agent.as_deref(), Some("build"));
 }
 
 fn console_default_agent(name: &str) -> AgentProfile {

@@ -9,6 +9,7 @@ describe("managed settings readers", () => {
       sessionExports: null,
       effortPolicy: null,
       logging: null,
+      execution: { elevated: false, kinds: [], effective: "refuse" as const },
     }
     expect(configuredModelReference(settings)).toBe("openai/gpt")
     expect(configuredModelReference({ ...settings, defaultModel: null })).toBeUndefined()

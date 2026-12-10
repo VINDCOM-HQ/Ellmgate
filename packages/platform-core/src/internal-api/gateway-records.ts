@@ -5,11 +5,14 @@ import {
   GatewayRequestLogRuntimeSourceSurfaceSchema,
 } from "../enterprise-contracts/gateway-request-log"
 import type { DlpEventCategory } from "../enterprise-contracts/security-policies"
+import { GatewayAuditDropped } from "../schemas/gateway-audit-dropped"
 import { GatewayDeviceHeartbeat } from "../schemas/gateway-device-heartbeat"
 import { GatewayDeviceRefusals } from "../schemas/gateway-device-refusals"
 import { McpToolCallCapture } from "../schemas/mcp-tool-call-capture"
 import { ObservabilityIngestBatchSchema } from "../schemas/observability-log"
 import { SessionCrypto } from "../schemas/session-crypto"
+import { SessionDeleteAudit } from "../schemas/session-delete-audit"
+import { SessionDownloadAudit } from "../schemas/session-download-audit"
 import { SessionRetentionAudit } from "../schemas/session-retention-audit"
 import { ToolApprovalAudit } from "../schemas/tool-approval-audit"
 import { UsageProvisionalAudit } from "../schemas/usage-provisional-audit"
@@ -273,10 +276,37 @@ export namespace GatewayRecordsApi {
       status: 202,
       idempotencyKey: true,
     }),
+    gateway("auditDroppedEvents", {
+      method: "POST",
+      path: "/internal/v1/gateway/audit-dropped-events",
+      request: GatewayAuditDropped.Event,
+      response: AcceptedResponse,
+      responseKind: "json",
+      status: 202,
+      idempotencyKey: true,
+    }),
     gateway("sessionCryptoAuditEvents", {
       method: "POST",
       path: "/internal/v1/gateway/session-crypto-audit-events",
       request: SessionCrypto.AuditEvent,
+      response: AcceptedResponse,
+      responseKind: "json",
+      status: 202,
+      idempotencyKey: true,
+    }),
+    gateway("sessionDeleteAuditEvents", {
+      method: "POST",
+      path: "/internal/v1/gateway/session-delete-audit-events",
+      request: SessionDeleteAudit.Event,
+      response: AcceptedResponse,
+      responseKind: "json",
+      status: 202,
+      idempotencyKey: true,
+    }),
+    gateway("sessionDownloadAuditEvents", {
+      method: "POST",
+      path: "/internal/v1/gateway/session-download-audit-events",
+      request: SessionDownloadAudit.Event,
       response: AcceptedResponse,
       responseKind: "json",
       status: 202,

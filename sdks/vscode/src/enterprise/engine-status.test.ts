@@ -115,12 +115,12 @@ describe("shared licence status", () => {
       blocked: true,
       reason: "license_not_activated",
       blockedUntil: null,
-      license: { ...license, status: "revoked", features: { auditExport: false, hiveMind: true } },
+      license: { ...license, status: "revoked", features: { auditExport: false, auditTrail: true } },
     })
     expect(update).toMatchObject({
       kind: "status",
       reason: "This Ellmgate deployment has no active licence. Contact your administrator.",
-      license: { status: "revoked", features: { hiveMind: true } },
+      license: { status: "revoked", features: { auditTrail: true } },
     })
   })
 })

@@ -10,6 +10,13 @@ import { matchRolesForTenantSubject } from "#lib/server/subject-role-resolution.
 import { resolveAgentsMdForCaller } from "#lib/server/agents-md/caller.ts"
 import type { EffectiveAgentsMd } from "#lib/server/agents-md/resolve.ts"
 import { computeAgentConfigEtag } from "./managed-config-builder"
+import { resolveDeviceAuditRecording, type ResolvedAuditRecording } from "./managed-config-audit-recording"
+import type { DeviceGroupEnrollment } from "./device-audit-group"
+import type { ProvedEnrollment } from "#lib/server/elevated-execution/device.ts"
+import {
+  resolveElevatedExecution,
+  type ResolvedElevatedExecution,
+} from "#lib/server/elevated-execution/resolve.ts"
 
 type RoleRow = typeof roleTable.$inferSelect
 
@@ -19,8 +26,12 @@ export type ResolvedConfigCaller = {
   readonly matchedRoles: readonly RoleRow[]
   readonly agentsMd: EffectiveAgentsMd | null
   readonly licenseCtx: EffectiveLicenseContext
+  readonly auditRecording: ResolvedAuditRecording
+  readonly elevatedExecution: ResolvedElevatedExecution
   readonly etag: string
 }
+
+export type ConfigCallerEnrollment = DeviceGroupEnrollment & ProvedEnrollment
 
 async function findCaller(tenantId: string, subject: string, space: SubjectSpace | undefined) {
   const matcher = space === undefined ? null : subjectMatcher(subject, space)
@@ -33,7 +44,11 @@ async function findCaller(tenantId: string, subject: string, space: SubjectSpace
   return user
 }
 
-export async function resolveConfigCaller(auth: AuthContext): Promise<ResolvedConfigCaller | null> {
+export async function resolveConfigCaller(
+  auth: AuthContext,
+  enrollment?: ConfigCallerEnrollment,
+  reportedHostname?: string,
+): Promise<ResolvedConfigCaller | null> {
   const tenantId = auth.tenantId
   const [licenseCtx, tenants, roles, user] = await Promise.all([
     getEffectiveLicenseContext(tenantId),
@@ -50,6 +65,17 @@ export async function resolveConfigCaller(auth: AuthContext): Promise<ResolvedCo
     userId: user?.id ?? null,
     matchedRoleIds: matchedRoles.map((role) => role.id),
   })
-  const etag = await computeAgentConfigEtag(tenantId, licenseCtx, agentsMd)
-  return { tenant, user, matchedRoles, agentsMd, licenseCtx, etag }
+  const [auditRecording, elevatedExecution] = await Promise.all([
+    resolveDeviceAuditRecording(tenantId, licenseCtx, enrollment),
+    resolveElevatedExecution({
+      tenantId,
+      subject: user?.id ?? auth.userId,
+      userId: user?.id ?? null,
+      roleIds: matchedRoles.map((role) => role.id),
+      enrollment,
+      reportedHostname: reportedHostname ?? null,
+    }),
+  ])
+  const etag = await computeAgentConfigEtag(tenantId, licenseCtx, agentsMd, auditRecording, elevatedExecution.etagPart)
+  return { tenant, user, matchedRoles, agentsMd, licenseCtx, auditRecording, elevatedExecution, etag }
 }

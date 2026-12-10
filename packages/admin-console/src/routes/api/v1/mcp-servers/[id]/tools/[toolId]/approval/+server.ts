@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { applyMcpToolDecision, loadMcpToolForDecision } from "#lib/server/mcp-discovery-inventory.ts"
 import { resolveObserverUserId } from "#lib/server/mcp-discovery-store.ts"
@@ -57,8 +57,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
       toolId,
       state: body.state,
       definitionHash: body.state === "approved" ? tool.definitionHash : null,
-      approvedBy:
-        body.state === "approved" ? await resolveObserverUserId(auth) : null,
+      approvedBy: body.state === "approved" ? await resolveObserverUserId(auth) : null,
       clearDrift: true,
       now,
     })
@@ -71,7 +70,13 @@ export const POST: RequestHandler = async ({ request, params }) => {
       )
     }
 
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
+      resourceKey: toolId,
+      before: { approvalState: tool.approvalState, approvedDefinitionHash: tool.approvedDefinitionHash },
+      after: {
+        approvalState: body.state,
+        approvedDefinitionHash: body.state === "approved" ? tool.definitionHash : null,
+      },
       details: {
         operation: body.state === "approved" ? "mcp.tool.approve" : `mcp.tool.${body.state}`,
         mcpServerId: serverId,
@@ -79,8 +84,6 @@ export const POST: RequestHandler = async ({ request, params }) => {
         toolName: tool.toolName,
         state: body.state,
         definitionHash: tool.definitionHash,
-        previousApprovedDefinitionHash: tool.approvedDefinitionHash,
-        previousApprovalState: tool.approvalState,
         injectionSignals,
       },
     })

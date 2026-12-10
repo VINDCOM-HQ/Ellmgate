@@ -46,9 +46,6 @@ export function isPgvectorUnavailableError(err: unknown): boolean {
 export function migrationRequiresPgvector(content: string): boolean {
   const sql = content.toLowerCase()
   return (
-    /\bhive_mind/.test(sql) ||
-    /\bci_[a-z]/.test(sql) ||
-    /collective_intel/.test(sql) ||
     /create\s+extension[^;]*\bvector\b/.test(sql) ||
     /\bvector\s*\(/.test(sql) ||
     /\bvector\s*[,)]/.test(sql) ||
@@ -147,18 +144,58 @@ export type RunMigrationsResult = {
 export type LoadedChain = {
   readonly chain: MigrationChain
   readonly files: readonly string[]
+  readonly pgvectorRequired?: ReadonlySet<string>
 }
 
 export type PlannedMigration = {
   readonly chain: MigrationChainName
   readonly name: string
   readonly path: string
+  readonly requiresPgvector: boolean
 }
 
 const CHAIN_ORDER: readonly MigrationChainName[] = ["community", "enterprise"]
 
+export const PGVECTOR_REQUIRED_MANIFEST = "pgvector-required.json"
+
+export const RENAMED_MIGRATIONS: ReadonlySet<string> = new Set(["0133_retired_v05_schema"])
+
 function migrationName(file: string): string {
   return file.replace(/\.sql$/, "")
+}
+
+export function migrationNumber(name: string): string {
+  const separator = name.indexOf("_")
+  return separator === -1 ? name : name.slice(0, separator)
+}
+
+export function withRenamedMigrations(
+  recorded: ReadonlySet<string>,
+  renamed: ReadonlySet<string> = RENAMED_MIGRATIONS,
+): ReadonlySet<string> {
+  const recordedNumbers = new Set([...recorded].map(migrationNumber))
+  const satisfied = [...renamed].filter((name) => !recorded.has(name) && recordedNumbers.has(migrationNumber(name)))
+  return new Set([...recorded, ...satisfied])
+}
+
+function parsePgvectorManifest(raw: string, path: string): ReadonlySet<string> {
+  const parsed: unknown = JSON.parse(raw)
+  if (!Array.isArray(parsed) || !parsed.every((entry): entry is string => typeof entry === "string")) {
+    throw new Error(`${path} must be a JSON array of migration names`)
+  }
+  return new Set(parsed)
+}
+
+async function readPgvectorManifest(dir: string): Promise<ReadonlySet<string>> {
+  const path = join(dir, PGVECTOR_REQUIRED_MANIFEST)
+  let raw: string
+  try {
+    raw = await readFile(path, "utf-8")
+  } catch (error) {
+    if (Reflect.get(Object(error), "code") === "ENOENT") return new Set()
+    throw new Error(`Migration manifest is unreadable at ${path}`, { cause: error })
+  }
+  return parsePgvectorManifest(raw, path)
 }
 
 async function listMigrationFiles(migrationsDir: string): Promise<string[]> {
@@ -170,7 +207,13 @@ async function listMigrationFiles(migrationsDir: string): Promise<string[]> {
 }
 
 export async function loadChainFiles(chains: readonly MigrationChain[]): Promise<LoadedChain[]> {
-  return Promise.all(chains.map(async (chain) => ({ chain, files: await listMigrationFiles(chain.dir) })))
+  return Promise.all(
+    chains.map(async (chain) => ({
+      chain,
+      files: await listMigrationFiles(chain.dir),
+      pgvectorRequired: await readPgvectorManifest(chain.dir),
+    })),
+  )
 }
 
 export function assertChainsDisjoint(chains: readonly { name: string; files: readonly string[] }[]): void {
@@ -196,6 +239,7 @@ export function planMigrationChains(
   applied: ReadonlySet<string>,
 ): readonly PlannedMigration[] {
   assertChainsDisjoint(loaded.map((entry) => ({ name: entry.chain.name, files: entry.files })))
+  const tracked = withRenamedMigrations(applied)
   return [...loaded]
     .sort((a, b) => chainRank(a.chain.name) - chainRank(b.chain.name))
     .flatMap((entry) =>
@@ -203,9 +247,10 @@ export function planMigrationChains(
         chain: entry.chain.name,
         name: migrationName(file),
         path: join(entry.chain.dir, file),
+        requiresPgvector: entry.pgvectorRequired?.has(migrationName(file)) ?? false,
       })),
     )
-    .filter((migration) => !applied.has(migration.name))
+    .filter((migration) => !tracked.has(migration.name))
 }
 
 type RunContext = {
@@ -292,7 +337,7 @@ async function applyStatements(context: RunContext, migration: PlannedMigration,
 
 async function applyPending(context: RunContext, migration: PlannedMigration): Promise<PendingOutcome> {
   const content = await readFile(migration.path, "utf-8")
-  if (!context.pgvectorAvailable && migrationRequiresPgvector(content)) {
+  if (!context.pgvectorAvailable && (migration.requiresPgvector || migrationRequiresPgvector(content))) {
     context.logger.warn("migration deferred (requires pgvector)", migrationContext(context, migration))
     return "deferred"
   }
@@ -329,7 +374,7 @@ async function runLocked(
   await assertSupportedPostgres(client)
   const pgvectorAvailable = await probePgvector(client, options)
   if (!pgvectorAvailable) {
-    logger.warn(`${PGVECTOR_UNAVAILABLE_HINT} Collective Intelligence migrations deferred until it is installed.`, {
+    logger.warn(`${PGVECTOR_UNAVAILABLE_HINT} Migrations that need it are deferred until it is installed.`, {
       phase,
     })
   }

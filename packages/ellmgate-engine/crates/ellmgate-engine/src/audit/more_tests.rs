@@ -677,6 +677,8 @@ fn quota_entry(event: DeviceAuditEvent, sequence: u64) -> Entry {
         owner: String::from("owner"),
         sequence,
         event,
+        record: None,
+        routed: false,
         seal: None,
     }
 }
@@ -768,4 +770,117 @@ fn the_in_memory_spill_follows_the_same_priority() {
             .count(),
         3
     );
+}
+
+fn denial(sequence: u64) -> Entry {
+    let event = map_bus_event(&deny_payload("ses_quota"), &machine(), "tui").expect("a denial");
+    quota_entry(DeviceAuditEvent::ToolCall(event), sequence)
+}
+
+fn execution(sequence: u64, outcome: &str) -> Entry {
+    let payload = json!({
+        "type": "enterprise.tool_call.executed",
+        "properties": {
+            "sessionId": "ses_quota",
+            "toolName": "read",
+            "outcome": outcome,
+            "latencyMs": 7,
+        }
+    });
+    let event = map_bus_event(&payload, &machine(), "tui").expect("an execution");
+    quota_entry(DeviceAuditEvent::ToolCall(event), sequence)
+}
+
+#[test]
+fn routine_allows_and_successful_runs_go_before_denials_and_failed_runs() {
+    let mut state = QueueState::default();
+    state.pending.push(denial(0));
+    state.pending.push(execution(1, "error"));
+    state.pending.push(execution(2, "cancelled"));
+    for sequence in 3..10 {
+        state.pending.push(policy_decision(sequence));
+    }
+    for sequence in 10..15 {
+        state.pending.push(execution(sequence, "success"));
+    }
+    state.pending.push(client_submitted(15));
+    let dropped = enforce_bound(&mut state, 6);
+    assert_eq!(dropped, 10);
+    let kept: Vec<u64> = state.pending.iter().map(|entry| entry.sequence).collect();
+    assert_eq!(kept, vec![0, 1, 2, 13, 14, 15]);
+}
+
+fn client_kind(kind: ellmgate_engine_api::client_audit::ClientAuditKind, sequence: u64) -> Entry {
+    let event = ellmgate_engine_api::client_audit::ClientAuditEvent {
+        kind,
+        occurred_at: ellmgate_engine_api::Timestamp::from_millis(1_796_457_600_000),
+        reason: None,
+    };
+    let record = client::to_record(&event, &machine(), AuditAgentType::Tui, 1_796_457_600_000);
+    quota_entry(DeviceAuditEvent::Client(record), sequence)
+}
+
+#[test]
+fn sign_in_records_outlast_routine_tool_records_and_token_refreshes() {
+    use ellmgate_engine_api::client_audit::ClientAuditKind;
+    let mut state = QueueState::default();
+    state
+        .pending
+        .push(client_kind(ClientAuditKind::TokenRefresh, 0));
+    state.pending.push(client_kind(ClientAuditKind::Logout, 1));
+    state.pending.push(policy_decision(2));
+    state.pending.push(execution(3, "success"));
+    state.pending.push(denial(4));
+    state.pending.push(execution(5, "error"));
+    state.pending.push(denial(6));
+    state.pending.push(execution(7, "cancelled"));
+    for sequence in 8..11 {
+        state.pending.push(denial(sequence));
+    }
+
+    assert_eq!(enforce_bound(&mut state, 8), 3);
+    let kept: Vec<u64> = state.pending.iter().map(|entry| entry.sequence).collect();
+    assert_eq!(kept, vec![1, 4, 5, 6, 7, 8, 9, 10]);
+
+    assert_eq!(enforce_bound(&mut state, 7), 1);
+    let kept: Vec<u64> = state.pending.iter().map(|entry| entry.sequence).collect();
+    assert_eq!(kept, vec![4, 5, 6, 7, 8, 9, 10]);
+}
+
+#[test]
+fn over_the_client_quota_token_refreshes_go_before_sign_in_records() {
+    use ellmgate_engine_api::client_audit::ClientAuditKind;
+    let mut state = QueueState::default();
+    state
+        .pending
+        .push(client_kind(ClientAuditKind::LoginSuccess, 0));
+    state
+        .pending
+        .push(client_kind(ClientAuditKind::TokenRefresh, 1));
+    state.pending.push(client_kind(ClientAuditKind::Logout, 2));
+    state
+        .pending
+        .push(client_kind(ClientAuditKind::TokenRefresh, 3));
+    assert_eq!(enforce_bound(&mut state, 8), 2);
+    let kept: Vec<u64> = state.pending.iter().map(|entry| entry.sequence).collect();
+    assert_eq!(kept, vec![0, 2]);
+}
+
+#[test]
+fn an_execution_record_carries_its_outcome_and_duration_only() {
+    for (outcome, expected) in [
+        ("success", ToolCallOutcome::Success),
+        ("error", ToolCallOutcome::Error),
+        ("cancelled", ToolCallOutcome::Cancelled),
+    ] {
+        let DeviceAuditEvent::ToolCall(event) = execution(0, outcome).event else {
+            panic!("an execution is a tool-call record");
+        };
+        assert_eq!(event.event_id, EVENT_ID_EXECUTED);
+        assert_eq!(event.action, ToolCallAction::Executed);
+        assert_eq!(event.details.outcome, Some(expected));
+        assert_eq!(event.details.latency_ms, Some(7));
+        assert_eq!(event.details.pattern, None);
+        assert_eq!(event.details.tool_name, "read");
+    }
 }

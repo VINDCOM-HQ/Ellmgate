@@ -29,7 +29,8 @@ describe("DepartmentIdpRules", () => {
       enabled: true,
     })
     expect(
-      DepartmentIdpRules.Create.safeParse({ departmentId: DEPARTMENT_ID, idpGroupId: "eng", priority: 1_000_001 }).success,
+      DepartmentIdpRules.Create.safeParse({ departmentId: DEPARTMENT_ID, idpGroupId: "eng", priority: 1_000_001 })
+        .success,
     ).toBe(false)
     expect(
       DepartmentIdpRules.Create.safeParse({ departmentId: DEPARTMENT_ID, idpGroupId: "eng", tenantId: DEPARTMENT_ID })

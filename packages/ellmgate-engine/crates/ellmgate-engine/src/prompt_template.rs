@@ -146,7 +146,9 @@ async fn run_block(
             "Error executing command: cmd.exe re-parses %ARGUMENTS% as commands, so template blocks cannot reference it",
         );
     }
-    if let Err((error, _)) = super::authorise_bash_command(&context.gate, block, &shell).await {
+    if let Err((error, _)) =
+        super::authorise_bash_command(&context.gate, block, &shell, context.cwd).await
+    {
         return format!("Error executing command: {error}");
     }
     let workspace =
@@ -156,6 +158,7 @@ async fn run_block(
     let env = vec![(String::from("ARGUMENTS"), arguments.to_string())];
     let cwd = context.cwd.to_string();
     let directory = context.gate.directory.to_string();
+    let session_id = context.gate.session_id.to_string();
     let outcome = crate::blocking::spawn_blocking(move || {
         crate::tools::governed_shell::run(&crate::tools::governed_shell::ShellRun {
             shell: &shell,
@@ -169,6 +172,13 @@ async fn run_block(
             web_policy_directory: Some(&directory),
             timeout: Some(BLOCK_TIMEOUT),
             cancel: None,
+            stop_session: None,
+            background_owner: (!session_id.is_empty()).then_some(
+                crate::tools::governed_shell::BackgroundOwner {
+                    session_id: &session_id,
+                    description: &block,
+                },
+            ),
         })
     })
     .await;

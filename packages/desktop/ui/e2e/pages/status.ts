@@ -3,7 +3,7 @@ import { dom } from "../support/dom-hooks"
 import { releaseFocus } from "./dialogs"
 import { titlebarRight } from "./session-header"
 
-export const STATUS_TABS = { servers: /servers/i, mcp: /mcp/i, plugins: /plugins/i } as const
+export const STATUS_TABS = { servers: /servers/i, mcp: /mcp/i } as const
 
 export async function openStatusPopover(page: Page): Promise<Locator> {
   await releaseFocus(page)

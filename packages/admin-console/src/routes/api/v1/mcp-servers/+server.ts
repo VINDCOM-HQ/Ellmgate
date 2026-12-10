@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm"
 import { db } from "#db"
 import { mcpServerDiscoveryTable, mcpServerTable, mcpToolTable } from "#schema"
 import { requireAuth, requireRole, validateCsrf } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { createdResponse, handleError, parseBody, parseInput } from "#lib/server/api-utils.ts"
 import { pageResponse, paginate } from "#lib/server/paginate.ts"
 import { Page } from "@vindcom/platform-core/http/page"
@@ -174,7 +174,10 @@ export const POST: RequestHandler = async ({ request }) => {
         return null
       })
 
-      await auditLog(auth, request, 201, {
+      await recordConsoleChange(auth, request, 201, {
+        resourceId: server.id,
+        before: null,
+        after: server,
         details: {
           operation: "mcp.server.create",
           credentialMode: body.credentialMode,

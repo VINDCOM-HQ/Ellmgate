@@ -11,18 +11,19 @@ mod audit;
 pub mod audit_sink_api;
 mod audit_sink_seam;
 mod auth;
+mod background_processes;
 mod blocking;
 mod bootstrap;
 #[doc(hidden)]
 pub mod bot_api;
 mod bot_mode;
 pub mod bot_seam;
+mod capability;
 mod checkpoint;
 pub mod clock;
 #[cfg(test)]
 mod clock_source_tests;
 mod command;
-mod command_safety;
 mod compaction;
 pub mod config;
 pub mod config_get;
@@ -30,6 +31,7 @@ pub mod config_keys;
 mod config_signature;
 mod config_stream;
 mod config_trust;
+pub(crate) mod console_contract;
 #[cfg(test)]
 #[path = "testing/credential_fixtures.rs"]
 mod credential_fixtures;
@@ -41,11 +43,15 @@ mod device_api;
 pub mod device_report_api;
 mod device_report_seam;
 mod diff;
+pub(crate) mod elevated_execution;
 mod enrollment;
 mod event;
 mod event_hub;
 mod event_kind;
 pub mod extensions;
+#[cfg(test)]
+#[path = "testing/fake_git.rs"]
+mod fake_git;
 mod file;
 mod file_watcher;
 pub mod gateway;
@@ -56,6 +62,7 @@ pub mod gateway_failure;
 mod gateway_persona;
 pub mod gateway_read;
 pub mod gateway_tool_parts;
+mod git_path;
 mod heartbeat;
 mod heartbeat_device;
 mod host_identity;
@@ -68,6 +75,8 @@ mod local_integrity;
 #[doc(hidden)]
 pub mod log_export_api;
 mod log_export_seam;
+#[doc(hidden)]
+pub mod machine_agent_api;
 mod managed_authority;
 mod managed_log_level;
 mod managed_overlay;
@@ -85,13 +94,19 @@ mod model_stream;
 mod network_proxy;
 mod network_trust;
 mod not_found;
+mod office_preview;
+#[doc(hidden)]
+pub mod office_render_api;
+mod office_render_seam;
 mod origin_guard;
 mod part_scope;
 mod patch;
 mod paths;
 pub mod permission;
 mod persona_routing;
+mod policy_block;
 mod project;
+mod project_id_cache;
 mod projects;
 pub mod prompt;
 mod prompt_gate;
@@ -101,6 +116,7 @@ mod pty;
 mod question;
 pub mod quota_error;
 mod recovery_notices;
+pub(crate) mod refusal_classes;
 #[cfg(test)]
 mod release_environment_guard_tests;
 mod repeat_guard;
@@ -127,6 +143,7 @@ mod sign_in_settings;
 mod skill_integrity;
 mod skills;
 mod slug;
+mod snapshot_queue;
 pub mod storage;
 mod storage_recovery;
 mod store;
@@ -140,6 +157,8 @@ mod test_store;
 #[cfg(test)]
 mod test_workspace_guard;
 mod tool_catalog;
+pub(crate) mod tool_defaults;
+mod tool_execution_audit;
 pub mod tool_refusal;
 pub mod tool_seam;
 pub mod tools;
@@ -333,10 +352,10 @@ async fn run(args: Vec<String>) -> Result<()> {
     }
     tokio::spawn(session_timeout::watch(state.clone()));
     tokio::spawn(config_stream::watch(state.clone()));
+    elevated_execution::log_at_start();
     tokio::spawn(heartbeat::watch(state.clone()));
     tokio::spawn(permission::revoke_on_policy_refresh());
     tokio::spawn(audit::watch(state.clone()));
-    tokio::spawn(audit::sink::watch());
     log_export_seam::hooks().start(&log_export);
     device_report_seam::hooks().start(&device_report_seam::context(state.client.clone()));
     tokio::spawn(sandbox::loopback_gc::run_at_startup());

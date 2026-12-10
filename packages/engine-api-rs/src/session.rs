@@ -1,7 +1,59 @@
 use serde::{Deserialize, Serialize};
 
+use crate::block::RefusalClass;
 use crate::common::{List, ModelRef, Page};
 use crate::timestamp::Timestamp;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PolicyHoldReason {
+    PolicyBlocked,
+    PolicyBlockLimit,
+    SessionLimit,
+}
+
+impl PolicyHoldReason {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::PolicyBlocked => "policy_blocked",
+            Self::PolicyBlockLimit => "policy_block_limit",
+            Self::SessionLimit => "session_limit",
+        }
+    }
+
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [
+            Self::PolicyBlocked,
+            Self::PolicyBlockLimit,
+            Self::SessionLimit,
+        ]
+        .into_iter()
+        .find(|reason| reason.as_str() == name)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PolicyHold {
+    pub class: RefusalClass,
+    pub held_at: Timestamp,
+    pub reason: PolicyHoldReason,
+    pub acknowledgement_required: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackgroundProcess {
+    pub id: String,
+    pub session_id: String,
+    pub pid: u64,
+    pub description: String,
+    pub started_at: Timestamp,
+}
+
+pub type BackgroundProcessList = List<BackgroundProcess>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -109,6 +161,8 @@ pub struct AgentSession {
     pub tool_rules: Option<ToolRuleSet>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rewind: Option<SessionRewind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_hold: Option<PolicyHold>,
 }
 
 pub type SessionList = Page<AgentSession>;

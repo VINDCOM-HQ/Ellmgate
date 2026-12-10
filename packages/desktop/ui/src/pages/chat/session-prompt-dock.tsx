@@ -1,15 +1,23 @@
 import { For, type JSX, Show } from "solid-js"
-import type { ApprovalDecision, QuestionPrompt } from "@ellmgate-ai/sdk"
+import type { ApprovalDecision, ExecutionStatus, QuestionPrompt } from "@ellmgate-ai/sdk"
 import { ToolCard } from "@ellmgate-ai/ui/chat/tool-card"
 import { ApprovalActions } from "@ellmgate-ai/ui/chat/approval-actions"
 import { useKitStrings } from "@ellmgate-ai/ui/providers/kit-strings"
-import { Composer } from "@/components/composer/composer"
 import { AskPanel } from "@/components/ask-panel/ask-panel"
 import { questionSubtitle } from "@/pages/chat/session-prompt-helpers"
+import { approvalScopeKey, type HoldView } from "@/context/policy/policy-outcome"
+import {
+  ElevatedBanner,
+  PolicyHoldCard,
+  UpdateRequiredCard,
+  type PolicyChoices,
+} from "@/pages/chat/policy/policy-notices"
 
 type Translate = (key: string, vars?: Record<string, string | number | boolean>) => string
 type Verdict = ApprovalDecision["decision"]
-type PermissionAsk = { patterns: string[]; permission: string }
+type PermissionAsk = { id: string; patterns: string[]; permission: string; allowForSession?: boolean }
+
+export type PolicyHoldProps = PolicyChoices & { hold: HoldView }
 
 const LOOP_GUARD = "doom_loop"
 
@@ -35,9 +43,11 @@ function PermissionCard(props: {
   ask: PermissionAsk
   t: Translate
   busy: boolean
+  sessionOfferWithdrawn: boolean
   onDecide: (v: Verdict, m?: string) => void
 }) {
   const loopGuard = () => props.ask.permission === LOOP_GUARD
+  const offersSession = () => props.ask.allowForSession === true && !props.sessionOfferWithdrawn
   const subtitle = () => (loopGuard() ? props.t("approvals.loop.title") : props.ask.permission)
 
   return (
@@ -62,9 +72,19 @@ function PermissionCard(props: {
         <Show when={loopGuard()}>
           <p class="px-3 pb-2 type-body-sm text-muted-foreground">{props.t("approvals.loop.body")}</p>
         </Show>
+        <Show when={offersSession()}>
+          <p data-slot="approval-session-scope" class="px-3 pb-2 type-body-sm text-muted-foreground">
+            {props.t(approvalScopeKey(props.ask.permission))}
+          </p>
+        </Show>
       </ToolCard>
       <div data-component="approval">
-        <ApprovalActions onDecide={props.onDecide} disabled={props.busy} />
+        <ApprovalActions
+          onDecide={props.onDecide}
+          disabled={props.busy}
+          allowAlways={offersSession()}
+          alwaysLabel={props.t("approvals.session.allow")}
+        />
       </div>
     </div>
   )
@@ -79,11 +99,13 @@ export function SessionPromptDock(props: {
   blocked: boolean
   t: Translate
   responding: boolean
+  sessionOfferWithdrawn?: (approvalId: string) => boolean
+  policyHold?: PolicyHoldProps
+  updateRequired?: boolean
+  execution?: ExecutionStatus
+  backgroundProcesses?: JSX.Element
   onDecide: (response: Verdict, message?: string) => void
-  inputRef: (el: HTMLDivElement) => void
-  startInWorktree: string
-  onWorktreeChoiceCleared: () => void
-  onSubmit: () => void
+  composer: JSX.Element
   setPromptDockRef: (el: HTMLDivElement) => void
 }) {
   return (
@@ -102,20 +124,29 @@ export function SessionPromptDock(props: {
         classList={{ "md:mx-auto md:max-w-200 3xl:max-w-[1200px]": props.centered }}
       >
         <Show when={props.empty && props.lead}>{props.lead}</Show>
+        <ElevatedBanner execution={props.execution} t={props.t} />
         <Show when={props.questionRequest()} keyed>
           {(request) => <QuestionCard request={request} t={props.t} />}
         </Show>
         <Show when={props.permissionRequest()} keyed>
-          {(ask) => <PermissionCard ask={ask} t={props.t} busy={props.responding} onDecide={props.onDecide} />}
+          {(ask) => (
+            <PermissionCard
+              ask={ask}
+              t={props.t}
+              busy={props.responding}
+              sessionOfferWithdrawn={props.sessionOfferWithdrawn?.(ask.id) ?? false}
+              onDecide={props.onDecide}
+            />
+          )}
         </Show>
-        <Show when={!props.blocked}>
-          <Composer
-            ref={props.inputRef}
-            startInWorktree={props.startInWorktree}
-            onWorktreeChoiceCleared={props.onWorktreeChoiceCleared}
-            onSubmit={props.onSubmit}
-          />
+        <Show when={props.updateRequired}>
+          <UpdateRequiredCard t={props.t} />
         </Show>
+        <Show when={!props.updateRequired && props.policyHold}>
+          {(hold) => <PolicyHoldCard hold={hold().hold} t={props.t} choices={hold()} />}
+        </Show>
+        <Show when={!props.blocked}>{props.backgroundProcesses}</Show>
+        <Show when={!props.blocked && !props.updateRequired}>{props.composer}</Show>
       </div>
     </div>
   )

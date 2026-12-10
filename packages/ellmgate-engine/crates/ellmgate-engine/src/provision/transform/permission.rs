@@ -7,6 +7,7 @@ pub(super) fn action_name(action: PermissionAction) -> &'static str {
         PermissionAction::Deny => "deny",
         PermissionAction::Ask => "ask",
         PermissionAction::AskAllowSession => "ask_allow_session",
+        PermissionAction::AskEveryTime => "ask_every_time",
     }
 }
 
@@ -35,18 +36,37 @@ pub(super) fn transform_permission(rules: &[PolicyRule]) -> Map<String, Value> {
     permission
 }
 
+fn position(index: usize) -> Value {
+    Value::from(u64::try_from(index).unwrap_or(u64::MAX))
+}
+
+fn annotate(mapped: &mut Map<String, Value>, rule: &PolicyRule) {
+    if let Some(id) = &rule.rule_id {
+        mapped.insert("ruleId".into(), Value::String(id.as_str().to_string()));
+    }
+    if let Some(on_block) = rule
+        .on_block
+        .and_then(|on_block| serde_json::to_value(on_block).ok())
+    {
+        mapped.insert("onBlock".into(), on_block);
+    }
+}
+
 pub(super) fn transform_permission_rules(rules: &[PolicyRule]) -> Vec<Value> {
     rules
         .iter()
-        .filter(|rule| rule.intent.is_none())
-        .map(|rule| {
+        .enumerate()
+        .filter(|(_, rule)| rule.intent.is_none())
+        .map(|(index, rule)| {
             let mut mapped = Map::new();
+            mapped.insert("position".into(), position(index));
             mapped.insert("permission".into(), Value::String(rule.permission.clone()));
             mapped.insert("pattern".into(), Value::String(rule.pattern.clone()));
             mapped.insert(
                 "action".into(),
                 Value::String(action_name(rule.action).to_string()),
             );
+            annotate(&mut mapped, rule);
             Value::Object(mapped)
         })
         .collect()
@@ -55,9 +75,11 @@ pub(super) fn transform_permission_rules(rules: &[PolicyRule]) -> Vec<Value> {
 pub(super) fn transform_permission_intents(rules: &[PolicyRule]) -> Vec<Value> {
     rules
         .iter()
-        .filter_map(|rule| {
+        .enumerate()
+        .filter_map(|(index, rule)| {
             let intent = rule.intent?;
             let mut mapped = Map::new();
+            mapped.insert("position".into(), position(index));
             mapped.insert("permission".into(), Value::String(rule.permission.clone()));
             mapped.insert(
                 "intent".into(),
@@ -81,6 +103,7 @@ pub(super) fn transform_permission_intents(rules: &[PolicyRule]) -> Vec<Value> {
                 "action".into(),
                 Value::String(action_name(rule.action).to_string()),
             );
+            annotate(&mut mapped, rule);
             Some(Value::Object(mapped))
         })
         .collect()
@@ -88,7 +111,8 @@ pub(super) fn transform_permission_intents(rules: &[PolicyRule]) -> Vec<Value> {
 
 pub(super) fn action_severity(action: &str) -> u8 {
     match action {
-        "deny" => 4,
+        "deny" => 5,
+        "ask_every_time" => 4,
         "ask" => 3,
         "ask_allow_session" => 2,
         "allow" => 1,
@@ -247,8 +271,8 @@ mod tests {
         assert_eq!(
             intents,
             vec![
-                json!({ "permission": "bash", "intent": "delete", "pathPattern": "secrets/**", "action": "deny" }),
-                json!({ "permission": "bash", "intent": "network", "urlPattern": "https://internal/*", "action": "allow" }),
+                json!({ "position": 1, "permission": "bash", "intent": "delete", "pathPattern": "secrets/**", "action": "deny" }),
+                json!({ "position": 2, "permission": "bash", "intent": "network", "urlPattern": "https://internal/*", "action": "allow" }),
             ]
         );
     }
@@ -263,8 +287,7 @@ mod tests {
         let intents = transform_permission_intents(&rules(&config));
         assert_eq!(
             intents,
-            vec![json!({
-                "permission": "bash",
+            vec![json!({ "position": 0,                 "permission": "bash",
                 "intent": "delete",
                 "pathPattern": "build/**",
                 "recursive": true,

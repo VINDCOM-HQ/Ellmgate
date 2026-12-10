@@ -12,8 +12,9 @@ import {
   memoryConfigTable,
   memoryPolicyTable,
   webSearchPolicyTable,
+  documentSettingsTable,
 } from "#schema"
-import { computeETag, safeTableFallback } from "./api-utils"
+import { computeETag, missingTableFallback, safeTableFallback } from "./api-utils"
 
 export async function computeConfigVersion(tenantId: string): Promise<string> {
   const results = await Promise.all([
@@ -54,6 +55,11 @@ export async function computeConfigVersion(tenantId: string): Promise<string> {
       .select({ updatedAt: webSearchPolicyTable.updatedAt })
       .from(webSearchPolicyTable)
       .where(eq(webSearchPolicyTable.tenantId, tenantId)),
+    db()
+      .select({ updatedAt: documentSettingsTable.updatedAt })
+      .from(documentSettingsTable)
+      .where(eq(documentSettingsTable.tenantId, tenantId))
+      .catch(missingTableFallback([] as { updatedAt: Date | null }[])),
     withTenantDbTransaction(tenantId, (tx) =>
       tx
         .select({ updatedAt: memoryPolicyTable.updatedAt })

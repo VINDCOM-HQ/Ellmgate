@@ -133,7 +133,6 @@ export const MachinePolicy = z.strictObject({
   expectedDeploymentId: z.string().uuid(),
   pinnedKeys: z.array(z.strictObject({ kid: z.string(), publicKey: z.string() })).min(1),
   allowUserEnrollment: z.literal(false),
-  allowUserUnenroll: z.literal(false),
 })
 export type MachinePolicy = z.infer<typeof MachinePolicy>
 
@@ -149,7 +148,6 @@ export function machinePolicy(input: {
     expectedDeploymentId: input.deploymentId,
     pinnedKeys: [{ kid: pinned[1], publicKey: pinned[2] }],
     allowUserEnrollment: false,
-    allowUserUnenroll: false,
   })
 }
 

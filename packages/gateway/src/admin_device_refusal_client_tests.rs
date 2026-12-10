@@ -104,6 +104,7 @@ async fn console(status: StatusCode) -> Option<(HttpAdminClient, ConsoleStub)> {
     });
     let client = HttpAdminClient {
         outbox: None,
+        audit_outbox: None,
         deployment_tenant: None,
         base_url: format!("http://{addr}"),
         service_token: SecretString::from(SERVICE_TOKEN),

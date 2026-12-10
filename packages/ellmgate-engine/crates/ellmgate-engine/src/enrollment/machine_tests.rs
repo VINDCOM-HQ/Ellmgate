@@ -37,7 +37,6 @@ impl FakeEnv {
                 expected_deployment_id: Some(String::from(DEPLOYMENT)),
                 pinned_keys: vec![pinned_console_key()],
                 allow_user_enrollment: false,
-                allow_user_unenroll: false,
                 proxy_url: None,
                 proxy_bypass: Vec::new(),
                 trusted_ca_certificates: Vec::new(),

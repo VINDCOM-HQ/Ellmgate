@@ -4,8 +4,7 @@ import { requirePermission } from "#lib/server/department-auth.ts"
 import { handleError, parseBody } from "#lib/server/api-utils.ts"
 import { requireLicenseFeature } from "#lib/server/license-features.ts"
 import { runManualSiemExport } from "#lib/server/siem-export.ts"
-import { auditLog } from "#lib/server/audit.ts"
-import { auditSnapshot } from "#lib/server/audit-details.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { createdOnce } from "#lib/server/created-once.ts"
 import type { RequestHandler } from "./$types"
 import { HouseTimestamp } from "@vindcom/platform-core/schemas/house-timestamp"
@@ -38,11 +37,16 @@ export const POST: RequestHandler = async ({ request }) => {
         since,
         until,
       })
-      await auditLog(auth, request, 202, {
+      await recordConsoleChange(auth, request, 202, {
         resource: "siem_export",
         action: "siem_export.run",
+        fields: [],
         details: {
-          ...auditSnapshot(body, ["includeAudit", "includeLogs", "hours", "since", "until"]),
+          includeAudit: body.includeAudit,
+          includeLogs: body.includeLogs,
+          hours: body.hours,
+          since: since.toISOString(),
+          until: until.toISOString(),
           exportedLines: result.exportedLines,
           batchId: result.batchId,
         },

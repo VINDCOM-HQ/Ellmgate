@@ -1,0 +1,28 @@
+{
+  "shareId": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0d",
+  "exportId": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0e",
+  "purpose": "colleague",
+  "sharedAt": "2026-10-01T09:30:00Z",
+  "expiresAt": "2026-10-31T09:30:00Z",
+  "audience": [
+    {
+      "kind": "user",
+      "id": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c0f",
+      "name": "Bea Colleague",
+      "email": "bea@example.test"
+    },
+    {
+      "kind": "role",
+      "id": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c10",
+      "name": "Engineering",
+      "email": null
+    },
+    {
+      "kind": "department",
+      "id": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c11",
+      "name": "Platform",
+      "email": null,
+      "includeSubDepartments": true
+    }
+  ]
+}

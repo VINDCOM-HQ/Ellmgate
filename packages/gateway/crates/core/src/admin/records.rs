@@ -91,11 +91,59 @@ pub struct ToolApprovalAuditEvent {
     pub action: &'static str,
     pub user_id: UserId,
     pub session_id: Option<uuid::Uuid>,
-    pub tool_name: String,
-    pub server_name: String,
+    pub tool_name: Option<String>,
+    pub server_name: Option<String>,
     pub auth_method: &'static str,
     pub integration_key_id: Option<uuid::Uuid>,
     pub occurred_at: chrono::DateTime<chrono::Utc>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refusal_class: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blocks: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub block_limit: Option<u32>,
+}
+
+pub const AUDIT_DROPPED_ACTION: &str = "gateway.audit.dropped";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuditDroppedEntry {
+    pub kind: String,
+    pub reason: String,
+    pub dropped: u64,
+    pub first_dropped_at: DateTime<Utc>,
+    pub last_dropped_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuditDroppedEvent {
+    pub request_id: uuid::Uuid,
+    pub action: &'static str,
+    pub dropped: u64,
+    pub first_dropped_at: DateTime<Utc>,
+    pub last_dropped_at: DateTime<Utc>,
+    pub entries: Vec<AuditDroppedEntry>,
+}
+
+impl AuditDroppedEvent {
+    #[must_use]
+    pub fn summarise(request_id: uuid::Uuid, entries: Vec<AuditDroppedEntry>) -> Option<Self> {
+        let first_dropped_at = entries.iter().map(|entry| entry.first_dropped_at).min()?;
+        let last_dropped_at = entries.iter().map(|entry| entry.last_dropped_at).max()?;
+        let dropped = entries
+            .iter()
+            .fold(0u64, |total, entry| total.saturating_add(entry.dropped));
+        Some(Self {
+            request_id,
+            action: AUDIT_DROPPED_ACTION,
+            dropped,
+            first_dropped_at,
+            last_dropped_at,
+            entries,
+        })
+    }
 }
 
 pub const SESSION_RETENTION_PURGE_ACTION: &str = "gateway.session_retention.purge";
@@ -119,6 +167,78 @@ pub struct SessionRetentionAuditEvent {
     pub sessions_purged: u64,
     pub users: Vec<SessionRetentionUserCount>,
     pub users_truncated: bool,
+}
+
+pub const SESSION_DELETE_ACTION: &str = "gateway.session.delete";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionDeleteScope {
+    One,
+    All,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionDeleteAuditEvent {
+    pub request_id: uuid::Uuid,
+    pub action: &'static str,
+    pub user_id: UserId,
+    pub sessions_deleted: u64,
+    pub shared_copies_removed: u64,
+    pub scope: SessionDeleteScope,
+}
+
+impl SessionDeleteAuditEvent {
+    #[must_use]
+    pub fn new(
+        user_id: UserId,
+        scope: SessionDeleteScope,
+        sessions_deleted: u64,
+        shared_copies_removed: u64,
+    ) -> Self {
+        Self {
+            request_id: uuid::Uuid::now_v7(),
+            action: SESSION_DELETE_ACTION,
+            user_id,
+            sessions_deleted,
+            shared_copies_removed,
+            scope,
+        }
+    }
+}
+
+pub const SESSION_DOWNLOAD_ACTION: &str = "gateway.session.download";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SessionDownloadAuditFormat {
+    Markdown,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionDownloadAuditEvent {
+    pub request_id: uuid::Uuid,
+    pub action: &'static str,
+    pub user_id: UserId,
+    pub session_id: uuid::Uuid,
+    pub messages: u64,
+    pub format: SessionDownloadAuditFormat,
+}
+
+impl SessionDownloadAuditEvent {
+    #[must_use]
+    pub fn new(user_id: UserId, session_id: uuid::Uuid, messages: u64) -> Self {
+        Self {
+            request_id: uuid::Uuid::now_v7(),
+            action: SESSION_DOWNLOAD_ACTION,
+            user_id,
+            session_id,
+            messages,
+            format: SessionDownloadAuditFormat::Markdown,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]

@@ -3,8 +3,7 @@ import { requireAuth, requireRole, validateCsrf } from "#lib/server/auth.ts"
 import { handleError, parseBody } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { WebSearchPolicy } from "@vindcom/platform-core/schemas/web-search-policy"
-import { auditLog } from "#lib/server/audit.ts"
-import { auditDiff } from "#lib/server/audit-details.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { requireIfMatch } from "#lib/server/conditional-request.ts"
 import {
   readWebSearchPolicy,
@@ -13,7 +12,7 @@ import {
 } from "#lib/server/web-search-policy-store.ts"
 import type { RequestHandler } from "./$types"
 
-const WEB_SEARCH_AUDIT_KEYS = [
+const WEB_SEARCH_CHANGE_KEYS = [
   "mode",
   "blockedDomains",
   "blockedCategories",
@@ -59,11 +58,13 @@ export const PATCH: RequestHandler = async ({ request }) => {
     const precondition = requireIfMatch(request)
     const parsed = await parseBody(request, PolicyUpdateRequest)
     const saved = await saveWebSearchPolicy(auth.tenantId, precondition, parsed)
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       resource: "web_search_policy",
       resourceId: saved.rowId,
       action: "web_search_policy.update",
-      details: auditDiff(saved.previous, saved.view, WEB_SEARCH_AUDIT_KEYS),
+      before: saved.previous,
+      after: saved.view,
+      keys: WEB_SEARCH_CHANGE_KEYS,
     })
     ConfigPublisher.publishConfigChanged(auth.tenantId, "web-search")
     return policyResponse(saved)

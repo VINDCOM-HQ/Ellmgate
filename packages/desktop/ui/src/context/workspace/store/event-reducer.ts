@@ -187,6 +187,11 @@ function applySessionFrame(ctx: DirectoryEventInput, frame: EventFrame) {
     case "session.activity.changed":
       ctx.setStore("session_status", frame.data.activity.sessionId, reconcile(frame.data.activity))
       return
+    case "session.policy_blocked": {
+      const hit = locateById(ctx.store.session, frame.data.sessionId)
+      if (hit.found) ctx.setStore("session", hit.index, "policyHold", { ...frame.data.hold })
+      return
+    }
   }
 }
 

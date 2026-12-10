@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto"
+import { createHash, randomBytes } from "node:crypto"
 import {
   copyFileSync,
   existsSync,
@@ -203,6 +203,13 @@ export type EngineProfile = {
 const CLOCK_OFFSET_ENV = "ELLMGATE_TEST_CLOCK_OFFSET_FILE"
 const CLOCK_FILE = "test-clock-offset-ms"
 
+const ACCOUNT_NAME_VARIABLES = ["USERNAME", "USER", "LOGNAME"] as const
+
+export function principalAccountEnv(identityName: string): Readonly<Record<string, string>> {
+  const account = `conformance-${createHash("sha256").update(identityName).digest("hex").slice(0, 16)}`
+  return Object.fromEntries(ACCOUNT_NAME_VARIABLES.map((name) => [name, account]))
+}
+
 export function engineProfileRoot(stateDir: string, cellId: string): string {
   return join(stateDir, "engine", cellId)
 }
@@ -274,6 +281,7 @@ export function engineProfile(input: {
       ...dirs,
       ...extra,
       ELLMGATE_REQUIRE_INSECURE_TEST_STORAGE: "1",
+      ELLMGATE_TEST_ASSUME_ADMINISTRATOR: "1",
       ...(input.requireTestClock === true ? { ELLMGATE_REQUIRE_TEST_CLOCK: "1" } : {}),
       ELLMGATE_SERVER_PASSWORD: password,
       ELLMGATE_ADMIN_CONSOLE_URL: input.consoleUrl,

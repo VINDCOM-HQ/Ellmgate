@@ -24,12 +24,12 @@ use crate::sealed_content::{
     SealedTitle,
 };
 use crate::sessions::{
-    CreateSessionRequest, MessageListQuery, MessageView, SessionListQuery, SessionSummary,
-    SummarizeResult, SummarizeSessionRequest, UpdateSessionRequest,
+    CreateSessionRequest, MessageListQuery, MessageView, SessionDownload, SessionListQuery,
+    SessionSummary, SummarizeResult, SummarizeSessionRequest, UpdateSessionRequest,
 };
 use crate::share::{
-    CreateShareRequest, ShareAudienceQuery, ShareAudienceResponse, ShareInfo, SharedMessage,
-    SharedView,
+    CreateShareRequest, ShareAccess, ShareAudienceQuery, ShareAudienceResponse, ShareInfo,
+    SharePolicyView, SharedMessage, SharedView, UpdateShareRequest,
 };
 use crate::turn::{EditTurnRequest, RetryTurnRequest, TurnRequest};
 use crate::turn_events::TurnEvent;
@@ -97,6 +97,7 @@ schema_registry! {
         RotateIntegrationKeyRequest,
         McpToolCallRequest,
         CreateShareRequest,
+        UpdateShareRequest,
         WebSearchRequest,
         WebFetchRequest,
         WebClientEventsRequest,
@@ -130,6 +131,9 @@ schema_registry! {
         SharedView,
         SharedMessage,
         ShareAudienceResponse,
+        ShareAccess,
+        SharePolicyView,
+        SessionDownload,
         WebSearchResponse,
         WebFetchResponse,
         WebClientEventsAccepted,

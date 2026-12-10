@@ -78,6 +78,7 @@ mock.module("#lib/server/tenant-credential-seal.ts", () => ({
 
 mock.module("#lib/server/license-features.ts", () => ({
   getEffectiveLicenseContext: async () => licenceStates.shift() ?? active,
+  hasLicenseFeature: () => false,
 }))
 
 mock.module("#lib/server/identity-provider-licence-sync.ts", () => ({
@@ -225,7 +226,7 @@ describe("licence page announces every licence change", () => {
 })
 
 describe("licence page action audit", () => {
-  it("audits a Community activation with before and after but never the licence key or API key", async () => {
+  it("audits a Community activation by field name, masking the licence key and API key", async () => {
     licenceStates.push(unlicensed)
     await actions.activateCommunity(event())
     expect(audits).toHaveLength(1)
@@ -234,17 +235,22 @@ describe("licence page action audit", () => {
       resourceId: TENANT,
       action: "license.activate_community",
       details: {
-        before: { tier: "community", status: "unlicensed", licensed: false },
-        after: { tier: "community", status: "active", licensed: true },
+        change: {
+          v: 1,
+          fields: expect.arrayContaining(["status", "licensed", "licenseKey", "tenantApiKey"]),
+          masked: ["licenseKey", "tenantApiKey"],
+        },
       },
     })
+    expect(audits[0]?.details).not.toHaveProperty("before")
+    expect(audits[0]?.details).not.toHaveProperty("after")
     const serialised = JSON.stringify(audits)
     expect(serialised).not.toContain(LICENCE_KEY)
     expect(serialised).not.toContain(TENANT_API_KEY)
     expect(serialised).not.toContain(REGISTRATION_TOKEN)
   })
 
-  it("audits a deactivation with the state before and after", async () => {
+  it("audits a deactivation with the changed fields", async () => {
     licenceStates.push(active, unlicensed)
     const result = await actions.deactivate(event())
     expect(result).toEqual({ success: true, deactivated: true })
@@ -254,10 +260,12 @@ describe("licence page action audit", () => {
       resourceId: TENANT,
       action: "license.deactivate",
       details: {
-        before: { status: "active", licensed: true },
-        after: { status: "unlicensed", licensed: false },
-        changed: ["status", "licensed"],
         activationServerNotified: false,
+        change: {
+          v: 1,
+          fields: ["status", "licensed", "licenseKey", "tenantApiKey"],
+          masked: ["licenseKey", "tenantApiKey"],
+        },
       },
     })
     expect(callTo("/api/v1/license/deactivate")).toBeUndefined()
@@ -391,7 +399,7 @@ describe("Enterprise licence request", () => {
     expect(audits[0]).toMatchObject({
       resource: "license",
       action: "license.request_enterprise",
-      details: { requestId, notesProvided: true },
+      details: { requestId, notesProvided: true, change: { v: 1, fields: [], masked: [] } },
     })
     expect(JSON.stringify(audits)).not.toContain("0400")
     const payload = await decryptEnvelope(privateKeyDer, bodyOf("/api/v1/license/request-enterprise"))

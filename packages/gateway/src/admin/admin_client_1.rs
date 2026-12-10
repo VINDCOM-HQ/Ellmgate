@@ -313,7 +313,7 @@ impl HttpAdminClient {
         let url = format!("{}/internal/v1/gateway/audit-events", self.base_url);
         let response = crate::request_correlation::house(self.http.post(&url))
             .header("authorization", self.bearer())
-            .header(IDEMPOTENCY_KEY_HEADER, fresh_ingest_key())
+            .header(IDEMPOTENCY_KEY_HEADER, event.request_id.to_string())
             .json(&event)
             .send()
             .await
@@ -359,6 +359,34 @@ impl HttpAdminClient {
             return Err(GatewayError::AdminConsoleUnavailable);
         }
         read_reply::<DataEnvelope<AcceptedCount>>(response, "session-crypto-audit-events")
+            .await
+            .map(|_| ())
+    }
+
+    pub(super) async fn post_audit_dropped_http(&self, event: AuditDroppedEvent) -> Result<()> {
+        let url = format!(
+            "{}{}",
+            self.base_url,
+            crate::audit_outbox::AuditKind::AuditDropped.console_path()
+        );
+        let response = crate::request_correlation::house(self.http.post(&url))
+            .header("authorization", self.bearer())
+            .header(IDEMPOTENCY_KEY_HEADER, event.request_id.to_string())
+            .json(&event)
+            .send()
+            .await
+            .map_err(|e| {
+                warn!(error = %e, "audit drop summary post failed");
+                GatewayError::AdminConsoleUnavailable
+            })?;
+        if !ingest_accepted(response.status()) {
+            warn!(
+                status = %response.status(),
+                "audit drop summary post rejected by admin-console"
+            );
+            return Err(GatewayError::AdminConsoleUnavailable);
+        }
+        read_reply::<DataEnvelope<AcceptedCount>>(response, "audit-dropped-events")
             .await
             .map(|_| ())
     }
@@ -422,6 +450,66 @@ impl HttpAdminClient {
             return Err(GatewayError::AdminConsoleUnavailable);
         }
         read_reply::<DataEnvelope<AcceptedCount>>(response, "session-retention-audit-events")
+            .await
+            .map(|_| ())
+    }
+
+    pub(super) async fn post_session_delete_audit_http(
+        &self,
+        event: SessionDeleteAuditEvent,
+    ) -> Result<()> {
+        let url = format!(
+            "{}/internal/v1/gateway/session-delete-audit-events",
+            self.base_url
+        );
+        let response = crate::request_correlation::house(self.http.post(&url))
+            .header("authorization", self.bearer())
+            .header(IDEMPOTENCY_KEY_HEADER, event.request_id.to_string())
+            .json(&event)
+            .send()
+            .await
+            .map_err(|e| {
+                warn!(error = %e, "session delete audit post failed");
+                GatewayError::AdminConsoleUnavailable
+            })?;
+        if !ingest_accepted(response.status()) {
+            warn!(
+                status = %response.status(),
+                "session delete audit post rejected by admin-console"
+            );
+            return Err(GatewayError::AdminConsoleUnavailable);
+        }
+        read_reply::<DataEnvelope<AcceptedCount>>(response, "session-delete-audit-events")
+            .await
+            .map(|_| ())
+    }
+
+    pub(super) async fn post_session_download_audit_http(
+        &self,
+        event: SessionDownloadAuditEvent,
+    ) -> Result<()> {
+        let url = format!(
+            "{}/internal/v1/gateway/session-download-audit-events",
+            self.base_url
+        );
+        let response = crate::request_correlation::house(self.http.post(&url))
+            .header("authorization", self.bearer())
+            .header(IDEMPOTENCY_KEY_HEADER, event.request_id.to_string())
+            .json(&event)
+            .send()
+            .await
+            .map_err(|e| {
+                warn!(error = %e, "session download audit post failed");
+                GatewayError::AdminConsoleUnavailable
+            })?;
+        if !ingest_accepted(response.status()) {
+            warn!(
+                status = %response.status(),
+                "session download audit post rejected by admin-console"
+            );
+            return Err(GatewayError::AdminConsoleUnavailable);
+        }
+        read_reply::<DataEnvelope<AcceptedCount>>(response, "session-download-audit-events")
             .await
             .map(|_| ())
     }

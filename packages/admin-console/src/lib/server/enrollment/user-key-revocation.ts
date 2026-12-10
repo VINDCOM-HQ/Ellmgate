@@ -1,4 +1,5 @@
 import { nowMs } from "@vindcom/admin-console-core/clock"
+import { ConsoleChangeFields } from "#lib/server/console-change-fields.ts"
 import { and, asc, eq, inArray, type SQL } from "drizzle-orm"
 import { withTenantDbTransaction } from "#db"
 import {
@@ -93,6 +94,7 @@ async function auditClosed(tx: Tx, input: CloseInput, closed: readonly ClosedKey
               keyThumbprint: key.keyThumbprint,
               reason: input.reason,
               ...input.details,
+              change: ConsoleChangeFields.changeDetail("enrollment_user_key", { fields: ["status", "closedAt"] }),
             },
           }),
         ),
@@ -302,7 +304,10 @@ export async function clearUserKeyBlock(input: {
           action: "enrollment_user_key_block_clear",
           resource: "enrollment_activation",
           resourceId: input.activationId,
-          details: { userId: input.userId },
+          details: {
+            userId: input.userId,
+            change: ConsoleChangeFields.changeDetail("enrollment_activation", { fields: ["userKeyBlock"] }),
+          },
         }),
       ),
     )

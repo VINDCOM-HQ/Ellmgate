@@ -129,3 +129,101 @@ fn the_engine_permission_check_falls_back_to_the_installed_extension_hooks() {
         "{body}"
     );
 }
+
+struct ReadOnlyLookup;
+
+impl ExtensionToolHooks for ReadOnlyLookup {
+    fn run_tool(
+        &self,
+        _name: &str,
+        _args: &Value,
+        _ctx: &ToolContext,
+    ) -> Option<anyhow::Result<ToolResult>> {
+        None
+    }
+
+    fn read_only_tools(&self) -> &'static [&'static str] {
+        &["lookup"]
+    }
+
+    fn kept_when_elevation_refused(&self) -> &'static [&'static str] {
+        &["lookup"]
+    }
+}
+
+#[test]
+fn the_community_hooks_declare_no_read_only_or_kept_tool() {
+    assert!(CommunityToolHooks.read_only_tools().is_empty());
+    assert!(CommunityToolHooks.kept_when_elevation_refused().is_empty());
+    assert!(!read_only_with(&CommunityToolHooks, "lookup"));
+    assert!(!kept_when_elevation_refused_with(
+        &CommunityToolHooks,
+        "lookup"
+    ));
+    assert!(!read_only_with(hooks(), "lookup"));
+}
+
+#[test]
+fn an_extension_declares_which_of_its_tools_only_read_and_stay_when_elevation_is_refused() {
+    assert!(read_only_with(&ReadOnlyLookup, "lookup"));
+    assert!(kept_when_elevation_refused_with(&ReadOnlyLookup, "lookup"));
+    assert!(!read_only_with(&ReadOnlyLookup, "bash"));
+    assert!(!kept_when_elevation_refused_with(&ReadOnlyLookup, "bash"));
+    assert!(!read_only_with(&EchoTool, "echo"));
+}
+
+struct DefinedTool;
+
+impl ExtensionToolHooks for DefinedTool {
+    fn run_tool(
+        &self,
+        _name: &str,
+        _args: &Value,
+        _ctx: &ToolContext,
+    ) -> Option<anyhow::Result<ToolResult>> {
+        None
+    }
+
+    fn tool_definitions(&self, config: &Value) -> Vec<ExtensionToolDefinition> {
+        if config.get("lookup").is_none() {
+            return Vec::new();
+        }
+        vec![ExtensionToolDefinition {
+            name: "extension_lookup",
+            description: "Looks something up",
+            parameters: json!({ "type": "object" }),
+        }]
+    }
+}
+
+#[test]
+fn the_community_hooks_define_no_tool() {
+    assert!(definitions_with(&CommunityToolHooks, &json!({ "lookup": {} })).is_empty());
+    assert!(hooks().allowed_by_default().is_empty());
+}
+
+#[test]
+fn an_extension_defines_its_tools_from_the_runtime_config() {
+    assert!(definitions_with(&DefinedTool, &json!({})).is_empty());
+    let defined = definitions_with(&DefinedTool, &json!({ "lookup": {} }));
+    assert_eq!(defined.len(), 1);
+    assert_eq!(
+        defined[0].function(),
+        json!({
+            "type": "function",
+            "function": {
+                "name": "extension_lookup",
+                "description": "Looks something up",
+                "parameters": { "type": "object" },
+            }
+        })
+    );
+    assert_eq!(
+        defined[0].catalog_entry(),
+        json!({
+            "id": "extension_lookup",
+            "description": "Looks something up",
+            "parameters": { "type": "object" },
+        })
+    );
+}

@@ -7,6 +7,8 @@ import { fingerprint, ingestOnce, readIdempotencyKey } from "#lib/server/operati
 import { ShadowAi } from "@vindcom/platform-core/schemas/shadow-ai"
 import { getEffectiveLicenseContext, hasLicenseFeature } from "#lib/server/license-features.ts"
 import { loadShadowAi } from "#lib/server/enterprise/loaders/shadow-ai.ts"
+import { createShadowAiMailHost } from "#lib/server/enterprise/hosts/shadow-ai-mail-host.ts"
+import { logger } from "#lib/server/server-logger.ts"
 import type { RequestHandler } from "@sveltejs/kit"
 import { licenseFeatureRequired } from "@vindcom/platform-core/http/license-refusal"
 
@@ -32,7 +34,14 @@ export const POST: RequestHandler = async ({ request }) => {
       idempotencyKey,
       await fingerprint(bytes),
       async () => {
-        await shadowAi.recordReport({ tenantId: auth.tenantId, userId: user.id, enrollmentId, report })
+        const notice = await shadowAi.recordReport({ tenantId: auth.tenantId, userId: user.id, enrollmentId, report })
+        if (notice)
+          void shadowAi
+            .notifyNewFindings(notice, {
+              mail: createShadowAiMailHost(),
+              reportFailure: (message, error) => logger.error(message, { error }),
+            })
+            .catch((error: unknown) => logger.error("Shadow AI alerts could not be raised", { error }))
         return 1
       },
     )

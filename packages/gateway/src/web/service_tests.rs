@@ -539,3 +539,64 @@ async fn a_query_the_scanner_redacted_passes_the_credential_refusal() {
     assert_eq!(query, "deploy notes [REDACTED:github_token]");
     assert!(refuse_secret_query(&query).is_ok());
 }
+
+struct RefuseContentHost(&'static str);
+
+#[async_trait]
+impl crate::web::fetch::HopGuard for RefuseContentHost {
+    async fn check(&self, url: &reqwest::Url) -> Result<(), WebError> {
+        if crate::web::fetch::host_label(url) == self.0 {
+            return Err(WebError::tool_policy_blocked());
+        }
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn a_search_result_page_the_tool_policy_refuses_keeps_its_entry_but_loses_its_content() {
+    let searches = Arc::new(AtomicUsize::new(0));
+    let port = serve_index(searches.clone()).await;
+    let service = WebService::new(
+        Some(format!("http://127.0.0.1:{port}")),
+        Fetcher::permitting_loopback_for_tests(Arc::new(LoopbackResolver { port })),
+    );
+    let response = service
+        .search_with_policy_guarded(
+            tenant(),
+            &policy(),
+            &request(true),
+            &NoSearchCache,
+            &RefuseContentHost("docs.test"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.results.len(), 2);
+    assert_eq!(
+        response.results[0].url,
+        format!("http://docs.test:{port}/article")
+    );
+    assert_eq!(response.results[0].content, None);
+    assert_eq!(
+        response.results[1].content.as_deref(),
+        Some("Readable page body.")
+    );
+    assert!(!response.text.contains(&format!(
+        "<<<web_content source=\"http://docs.test:{port}/article\">>>"
+    )));
+}
+
+#[test]
+fn every_search_caller_passes_the_content_guard() {
+    let tools = include_str!("../agent_tools.rs");
+    let route = include_str!("../routes/web.rs");
+    let service = include_str!("service.rs");
+    assert!(tools.contains("ContentFetchGuard::new("));
+    assert!(route.contains("ContentFetchGuard::new("));
+    let extract = service
+        .split("async fn page_extract(")
+        .nth(1)
+        .expect("page_extract");
+    let checked = extract.find("content.check(").expect("start check");
+    let fetched = extract.find(".fetch_guarded(").expect("guarded fetch");
+    assert!(checked < fetched);
+}

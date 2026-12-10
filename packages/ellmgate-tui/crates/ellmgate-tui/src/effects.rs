@@ -4,7 +4,9 @@ use tokio::sync::mpsc;
 use crate::auth_effects::{self, forget_stored_sign_in, runtime_bearer_failure};
 use crate::list_loader::load_list;
 use crate::state::{self, AppEvent, AppState, Effect};
-use crate::{local_effects, runtime, session_export_effects, shell_effects, turn_refusal};
+use crate::{
+    local_effects, runtime, session_export_effects, shell_effects, sign_in_audit, turn_refusal,
+};
 
 async fn reload_or_fail(
     client: &Client,
@@ -129,6 +131,7 @@ pub(crate) fn run_effect(
             runtime::reload_catalog(client.clone(), tx.clone());
         }
         Effect::SignOutUser => {
+            sign_in_audit::note(sign_in_audit::SIGNED_OUT);
             let runtime_client = client.clone();
             forget_stored_sign_in(app);
             let tx = tx.clone();
@@ -332,8 +335,8 @@ pub(crate) fn run_effect(
                     mentions: &mentions,
                 };
                 if let Err(error) = client.start_turn(&session_id, &request).await {
-                    let failed = AppEvent::PromptSendFailed(session_id, text);
-                    turn_refusal::report_failure(&tx, failed, &error).await;
+                    let failed = AppEvent::PromptSendFailed(session_id.clone(), text);
+                    turn_refusal::report_failure(&tx, &session_id, failed, &error).await;
                 }
             });
         }
@@ -364,8 +367,9 @@ pub(crate) fn run_effect(
                             .send(AppEvent::Toast(String::from("Queued message injected")))
                             .await;
                     }
-                    Err(_) => {
-                        let _ = tx.send(AppEvent::RequeueMessage(text)).await;
+                    Err(error) => {
+                        let failed = AppEvent::RequeueMessage(text);
+                        turn_refusal::report_failure(&tx, &session_id, failed, &error).await;
                     }
                 }
             });
@@ -426,8 +430,8 @@ pub(crate) fn run_effect(
                     .run_command(&session_id, &command, &arguments, &mentions)
                     .await
                 {
-                    let failed = AppEvent::RunCommandFailed(session_id, command, arguments);
-                    turn_refusal::report_failure(&tx, failed, &error).await;
+                    let failed = AppEvent::RunCommandFailed(session_id.clone(), command, arguments);
+                    turn_refusal::report_failure(&tx, &session_id, failed, &error).await;
                 }
             });
         }
@@ -471,11 +475,28 @@ pub(crate) fn run_effect(
         Effect::ResolveAuth => auth_effects::resolve_auth(client, tx),
         Effect::ProbeEngineSession => crate::attach_reuse::probe_engine_session(client, tx),
         Effect::StartEnterpriseLogin => auth_effects::start_enterprise_login(app, client, tx),
-        Effect::CancelEnterpriseLogin => auth_effects::cancel_enterprise_login(),
+        Effect::CancelEnterpriseLogin => {
+            if auth_effects::cancel_enterprise_login() {
+                sign_in_audit::note(sign_in_audit::sign_in_failed(sign_in_audit::CANCELLED));
+            }
+        }
         Effect::RefreshTokens => auth_effects::refresh_tokens(app, client, tx),
         Effect::ResumeLocalSignIn => crate::local_sign_in_effects::resume(app, client, tx),
         Effect::SubmitLocalSignIn(step) => {
             crate::local_sign_in_effects::submit(app, client, tx, step)
         }
+        Effect::RefreshSession { session_id } => {
+            crate::policy_effects::refresh_session(client, tx, session_id)
+        }
+        Effect::AcknowledgePolicyHold { session_id, retry } => {
+            crate::policy_effects::acknowledge_policy_hold(client, tx, session_id, retry)
+        }
+        Effect::LoadBackgroundProcesses { session_id } => {
+            crate::policy_effects::load_background_processes(client, tx, session_id)
+        }
+        Effect::StopBackgroundProcess {
+            session_id,
+            process_id,
+        } => crate::policy_effects::stop_background_process(client, tx, session_id, process_id),
     }
 }

@@ -1,11 +1,9 @@
-import { createResource, createSignal, Match, Show, Switch } from "solid-js"
-import { Button } from "@ellmgate-ai/ui/controls/button"
+import { createResource, Match, Show, Switch } from "solid-js"
 import type { EngineEnrollment } from "@vindcom/platform-core/enrollment/engine-enrollment"
 import { EnrollmentTarget } from "@vindcom/platform-core/enrollment/enrollment-target"
 import { t } from "../l10n"
-import { EnrollmentForm } from "./enrollment-form"
 import { enrollmentErrorKey, enrollmentStateKey, userKeySummary } from "./messages"
-import { desktopEnrollment, relaunchDesktop, showEnrollmentNotice } from "./service"
+import { desktopEnrollment } from "./service"
 
 const STATE_CLASS = {
   enrolled: "text-success",
@@ -32,57 +30,6 @@ function sourceLabel(source: EngineEnrollment.Status["source"]): string | undefi
   if (source === "mdm") return t("desktop.enrollment.source.mdm")
   if (source === "user") return t("desktop.enrollment.source.user")
   return undefined
-}
-
-function UnenrollAction(props: { readonly onUnenroll: () => Promise<void> }) {
-  const [confirming, setConfirming] = createSignal(false)
-  const [working, setWorking] = createSignal(false)
-
-  const commit = async () => {
-    setWorking(true)
-    try {
-      await props.onUnenroll()
-    } finally {
-      setWorking(false)
-      setConfirming(false)
-    }
-  }
-
-  return (
-    <div class="flex flex-col gap-2">
-      <p class="type-body text-muted-foreground">{t("desktop.enrollment.unenroll.body")}</p>
-      <Show
-        when={confirming()}
-        fallback={
-          <div>
-            <Button
-              look="quiet"
-              class="text-destructive"
-              onClick={() => setConfirming(true)}
-              data-action="enrollment-unenroll"
-            >
-              {t("desktop.enrollment.unenroll.action")}
-            </Button>
-          </div>
-        }
-      >
-        <div class="flex gap-2">
-          <Button look="quiet" onClick={() => setConfirming(false)} disabled={working()}>
-            {t("desktop.enrollment.unenroll.cancel")}
-          </Button>
-          <Button
-            look="outlined"
-            class="text-destructive border-destructive"
-            onClick={() => void commit()}
-            disabled={working()}
-            data-action="enrollment-unenroll-confirm"
-          >
-            {t("desktop.enrollment.unenroll.confirm")}
-          </Button>
-        </div>
-      </Show>
-    </div>
-  )
 }
 
 function StatusCard(props: { readonly status: EngineEnrollment.Status }) {
@@ -120,7 +67,7 @@ function StatusCard(props: { readonly status: EngineEnrollment.Status }) {
 }
 
 export function EnrollmentSettings() {
-  const [result, { refetch }] = createResource(() => desktopEnrollment.status())
+  const [result] = createResource(() => desktopEnrollment.status())
 
   const status = () => {
     const value = result()
@@ -130,16 +77,6 @@ export function EnrollmentSettings() {
   const failureKey = () => {
     const value = result()
     return value && !value.ok ? enrollmentErrorKey(value.code) : null
-  }
-
-  const unenroll = async () => {
-    const outcome = await desktopEnrollment.unenroll("user")
-    if (outcome.ok) {
-      await relaunchDesktop()
-      return
-    }
-    showEnrollmentNotice({ tone: "error", key: enrollmentErrorKey(outcome.code) })
-    void refetch()
   }
 
   return (
@@ -163,15 +100,13 @@ export function EnrollmentSettings() {
               <Show when={current().state === "revoked"}>
                 <p class="type-body text-destructive">{t("desktop.enrollment.revoked.help")}</p>
               </Show>
-              <Show when={current().state === "unenrolled" || current().state === "revoked"}>
-                <EnrollmentForm />
-              </Show>
-              <Show when={current().source === "mdm"}>
-                <p class="type-body text-muted-foreground">{t("desktop.enrollment.unenroll.managed")}</p>
-              </Show>
-              <Show when={current().source === "user" && current().state !== "unenrolled"}>
-                <UnenrollAction onUnenroll={unenroll} />
-              </Show>
+              <p class="type-body text-muted-foreground" data-slot="enrollment-administrator">
+                {t(
+                  current().state === "unenrolled" || current().state === "revoked"
+                    ? "desktop.enrollment.adminRequired"
+                    : "desktop.enrollment.managedByIt",
+                )}
+              </p>
             </div>
           )}
         </Match>

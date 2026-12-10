@@ -437,3 +437,41 @@ fn a_deployment_mismatch_names_the_remedy_and_differs_from_a_body_inconsistency(
         Failure::TenantMismatch.message()
     );
 }
+
+#[test]
+fn the_signature_covers_the_policy_block_settings_and_a_rule_on_block() {
+    let vectors = Vectors::load();
+    let header = vectors.header("config");
+    let body = vectors.text(&["configBody"]);
+    let anchor = vectors.anchor(&["k1"]);
+    let nonce = vectors.text(&["nonce"]);
+    let user = vectors.text(&["userId"]);
+    let insert = |fields: &str| match body.rfind('}') {
+        Some(end) => format!("{},{fields}}}", &body[..end]),
+        None => body.clone(),
+    };
+    let tampered = [
+        insert(
+            r#""policyBlock":{"default":"continue","allowPolicyOverride":true,"perTurnLimit":10,"perSessionLimit":10}"#,
+        ),
+        insert(
+            r#""toolPermissions":[{"permission":"capability:file_delete","pattern":"*","action":"deny","onBlock":"continue"}]"#,
+        ),
+    ];
+    for changed in tampered {
+        assert_ne!(changed, body);
+        assert_eq!(
+            verify(&config_input(
+                &vectors,
+                &header,
+                &changed,
+                Some(&anchor),
+                &nonce,
+                &user
+            ))
+            .err(),
+            Some(Failure::BodyMismatch),
+            "{changed}"
+        );
+    }
+}

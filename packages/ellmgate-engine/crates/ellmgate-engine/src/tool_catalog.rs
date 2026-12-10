@@ -13,7 +13,6 @@ const DESC_WEBFETCH: &str = include_str!("../assets/tools/webfetch.txt");
 const DESC_TODOWRITE: &str = include_str!("../assets/tools/todowrite.txt");
 const DESC_WEBSEARCH: &str = include_str!("../assets/tools/websearch.txt");
 const DESC_SESSION_SEARCH: &str = include_str!("../assets/tools/session-search.txt");
-const DESC_HIVE_MIND_SEARCH: &str = include_str!("../assets/tools/hive-mind-search.txt");
 const DESC_APPLY_PATCH: &str = include_str!("../assets/tools/apply_patch.txt");
 const DESC_PLAN_EXIT: &str = include_str!("../assets/tools/plan-exit.txt");
 const DESC_PLAN_ENTER: &str = include_str!("../assets/tools/plan-enter.txt");
@@ -34,7 +33,7 @@ const SCHEMA_QUESTION: &str = crate::tools::question_tool::SCHEMA;
 
 const SCHEMA_BASH: &str = r##"{"type":"object","properties":{"command":{"type":"string","description":"Shell command line to run"},"timeout":{"type":"number","description":"Time limit in milliseconds"},"workdir":{"type":"string","description":"Folder to run in; defaults to the session folder, which a lone cd command changes"},"description":{"type":"string","description":"What the command does, in five to ten words, for example: Runs the unit tests"}},"required":["command","description"],"additionalProperties":false}"##;
 
-const SCHEMA_READ: &str = r##"{"type":"object","properties":{"filePath":{"type":"string","description":"Path of the file to open"},"offset":{"type":"number","description":"Zero-based line to begin at"},"limit":{"type":"number","description":"How many lines to return; 800 when omitted"}},"required":["filePath"],"additionalProperties":false}"##;
+const SCHEMA_READ: &str = r##"{"type":"object","properties":{"filePath":{"type":"string","description":"Path of the file to open"},"offset":{"type":"number","description":"Zero-based line to begin at"},"limit":{"type":"number","description":"How many lines to return; 800 when omitted"},"range":{"type":"string","description":"For Excel, PDF and PowerPoint files only: the part to show, such as Sheet1!A1:H200, Sheet1, 3-5 (pages or slides)"}},"required":["filePath"],"additionalProperties":false}"##;
 
 const SCHEMA_GLOB: &str = r##"{"type":"object","properties":{"pattern":{"type":"string","description":"Glob that file paths must match, such as src/**/*.rs"},"path":{"description":"Folder to search; leave the field out to use the working directory","type":"string"}},"required":["pattern"],"additionalProperties":false}"##;
 
@@ -44,7 +43,7 @@ const SCHEMA_EDIT: &str = r##"{"type":"object","properties":{"filePath":{"type":
 
 const SCHEMA_WRITE: &str = r##"{"type":"object","properties":{"content":{"type":"string","description":"Full text to store in the file"},"filePath":{"type":"string","description":"Absolute path of the file to create or overwrite"}},"required":["content","filePath"],"additionalProperties":false}"##;
 
-const SCHEMA_OFFICE_WRITE: &str = r##"{"type":"object","properties":{"filePath":{"type":"string","description":"The absolute path for the output file (.docx, .xlsx, .pptx, or .pdf)"},"spec":{"anyOf":[{"type":"object","properties":{"format":{"type":"string","const":"docx"},"mode":{"type":"string","const":"edit"},"operations":{"minItems":1,"type":"array","items":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"replaceText"},"find":{"type":"string","minLength":1},"replace":{"type":"string"}},"required":["type","find","replace"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"appendParagraphs"},"paragraphs":{"minItems":1,"type":"array","items":{"type":"object","properties":{"type":{"type":"string","enum":["heading","paragraph","table"]},"text":{"type":"string"},"level":{"type":"number","minimum":1,"maximum":6},"rows":{"type":"array","items":{"type":"array","items":{"type":"string"}}}},"required":["type"],"additionalProperties":false}}},"required":["type","paragraphs"],"additionalProperties":false}]}}},"required":["format","mode","operations"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"docx"},"paragraphs":{"type":"array","items":{"type":"object","properties":{"type":{"type":"string","enum":["heading","paragraph","table"]},"text":{"type":"string"},"level":{"type":"number","minimum":1,"maximum":6},"rows":{"type":"array","items":{"type":"array","items":{"type":"string"}}}},"required":["type"],"additionalProperties":false}}},"required":["format","paragraphs"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"xlsx"},"mode":{"type":"string","const":"edit"},"operations":{"minItems":1,"type":"array","items":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"replaceText"},"find":{"type":"string","minLength":1},"replace":{"type":"string"}},"required":["type","find","replace"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"addSheets"},"sheets":{"minItems":1,"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"data":{"type":"array","items":{"type":"array","items":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"}]}}}},"required":["name","data"],"additionalProperties":false}}},"required":["type","sheets"],"additionalProperties":false}]}}},"required":["format","mode","operations"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"xlsx"},"sheets":{"minItems":1,"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"data":{"type":"array","items":{"type":"array","items":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"}]}}}},"required":["name","data"],"additionalProperties":false}}},"required":["format","sheets"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"pptx"},"mode":{"type":"string","const":"edit"},"operations":{"minItems":1,"type":"array","items":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"replaceText"},"find":{"type":"string","minLength":1},"replace":{"type":"string"},"slideIndex":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["type","find","replace"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"appendSlides"},"slides":{"minItems":1,"type":"array","items":{"type":"object","properties":{"title":{"type":"string"},"content":{"type":"array","items":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"text"},"text":{"type":"string"},"bold":{"type":"boolean"},"fontSize":{"type":"number"}},"required":["type","text"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"bullets"},"items":{"minItems":1,"type":"array","items":{"type":"string"}}},"required":["type","items"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"table"},"rows":{"minItems":1,"type":"array","items":{"type":"array","items":{"type":"string"}}}},"required":["type","rows"],"additionalProperties":false}]}}},"additionalProperties":false}}},"required":["type","slides"],"additionalProperties":false}]}}},"required":["format","mode","operations"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"pptx"},"slides":{"minItems":1,"type":"array","items":{"type":"object","properties":{"title":{"type":"string"},"content":{"type":"array","items":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"text"},"text":{"type":"string"},"bold":{"type":"boolean"},"fontSize":{"type":"number"}},"required":["type","text"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"bullets"},"items":{"minItems":1,"type":"array","items":{"type":"string"}}},"required":["type","items"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"table"},"rows":{"minItems":1,"type":"array","items":{"type":"array","items":{"type":"string"}}}},"required":["type","rows"],"additionalProperties":false}]}}},"additionalProperties":false}}},"required":["format","slides"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"pdf"},"mode":{"type":"string","const":"edit"},"operations":{"minItems":1,"type":"array","items":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"merge"},"files":{"minItems":2,"type":"array","items":{"type":"string"}}},"required":["type","files"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"split"},"pageRanges":{"minItems":1,"type":"array","items":{"type":"string"}}},"required":["type","pageRanges"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"rotate"},"pages":{"minItems":1,"type":"array","items":{"type":"integer","minimum":1,"maximum":9007199254740991}},"degrees":{"anyOf":[{"type":"number","const":90},{"type":"number","const":180},{"type":"number","const":270}]}},"required":["type","pages","degrees"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"addText"},"text":{"type":"string"},"page":{"type":"integer","minimum":1,"maximum":9007199254740991},"x":{"type":"number"},"y":{"type":"number"},"fontSize":{"type":"number"}},"required":["type","text","page","x","y"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"addWatermark"},"text":{"type":"string"},"fontSize":{"type":"number"},"opacity":{"type":"number","minimum":0,"maximum":1}},"required":["type","text"],"additionalProperties":false}]}}},"required":["format","mode","operations"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"pdf"},"pages":{"minItems":1,"type":"array","items":{"type":"object","properties":{"content":{"minItems":1,"type":"array","items":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"heading"},"text":{"type":"string"},"level":{"type":"number","minimum":1,"maximum":6}},"required":["type","text"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"text"},"text":{"type":"string"},"fontSize":{"type":"number"},"bold":{"type":"boolean"}},"required":["type","text"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"table"},"rows":{"minItems":1,"type":"array","items":{"type":"array","items":{"type":"string"}}}},"required":["type","rows"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"pageBreak"}},"required":["type"],"additionalProperties":false}]}}},"required":["content"],"additionalProperties":false}},"metadata":{"type":"object","properties":{"title":{"type":"string"},"author":{"type":"string"},"subject":{"type":"string"}},"additionalProperties":false}},"required":["format","pages"],"additionalProperties":false}],"description":"Description of the document to produce"}},"required":["filePath","spec"],"additionalProperties":false}"##;
+const SCHEMA_OFFICE_WRITE: &str = r##"{"type":"object","properties":{"filePath":{"type":"string","description":"The absolute path for the output file (.docx, .xlsx, .pptx, or .pdf)"},"spec":{"anyOf":[{"type":"object","properties":{"format":{"type":"string","const":"docx"},"mode":{"type":"string","const":"edit"},"theme":{"type":"string"},"operations":{"minItems":1,"type":"array","items":{"type":"object","properties":{"type":{"type":"string","enum":["replaceText","insert","replace","delete","setProperties","appendParagraphs"]},"find":{"type":"string","minLength":1},"replace":{"type":"string"},"matchCase":{"type":"boolean"},"all":{"type":"boolean"},"optional":{"type":"boolean"},"after":{"type":"string"},"before":{"type":"string"},"at":{"type":"string","enum":["start","end"]},"target":{"type":"string"},"content":{"type":"array"},"paragraphs":{"type":"array"},"title":{"type":"string"},"subject":{"type":"string"},"author":{"type":"string"},"keywords":{"type":"string"},"description":{"type":"string"}},"required":["type"],"additionalProperties":false}}},"required":["format","mode","operations"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"docx"},"mode":{"type":"string","const":"create"},"theme":{"type":"string","enum":["professional","modern","minimal","warm"]},"page":{"type":"object","properties":{"size":{"type":"string","enum":["A4","Letter","Legal","A3","A5"]},"orientation":{"type":"string","enum":["portrait","landscape"]},"margins":{}},"additionalProperties":false},"properties":{"type":"object","properties":{"title":{"type":"string"},"subject":{"type":"string"},"author":{"type":"string"},"keywords":{"type":"string"},"company":{"type":"string"},"description":{"type":"string"}},"additionalProperties":false},"cover":{"type":"object","properties":{"title":{"type":"string"},"subtitle":{"type":"string"},"author":{"type":"string"},"organisation":{"type":"string"},"date":{"type":"string"}},"required":["title"],"additionalProperties":false},"toc":{"anyOf":[{"type":"boolean"},{"type":"object","properties":{"depth":{"type":"number","minimum":1,"maximum":6}},"additionalProperties":false}]},"header":{"anyOf":[{"type":"string"},{"type":"object","properties":{"left":{"type":"string"},"centre":{"type":"string"},"right":{"type":"string"}},"additionalProperties":false}]},"footer":{"anyOf":[{"type":"string"},{"type":"object","properties":{"left":{"type":"string"},"centre":{"type":"string"},"right":{"type":"string"}},"additionalProperties":false}]},"content":{"type":"array","items":{"description":"Markdown text, or an object with type heading, paragraph, list, table, image, chart, callout, quote, code, kpis, pageBreak, rule or toc"}},"paragraphs":{"type":"array","items":{"description":"Markdown text, or an object with type heading, paragraph, list, table, image, chart, callout, quote, code, kpis, pageBreak, rule or toc"}}},"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"xlsx"},"mode":{"type":"string","const":"edit"},"operations":{"minItems":1,"type":"array","items":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"replaceText"},"find":{"type":"string","minLength":1},"replace":{"type":"string"}},"required":["type","find","replace"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"addSheets"},"sheets":{"minItems":1,"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"data":{"type":"array","items":{"type":"array","items":{"anyOf":[{"type":"string"},{"type":"number"},{"type":"boolean"},{"type":"null"}]}}}},"required":["name","data"],"additionalProperties":false}}},"required":["type","sheets"],"additionalProperties":false}]}}},"required":["format","mode","operations"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"xlsx"},"mode":{"type":"string","const":"create"},"theme":{"type":"string","enum":["professional","modern","minimal","warm"]},"properties":{"type":"object","properties":{"title":{"type":"string"},"subject":{"type":"string"},"author":{"type":"string"},"manager":{"type":"string"},"company":{"type":"string"},"category":{"type":"string"},"keywords":{"type":"string"},"comments":{"type":"string"}},"additionalProperties":false},"names":{"type":"object","additionalProperties":{"type":"string"}},"sheets":{"minItems":1,"type":"array","items":{"type":"object","properties":{"name":{"type":"string","maxLength":31},"rows":{"type":"array","items":{"type":"array","items":{"description":"A number, true/false, null, text, a formula string starting with =, or an object with v, f, text, date, format, style, link or note"}}},"data":{"type":"array","items":{"type":"array","items":{"description":"A number, true/false, null, text, a formula string starting with =, or an object with v, f, text, date, format, style, link or note"}}},"start":{"type":"string"},"header":{"type":"boolean"},"cells":{"type":"object","additionalProperties":{"description":"A number, true/false, null, text, a formula string starting with =, or an object with v, f, text, date, format, style, link or note"}},"columns":{"type":"array","items":{"type":"object","properties":{"width":{"type":"number"},"format":{"type":"string"},"style":{},"hidden":{"type":"boolean"}},"additionalProperties":false}},"freeze":{"type":"string"},"merges":{"type":"array","items":{"type":"string"}},"autofilter":{"type":"string"},"tables":{"type":"array","items":{"type":"object","properties":{"range":{"type":"string"},"name":{"type":"string"},"style":{"type":"string"},"totals":{"type":"object","additionalProperties":{"type":"string"}},"banded":{"type":"boolean"},"filter":{"type":"boolean"}},"required":["range"],"additionalProperties":false}},"conditionalFormats":{"type":"array","items":{"type":"object","properties":{"range":{"type":"string"},"type":{"type":"string"}},"required":["range","type"]}},"validations":{"type":"array","items":{"type":"object","properties":{"range":{"type":"string"}},"required":["range"]}},"charts":{"type":"array","items":{"type":"object","properties":{"type":{"type":"string"},"series":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"values":{"type":"string"},"colour":{"type":"string"}},"required":["values"],"additionalProperties":false}}},"required":["type","series"]}},"notes":{"type":"object","additionalProperties":{"type":"string"}},"tabColour":{"type":"string"},"hidden":{"type":"boolean"},"landscape":{"type":"boolean"},"fitToWidth":{"type":"boolean"},"gridlines":{"type":"boolean"},"zoom":{"type":"number"}},"required":["name"],"additionalProperties":false}}},"required":["format","sheets"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"pptx"},"mode":{"type":"string","const":"edit"},"operations":{"minItems":1,"type":"array","items":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"replaceText"},"find":{"type":"string","minLength":1},"replace":{"type":"string"},"slideIndex":{"type":"integer","minimum":0,"maximum":9007199254740991}},"required":["type","find","replace"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"appendSlides"},"slides":{"minItems":1,"type":"array","items":{"type":"object","properties":{"title":{"type":"string"},"content":{"type":"array","items":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"text"},"text":{"type":"string"},"bold":{"type":"boolean"},"fontSize":{"type":"number"}},"required":["type","text"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"bullets"},"items":{"minItems":1,"type":"array","items":{"type":"string"}}},"required":["type","items"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"table"},"rows":{"minItems":1,"type":"array","items":{"type":"array","items":{"type":"string"}}}},"required":["type","rows"],"additionalProperties":false}]}}},"additionalProperties":false}}},"required":["type","slides"],"additionalProperties":false}]}}},"required":["format","mode","operations"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"pptx"},"mode":{"type":"string","const":"create"},"theme":{"type":"string","enum":["professional","modern","minimal","warm"]},"size":{"type":"string","enum":["16:9","4:3"]},"footer":{"type":"string"},"slideNumbers":{"type":"boolean"},"properties":{"type":"object","properties":{"title":{"type":"string"},"author":{"type":"string"},"subject":{"type":"string"}},"additionalProperties":false},"slides":{"minItems":1,"type":"array","items":{"type":"object","properties":{"layout":{"type":"string","enum":["title","section","content","agenda","twoColumn","comparison","imageLeft","imageRight","fullImage","chart","table","kpis","quote","closing","blank"]},"title":{"type":"string"},"subtitle":{"type":"string"},"body":{"type":"string"},"left":{},"right":{},"leftTitle":{"type":"string"},"rightTitle":{"type":"string"},"image":{},"chart":{"type":"object"},"table":{},"kpis":{"type":"array"},"items":{"type":"array","items":{"type":"string"}},"quote":{"type":"string"},"attribution":{"type":"string"},"notes":{"type":"string"},"content":{"type":"array"}},"additionalProperties":false}}},"required":["format","slides"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"pdf"},"mode":{"type":"string","const":"edit"},"operations":{"minItems":1,"type":"array","items":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"merge"},"files":{"minItems":2,"type":"array","items":{"type":"string"}}},"required":["type","files"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"split"},"pageRanges":{"minItems":1,"type":"array","items":{"type":"string"}}},"required":["type","pageRanges"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"rotate"},"pages":{"minItems":1,"type":"array","items":{"type":"integer","minimum":1,"maximum":9007199254740991}},"degrees":{"anyOf":[{"type":"number","const":90},{"type":"number","const":180},{"type":"number","const":270}]}},"required":["type","pages","degrees"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"addText"},"text":{"type":"string"},"page":{"type":"integer","minimum":1,"maximum":9007199254740991},"x":{"type":"number"},"y":{"type":"number"},"fontSize":{"type":"number"}},"required":["type","text","page","x","y"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"addWatermark"},"text":{"type":"string"},"fontSize":{"type":"number"},"opacity":{"type":"number","minimum":0,"maximum":1}},"required":["type","text"],"additionalProperties":false}]}}},"required":["format","mode","operations"],"additionalProperties":false},{"type":"object","properties":{"format":{"type":"string","const":"pdf"},"pages":{"minItems":1,"type":"array","items":{"type":"object","properties":{"content":{"minItems":1,"type":"array","items":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"heading"},"text":{"type":"string"},"level":{"type":"number","minimum":1,"maximum":6}},"required":["type","text"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"text"},"text":{"type":"string"},"fontSize":{"type":"number"},"bold":{"type":"boolean"}},"required":["type","text"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"table"},"rows":{"minItems":1,"type":"array","items":{"type":"array","items":{"type":"string"}}}},"required":["type","rows"],"additionalProperties":false},{"type":"object","properties":{"type":{"type":"string","const":"pageBreak"}},"required":["type"],"additionalProperties":false}]}}},"required":["content"],"additionalProperties":false}},"metadata":{"type":"object","properties":{"title":{"type":"string"},"author":{"type":"string"},"subject":{"type":"string"}},"additionalProperties":false}},"required":["format","pages"],"additionalProperties":false}],"description":"Description of the document to produce"}},"required":["filePath","spec"],"additionalProperties":false}"##;
 
 const SCHEMA_WEBFETCH: &str = crate::tools::webfetch::PARAMETERS;
 
@@ -57,8 +56,6 @@ const SCHEMA_SESSION_SEARCH: &str = r##"{"type":"object","properties":{"query":{
 const SCHEMA_REMEMBER: &str = crate::tools::memory_tool::REMEMBER_PARAMETERS;
 
 const SCHEMA_RECALL: &str = crate::tools::memory_tool::RECALL_PARAMETERS;
-
-const SCHEMA_HIVE_MIND_SEARCH: &str = r##"{"type":"object","properties":{"query":{"type":"string","description":"What to look for, in plain language: a decision, policy, procedure, problem or solution."},"limit":{"type":"integer","minimum":1,"maximum":20,"description":"Number of sections to return (default 8, max 20)."}},"required":["query"],"additionalProperties":false}"##;
 
 const SCHEMA_SKILL: &str = r##"{"type":"object","properties":{"name":{"type":"string","description":"Skill name as listed in available_skills"}},"required":["name"],"additionalProperties":false}"##;
 
@@ -76,28 +73,6 @@ fn entry(id: &str, description: &str, parameters: Value) -> Value {
         "description": description,
         "parameters": parameters,
     })
-}
-
-fn config_flag(config: &Value, section: &str, key: &str) -> bool {
-    config
-        .get(section)
-        .and_then(|value| value.get(key))
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
-}
-
-pub fn hive_mind_search_definitions(config: &Value) -> Vec<Value> {
-    if !config_flag(config, "hiveMind", "enabled") {
-        return Vec::new();
-    }
-    vec![json!({
-        "type": "function",
-        "function": {
-            "name": "hive_mind_search",
-            "description": DESC_HIVE_MIND_SEARCH,
-            "parameters": schema(SCHEMA_HIVE_MIND_SEARCH),
-        }
-    })]
 }
 
 fn use_apply_patch(model_id: &str) -> bool {
@@ -148,6 +123,20 @@ fn dispatch_entries(directory: &str) -> Vec<Value> {
 }
 
 pub fn tool_catalog(config: &Value, model_id: &str, directory: &str) -> Vec<Value> {
+    tool_catalog_with(
+        config,
+        model_id,
+        directory,
+        &crate::tool_seam::definitions(config),
+    )
+}
+
+fn tool_catalog_with(
+    config: &Value,
+    model_id: &str,
+    directory: &str,
+    extension_tools: &[crate::tool_seam::ExtensionToolDefinition],
+) -> Vec<Value> {
     let use_patch = use_apply_patch(model_id);
     let mut entries: Vec<Value> = vec![
         entry("invalid", DESC_INVALID, schema(SCHEMA_INVALID)),
@@ -183,13 +172,11 @@ pub fn tool_catalog(config: &Value, model_id: &str, directory: &str) -> Vec<Valu
         entries.push(entry("remember", DESC_REMEMBER, schema(SCHEMA_REMEMBER)));
         entries.push(entry("recall", DESC_RECALL, schema(SCHEMA_RECALL)));
     }
-    if config_flag(config, "hiveMind", "enabled") {
-        entries.push(entry(
-            "hive_mind_search",
-            DESC_HIVE_MIND_SEARCH,
-            schema(SCHEMA_HIVE_MIND_SEARCH),
-        ));
-    }
+    entries.extend(
+        extension_tools
+            .iter()
+            .map(crate::tool_seam::ExtensionToolDefinition::catalog_entry),
+    );
     entries.push(entry("skill", DESC_SKILL, schema(SCHEMA_SKILL)));
     entries.push(entry(
         "apply_patch",
@@ -245,25 +232,52 @@ mod tests {
         dir.to_string_lossy().to_string()
     }
 
-    #[test]
-    fn the_hive_mind_search_tool_is_offered_to_the_model_only_when_hive_mind_is_on() {
-        assert!(hive_mind_search_definitions(&json!({})).is_empty());
-        assert!(
-            hive_mind_search_definitions(&json!({ "hiveMind": { "enabled": false } })).is_empty()
-        );
-        let offered = hive_mind_search_definitions(&json!({ "hiveMind": { "enabled": true } }));
-        assert_eq!(offered.len(), 1);
-        let function = &offered[0]["function"];
-        assert_eq!(offered[0]["type"], json!("function"));
-        assert_eq!(function["name"], json!("hive_mind_search"));
-        assert_eq!(function["parameters"], schema(SCHEMA_HIVE_MIND_SEARCH));
-        assert_eq!(function["description"], json!(DESC_HIVE_MIND_SEARCH));
+    fn extension_tool() -> crate::tool_seam::ExtensionToolDefinition {
+        crate::tool_seam::ExtensionToolDefinition {
+            name: "extension_lookup",
+            description: "Looks something up for an installed extension",
+            parameters: json!({ "type": "object", "properties": {}, "additionalProperties": false }),
+        }
     }
 
     #[test]
-    fn the_turn_sends_the_hive_mind_search_definition_with_the_other_tools() {
+    fn extension_tools_follow_the_memory_tools_with_their_own_description_and_parameters() {
+        let directory = empty_directory();
+        let tool = extension_tool();
+        let catalog = tool_catalog_with(
+            &json!({ "experimental": { "memory": true } }),
+            "claude-sonnet",
+            &directory,
+            std::slice::from_ref(&tool),
+        );
+        let got = ids(&catalog);
+        let recall = got.iter().position(|id| id == "recall");
+        let extension = got.iter().position(|id| id == "extension_lookup");
+        let skill = got.iter().position(|id| id == "skill");
+        assert!(recall < extension && extension < skill, "{got:?}");
+        let item = catalog
+            .iter()
+            .find(|item| item.get("id") == Some(&json!("extension_lookup")))
+            .expect("extension tool present");
+        assert_eq!(item, &tool.catalog_entry());
+    }
+
+    #[test]
+    fn the_community_catalog_offers_no_extension_tool() {
+        let directory = empty_directory();
+        let community = tool_catalog(
+            &json!({ "anyExtension": { "enabled": true } }),
+            "claude-sonnet",
+            &directory,
+        );
+        let without = tool_catalog_with(&json!({}), "claude-sonnet", &directory, &[]);
+        assert_eq!(ids(&community), ids(&without));
+    }
+
+    #[test]
+    fn the_turn_sends_the_extension_tool_definitions_with_the_other_tools() {
         let turn = include_str!("prompt/turn.rs");
-        assert!(turn.contains("crate::tool_catalog::hive_mind_search_definitions("));
+        assert!(turn.contains("crate::tool_seam::definitions("));
     }
 
     #[test]
@@ -284,7 +298,6 @@ mod tests {
             SCHEMA_SESSION_SEARCH,
             SCHEMA_REMEMBER,
             SCHEMA_RECALL,
-            SCHEMA_HIVE_MIND_SEARCH,
             SCHEMA_SKILL,
             SCHEMA_APPLY_PATCH,
             SCHEMA_EMPTY,
@@ -300,7 +313,6 @@ mod tests {
     fn full_config_gpt_orders_apply_patch_over_edit_write() {
         let config = json!({
             "experimental": { "memory": true, "batch_tool": true },
-            "hiveMind": { "enabled": true },
         });
         let directory = empty_directory();
         let catalog = tool_catalog(&config, "gpt-5-codex", &directory);
@@ -320,7 +332,6 @@ mod tests {
             "session_search",
             "remember",
             "recall",
-            "hive_mind_search",
             "skill",
             "apply_patch",
             "plan_exit",

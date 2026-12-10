@@ -6,14 +6,14 @@ import type { McpQuickRow } from "@/components/mcp/status-summary"
 export function PanelFrame(props: ParentProps<{ footer?: JSX.Element; class?: string }>) {
   return (
     <div class="flex flex-col px-2 pb-2">
-      <div class={`flex flex-col min-h-14 p-3 rounded-sm bg-background ${props.class ?? ""}`}>{props.children}</div>
+      <div class={`flex flex-col min-h-12 p-1.5 rounded-lg bg-raised ${props.class ?? ""}`}>{props.children}</div>
       {props.footer}
     </div>
   )
 }
 
 export function PanelEmpty(props: ParentProps) {
-  return <div class="my-auto text-center type-body text-foreground">{props.children}</div>
+  return <div class="my-auto py-2 text-center type-body-sm text-muted-foreground">{props.children}</div>
 }
 
 export function McpPanelRows(props: { rows: readonly McpQuickRow[]; empty: string }) {

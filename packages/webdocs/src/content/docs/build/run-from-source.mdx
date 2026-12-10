@@ -1,0 +1,495 @@
+---
+title: "Run from Source"
+description: "Run the Admin Console, gateway, WebUI, TUI, Desktop app and VS Code extension on your own machine from a clone of the repository, with development builds, on Windows, macOS or Linux."
+---
+
+You can run every part of Ellmgate Community Edition from a clone of the public repository, without any published image, package or installer. This page takes you from a fresh clone to a working chat: PostgreSQL and Redis, the Admin Console, the gateway, the WebUI, and the apps that run the Ellmgate engine on your machine.
+
+Everything on this page is a development build. Development builds read development settings from `.env` files, run from the checkout and accept plain HTTP on your own machine. Use them to try Ellmgate and to work on it, not to roll it out to other people: for that, build the release images and packages described in [Build from Source](/build). [`DEVELOPMENT.md`](https://github.com/VINDCOM-HQ/ellmgate/blob/main/DEVELOPMENT.md) in the repository is the contributor reference for tests, type checks, migrations and code style.
+
+---
+
+## What You Will Run
+
+| Part                        | Command                                    | Address                                     |
+| --------------------------- | ------------------------------------------ | ------------------------------------------- |
+| PostgreSQL 17 with pgvector | A container, or a local install            | `localhost:5432`                            |
+| Redis 7                     | A container, or a local install            | `localhost:6379`                            |
+| Admin Console               | `bun run --cwd packages/admin-console dev` | `http://localhost:5000`                     |
+| Gateway                     | `cargo run` in `packages/gateway`          | `http://localhost:8787`                     |
+| WebUI                       | `bun run dev:webui`                        | `http://localhost:4455`                     |
+| TUI                         | `bun run dev:tui-rs`                       | Your terminal                               |
+| Desktop app                 | `bun run dev:desktop`                      | A window; its web UI is served on port 1420 |
+| VS Code extension           | `bun run dev` in `sdks/vscode`             | An Extension Development Host window        |
+| Engine on its own           | `bun run serve:agent`                      | `http://127.0.0.1:4096`                     |
+
+How the parts connect:
+
+- **The Admin Console** is the only configuration source and, in Community Edition, the sign-in authority. People sign in with local accounts, and the console issues the tokens that every client and the gateway trust. It keeps its data in PostgreSQL and its sign-in sessions in Redis.
+- **The gateway** makes every model call. It checks each request's token, the licence, quotas and policy with the console, and uses the provider keys you add in the console. It has its own database beside the console's and uses Redis for rate limits.
+- **The WebUI** runs in the browser. It signs in to the console and sends chat only to the gateway, so it needs no engine and no enrolment.
+- **The TUI, Desktop app and VS Code extension** each start the Ellmgate engine on your machine. The engine needs the device to be enrolled with the console. After you sign in it applies the console's signed configuration and sends model calls to the gateway at the console's `GATEWAY_URL`.
+
+The examples use `localhost` for every address. Whatever you choose, use the same address for a service everywhere you name it.
+
+---
+
+## 1. Install the Tools
+
+| Tool             | Version                                                                                                                                                       | Needed for                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Git              | Any current version                                                                                                                                           | Everything                                                                                                         |
+| Bun              | 1.4.3, pinned in `packageManager` in the root `package.json`                                                                                                  | Everything                                                                                                         |
+| Rust             | 1.93, installed with rustup. `rust-toolchain.toml` in `packages/ellmgate-engine` and `packages/ellmgate-tui` pins it; the gateway uses your default toolchain | The gateway, the engine, the TUI and the Desktop app                                                               |
+| Docker or Podman | Docker Desktop, Docker Engine, or Podman                                                                                                                      | PostgreSQL and Redis in containers, and the server images. Not needed if you install PostgreSQL and Redis yourself |
+| PostgreSQL       | 15 or later. The Compose file uses PostgreSQL 17 with pgvector                                                                                                | The console and the gateway                                                                                        |
+| Redis            | 7                                                                                                                                                             | The console and the gateway                                                                                        |
+| Node.js          | 22                                                                                                                                                            | The VS Code extension only                                                                                         |
+
+Community Edition does not need pgvector. The container image has it so your database matches the Compose install.
+
+### Bun
+
+On macOS and Linux, download the official installer, review it, then run it with the pinned version:
+
+```bash
+curl -fsSLo bun-install.sh https://bun.sh/install
+bash bun-install.sh bun-v1.4.3
+```
+
+On Windows, in PowerShell:
+
+```powershell
+winget install --exact --id Oven-sh.Bun --version 1.4.3
+```
+
+`bun --version` prints `1.4.3`. `bun upgrade` always moves to the newest release; to go back to the pinned version, run the install command again.
+
+### Rust
+
+Install rustup from [rustup.rs](https://rustup.rs), then install Rust 1.93 and make it the default, so every crate builds with the same compiler. The commands are the same in PowerShell:
+
+```bash
+rustup toolchain install 1.93 --profile minimal
+rustup default 1.93
+```
+
+### Windows
+
+- Visual Studio 2022 Build Tools with the **Desktop development with C++** workload, which brings MSVC and the Windows SDK that Rust links with.
+- Git for Windows. The development scripts run `sh`, so add Git's `bin` folder (by default `C:\Program Files\Git\bin`) to your `PATH`. `Get-Command sh` must find it.
+- The Microsoft Edge WebView2 Runtime, which Windows 10 and 11 include, for the Desktop app.
+- Docker Desktop or Podman, for PostgreSQL and Redis. Redis publishes no Windows build, so on Windows run it in a container or in WSL.
+
+### macOS
+
+- The Xcode command-line tools: `xcode-select --install`. Development builds compile the Swift keychain helper with them.
+
+### Debian and Ubuntu
+
+```bash
+sudo apt-get update
+sudo apt-get install -y build-essential pkg-config libdbus-1-dev bubblewrap
+```
+
+The engine sandboxes shell commands with bubblewrap. For the Desktop app, also install the WebKitGTK 4.1 libraries:
+
+```bash
+sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+```
+
+On other distributions, install the equivalent packages; the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) list them for the Desktop app.
+
+---
+
+## 2. Clone and Install
+
+```bash
+git clone https://github.com/VINDCOM-HQ/ellmgate.git
+cd ellmgate
+bun install --frozen-lockfile
+```
+
+The commands are the same in PowerShell. Run every command on this page from the repository root unless it says otherwise.
+
+Each secret on this page is 32 random bytes written as 64 hex characters. Generate a new one for each setting with Bun, in any shell:
+
+```bash
+bun -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+---
+
+## 3. Start PostgreSQL and Redis
+
+Choose one of the three ways below. Each leaves PostgreSQL on `localhost:5432` and Redis on `localhost:6379`.
+
+### In Containers
+
+Generate a password for the PostgreSQL superuser, then start both services. Each command is one line and works in PowerShell and in a Unix shell:
+
+```bash
+docker run -d --name ellmgate-dev-postgres -e POSTGRES_PASSWORD=<postgres password> -p 127.0.0.1:5432:5432 -v ellmgate-dev-pgdata:/var/lib/postgresql/data docker.io/pgvector/pgvector:pg17
+docker run -d --name ellmgate-dev-redis -p 127.0.0.1:6379:6379 docker.io/library/redis:7-alpine
+```
+
+These are the images the Compose file uses, which pins them by digest. With Podman, use `podman run` with the same arguments. Both ports are published on `127.0.0.1` only, and this Redis has no TLS, which is acceptable only on your own machine. After a restart, start them again with `docker start ellmgate-dev-postgres ellmgate-dev-redis`.
+
+Your superuser URL for the next step is `postgresql://postgres:<postgres password>@localhost:5432/postgres`.
+
+### Installed Locally
+
+Any PostgreSQL 15 or later and Redis 7 work. You need a superuser that can log in over TCP on `localhost`.
+
+On macOS with Homebrew:
+
+```bash
+brew install postgresql@17 redis
+brew services start postgresql@17
+brew services start redis
+```
+
+Homebrew makes your macOS account the PostgreSQL superuser, so your superuser URL is `postgresql://<your account name>@localhost:5432/postgres`.
+
+On Debian and Ubuntu, check that the versions your distribution installs meet the table above, then give the `postgres` superuser a password:
+
+```bash
+sudo apt-get install -y postgresql redis-server
+sudo -u postgres psql -c "ALTER USER postgres PASSWORD '<postgres password>'"
+```
+
+Your superuser URL is `postgresql://postgres:<postgres password>@localhost:5432/postgres`.
+
+On Windows, use the containers.
+
+### With the Compose File
+
+If you have already filled in `.env` and created the Redis certificates as described in [Install with Docker Compose](/deploy/docker-compose), you can start just the two services from the repository's Compose file:
+
+```bash
+docker compose up -d postgres redis
+```
+
+Compose checks every required value in `.env` even for these two services, and its Redis does not start without the certificate in `certs/redis`. It publishes PostgreSQL on `POSTGRES_HOST_PORT` and plain Redis on `REDIS_HOST_PORT` for development. On its first start, PostgreSQL creates the `admin_console` role and database and the `gateway` role and `ellmgate_gateway` database, with the passwords `POSTGRES_ADMIN_CONSOLE_PASSWORD` and `GATEWAY_DB_PASSWORD` (or `POSTGRES_PASSWORD` when those are empty). Use those roles and passwords in the next step and skip `bun run setup:local-db`.
+
+---
+
+## 4. Configure the Console and the Gateway
+
+Copy the two example files.
+
+On macOS and Linux:
+
+```bash
+cp packages/admin-console/.env.example packages/admin-console/.env
+cp packages/gateway/.env.example packages/gateway/.env
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Copy-Item packages/admin-console/.env.example packages/admin-console/.env
+Copy-Item packages/gateway/.env.example packages/gateway/.env
+```
+
+Both files are ignored by Git. Never commit them.
+
+### The Console's `.env`
+
+In `packages/admin-console/.env`, set or uncomment these lines and leave the rest as they are:
+
+```bash
+DATABASE_URL=postgresql://admin_console:<console database password>@localhost:5432/admin_console
+POSTGRES_ADMIN_URL=<superuser URL from step 3>
+REDIS_URL=redis://localhost:6379
+REQUIRE_REDIS_TLS=false
+SECURE_COOKIES=false
+ENCRYPTION_KEY=<secret>
+ADMIN_CONSOLE_URL=http://localhost:5000
+GATEWAY_URL=http://localhost:8787
+GATEWAY_TO_CONSOLE_TOKEN=<secret A>
+CONSOLE_TO_GATEWAY_TOKEN=<secret B>
+```
+
+- `DATABASE_URL` must log in as a dedicated role. The console refuses a superuser or a role with `BYPASSRLS`. Choose the console database password yourself.
+- `POSTGRES_ADMIN_URL` is read only by `bun run setup:local-db`; the console never uses it.
+- `SECURE_COOKIES=false`, `REQUIRE_REDIS_TLS=false` and a plain `redis://` URL are for plain HTTP on your own machine only.
+- `GATEWAY_URL` is required even before the gateway runs; the console refuses to start without it.
+- `GATEWAY_TO_CONSOLE_TOKEN` and `CONSOLE_TO_GATEWAY_TOKEN` must be two different secrets. The gateway needs the same two values.
+
+### The Gateway's `.env`
+
+In `packages/gateway/.env`, set these lines. The example already points the gateway at Redis on `localhost:6379`, at the console on `http://localhost:5000` and allows the WebUI's development origin:
+
+```bash
+GATEWAY_DATABASE_URL=postgres://gateway:<gateway database password>@localhost:5432/ellmgate_gateway
+GATEWAY_TO_CONSOLE_TOKEN=<secret A, the same as the console>
+CONSOLE_TO_GATEWAY_TOKEN=<secret B, the same as the console>
+GATEWAY_ENCRYPTION_KEY=<secret>
+```
+
+Leave `GATEWAY_CONFIG_TRUST_ANCHOR` empty for now; step 6 fills it in. The example binds the gateway to every network interface (`GATEWAY_BIND_ADDR=0.0.0.0:8787`); set `GATEWAY_BIND_ADDR=127.0.0.1:8787` to keep it on your machine.
+
+### Create the Roles and Databases
+
+Skip this if you used the Compose file in step 3.
+
+```bash
+bun run setup:local-db
+```
+
+The script reads `DATABASE_URL` and `POSTGRES_ADMIN_URL` from the console's `.env` and `GATEWAY_DATABASE_URL` from the gateway's, then creates the `admin_console` and `gateway` roles (not superusers, without `BYPASSRLS`) with your passwords, makes each the owner of its database, and enables pgvector where the server has it. It is safe to run again. `bun run setup:local-db -- --recreate` wipes and recreates both databases.
+
+---
+
+## 5. Start the Admin Console
+
+```bash
+bun run --cwd packages/admin-console dev
+```
+
+On each start the console applies any pending database migrations and checks that Redis answers, then serves on port 5000. The first start compiles the pages, so the browser may show a holding page for a few seconds. Keep this terminal open.
+
+### Create the Owner Account
+
+1. Find the line `First-run setup code: …` in the console's output.
+2. Open `http://localhost:5000/setup`.
+3. Enter the setup code, your email address and a password of 12 to 128 characters.
+4. Save the **recovery key** the console shows next. It is shown once. See [Disaster Recovery](/admin-console/disaster-recovery).
+
+Restarting the console before setup is complete replaces the code. To choose the code in advance, set `ADMIN_SETUP_TOKEN` (32 to 256 characters) before the first start.
+
+### Activate a Licence
+
+Open **System → License** and activate the **Community license**. The console reaches the VINDCOM activation service at `https://activation.ellmgate.ai` for this, so your machine needs outbound HTTPS to that host. Until a licence is active, the gateway refuses model traffic with `license_required`. See [Licensing and Activation](/platform/licensing-and-activation).
+
+---
+
+## 6. Start the Gateway
+
+1. In the console, open **System → Settings → Config Signing** and click **Copy pin value**. Paste it into `packages/gateway/.env`:
+
+   ```bash
+   GATEWAY_CONFIG_TRUST_ANCHOR=<pasted pin>
+   ```
+
+   The gateway refuses to start without the pin. It uses it to check the signed list of token issuers the console publishes.
+
+2. In a new terminal, start the gateway. It loads `.env` from its own folder:
+
+   ```bash
+   cd packages/gateway
+   cargo run
+   ```
+
+   The first build takes several minutes. The gateway applies its own database migrations, then waits for the console and its first-run setup, logging what it is waiting for.
+
+3. Check that it is ready. On macOS and Linux:
+
+   ```bash
+   curl -fsS http://localhost:8787/ready
+   ```
+
+   On Windows, in PowerShell:
+
+   ```powershell
+   Invoke-RestMethod http://localhost:8787/ready
+   ```
+
+   `{"status":"ok"}` means it is ready. A `503` names the dependency that is not.
+
+Once the gateway answers, the console's "The console cannot reach the gateway." notice goes away. Web search needs a SearXNG search index as well; see "Gateway (Rust) with the search index" in `DEVELOPMENT.md`.
+
+---
+
+## 7. Add a Model
+
+In the console, open **Configuration → AI → Models**, add a provider with its API key and enable at least one model for your role. The key stays on the server: no client ever receives it. See [Models](/admin-console/models).
+
+---
+
+## 8. Chat in the WebUI
+
+The WebUI is the quickest way to check the stack end to end, because it needs no enrolment.
+
+On macOS and Linux:
+
+```bash
+cp packages/webui/.env.example packages/webui/.env.local
+bun run dev:webui
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Copy-Item packages/webui/.env.example packages/webui/.env.local
+bun run dev:webui
+```
+
+The example already points the WebUI at the gateway on `http://localhost:8787` and the console on `http://localhost:5000`. Open `http://localhost:4455` and sign in with your owner account, or with an account you add on [Users and Roles](/admin-console/users-and-roles). The development console accepts the WebUI's development origin, and the gateway's example `.env` lists it in `GATEWAY_CORS_ALLOWED_ORIGINS`.
+
+---
+
+## 9. Enrol Your Development Device
+
+The TUI, Desktop app and VS Code extension refuse to work until the device is enrolled with the console, exactly as installed clients do. One enrolment covers all three on your account.
+
+1. In the console, open **System → Device enrolment**, click **Create token**, choose **Single device** and copy the token. Note the deployment fingerprint the dialog shows.
+
+2. Build the development clients first, from a normal shell that is not elevated. In your clone run:
+
+   ```powershell
+   bun run dev:tui-rs
+   ```
+
+   The first run builds the debug engine, the network proxy and the TUI, which takes several minutes. When the TUI opens, quit it; it cannot be used until the device is enrolled. Building from a normal shell keeps the build folders owned by your account.
+
+3. Enrol from an elevated shell, which reuses that build. On Windows, open PowerShell with **Run as administrator**, go to your clone and run:
+
+   ```powershell
+   bun run --cwd packages/ellmgate-tui dev -- enroll http://localhost:5000 --token-stdin
+   ```
+
+   Paste the token when asked; it is not shown. An elevated PowerShell keeps your own profile, so the enrolment belongs to your account. Use the elevated shell only for this command.
+
+4. Check that the console address and the fingerprint match the **This deployment** card on the console, then confirm.
+
+Enrolling a device needs administrator rights, in development too. On macOS and Linux an enrolment run with `sudo` belongs to root, not to your account, and development builds run as root would also build into root's folders, so do not run them with `sudo`. To use the TUI, Desktop app or VS Code extension from source on macOS or Linux, have the machine enrolled for every account with `--machine` and the machine policy described in [MDM Deployment](/admin-console/mdm-deployment). The WebUI in step 8 needs no enrolment on any platform.
+
+A debug engine accepts a plain `http://` console only on a loopback address (`localhost`, `127.0.0.1` or `::1`). A release engine needs `https://`.
+
+`bun run --cwd packages/ellmgate-tui dev -- enrollment status` shows the result. See [Enrolment and Sign-in](/getting-started/enrol-and-sign-in) for how enrolment and sign-in work.
+
+---
+
+## 10. Run the Apps
+
+Sign in to each app with your email and password. The apps take their models, personas and policies from the console.
+
+### TUI
+
+```bash
+bun run dev:tui-rs
+```
+
+`bun run dev` does the same. Before it starts the TUI, it builds the debug engine and network proxy, then waits for the engine to answer its health check. Development settings go in `packages/ellmgate-tui/.env`; copy `packages/ellmgate-tui/.env.example`. Only debug builds read it, and the engine the TUI starts inherits it. `ELLMGATE_ADMIN_CONSOLE_URL=http://localhost:5000` there tells a debug engine where the console is before the device is enrolled.
+
+### Desktop App
+
+```bash
+bun run dev:desktop
+```
+
+This builds the engine, network proxy and terminal client through the same builder as the TUI, then runs `tauri dev`, which serves the app's web UI on port 1420. Development settings go in `packages/desktop/.env`; copy `packages/desktop/.env.example`. Release builds never read it.
+
+### VS Code Extension
+
+The extension has its own lockfile, and its build runs under Node.js 22. In one terminal:
+
+```bash
+cd sdks/vscode
+bun install --frozen-lockfile
+bun run dev
+```
+
+`bun run dev` places the debug engine, network proxy and terminal client in the extension's `bin` folder, then keeps rebuilding the extension as you change it. Leave it running. Then open VS Code on `sdks/vscode` (`code sdks/vscode`) and press `F5`, or start an Extension Development Host from the repository root.
+
+On macOS and Linux:
+
+```bash
+code --extensionDevelopmentPath="$PWD/sdks/vscode" <project folder>
+```
+
+On Windows, in PowerShell:
+
+```powershell
+code --extensionDevelopmentPath="$PWD\sdks\vscode" <project folder>
+```
+
+### Engine on Its Own
+
+```bash
+bun run serve:agent
+```
+
+This runs the Community engine on `http://127.0.0.1:4096` for the SDK and for clients that attach to an engine that is already running. It writes its credential to `serve-credential.json` in the engine's state folder. Set `ELLMGATE_ADMIN_CONSOLE_URL` in the shell if the device is not enrolled yet. See [Running a headless engine for development](/cli#running-a-headless-engine-for-development) and [Engine API and SDK](/reference/engine-api-and-sdk).
+
+### Where the Logs Are
+
+| Program                 | Log                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| Admin Console           | Its terminal, and `admin-console.log` in a `logs` folder in `packages/admin-console`             |
+| Gateway                 | Its terminal, and the daily `gateway.log` in a `logs` folder in `packages/gateway`               |
+| TUI, Desktop and engine | `.logs` in each program's working folder, or the folder `ELLMGATE_LOG_DIR` names in their `.env` |
+| VS Code extension       | **Developer: Open Extension Logs Folder**, then `vindcom.ellmgate`                               |
+
+---
+
+## Containers Built from Source
+
+To run the server as containers without pulling Ellmgate images from Docker Hub, build the Admin Console, gateway and WebUI images from the same checkout. Fill in `.env` as in [Install with Docker Compose](/deploy/docker-compose), and give the images local names:
+
+```bash
+DOCKER_IMAGE_ADMIN_CONSOLE=localhost/ellmgate-admin-console
+DOCKER_IMAGE_GATEWAY=localhost/ellmgate-gateway
+DOCKER_IMAGE_WEBUI=localhost/ellmgate-webui
+DOCKER_TAG=<the product version in release/version.json>
+```
+
+Then build all three. On macOS and Linux:
+
+```bash
+docker compose --profile all build --build-arg ELLMGATE_VERSION="$(bun --print "require('./release/version.json').product")"
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$version = bun --print "require('./release/version.json').product"
+docker compose --profile all build --build-arg ELLMGATE_VERSION=$version
+```
+
+Start them with `--no-build --pull never` so Compose never looks for your local names in a registry. [Server Images](/build/server-images) has every step, including building with `docker build` or Podman.
+
+---
+
+## Troubleshooting
+
+| Symptom                                                                      | What to do                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sh` is not found on Windows                                                 | Add Git for Windows' `bin` folder to `PATH` and open a new terminal                                                                                                                                                                             |
+| The console stops with "Environment validation failed"                       | The message names each setting that is missing or wrong. Check `DATABASE_URL`, `ENCRYPTION_KEY`, `ADMIN_CONSOLE_URL`, `GATEWAY_URL`, and that `REDIS_URL` is `rediss://` unless `REQUIRE_REDIS_TLS=false`                                       |
+| The console refuses its database role                                        | `DATABASE_URL` logs in as a superuser or a `BYPASSRLS` role. Use the `admin_console` role that `bun run setup:local-db` creates                                                                                                                 |
+| `setup:local-db` says a database is owned by another role                    | It was created earlier under another owner. Run `bun run setup:local-db -- --recreate` to wipe and recreate both databases                                                                                                                      |
+| Port 5000 is already in use on macOS                                         | AirPlay Receiver listens on port 5000. Turn it off in **System Settings → General → AirDrop & Handoff**; the console always uses port 5000                                                                                                      |
+| The setup code is lost                                                       | Restart the console before you finish setup; it prints a new code                                                                                                                                                                               |
+| The gateway will not start                                                   | Its log names the missing setting. Without `GATEWAY_CONFIG_TRUST_ANCHOR` it refuses to start; copy the pin as in step 6                                                                                                                         |
+| The gateway keeps waiting for the console                                    | Check the console is running at `GATEWAY_ADMIN_CONSOLE_URL`, that both service tokens match, and that the owner account exists                                                                                                                  |
+| Chat fails with `license_required`                                           | Activate the Community licence on **System → License**                                                                                                                                                                                          |
+| The WebUI shows network or CORS errors                                       | Open it on `http://localhost:4455`. Check `VITE_ELLMGATE_GATEWAY_URL` and `VITE_ELLMGATE_ADMIN_CONSOLE_URL` in `.env.local` and `GATEWAY_CORS_ALLOWED_ORIGINS` in the gateway's `.env`, and that `NODE_ENV` is not set in the console's shell   |
+| Enrolment says it needs administrator rights                                 | Run the enrol command from an elevated PowerShell on Windows; on macOS and Linux the machine needs a `--machine` enrolment (step 9)                                                                                                             |
+| The TUI says this device is enrolled with a different admin console          | An earlier enrolment points to another console. Check `enrollment status`, then from an elevated shell run `unenroll --yes` through the development TUI and enrol again                                                                         |
+| A client cannot reach `localhost`                                            | Use `127.0.0.1` instead, in every address and `.env` file at once                                                                                                                                                                               |
+| macOS asks for the keychain password after every rebuild                     | Development binaries carry an ad-hoc signature, which macOS treats as a new program after each build                                                                                                                                            |
+| Shell commands are refused by the sandbox                                    | The installers set up what the sandbox needs (the sandbox accounts and firewall component on Windows, the AppArmor profile on Ubuntu); a development build runs without them. On Linux, install `bubblewrap`. See [Sandbox](/configure/sandbox) |
+| The first engine or gateway build is slow, or the machine runs out of memory | The first Rust build takes several minutes. Set `CARGO_BUILD_JOBS` to limit how many compiler processes run at once                                                                                                                             |
+
+The TUI and the VS Code extension explain what stops the engine from starting and what to do next. `DEVELOPMENT.md` lists every start-up message.
+
+---
+
+## What a Clone Cannot Do on Its Own
+
+- **Licence activation needs the internet.** The console activates Community Edition through `https://activation.ellmgate.ai`. There is no offline activation, and without a licence the gateway refuses model traffic.
+- **Enterprise capabilities are not in the Community source.** Single sign-on through an external identity provider, the Slack, Teams and Discord bots and the other Enterprise features need Enterprise Edition and an Enterprise licence. A Community clone signs people in with local accounts.
+- **Self-built macOS release packages cannot start their engine.** On a Mac, use the development builds on this page. See [Desktop App](/build/desktop#macos-pkg).
+
+---
+
+## See Also
+
+- [Build from Source](/build) -- Release images and packages
+- [Server Images](/build/server-images) -- Build and run the server with Docker Compose
+- [Install with Docker Compose](/deploy/docker-compose) -- The supported install
+- [Environment Variables](/reference/environment-variables) -- Every setting, per service
+- [Ports and Endpoints](/reference/ports-and-endpoints) -- Ports and health probes

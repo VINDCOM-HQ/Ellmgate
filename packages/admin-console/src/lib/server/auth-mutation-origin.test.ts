@@ -37,7 +37,13 @@ describe("auth-mutation-origin", () => {
     process.env.ADDITIONAL_CORS_ORIGINS = "https://console-alias.corp.example, not a url"
     const request = requestAt("http://127.0.0.1:5000/api/v1/browser-sessions/current", "http://127.0.0.1:5000")
     expect([...allowedAuthMutationOrigins()].sort()).toEqual(
-      ["http://localhost:5000", "https://console-alias.corp.example", "tauri://localhost"].sort(),
+      [
+        "http://127.0.0.1:4455",
+        "http://localhost:4455",
+        "http://localhost:5000",
+        "https://console-alias.corp.example",
+        "tauri://localhost",
+      ].sort(),
     )
     expect(isAllowedAuthMutationOrigin(request)).toBe(false)
   })

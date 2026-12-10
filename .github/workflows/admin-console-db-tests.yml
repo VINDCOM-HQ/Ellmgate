@@ -167,6 +167,7 @@ jobs:
       E2E_WIKI_FIXTURE: "1"
       PLAYWRIGHT_PORT: "5513"
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:5513
+      PLAYWRIGHT_REUSE_SERVER: "1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -210,7 +211,7 @@ jobs:
         run: |
           session="$(curl -fsS -X POST "$PLAYWRIGHT_BASE_URL/__e2e/wiki-fixture/sessions" \
             -H 'content-type: application/json' \
-            -d '{"role":"enterprise"}' | jq -r '.data.sessionId // empty')"
+            -d '{"role":"enterprise","withAiAdministrator":true}' | jq -r '.data.sessionId // empty')"
           if [[ -z "$session" ]]; then
             echo "::error::could not mint a fixture admin session"
             exit 1

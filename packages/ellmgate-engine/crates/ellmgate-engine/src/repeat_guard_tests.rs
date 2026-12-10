@@ -256,7 +256,7 @@ async fn an_ask_rule_prompts_for_the_doom_loop_permission_and_runs_on_approval()
     let asked = answer_pending(session_id, directory, Reply::Once).await;
     assert_eq!(asked["permission"], REPEATED_CALLS_PERMISSION);
     assert_eq!(asked["patterns"], json!(["bash"]));
-    assert_eq!(asked["always"], json!([]));
+    assert_eq!(asked["always"], json!(["bash"]));
     assert!(handle.await.expect("ask task").is_ok());
 }
 
@@ -281,7 +281,7 @@ fn spawn_authorise(
 #[tokio::test]
 async fn an_always_reply_approves_only_the_current_loop_and_never_disables_protection() {
     let _guard = crate::permission::APPROVAL_TEST_LOCK.lock().await;
-    let rules = ruleset("ask");
+    let rules = ruleset("ask_every_time");
     let directory = "/tmp/repeat-guard-always";
     let first = spawn_authorise(directory, "ses_repeat_always_first", rules.clone());
     let pending = pending_id_for("ses_repeat_always_first").await;

@@ -135,10 +135,23 @@ describe.skipIf(!shell)("enrolment policy helper", () => {
       "render",
     )
     expect(full.exitCode).toBe(0)
-    const policy = expectValidPolicy(JSON.parse(full.stdout.toString()))
+    const rendered: unknown = JSON.parse(full.stdout.toString())
+    expect(rendered).not.toHaveProperty("allowUserUnenroll")
+    const policy = expectValidPolicy(rendered)
     expect(policy?.pinnedKeys).toHaveLength(2)
     expect(policy?.allowUserEnrollment).toBe(true)
-    expect(policy?.allowUserUnenroll).toBe(false)
+  })
+
+  it("accepts a seed file that still sets the retired user unenrolment flag and leaves it out of the policy", async () => {
+    const seed = path.join(MDM_ROOT, "test", `.seed-retired-${process.pid}.conf`)
+    await Bun.write(seed, "ELLMGATE_CONSOLE_URL=https://ellmgate.example.com\nELLMGATE_ALLOW_USER_UNENROLL=false\n")
+    try {
+      const result = runHelper({}, "render", "--from-file", seed)
+      expect(result.exitCode).toBe(0)
+      expect(JSON.parse(result.stdout.toString())).toEqual({ consoleUrl: "https://ellmgate.example.com" })
+    } finally {
+      await Bun.file(seed).delete()
+    }
   })
 
   it("renders the proxy, bypass list and trusted authorities into the policy", async () => {
@@ -246,6 +259,16 @@ describe.skipIf(!shellcheck)("shellcheck", () => {
     ])
     expect(result.stdout.toString() + result.stderr.toString()).toBe("")
     expect(result.exitCode).toBe(0)
+  })
+})
+
+describe("macOS decommission", () => {
+  it("stops and removes every Ellmgate LaunchDaemon before the machine is unenrolled", async () => {
+    const text = await readText("packaging/mdm/macos/jamf/decommission.sh")
+    expect(text).toContain('"$LAUNCH_DAEMONS"/ai.vindcom.ellmgate.*.plist')
+    expect(text).toContain('launchctl bootout "system/$label"')
+    expect(text).toContain('rm -f "$daemon"')
+    expect(text.indexOf("launchctl bootout")).toBeLessThan(text.indexOf("unenroll --machine"))
   })
 })
 
@@ -363,7 +386,6 @@ describe("Salt example states", () => {
     expect(policy.unless).toBe(`${SALT_HELPER} render | cmp -s - /etc/ellmgate/enrollment.json`)
     expect(Object.keys(environment(policy)).sort()).toEqual([
       "ELLMGATE_ALLOW_USER_ENROLLMENT",
-      "ELLMGATE_ALLOW_USER_UNENROLL",
       "ELLMGATE_CONSOLE_URL",
       "ELLMGATE_DEPLOYMENT_ID",
       "ELLMGATE_PINNED_KEYS",

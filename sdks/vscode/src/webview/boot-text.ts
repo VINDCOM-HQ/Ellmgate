@@ -13,12 +13,8 @@ export function bootActionLabel(action: BootAction): string {
   switch (action) {
     case "retry":
       return "Try again"
-    case "enrol":
-      return "Enrol Device"
     case "enrolmentStatus":
       return "Enrolment Status"
-    case "unenrol":
-      return "Unenrol Device"
     case "showLog":
       return "Show Log"
   }

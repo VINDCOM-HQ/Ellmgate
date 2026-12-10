@@ -34,6 +34,8 @@ mock.module("#db", () => ({
 }))
 
 const { POST } = await import("./+server")
+const Receipts = await import("#lib/server/audit-ingest-receipt.ts")
+Receipts.useAuditReceiptStore(Receipts.createMemoryAuditReceiptStore())
 
 function makeRequest(body: unknown, key: string | null = freshIdempotencyKey()): Request {
   return new Request("http://localhost/internal/v1/gateway/session-crypto-audit-events", {

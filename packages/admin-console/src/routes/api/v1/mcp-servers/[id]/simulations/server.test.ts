@@ -234,6 +234,7 @@ describe("POST /api/v1/mcp-servers/[id]/simulations — access control", () => {
     const res = await post({ userId: USER_ID })
     expect(res.headers.get("Cache-Control")).toBe("no-store")
     expect(auditCalls[0]?.details?.operation).toBe("mcp.grant.simulate")
+    expect(auditCalls[0]?.details?.change).toEqual({ v: 1, fields: [], masked: [] })
   })
 })
 

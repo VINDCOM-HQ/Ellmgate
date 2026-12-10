@@ -46,14 +46,6 @@
       "required": false
     },
     {
-      "name": "AllowUserUnenroll",
-      "field": "allowUserUnenroll",
-      "encoding": "flag",
-      "registryType": "REG_DWORD",
-      "plistType": "boolean",
-      "required": false
-    },
-    {
       "name": "ProxyUrl",
       "field": "proxyUrl",
       "encoding": "text",

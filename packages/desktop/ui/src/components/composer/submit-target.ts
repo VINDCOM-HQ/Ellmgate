@@ -60,7 +60,10 @@ export function useSubmitTargets(report: FailureReporter) {
     try {
       const { data } = await target.client.createSession({ "Idempotency-Key": idempotencyKey() })
       const session = data?.data
-      if (!session) return undefined
+      if (!session) {
+        showToast({ title: t("compose.fail.session"), description: t("shared.state.requestFailed") })
+        return undefined
+      }
       const slug = toBase64Url(target.directory)
       panes.handoff.setTabs(slug, session.id)
       go(`/${slug}/session/${session.id}`)

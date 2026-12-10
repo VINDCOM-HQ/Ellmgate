@@ -62,7 +62,10 @@ describe("roleFlags and storedEffortPolicy", () => {
 
 describe("composeRolePermissions", () => {
   it("stores the effort policy beside the flags", () => {
-    expect(composeRolePermissions({ view_fleet: true }, { effortPolicy: POLICY })).toEqual({ view_fleet: true, effortPolicy: POLICY })
+    expect(composeRolePermissions({ view_fleet: true }, { effortPolicy: POLICY })).toEqual({
+      view_fleet: true,
+      effortPolicy: POLICY,
+    })
   })
 
   it("omits the effort policy when it is null", () => {
@@ -94,7 +97,9 @@ describe("department scope", () => {
       view_department_usage: true,
       department_scope_id: UUID_A,
     })
-    expect(composeRolePermissions({ view_department_usage: true }, { departmentScopeId: null })).toEqual({ view_department_usage: true })
+    expect(composeRolePermissions({ view_department_usage: true }, { departmentScopeId: null })).toEqual({
+      view_department_usage: true,
+    })
   })
 })
 
@@ -135,7 +140,11 @@ describe("assertAssigneesMatchApplicability", () => {
     try {
       assertAssigneesMatchApplicability("tenant_default", [])
     } catch (error) {
-      expect(error).toMatchObject({ status: 400, code: "invalid_request", details: { issues: [{ path: "applicability" }] } })
+      expect(error).toMatchObject({
+        status: 400,
+        code: "invalid_request",
+        details: { issues: [{ path: "applicability" }] },
+      })
     }
   })
 })

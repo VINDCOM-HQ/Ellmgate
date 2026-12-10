@@ -18,7 +18,7 @@ import { t } from "./l10n"
 import {
   desktopClientHeader,
   engineAuthorization,
-  provisionMessageKey,
+  provisionFailureKey,
   sessionEndOutcomeCode,
   signInFailureCode,
   signInFailureMessage,
@@ -209,11 +209,12 @@ export function EnterpriseAuthGate(props: Readonly<{ children: JSX.Element }>) {
 
   async function provisionOrBlock(): Promise<boolean> {
     const engine = await engineTarget()
-    const verdict = EngineProvision.verdict(await EngineProvision.request(tauriFetch, engine))
+    const answer = await EngineProvision.request(tauriFetch, engine)
+    const verdict = EngineProvision.verdict(answer)
     if (verdict.kind === "blocked") {
       debugLog.error("syncAndStartServices: engine provisioning blocked:", verdict.reason)
       if (verdict.reason === "revoked") await endCurrentSession()
-      setAuthError(t(provisionMessageKey(verdict.reason)))
+      setAuthError(t(provisionFailureKey(verdict.reason, answer)))
       setAuthState(verdict.reason === "revoked" ? "enrol" : "error")
       await flushDebugLog()
       return false

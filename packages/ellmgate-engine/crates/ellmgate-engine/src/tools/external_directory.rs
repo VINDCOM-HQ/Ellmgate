@@ -107,6 +107,23 @@ impl Collector<'_> {
         Ok(())
     }
 
+    fn check_office_references(&mut self, args: &Value) -> Result<(), String> {
+        let Some(spec) = args.get("spec") else {
+            return Ok(());
+        };
+        let Some(format) = spec
+            .get("format")
+            .and_then(Value::as_str)
+            .and_then(ellmgate_office::Format::from_extension)
+        else {
+            return Ok(());
+        };
+        for reference in ellmgate_office::referenced_files(format, spec) {
+            self.check(&reference, TargetKind::File)?;
+        }
+        Ok(())
+    }
+
     fn rewrite_merge_files(&mut self, args: &mut Value) -> Result<(), String> {
         let Some(operations) = args
             .get_mut("spec")
@@ -151,6 +168,7 @@ pub fn external_directory_check(
         "office_write" => {
             collector.rewrite_field(&mut rewritten, "filePath", TargetKind::File)?;
             collector.rewrite_merge_files(&mut rewritten)?;
+            collector.check_office_references(&rewritten)?;
         }
         "apply_patch" => collector.rewrite_patch(&mut rewritten)?,
         _ => {}

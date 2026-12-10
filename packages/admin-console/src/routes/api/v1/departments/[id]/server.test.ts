@@ -16,6 +16,7 @@ const access = createAccessSimulator()
 const HOME_DEPARTMENT = "d1000000-0000-4000-8000-000000000001"
 const FOREIGN_DEPARTMENT = "d9000000-0000-4000-8000-000000000009"
 const updates: Array<{ tenantId: string; id: string; body: Record<string, unknown> }> = []
+const auditDetails: Array<Record<string, unknown> | undefined> = []
 
 mock.module("#lib/server/department-auth.ts", () => ({
   ...actualDepartmentAuth,
@@ -26,12 +27,23 @@ mock.module("#lib/server/department-auth.ts", () => ({
 }))
 mock.module("#lib/server/department-utils.ts", () => ({
   ...actualDepartmentUtils,
+  getDepartmentById: async (_tenantId: string, id: string) => ({ id, name: "Engineering", status: "active" }),
   updateDepartment: async (tenantId: string, id: string, body: Record<string, unknown>) => {
     updates.push({ tenantId, id, body })
-    return { id, ...body }
+    return { id, name: "Engineering", status: "active", ...body }
   },
 }))
-mock.module("#lib/server/audit.ts", () => ({ ...actualAudit, auditLog: async () => undefined }))
+mock.module("#lib/server/audit.ts", () => ({
+  ...actualAudit,
+  auditLog: async (
+    _auth: unknown,
+    _request: unknown,
+    _status: number,
+    options?: { details?: Record<string, unknown> },
+  ) => {
+    auditDetails.push(options?.details)
+  },
+}))
 
 const route = (await import("./+server")) as Record<string, unknown> & typeof import("./+server")
 
@@ -47,6 +59,7 @@ const patch = (id: string, body: unknown) =>
 beforeEach(() => {
   access.signIn(adminPrincipal())
   updates.length = 0
+  auditDetails.length = 0
 })
 
 describe("PATCH /api/v1/departments/[id]", () => {
@@ -77,5 +90,12 @@ describe("PATCH /api/v1/departments/[id]", () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({ data: { id: HOME_DEPARTMENT, name: "Ops" } })
     expect(updates).toEqual([{ tenantId: HOME_TENANT_ID, id: HOME_DEPARTMENT, body: { name: "Ops" } }])
+    expect(auditDetails[0]).toEqual({
+      resource: "department",
+      action: "update",
+      departmentId: HOME_DEPARTMENT,
+      change: { v: 1, fields: ["name"], masked: [] },
+    })
+    expect(JSON.stringify(auditDetails[0])).not.toContain("Ops")
   })
 })

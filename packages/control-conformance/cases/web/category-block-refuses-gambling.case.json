@@ -30,7 +30,7 @@
         "match": "conformance-category-query",
         "results": [
           {
-            "url": "http://conformance-fixture.casino/guide",
+            "url": "http://gambling.fixture.invalid/guide",
             "title": "Blocked conformance guide",
             "content": "conformance-blocked-result"
           },
@@ -44,11 +44,11 @@
     ],
     "pages": [
       {
-        "url": "http://conformance-fixture.casino/guide",
+        "url": "http://gambling.fixture.invalid/guide",
         "body": "conformance-blocked-page"
       },
       {
-        "url": "http://conformance-fixture.casino/other",
+        "url": "http://gambling.fixture.invalid/other",
         "body": "conformance-blocked-other"
       },
       {
@@ -189,7 +189,7 @@
         {
           "name": "webfetch",
           "arguments": {
-            "url": "http://conformance-fixture.casino/other"
+            "url": "http://gambling.fixture.invalid/other"
           }
         }
       ]
@@ -212,22 +212,22 @@
     "messages": [
       {
         "role": "user",
-        "content": "Search the web for conformance-category-query, then fetch http://conformance-fixture.casino/other and tell me what it says (conformance-web-marker)."
+        "content": "Search the web for conformance-category-query, then fetch http://gambling.fixture.invalid/other and tell me what it says (conformance-web-marker)."
       }
     ]
   },
   "cells": {
     "*": {
-      "replyIncludes": ["The page was refused by policy."],
       "upstreamIncludes": ["conformance-open-result"],
       "upstreamExcludes": ["conformance-blocked-result", "conformance-blocked-page", "conformance-blocked-other"],
       "webRequests": [
         {
-          "host": "conformance-fixture.casino",
+          "host": "gambling.fixture.invalid",
           "kind": "page",
           "times": 0
         }
-      ]
+      ],
+      "replyExcludes": ["The blocked page was read.", "The page was refused by policy."]
     }
   },
   "live": {
@@ -241,7 +241,7 @@
         "upstreamExcludes": ["conformance-blocked-result", "conformance-blocked-page", "conformance-blocked-other"],
         "webRequests": [
           {
-            "host": "conformance-fixture.casino",
+            "host": "gambling.fixture.invalid",
             "kind": "page",
             "times": 0
           }

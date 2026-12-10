@@ -17,6 +17,8 @@ import type { ManagedConfigV2 } from "@vindcom/platform-core/config/managed-conf
 import { loadActivePublicKey, signAgentConfigResponse } from "#lib/server/config-signing-keys.ts"
 import { requireDeviceCaller } from "#lib/server/device-caller.ts"
 import { agentHostnameParam, buildManagedConfig } from "#lib/server/agent-config/managed-config-builder.ts"
+import { resolveDeviceAuditRecording } from "#lib/server/agent-config/managed-config-audit-recording.ts"
+import { resolveElevatedExecution } from "#lib/server/elevated-execution/resolve.ts"
 import { bootstrapAudienceOfRequest, type BootstrapAudience } from "#lib/server/agent-config/bootstrap-audience.ts"
 import { IdentityProviderStore } from "#lib/server/identity-provider-store.ts"
 import { IdentityProviderIssuer } from "#lib/server/identity-provider-issuer.ts"
@@ -103,6 +105,14 @@ export const POST: RequestHandler = async ({ request, url }) => {
     })
     const matchedRoleIds = matchedRoles.map((role) => role.id)
     const agentsMd = await resolveEffectiveAgentsMd({ tenantId, userId: user.id, matchedRoleIds })
+    const elevatedExecution = await resolveElevatedExecution({
+      tenantId,
+      subject: user.id,
+      userId: user.id,
+      roleIds: matchedRoleIds,
+      enrollment,
+      reportedHostname: hostname ?? null,
+    })
     const config = await buildManagedConfig({
       tenant,
       user: { id: user.id, idpUserId: user.idpUserId },
@@ -112,6 +122,8 @@ export const POST: RequestHandler = async ({ request, url }) => {
       hostname,
       agentsMd,
       seedDefaults: true,
+      auditRecording: await resolveDeviceAuditRecording(tenantId, licenseCtx, enrollment),
+      elevatedExecution,
     })
 
     const responseBody: ManagedConfigV2.BootstrapBody = {

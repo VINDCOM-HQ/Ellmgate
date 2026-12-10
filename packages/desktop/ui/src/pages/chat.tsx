@@ -50,6 +50,17 @@ import { useNavMarks } from "@/pages/chat/use-nav-marks"
 import { useTabHandoff } from "@/pages/chat/use-tab-handoff"
 import { classifyPageKey } from "@/pages/chat/page-input"
 import { openingTurnStart, stepTarget, turnsBeforeRevert, turnsFrom } from "@/pages/chat/turn-window"
+import { showToast } from "@ellmgate-ai/ui/feedback/toast"
+import type { BackgroundProcess } from "@ellmgate-ai/sdk"
+import { turnPolicyStop, type PolicyStop } from "@/context/policy/policy-outcome"
+import { policySignals } from "@/context/policy/policy-signals"
+import { locateById } from "@/context/workspace/store/sorted-slot"
+import { createPolicyHold } from "@/pages/chat/policy/use-policy-hold"
+import { createBackgroundProcesses } from "@/pages/chat/policy/use-background-processes"
+import { BackgroundProcessList, StopProcessDialog } from "@/pages/chat/policy/background-processes"
+import type { PolicyChoices } from "@/pages/chat/policy/policy-notices"
+import { Composer } from "@/components/composer/composer"
+import { useComposerFolder } from "@/components/composer/composer-folder"
 
 type Translate = (key: string, vars?: Record<string, string | number | boolean>) => string
 
@@ -121,12 +132,8 @@ export default function SessionPage() {
   })
   const setActiveMessage = (message: PromptMessage | undefined) => setView("focusedTurn", message?.id)
 
-  const worktreeTarget = createMemo(() => {
-    if (view$.worktreeChoice === "create") return "create"
-    const directory = chats.data.path.workspacePath
-    const root = chats.project?.worktreePath
-    return root !== undefined && directory !== root ? directory : "main"
-  })
+  const folder = useComposerFolder()
+  const worktreeTarget = createMemo(() => folder.worktreeFor(view$.worktreeChoice))
 
   const toggleSteps = (id: string, next: (open: boolean | undefined) => boolean) => {
     setView("userToggled", id, true)
@@ -140,6 +147,36 @@ export default function SessionPage() {
     failureTitle: () => i18n.t("shared.state.requestFailed"),
     unknownErrorText: () => i18n.t("errors.unknown"),
   })
+  const policyHold = createPolicyHold({
+    sessionId,
+    session: sessionInfo,
+    client: () => dirClient.client,
+    signals: policySignals,
+    clearStoredHold: (id) => {
+      const hit = locateById(chats.data.session, id)
+      if (hit.found) chats.set("session", hit.index, "policyHold", undefined)
+    },
+    latestPrompt: () => latestTurn(),
+    execution: () => chats.data.config?.execution,
+    onFailed: () => showToast({ tone: "error", title: i18n.t("shared.state.requestFailed") }),
+    onAcknowledgeFailed: () => showToast({ tone: "error", title: i18n.t("policy.hold.ackFailed") }),
+  })
+  const backgroundProcesses = createBackgroundProcesses({
+    client: () => dirClient.client,
+    sessionId,
+    events: dirClient.event,
+    onStopFailed: () => showToast({ tone: "error", title: i18n.t("background.stop.failed") }),
+  })
+  const policyStop = (turnId: string) =>
+    turnPolicyStop({ turnId, messages: sessionMessages(), blocksOf: (id) => chats.data.block[id] })
+  const policyChoices = (turnId: string, stop: PolicyStop): PolicyChoices | undefined => {
+    if (turnId !== latestTurn()?.id || status().status !== "idle" || policyHold.hold()) return undefined
+    return {
+      busy: policyHold.busy(),
+      retryOffered: policyHold.retryOffered(stop.action),
+      onChoose: (choice) => void policyHold.choose(choice),
+    }
+  }
   const removal = createSessionRemoval({
     dirClient,
     conversations: chats,
@@ -371,11 +408,23 @@ export default function SessionPage() {
   const confirmDelete = (id: string) =>
     dialog.open(() => (
       <DialogDeleteSession
-        sessionId={id}
-        conversations={chats}
+        name={chats.session.get(id)?.title || i18n.t("chats.untitled")}
         i18n={i18n}
         dialog={dialog}
-        deleteSession={removal.remove}
+        onConfirm={() => removal.remove(id)}
+      />
+    ))
+
+  const confirmStopProcess = (process: BackgroundProcess) =>
+    dialog.open(() => (
+      <StopProcessDialog
+        process={process}
+        t={t}
+        onCancel={() => dialog.dismiss()}
+        onConfirm={() => {
+          dialog.dismiss()
+          void backgroundProcesses.stop(process.id)
+        }}
       />
     ))
 
@@ -433,6 +482,8 @@ export default function SessionPage() {
       onUnregisterMessage={scroll.spy.unregister}
       onFirstTurnMount={() => noteNavMilestone({ dir: params.dir, to: id, name: "session:first-turn-mounted" })}
       onToggleExpanded={(turn) => toggleSteps(turn, (open) => !open)}
+      policyStop={policyStop}
+      policyChoices={policyChoices}
     />
   )
 
@@ -474,16 +525,42 @@ export default function SessionPage() {
             blocked={blocked()}
             t={t}
             responding={reply.busy()}
+            sessionOfferWithdrawn={reply.sessionOfferWithdrawn}
+            updateRequired={policySignals.updateRequired()}
+            execution={chats.data.config?.execution}
+            policyHold={
+              policyHold.hold()
+                ? {
+                    hold: policyHold.hold() ?? { action: undefined },
+                    busy: policyHold.busy(),
+                    retryOffered: policyHold.retryOffered(policyHold.hold()?.action),
+                    onChoose: (choice) => void policyHold.choose(choice),
+                  }
+                : undefined
+            }
+            backgroundProcesses={
+              <BackgroundProcessList
+                processes={backgroundProcesses.processes()}
+                t={t}
+                locale={i18n.locale()}
+                stopping={backgroundProcesses.stopping}
+                onStop={confirmStopProcess}
+              />
+            }
             onDecide={(verdict, message) => void reply.answer(verdict, message)}
-            inputRef={(el) => {
-              promptField = el
-            }}
-            startInWorktree={worktreeTarget()}
-            onWorktreeChoiceCleared={() => setView("worktreeChoice", "main")}
-            onSubmit={() => {
-              notes.clear()
-              jumpToLatest()
-            }}
+            composer={
+              <Composer
+                ref={(el) => {
+                  promptField = el
+                }}
+                startInWorktree={worktreeTarget()}
+                onWorktreeChoiceCleared={() => setView("worktreeChoice", "main")}
+                onSubmit={() => {
+                  notes.clear()
+                  jumpToLatest()
+                }}
+              />
+            }
             setPromptDockRef={scroll.attachDock}
           />
           <SessionStatusBar />

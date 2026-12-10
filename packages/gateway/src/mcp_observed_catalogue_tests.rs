@@ -18,7 +18,6 @@ use crate::mcp_observed_catalogue::{
     observed_catalogue_global_key, release_observed_catalogue_window, submit_observed_catalogues,
 };
 use crate::providers::Credential;
-use tokio::sync::mpsc;
 
 #[derive(Default)]
 struct RecordingAdmin {
@@ -160,17 +159,6 @@ impl AdminClient for RecordingAdmin {
         _p: &str,
         _provider_id: Option<&str>,
         _model_id: Option<&str>,
-    ) -> Result<String> {
-        unimplemented!()
-    }
-    async fn call_agent_tool_task_stream(
-        &self,
-        _a: &AuthContext,
-        _args: &str,
-        _p: &str,
-        _provider_id: Option<&str>,
-        _model_id: Option<&str>,
-        _delta_tx: mpsc::UnboundedSender<String>,
     ) -> Result<String> {
         unimplemented!()
     }

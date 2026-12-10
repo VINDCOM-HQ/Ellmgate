@@ -13,6 +13,8 @@ Sandbox policies control how the shell commands an agent runs are isolated on th
 
 Open **Configuration → Security → Sandbox Policies** in the Admin Console (`/sandbox-policies`).
 
+Sandbox policies are separate from the organisation controls on [Policies](/admin-console/policies#organisation-controls). No control turns the sandbox on, not even **Maximum restriction**: controls decide which commands an agent may start, and only a sandbox policy contains what a running program, a trusted program or a background process does afterwards. Use both for the strongest boundary.
+
 The sandbox ships with Ellmgate. Nothing extra needs to be installed on each machine:
 
 | Platform | How commands are isolated                                                                                                                                                                                                                                                                                                           |

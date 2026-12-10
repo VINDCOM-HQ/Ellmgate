@@ -14,8 +14,6 @@ import {
 } from "#lib/server/gateway-roles.ts"
 import { resolvePrimaryDepartmentAt } from "#lib/server/department-utils.ts"
 import { executeGatewayAgentTool } from "#lib/server/gateway-agent-tools/execute.ts"
-import { executeSubagentTaskStreaming } from "#lib/server/gateway-agent-tools/subagent-task.ts"
-import { taskEventStream, wantsEventStream } from "#lib/server/gateway-agent-tools/task-stream.ts"
 import { gatewayToolByName } from "#lib/server/gateway-agent-tools/definitions.ts"
 import { gatewayToolOffered } from "#lib/server/gateway-agent-tools/resolve.ts"
 import { loadGatewayToolRules, resolveCallerPersona } from "#lib/server/gateway-agent-tools/caller-policy.ts"
@@ -55,10 +53,6 @@ export const POST: RequestHandler = async ({ request, params }) => {
       callerPersonaName: caller.name,
       providerId: body.providerId ?? undefined,
       modelId: body.modelId ?? undefined,
-    }
-
-    if (body.tool === "task" && wantsEventStream(request)) {
-      return taskEventStream((onChunk) => executeSubagentTaskStreaming(toolCtx, body.arguments, onChunk))
     }
 
     const output = await executeGatewayAgentTool(body.tool, body.arguments, toolCtx)

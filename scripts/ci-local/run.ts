@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { actArguments, eventPayload, type Revision } from "./act-plan.ts"
+import { actArguments, eventPayload, githubRepository, type GithubRepository, type Revision } from "./act-plan.ts"
 import {
   acquireRunLock,
   git,
@@ -198,9 +198,16 @@ function jobEnvironment(withToken: boolean): Record<string, string> {
   return Object.fromEntries(withToken ? [...inherited, ["GITHUB_TOKEN", githubToken()]] : inherited)
 }
 
+function originRepository(repo: string): GithubRepository {
+  const repository = githubRepository(git(repo, ["remote", "get-url", "origin"]))
+  if (!repository) throw new Error("origin must be a github.com repository")
+  return repository
+}
+
 async function main(): Promise<boolean> {
   const options = parseOptions(process.argv.slice(2))
   const repo = git(process.cwd(), ["rev-parse", "--show-toplevel"])
+  const repository = originRepository(repo)
   const target = options.target ?? options.base.replace(/^origin\//, "")
   const base = revision(repo, options.base, target)
   const head = revision(repo, options.head, headBranch(repo, options.head))
@@ -217,11 +224,11 @@ async function main(): Promise<boolean> {
   const root = workRoot()
   const release = acquireRunLock(root)
   try {
-    const checkout = prepareCheckout(repo, root, head.sha)
+    const checkout = prepareCheckout(repo, root, head.sha, repository)
     const runtime = await prepareRuntime(root, checkout, options.act, options.githubToken)
     const runDir = join(root, "runs", new Date().toISOString().replace(/[:.]/g, "-"))
     mkdirSync(join(runDir, "artifacts"), { recursive: true })
-    writeFileSync(join(runDir, "event.json"), JSON.stringify(eventPayload(options.event, base, head)))
+    writeFileSync(join(runDir, "event.json"), JSON.stringify(eventPayload(options.event, base, head, repository)))
     const context = { runtime, runDir, options, env: jobEnvironment(options.githubToken), sha: head.sha }
     const runs: WorkflowRun[] = []
     for (const workflow of selected) runs.push(await runWorkflow(context, workflow))

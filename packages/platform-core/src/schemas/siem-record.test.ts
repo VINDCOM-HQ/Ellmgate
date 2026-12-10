@@ -98,6 +98,27 @@ describe("SiemRecordV1", () => {
     expect(line.endsWith("\n")).toBe(true)
   })
 
+  it("carries the masked console change values of a console change event", () => {
+    const change = { before: { retentionDays: 30 }, after: { retentionDays: 90 }, complete: true, valuesDigest: "a".repeat(64) }
+    const parsed = SiemRecordV1.parse(JSON.parse(siemRecordLine(siemAuditRecord(auditRow, change))))
+    expect(parsed.type === "audit" && parsed.audit.consoleChange).toEqual(change)
+    expect(siemAuditRecord(auditRow).audit.consoleChange).toBeUndefined()
+  })
+
+  it("drops oversized console change values but keeps the event and its digest", () => {
+    const big = { text: "x".repeat(SIEM_RECORD_TRUNCATION_BYTES) }
+    const parsed = SiemRecordV1.parse(
+      JSON.parse(siemRecordLine(siemAuditRecord(auditRow, { before: big, after: big, complete: true, valuesDigest: "b".repeat(64) }))),
+    )
+    expect(parsed.type).toBe("audit")
+    expect(parsed.type === "audit" && parsed.audit.consoleChange).toEqual({
+      before: null,
+      after: null,
+      complete: false,
+      valuesDigest: "b".repeat(64),
+    })
+  })
+
   it("keeps a record under the truncation limit intact", () => {
     const record = siemAuditRecord(auditRow)
     expect(siemRecordLine(record)).toBe(encodeSiemRecordLine(record))

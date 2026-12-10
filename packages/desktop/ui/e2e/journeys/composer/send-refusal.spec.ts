@@ -4,6 +4,7 @@ import { composer, submitComposer } from "../../pages/composer"
 import { dialogs } from "../../pages/dialogs"
 import { dom } from "../../support/dom-hooks"
 import { uniqueLabel, withSession } from "../../support/sessions"
+import { offerTestModels } from "../../support/offered-models"
 import { en } from "../../support/ui-strings"
 
 const SEND_ROUTE = "**/api/v1/sessions/*/turns"
@@ -26,6 +27,10 @@ function noticeContaining(page: Page, text: string) {
 }
 
 test.describe("send refusals from the engine", () => {
+  test.beforeEach(async ({ page }) => {
+    await offerTestModels(page)
+  })
+
   test("model_not_available shows a safe notice with a choose-model action", async ({ page, engine, openSession }) => {
     await withSession(engine, uniqueLabel("e2e model refusal"), async ({ id }) => {
       await refuseSends(page, 409, {

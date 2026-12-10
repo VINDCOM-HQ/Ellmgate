@@ -15,6 +15,10 @@ export const SHADOW_AI_SOURCES = [
   "browser_extension",
   "model_file",
   "sdk_package",
+  "ai_agent",
+  "mcp_server",
+  "agent_plugin",
+  "api_key",
 ] as const
 export type ShadowAiSource = (typeof SHADOW_AI_SOURCES)[number]
 

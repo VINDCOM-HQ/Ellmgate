@@ -93,7 +93,13 @@ describe("config signing key settings route", () => {
       "config_signing_key.rotation_prepared",
       "config_signing_key.rotation_promoted",
     ])
-    expect(audits[0]?.details).toEqual({ kid: "k1_BBBBBBBBBBBBBBBB" })
+    expect(audits[0]?.details).toEqual({
+      kid: "k1_BBBBBBBBBBBBBBBB",
+      change: { v: 1, fields: ["kid"], masked: [] },
+    })
+    expect(audits[1]?.details).toEqual(
+      expect.objectContaining({ change: { v: 1, fields: ["status", "activatedAt"], masked: [] } }),
+    )
   })
 
   test("promoting without a prepared key is a conflict", async () => {

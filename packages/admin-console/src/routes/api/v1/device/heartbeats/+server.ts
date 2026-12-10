@@ -18,6 +18,8 @@ import { CommunityClient } from "@vindcom/platform-core/auth/community-clients"
 import { requireDeviceCaller, type DeviceEnrollment } from "#lib/server/device-caller.ts"
 import { bindRegistrationToActivation } from "#lib/server/enrollment/activation-store.ts"
 import { DeviceHeartbeat } from "@vindcom/platform-core/device-api/heartbeat"
+import { ConsoleContract } from "@vindcom/platform-core/device-api/console-contract"
+import { alertElevatedWithoutException } from "#lib/server/elevated-execution/device-report.ts"
 import type { RequestHandler } from "./$types"
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -51,6 +53,9 @@ export const POST: RequestHandler = async ({ request }) => {
       rawHostname: body.hostname,
       agentVersion: body.agentVersion,
       engineVersion: body.engineVersion ?? null,
+      configStatus: body.configStatus ?? null,
+      configContract: body.configContract ?? null,
+      execution: body.execution,
       agentType,
       clientId: auth.clientId ?? null,
       sessionCount: body.sessionCount,
@@ -65,6 +70,18 @@ export const POST: RequestHandler = async ({ request }) => {
     const revoked = registration.revokedAt !== null
     if (binding && agentId && !revoked) {
       await bindRegistrationToActivation({ agentId, ...binding, now })
+    }
+    if (!suspended && !revoked) {
+      await alertElevatedWithoutException({
+        auth,
+        request,
+        userId: dbUserId,
+        agentId,
+        enrollment,
+        execution: body.execution,
+        reportedHostname: hostname,
+        now,
+      })
     }
 
     const { usageLimits, blocked, blockedUntil } = await evaluateLimits(
@@ -150,7 +167,7 @@ export const POST: RequestHandler = async ({ request }) => {
       },
     }
     return Response.json(responseBody, {
-      headers: { ...enrollment.responseHeaders, "cache-control": "no-store" },
+      headers: { ...enrollment.responseHeaders, ...ConsoleContract.header(), "cache-control": "no-store" },
     })
   } catch (e) {
     return handleError(e)

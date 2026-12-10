@@ -23,7 +23,6 @@ use ellmgate_gateway_api::mcp::{
     McpCallPayload, McpInventoryPayload, McpInventoryQuery, McpToolCallRequest,
 };
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
 use uuid::Uuid;
 
 pub(crate) const CONSOLE_POLICY_VERSION: &str = "mcp-grant-v1";
@@ -403,6 +402,13 @@ impl AdminClient for PolicyPlaneAdmin {
         Ok(Vec::new())
     }
 
+    async fn fetch_tool_policy(
+        &self,
+        _auth: &AuthContext,
+    ) -> GatewayResult<ellmgate_gateway::admin::ToolPolicy> {
+        Ok(ellmgate_gateway::admin::ToolPolicy::default())
+    }
+
     async fn fetch_mcp_tool_allowlist(
         &self,
         _auth: &AuthContext,
@@ -423,17 +429,6 @@ impl AdminClient for PolicyPlaneAdmin {
         Ok(String::new())
     }
 
-    async fn call_agent_tool_task_stream(
-        &self,
-        _auth: &AuthContext,
-        _arguments: &str,
-        _persona_name: &str,
-        _provider_id: Option<&str>,
-        _model_id: Option<&str>,
-        _delta_tx: mpsc::UnboundedSender<String>,
-    ) -> GatewayResult<String> {
-        Ok(String::new())
-    }
     async fn open_provisional_usage(
         &self,
         _usage: &ellmgate_gateway::provisional_usage::ProvisionalUsage,

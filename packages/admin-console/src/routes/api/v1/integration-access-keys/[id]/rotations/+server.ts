@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { requireRole } from "#lib/server/auth.ts"
 import { handleError, parseBody, parseInput } from "#lib/server/api-utils.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { createdOnce } from "#lib/server/created-once.ts"
 import {
   enrichIntegrationKeyInfo,
@@ -33,7 +33,10 @@ export const POST: RequestHandler = async ({ request, params }) => {
         )
         const data = enrichIntegrationKeyInfo(rotated.row, assignedUsers)
 
-        await auditLog(auth, request, 201)
+        await recordConsoleChange(auth, request, 201, {
+          resourceId: keyId,
+          fields: ["tokenHash", "previousTokenHash", "previousTokenExpiresAt", "rotatedAt"],
+        })
 
         return Response.json(
           { data: { ...data, plaintextToken: rotated.plaintextToken } },

@@ -201,6 +201,7 @@ impl AppState {
         }
         let index = self
             .current_agent()
+            .or_else(|| self.default_agent())
             .and_then(|name| agents.iter().position(|agent| agent.as_str() == name))
             .unwrap_or(0);
         let len = agents.len() as i32;
@@ -665,6 +666,7 @@ impl AppState {
                 }
                 Some(effect)
             }
+            ListKind::BackgroundProcesses => self.confirm_stop_background_process(id, None),
             ListKind::Memory | ListKind::Status => None,
         }
     }

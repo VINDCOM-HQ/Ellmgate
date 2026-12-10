@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use super::*;
+use crate::enrollment::elevation::AssumedCaller;
+use crate::enrollment::test_console::{self, Mode, TOKEN};
 
 const START: &str = "/api/v1/device-enrollment/authorizations";
 const COMPLETE: &str = "/api/v1/device-enrollment/authorizations/nope/completion";
@@ -112,6 +114,7 @@ async fn enrolment_routes_need_the_authenticated_local_transport_and_no_origin()
 
 #[tokio::test]
 async fn enrolment_requests_must_be_strict_json() {
+    let _caller = AssumedCaller::administrator();
     let form = Request::post(START)
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
         .body(Body::from("link=x"))
@@ -158,6 +161,7 @@ fn a_bad_token_or_unknown_pending_enrolment_reveals_nothing() {
 }
 
 async fn bad_token_or_unknown_pending() {
+    let _caller = AssumedCaller::administrator();
     let (status, body) = send(
         true,
         post_json(
@@ -208,6 +212,7 @@ fn a_start_needs_either_a_link_or_a_console_and_token() {
 
 #[tokio::test]
 async fn an_anchor_import_is_not_accepted() {
+    let _caller = AssumedCaller::administrator();
     for invalid in [
         r#"{"consoleUrl":"https://console.example.com","anchor":{"v":1}}"#,
         r#"{"consoleUrl":"https://console.example.com","anchor":{"v":1},"pinnedFrom":"k1"}"#,
@@ -304,4 +309,114 @@ async fn confirmed_and_unenrolled_replies_are_typed_data_envelopes() {
         body,
         json!({ "data": { "enrollment": { "state": "unenrolled" }, "consoleNotified": false } })
     );
+}
+
+fn serialised<F: std::future::Future<Output = ()>>(work: impl FnOnce() -> F) {
+    let _lock = crate::config_get::managed_config_test_lock()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime")
+        .block_on(work());
+}
+
+fn token_start(console_url: &str) -> Request<Body> {
+    post_json(
+        START,
+        &json!({ "consoleUrl": console_url, "token": TOKEN }).to_string(),
+    )
+}
+
+const ENROL_REFUSAL: &str =
+    "Enrolment needs administrator rights. Ask your IT administrator to enrol this device.";
+const UNENROL_REFUSAL: &str =
+    "Unenrolling this device needs administrator rights. Ask your IT administrator.";
+
+#[test]
+fn a_standard_user_cannot_start_or_complete_an_enrolment() {
+    serialised(standard_user_enrolment_is_refused);
+}
+
+async fn standard_user_enrolment_is_refused() {
+    let _caller = AssumedCaller::standard_user();
+    let mock = test_console::start(Mode::Accept).await;
+    let (status, body) = send(true, token_start(&mock.url)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"]["code"], "elevation_required");
+    assert_eq!(body["error"]["message"], ENROL_REFUSAL);
+    assert!(!body.to_string().contains(TOKEN));
+    let (status, body) = send(true, post_json(START, r#"{"link":"ellmgate://enroll"}"#)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"]["code"], "elevation_required");
+    let (status, body) = send(
+        true,
+        post_json(COMPLETE, r#"{"deploymentFingerprint":"00"}"#),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"]["code"], "elevation_required");
+    assert!(
+        mock.seen.lock().expect("seen").enroll_bodies.is_empty(),
+        "a refused enrolment never reaches the admin console"
+    );
+}
+
+#[test]
+fn a_standard_user_cannot_unenrol_in_either_scope() {
+    serialised(standard_user_unenrolment_is_refused);
+}
+
+async fn standard_user_unenrolment_is_refused() {
+    let _caller = AssumedCaller::standard_user();
+    for path in [
+        CREDENTIAL,
+        "/api/v1/device-enrollment/credential?scope=user",
+    ] {
+        let (status, body) = send(true, deleting(path)).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{path}");
+        assert_eq!(body["error"]["code"], "unenroll_forbidden", "{path}");
+        assert_eq!(body["error"]["message"], UNENROL_REFUSAL, "{path}");
+    }
+    let (status, body) = send(
+        true,
+        deleting("/api/v1/device-enrollment/credential?scope=machine"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"]["code"], "elevation_required");
+}
+
+#[test]
+fn an_administrator_can_start_and_withdraw_an_enrolment() {
+    serialised(administrator_enrolment_reaches_the_console);
+}
+
+async fn administrator_enrolment_reaches_the_console() {
+    let _caller = AssumedCaller::administrator();
+    let mock = test_console::start(Mode::Accept).await;
+    let (status, body) = send(true, token_start(&mock.url)).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert_eq!(body["data"]["enrollment"]["state"], "pending");
+    let flow_id = body["data"]["flowId"]
+        .as_str()
+        .expect("flow id")
+        .to_string();
+    assert_eq!(mock.seen.lock().expect("seen").enroll_bodies.len(), 1);
+    let (status, _) = send(true, deleting(&format!("{START}/{flow_id}"))).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(mock.seen.lock().expect("seen").unenroll_proofs.len(), 1);
+}
+
+#[test]
+fn an_administrator_passes_the_user_scope_unenrol_gate() {
+    serialised(administrator_unenrolment_is_answered);
+}
+
+async fn administrator_unenrolment_is_answered() {
+    let _caller = AssumedCaller::administrator();
+    let (status, body) = send(true, deleting(CREDENTIAL)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body["data"]["enrollment"]["state"].is_string());
 }

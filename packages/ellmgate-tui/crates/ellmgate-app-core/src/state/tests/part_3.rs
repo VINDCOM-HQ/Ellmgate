@@ -513,6 +513,11 @@ fn compaction_settings(disabled: bool) -> ellmgate_engine_api::settings::Effecti
         session_exports: None,
         effort_policy: None,
         logging: None,
+        execution: ellmgate_engine_api::settings::ExecutionStatus {
+            elevated: false,
+            kinds: Vec::new(),
+            effective: ellmgate_engine_api::settings::ElevatedExecutionMode::Refuse,
+        },
     }
 }
 

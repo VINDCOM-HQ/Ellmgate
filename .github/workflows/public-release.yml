@@ -91,6 +91,12 @@ jobs:
         if: steps.absent.outputs.publish == 'true'
         run: bun run check:versions
 
+      - name: The version has reviewed release notes
+        if: steps.absent.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bun run check:release-notes "${VERSION}"
+
   desktop:
     name: OS packages
     needs: resolve
@@ -134,9 +140,9 @@ jobs:
     if: needs.resolve.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment: release
+    environment: release-publish
     permissions:
-      contents: write
+      contents: read
       id-token: write
       attestations: write
     steps:
@@ -164,7 +170,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: packaging/linux/check-release-assets.sh
+          sparse-checkout: |
+            packaging/linux/check-release-assets.sh
+            release/notes/${{ needs.resolve.outputs.version }}.md
           sparse-checkout-cone-mode: false
           path: checks
 
@@ -200,6 +208,11 @@ jobs:
         run: |
           set -euo pipefail
           NOTES="${RUNNER_TEMP}/notes.md"
+          CHANGES="checks/release/notes/${VERSION}.md"
+          if [ ! -s "${CHANGES}" ]; then
+            echo "::error::release/notes/${VERSION}.md is missing; every public release needs reviewed notes"
+            exit 1
+          fi
           image_row() {
             local label="$1" name="$2" digest="$3"
             local repo="${IMAGE_NAMESPACE}/ellmgate-${name}-community"
@@ -209,6 +222,10 @@ jobs:
             echo "## Ellmgate ${VERSION}"
             echo
             echo "Ellmgate Community Edition ${VERSION}, built from ${GITHUB_SHA}. Documentation: https://docs.ellmgate.ai"
+            echo
+            echo "### What's changed"
+            echo
+            sed -e 's/\r$//' -e 's/^### /#### /' "${CHANGES}"
             echo
             echo "### OS packages and VS Code extension"
             echo
@@ -281,9 +298,19 @@ jobs:
           } >> "${NOTES}"
           cat "${NOTES}" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Release App token
+        id: release-app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: VINDCOM-HQ
+          repositories: ellmgate
+          permission-contents: write
+
       - name: Publish the release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.release-app.outputs.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.resolve.outputs.tag }}
           VERSION: ${{ needs.resolve.outputs.version }}

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test"
 import { PgDialect } from "drizzle-orm/pg-core"
 import { getTableName, type SQL, type Table } from "drizzle-orm"
+import { License } from "@vindcom/platform-core/schemas/license"
 
 const dialect = new PgDialect()
 const TENANT = "a1000000-0000-4000-8000-000000000001"
@@ -26,11 +27,23 @@ function selectFrom(table: Table) {
   return node
 }
 
-mock.module("#db", () => ({ db: () => ({ select: () => ({ from: selectFrom }) }) }))
-mock.module("#lib/server/license-features.ts", () => ({ getEffectiveLicenseContext: async () => ({ tier: "community" }) }))
+const fakeDb = () => ({ select: () => ({ from: selectFrom }) })
+mock.module("#db", () => ({
+  db: fakeDb,
+  withTenantDbTransaction: async <T>(_tenantId: string, run: (tx: ReturnType<typeof fakeDb>) => Promise<T>) => run(fakeDb()),
+}))
+mock.module("#lib/server/license-features.ts", () => ({
+  getEffectiveLicenseContext: async () => ({ tier: "community", features: { ...License.UNLICENSED_FEATURES } }),
+}))
 mock.module("#lib/server/subject-role-resolution.ts", () => ({ matchRolesForTenantSubject: async () => [] }))
 mock.module("#lib/server/agents-md/caller.ts", () => ({ resolveAgentsMdForCaller: async () => null }))
-mock.module("./managed-config-builder", () => ({ computeAgentConfigEtag: async () => "etag" }))
+const etagCalls: unknown[][] = []
+mock.module("./managed-config-builder", () => ({
+  computeAgentConfigEtag: async (...args: unknown[]) => {
+    etagCalls.push(args)
+    return "etag"
+  },
+}))
 
 const { resolveConfigCaller } = await import("./config-caller")
 
@@ -83,6 +96,24 @@ describe("resolveConfigCaller", () => {
     const query = userQuery()
     expect(query.sql).toContain('"user"."entra_object_id" = $2')
     expect(query.sql).not.toContain('"user"."id" = $')
+  })
+
+  it("binds the elevated execution section to the signed subject and folds it into the ETag", async () => {
+    state.userRows = [{ id: CONSOLE_USER, idpUserId: "local:member@example.test" }]
+    etagCalls.length = 0
+    const resolved = await resolveConfigCaller(auth(CONSOLE_USER, "console"))
+    expect(resolved?.elevatedExecution.managed).toEqual({
+      mode: "refuse",
+      privilegeEscalation: "deny",
+      boundTo: { subject: CONSOLE_USER, deviceKeyThumbprint: null },
+    })
+    expect(etagCalls[0]?.[4]).toBe(resolved?.elevatedExecution.etagPart)
+  })
+
+  it("binds to the token subject when the caller has no user row", async () => {
+    const resolved = await resolveConfigCaller(auth("idp|unprovisioned", "idp"))
+    expect(resolved?.elevatedExecution.managed.boundTo.subject).toBe("idp|unprovisioned")
+    expect(resolved?.elevatedExecution.managed.mode).toBe("refuse")
   })
 
   it("resolves no user row for a caller whose subject space is unknown", async () => {

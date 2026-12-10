@@ -19,15 +19,20 @@ import {
   CreateShareRequest,
   FolderView,
   MessageView,
+  PolicyHold,
   ProviderRetryStage,
   ReasoningEffort,
   SealedContentPurgeResult,
   SealedContentReport,
   SealedTitle,
   SelectablePersona,
+  SessionDownload,
   SessionSummary,
+  ShareAccess,
+  ShareAudienceEntry,
   ShareAudienceResponse,
   ShareInfo,
+  SharePolicyView,
   SharePurpose,
   SharedMessage,
   SharedView,
@@ -46,6 +51,7 @@ import {
   TurnRequest,
   TurnUsage,
   UpdateSessionRequest,
+  UpdateShareRequest,
 } from "@vindcom/platform-core/gateway-api/schemas.gen"
 import { dataOf, pageOf } from "@vindcom/platform-core/gateway-api/envelope"
 import { z } from "zod"
@@ -62,9 +68,21 @@ export type ClientAttachment = TurnAttachment
 export type WireReasoningEffort = ReasoningEffort
 export type ChatCompletionBody = TurnRequest
 export type SummarizeSessionResult = SummarizeResult
+export type GatewaySessionDownload = SessionDownload
 export type { SealedContentReport, SealedContentPurgeResult, ChatProvider, SelectablePersona }
 
-export type { ShareInfo, SharedView, SharedMessage, ShareAudienceResponse, CreateShareRequest, SharePurpose }
+export type {
+  ShareInfo,
+  SharedView,
+  SharedMessage,
+  ShareAudienceResponse,
+  CreateShareRequest,
+  SharePurpose,
+  ShareAccess,
+  ShareAudienceEntry,
+  SharePolicyView,
+  UpdateShareRequest,
+}
 
 export type SharedMessagePage = { readonly data: SharedMessage[]; readonly nextCursor: string | null }
 
@@ -73,9 +91,10 @@ export type GatewayChatDelta =
   | { type: "dlpRedaction"; count: number }
   | { type: "budget_warning"; notice: BudgetNotice }
   | { type: "attachmentsOmitted"; count: number }
+  | { type: "toolsUnavailable" }
   | { type: "notice_skipped" }
   | ({ type: "usage" } & TurnUsage)
-  | { type: "done"; finishReason: string }
+  | { type: "done"; finishReason: string; refusalClass?: string | null; policyHold?: PolicyHold | null }
   | { type: "error"; message: string; code?: string }
   | { type: "compaction"; message: string }
   | { type: "provider_retry"; stage: ProviderRetryStage }
@@ -119,13 +138,13 @@ export type GatewayClient = {
   createSession(body: CreateSessionBody): Promise<GatewaySession>
   getSession(id: string): Promise<GatewaySession>
   listMessages(sessionId: string): Promise<GatewayMessage[]>
+  downloadSession(sessionId: string): Promise<GatewaySessionDownload>
   deleteSession(id: string): Promise<void>
   deleteAllSessions(): Promise<void>
   deleteMessage(sessionId: string, messageId: string): Promise<void>
   renameSession(id: string, title: string): Promise<GatewaySession>
   setActiveLeaf(sessionId: string, messageId: string): Promise<void>
   setArchived(sessionId: string, archived: boolean): Promise<void>
-  setTags(sessionId: string, tags: string[]): Promise<GatewaySession>
   setSessionFolder(sessionId: string, folderId: string | null): Promise<void>
   listFolders(): Promise<GatewayFolder[]>
   createFolder(name: string): Promise<GatewayFolder>
@@ -133,6 +152,9 @@ export type GatewayClient = {
   deleteFolder(folderId: string): Promise<void>
   createShare(sessionId: string, request: CreateShareRequest): Promise<ShareInfo>
   revokeShare(sessionId: string): Promise<void>
+  getShareAccess(sessionId: string): Promise<ShareAccess>
+  updateShareAccess(sessionId: string, request: UpdateShareRequest): Promise<ShareAccess>
+  getSharePolicy(): Promise<SharePolicyView>
   getShared(shareId: string): Promise<SharedView>
   getSharedMessages(shareId: string, cursor: string | null): Promise<SharedMessagePage>
   getShareAudience(query: string): Promise<ShareAudienceResponse>
@@ -176,6 +198,7 @@ export type GatewayClient = {
     approvalId: string,
     decision: ToolApprovalDecisionKind,
   ): Promise<ToolApprovalDecisionResult>
+  acknowledgePolicyHold(sessionId: string): Promise<void>
   json(path: string, init?: RequestInit): Promise<unknown>
 }
 
@@ -306,6 +329,8 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
   return {
     json,
     decideToolApproval,
+    acknowledgePolicyHold: (sessionId) =>
+      send(`${sessionPath(sessionId)}/policy-hold/acknowledgement`, { method: "POST" }),
     listSessions: () => everyPage(SessionSummary, "/api/v1/sessions"),
     createSession: async (body) =>
       resource(SessionSummary, "/api/v1/sessions", {
@@ -315,6 +340,7 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
       }),
     getSession: (id) => resource(SessionSummary, sessionPath(id)),
     listMessages: (sessionId) => wholeTranscript(`${sessionPath(sessionId)}/messages`),
+    downloadSession: (sessionId) => resource(SessionDownload, `${sessionPath(sessionId)}/download`),
     deleteSession: (id) => send(sessionPath(id), { method: "DELETE" }),
     deleteAllSessions: () => send("/api/v1/sessions", { method: "DELETE" }),
     deleteMessage: (sessionId, messageId) =>
@@ -328,7 +354,6 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
     setArchived: async (sessionId, archived) => {
       await updateSession(sessionId, { archived })
     },
-    setTags: (sessionId, tags) => updateSession(sessionId, { tags }),
     setSessionFolder: async (sessionId, folderId) => {
       await updateSession(sessionId, { folderId })
     },
@@ -352,6 +377,13 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
         body: JSON.stringify(CreateShareRequest.parse(request)),
       }),
     revokeShare: (sessionId) => send(`${sessionPath(sessionId)}/shares`, { method: "DELETE" }),
+    getShareAccess: (sessionId) => resource(ShareAccess, `${sessionPath(sessionId)}/shares`),
+    updateShareAccess: (sessionId, request) =>
+      resource(ShareAccess, `${sessionPath(sessionId)}/shares`, {
+        method: "PATCH",
+        body: JSON.stringify(UpdateShareRequest.parse(request)),
+      }),
+    getSharePolicy: () => resource(SharePolicyView, "/api/v1/share-policy"),
     getShared: (shareId) => resource(SharedView, `/api/v1/shares/${encodeURIComponent(shareId)}`),
     getSharedMessages: (shareId, cursor) =>
       parsed(
@@ -456,6 +488,7 @@ async function streamChatSse(
       onRedactionNotice: (count) => onEvent({ type: "dlpRedaction", count }),
       onBudgetWarning: (notice) => onEvent({ type: "budget_warning", notice }),
       onAttachmentsOmitted: (count) => onEvent({ type: "attachmentsOmitted", count }),
+      onToolsUnavailable: () => onEvent({ type: "toolsUnavailable" }),
       onRequestId: (id) => {
         requestId = id
       },

@@ -1,0 +1,23 @@
+{
+  "id": "bk_01jcz8k3m5n6p7q8r9s0t00011",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+  "order": 11,
+  "type": "tool_call",
+  "callId": "tc_01jcz8k3m5n6p7q8r9s0t00011",
+  "toolName": "bash",
+  "executor": "engine",
+  "progress": {
+    "status": "failed",
+    "input": {
+      "command": "python -c \"import shutil; shutil.rmtree('build')\""
+    },
+    "errorMessage": "Blocked by your organisation's policy.",
+    "failure": "permission_denied",
+    "refusalSource": "organisation",
+    "refusalClass": "file_delete",
+    "policyDetail": "Your organisation's policy does not allow deleting files.",
+    "startedAt": "2024-11-14T02:06:41.000Z",
+    "endedAt": "2024-11-14T02:06:41.010Z"
+  }
+}

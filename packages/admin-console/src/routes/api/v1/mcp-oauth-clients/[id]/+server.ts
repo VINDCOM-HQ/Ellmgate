@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm"
 import { db } from "#db"
 import { mcpOauthClientTable, mcpServerTable } from "#schema"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, handleError } from "#lib/server/api-utils.ts"
 import { openMcpOauthRegistrationAccessToken, summariseMcpOauthClient } from "#lib/server/mcp-oauth-client.ts"
 import {
@@ -110,11 +110,13 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
     const deleted = removed.find((row) => row.id === oauthClientId && row.tenantId === auth.tenantId)
     if (!deleted) throw new ApiError(404, "OAuth application not found")
 
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
+      resourceId: deleted.id,
+      before: deleted,
+      after: null,
       details: {
         operation: "mcp.oauth_client.delete",
         registrationMode: client.registrationMode,
-        issuer: client.issuer,
         ...reclaim,
       },
     })

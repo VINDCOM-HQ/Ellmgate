@@ -87,29 +87,48 @@ export function plainRefusalText(raw: string | null | undefined, limit = REFUSAL
 
 export type ToolFailureCode = ToolCallFailed["failure"]
 
-export type ToolRefusalKind = "policy" | "rejected" | "dismissed"
+export type ToolRefusalSource = NonNullable<ToolCallFailed["refusalSource"]>
+
+export type ToolRefusalKind = "organisation" | "policy" | "rejected" | "dismissed"
 
 export type ToolRefusal = {
   readonly kind: ToolRefusalKind
   readonly reason?: string
+  readonly detail?: string
 }
 
 export type ToolFailureFields = {
   readonly failure?: ToolFailureCode
   readonly errorMessage?: string
   readonly feedback?: string
+  readonly refusalSource?: ToolRefusalSource
+  readonly policyDetail?: string
 }
+
+export const ORGANISATION_REFUSAL_TEXT = "Blocked by your organisation's policy."
 
 function refusal(kind: ToolRefusalKind, raw: string | undefined): ToolRefusal {
   const reason = plainRefusalText(raw)
   return reason === undefined ? { kind } : { kind, reason }
 }
 
+function organisationRefusal(rawDetail: string | undefined): ToolRefusal {
+  const detail = plainRefusalText(rawDetail)
+  return detail === undefined ? { kind: "organisation" } : { kind: "organisation", detail }
+}
+
+function deniedRefusal(fields: ToolFailureFields): ToolRefusal {
+  if (fields.refusalSource === "agent" || fields.refusalSource === "built_in") {
+    return refusal("policy", fields.errorMessage)
+  }
+  return organisationRefusal(fields.policyDetail)
+}
+
 export function toolRefusalOf(fields: ToolFailureFields): ToolRefusal | undefined {
   switch (fields.failure) {
     case "permission_denied":
     case "policy_denied":
-      return refusal("policy", fields.errorMessage)
+      return deniedRefusal(fields)
     case "permission_rejected":
       return refusal("rejected", fields.feedback)
     case "question_dismissed":

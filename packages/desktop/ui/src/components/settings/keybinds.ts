@@ -79,6 +79,12 @@ export function searchEntries(
 
 export const hasAnyIds = (sections: SectionedIds) => sections.some((group) => group.ids.length > 0)
 
+export const nonEmptySections = (sections: SectionedIds): KeybindSection[] =>
+  sections.filter((group) => group.ids.length > 0).map((group) => group.section)
+
+export const idsInSection = (sections: SectionedIds, section: KeybindSection): readonly string[] =>
+  sections.find((group) => group.section === section)?.ids ?? []
+
 export function hasOverrides(overrides: Readonly<Record<string, unknown>> | undefined) {
   return Object.values(overrides ?? {}).some((value) => typeof value === "string")
 }

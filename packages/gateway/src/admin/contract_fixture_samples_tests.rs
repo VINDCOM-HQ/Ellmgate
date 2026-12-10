@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, TimeZone, Utc};
 use ellmgate_gateway_api::sessions::{MessageRole, MessageView};
-use ellmgate_gateway_api::share::ShareGrants;
+use ellmgate_gateway_api::share::{DepartmentGrant, ShareGrants};
 use gateway_core::admin::*;
 use gateway_core::device_heartbeat::{DeviceAuditHeartbeat, HeartbeatDropped, HeartbeatEvaluated};
 use gateway_core::device_refusal::{
@@ -10,7 +10,7 @@ use gateway_core::device_refusal::{
     DeviceRefusalReason,
 };
 use gateway_core::session_export::{
-    SessionExportPrincipal, SessionExportRegisterRequest, SharePurpose,
+    SessionExportAudienceUpdate, SessionExportPrincipal, SessionExportRegisterRequest, SharePurpose,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -115,6 +115,15 @@ pub(super) fn agent_tool_call() -> Value {
     ))
 }
 
+pub(super) fn agent_task_resolution() -> Value {
+    emitted(AgentTaskResolutionRequest {
+        arguments: r#"{"description":"Review the diff","prompt":"Check the change","subagent_type":"code-review"}"#,
+        persona_name: "engineering",
+        provider_id: "openai",
+        model_id: "gpt-5",
+    })
+}
+
 pub(super) fn quota_check() -> Value {
     emitted(QuotaCheckRequest { model_id: "gpt-5" })
 }
@@ -191,6 +200,19 @@ pub(super) fn session_export_register() -> Value {
             departments: vec![],
         },
     ))
+}
+
+pub(super) fn session_export_audience_update() -> Value {
+    emitted(SessionExportAudienceUpdate {
+        audience: ShareGrants {
+            users: vec![id(SECOND)],
+            roles: vec![],
+            departments: vec![DepartmentGrant {
+                id: id(FOURTH),
+                include_sub_departments: true,
+            }],
+        },
+    })
 }
 
 pub(super) fn session_export_viewer() -> Value {
@@ -322,12 +344,52 @@ pub(super) fn tool_approval_audit() -> Value {
         action: "gateway.tool_approval.allowed_once",
         user_id: UserId::new(id(FIRST)),
         session_id: Some(id(THIRD)),
-        tool_name: "github_create_issue".into(),
-        server_name: "github".into(),
+        tool_name: Some("github_create_issue".into()),
+        server_name: Some("github".into()),
         auth_method: "oidc",
         integration_key_id: None,
         occurred_at: at(),
+        refusal_class: None,
+        blocks: None,
+        block_limit: None,
     })
+}
+
+pub(super) fn session_delete_audit() -> Value {
+    emitted(SessionDeleteAuditEvent {
+        request_id: id(SECOND),
+        action: SESSION_DELETE_ACTION,
+        user_id: UserId::new(id(FIRST)),
+        sessions_deleted: 1,
+        shared_copies_removed: 1,
+        scope: SessionDeleteScope::One,
+    })
+}
+
+pub(super) fn session_download_audit() -> Value {
+    emitted(SessionDownloadAuditEvent {
+        request_id: id(SECOND),
+        action: SESSION_DOWNLOAD_ACTION,
+        user_id: UserId::new(id(FIRST)),
+        session_id: id(THIRD),
+        messages: 4,
+        format: SessionDownloadAuditFormat::Markdown,
+    })
+}
+
+pub(super) fn audit_dropped() -> Value {
+    let event = AuditDroppedEvent::summarise(
+        id(SECOND),
+        vec![AuditDroppedEntry {
+            kind: "chat_outcome".into(),
+            reason: "outbox_full".into(),
+            dropped: 3,
+            first_dropped_at: at(),
+            last_dropped_at: at(),
+        }],
+    )
+    .unwrap_or_else(|| panic!("a summary needs an entry"));
+    emitted(event)
 }
 
 pub(super) fn session_retention_audit() -> Value {

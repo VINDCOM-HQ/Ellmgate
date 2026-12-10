@@ -1,6 +1,6 @@
 import type { SecurityPoliciesConsoleHost } from "@vindcom/platform-core/enterprise-contracts/security-policies"
 import { isTableMissing } from "#lib/server/api-utils.ts"
-import { auditDiff } from "#lib/server/audit-details.ts"
+import { ConsoleChangeFields } from "#lib/server/console-change-fields.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { getEffectiveLicenseContext } from "#lib/server/license-features.ts"
 
@@ -14,6 +14,6 @@ export function createSecurityPoliciesHost(): SecurityPoliciesConsoleHost {
     publishSecurityChanged: (tenantId) => {
       void ConfigPublisher.publishConfigChanged(tenantId, "security")
     },
-    auditDiff: (before, after, keys) => auditDiff(before, after, keys),
+    auditDiff: (before, after, keys) => ConsoleChangeFields.diff(before, after, keys),
   }
 }

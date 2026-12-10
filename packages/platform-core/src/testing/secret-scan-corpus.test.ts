@@ -38,7 +38,9 @@ describe("false-positive corpus: the repository's own tracked source and config"
 
   it("keeps every per-file allowlist entry necessary (each still contains a finding)", () => {
     const stale = FILE_ALLOWLIST.filter((entry) => {
-      const text = readCorpusText(ROOT, entry.pattern)
+      const matches = allowlistMatcher([entry])
+      const path = FILES.find((file) => matches(file) !== undefined) ?? entry.pattern
+      const text = readCorpusText(ROOT, path)
       return isStaleAllowlistEntry(entry, text, (body) => SecretScan.scan(body).length)
     })
     expect(stale.map((entry) => entry.pattern)).toEqual([])

@@ -1,17 +1,19 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test"
 import { GLOBAL_ADMINISTRATOR_PERMISSIONS } from "#lib/built-in-roles.ts"
-import { readdirSync, readFileSync } from "node:fs"
-import { dirname, join, sep } from "node:path"
+import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { isHttpError } from "@sveltejs/kit"
+import { isHttpError, isRedirect } from "@sveltejs/kit"
 import { License } from "@vindcom/platform-core/schemas/license"
 import { featureAccessMessage } from "@vindcom/platform-core/schemas/license-access"
 import { licenseFeatureRequired } from "@vindcom/platform-core/http/license-refusal"
 import { z } from "zod"
 import {
+  ENTERPRISE_DEEP_LINK_GATES,
   ENTERPRISE_NAV_GATES,
   GATE_TENANT,
+  EXTENSION_ACTION,
   communityLicenceContext,
+  navClaimingExtensions,
   type ApiGate,
 } from "./enterprise-nav-gates.test-fixture.ts"
 
@@ -69,8 +71,9 @@ mock.module("#lib/server/gateway-tenant.ts", () => ({
   configuredDeploymentTenant: async () => ({ id: GATE_TENANT }),
 }))
 
-mock.module("#lib/server/enterprise/loaders/hivemind-console.ts", () => ({
-  loadHiveMindConsole: async () => ({ courier: { isConfigured: () => false } }),
+mock.module("#lib/server/enterprise/loaders/console-extensions.ts", () => ({
+  loadConsoleExtensions: async () => navClaimingExtensions(),
+  loadOptionalConsoleExtensions: async () => navClaimingExtensions(),
 }))
 
 mock.module("#lib/server/device-caller.ts", () => ({
@@ -128,38 +131,18 @@ const MUTATING_API_GATES: readonly MutatingApiGate[] = [
   },
 ]
 
-const WIKI_ROUTES_DIR = join(ROUTES_DIR, "wiki")
-
-const WIKI_DEEP_LINK_PARAMS: Readonly<Record<string, string>> = { page: "start", candidateId: "candidate-1" }
-
-type WikiServerModule = {
-  readonly module: string
-  readonly path: string
-  readonly source: string
-}
-
-function wikiPathOf(module: string): string {
-  const directory = dirname(module).split(sep).join("/")
-  const segments = directory === "." ? "" : `/${directory}`
-  return `/wiki${segments}`.replaceAll(/\[([^\]]+)\]/g, (_match, name: string) => WIKI_DEEP_LINK_PARAMS[name] ?? "x")
-}
-
-function wikiServerModules(): readonly WikiServerModule[] {
-  return readdirSync(WIKI_ROUTES_DIR, { recursive: true, encoding: "utf8" })
-    .filter((entry) => entry.endsWith("+page.server.ts"))
-    .sort()
-    .map((module) => ({
-      module,
-      path: wikiPathOf(module),
-      source: readFileSync(join(WIKI_ROUTES_DIR, module), "utf8"),
-    }))
-}
-
-const WIKI_SERVER_MODULES = wikiServerModules()
-
-const WIKI_PAGE_LOADS = WIKI_SERVER_MODULES.filter((entry) => entry.source.includes("loadWikiPage("))
-
-const WIKI_ACTION_MODULES = WIKI_SERVER_MODULES.filter((entry) => entry.source.includes("runWikiAction("))
+const MOUNTED_PATHS: readonly string[] = [
+  ...new Set(
+    [
+      ...ENTERPRISE_NAV_GATES.filter((gate) => gate.page.kind === "mount").map(
+        (gate) => gate.href.split("?")[0] ?? gate.href,
+      ),
+      ...ENTERPRISE_DEEP_LINK_GATES.filter((gate) => gate.page.kind === "mount").map((gate) =>
+        gate.route.replaceAll(/\[[^\]]+\]/g, "x"),
+      ),
+    ].sort(),
+  ),
+]
 
 const ErrorBody = z.object({
   error: z.object({
@@ -192,12 +175,19 @@ async function callHandler(gate: Extract<ApiGate, { kind: "handler" }>): Promise
   return response
 }
 
-async function callWikiAction(path: string): Promise<unknown> {
-  const { requireWikiAction } = await import("#lib/server/wiki-route.ts")
-  return requireWikiAction({ request: new Request(new URL(path, "http://localhost")) }).then(
+async function callMountAction(path: string): Promise<unknown> {
+  const { runExtensionAction } = await import("#lib/server/console-extension-route.ts")
+  const url = new URL(`${path}?op=${EXTENSION_ACTION}`, "http://localhost")
+  return runExtensionAction({ request: new Request(url, { method: "POST" }), url }).then(
     () => null,
     (cause: unknown) => cause,
   )
+}
+
+async function mountLoadOutcome(path: string): Promise<unknown> {
+  const { loadExtensionPage } = await import("#lib/server/console-extension-route.ts")
+  const url = new URL(path, "http://localhost")
+  return settled(() => loadExtensionPage({ request: new Request(url), url }))
 }
 
 async function importedModule(module: string): Promise<Record<string, unknown>> {
@@ -221,16 +211,6 @@ async function callMutating(gate: MutatingApiGate): Promise<Response> {
   return response
 }
 
-function wikiEvent(path: string, method: "GET" | "POST") {
-  const url = new URL(path, "http://localhost")
-  return {
-    request: new Request(url, { method }),
-    url,
-    params: WIKI_DEEP_LINK_PARAMS,
-    parent: async () => ({ tenantId: GATE_TENANT, isAdmin: true, hiveMindEntitled: true, courierConfigured: false }),
-  }
-}
-
 async function settled(run: () => unknown): Promise<unknown> {
   try {
     return { resolved: await run() }
@@ -239,32 +219,21 @@ async function settled(run: () => unknown): Promise<unknown> {
   }
 }
 
-async function wikiLoadOutcome(entry: WikiServerModule): Promise<unknown> {
-  const load = (await importedModule(join(WIKI_ROUTES_DIR, entry.module))).load
-  if (!isHandler(load)) throw new Error(`${entry.module} has no load function`)
-  return settled(() => load(wikiEvent(entry.path, "GET")))
-}
-
-async function wikiActionOutcomes(entry: WikiServerModule): Promise<ReadonlyArray<readonly [string, unknown]>> {
-  const actions = (await importedModule(join(WIKI_ROUTES_DIR, entry.module))).actions
-  if (!isRecord(actions)) throw new Error(`${entry.module} has no actions`)
-  return Promise.all(
-    Object.entries(actions).map(async ([name, action]) => {
-      if (!isHandler(action)) throw new Error(`${entry.module} action ${name} is not a function`)
-      const outcome = await settled(() => action(wikiEvent(`${entry.path}?/${name}`, "POST")))
-      return [name, outcome] as const
-    }),
-  )
-}
-
-function hiveMindLicenceCard(refused: unknown): unknown {
+function licenceCard(refused: unknown): unknown {
   if (!isHttpError(refused, 403)) return { notRefused: refused }
   return { code: refused.body.code, view: enterpriseErrorView(403, refused.body) }
 }
 
-const HIVEMIND_LICENCE_CARD = {
-  code: "license_required",
-  view: { kind: "licence", access: "needs_enterprise", featureLabel: "HiveMind Wiki" },
+function expectedLicenceCard(path: string) {
+  const route = License.enterpriseNavRouteFor(path)
+  return {
+    code: "license_required",
+    view: {
+      kind: "licence",
+      access: "needs_enterprise",
+      featureLabel: route === null ? null : License.featureLabelOf(route.feature),
+    },
+  }
 }
 
 const API_GATES = [
@@ -279,7 +248,7 @@ beforeEach(() => {
 describe("Enterprise APIs behind each navigation entry under a Community licence", () => {
   for (const gate of API_GATES) {
     const api = gate.api
-    const label = api.kind === "handler" ? `GET ${api.path}` : `wiki action ${api.path}`
+    const label = api.kind === "handler" ? `GET ${api.path}` : `mounted action ${api.path}`
 
     it(`${label} (${gate.href}) answers 403 license_required for the ${gate.feature} feature`, async () => {
       if (api.kind === "handler") {
@@ -290,7 +259,7 @@ describe("Enterprise APIs behind each navigation entry under a Community licence
         expect(body.error.details).toEqual({ requirement: "feature", feature: gate.feature })
         return
       }
-      const refused = await callWikiAction(api.path)
+      const refused = await callMountAction(api.path)
       expect(isHttpError(refused, 403)).toBe(true)
       if (isHttpError(refused)) expect(refused.body.code).toBe("license_required")
     })
@@ -300,7 +269,7 @@ describe("Enterprise APIs behind each navigation entry under a Community licence
       if (api.kind === "handler") {
         expect((await callHandler(api)).status).toBe(401)
       } else {
-        expect(isHttpError(await callWikiAction(api.path), 401)).toBe(true)
+        expect(isHttpError(await callMountAction(api.path), 401)).toBe(true)
       }
       expect(state.licenceChecks).toEqual([])
     })
@@ -327,49 +296,33 @@ describe("Enterprise write APIs behind the locked pages under a Community licenc
   }
 })
 
-describe("Every /wiki page and form action under a Community licence", () => {
-  it("finds the wiki page loads and form actions to check", () => {
-    expect(WIKI_PAGE_LOADS.map((entry) => entry.path)).toEqual(
-      expect.arrayContaining([
-        "/wiki",
-        "/wiki/page/start",
-        "/wiki/source-compiler/candidate-1",
-        "/wiki/operations/lab",
-      ]),
-    )
-    expect(WIKI_ACTION_MODULES.map((entry) => entry.path)).toEqual(
-      expect.arrayContaining(["/wiki/policy", "/wiki/source-compiler/candidate-1", "/wiki/source-compiler/intake"]),
-    )
+describe("Every Enterprise route served through the extension mount under a Community licence", () => {
+  it("finds the mounted pages to check", () => {
+    expect(MOUNTED_PATHS.length).toBeGreaterThan(0)
+    for (const path of MOUNTED_PATHS) expect(License.enterpriseNavRouteFor(path)).not.toBeNull()
   })
 
-  for (const entry of WIKI_PAGE_LOADS) {
-    it(`page ${entry.path} answers 401 to an anonymous caller before any licence check`, async () => {
+  for (const path of MOUNTED_PATHS) {
+    it(`page ${path} sends an anonymous caller to sign in before any licence check`, async () => {
       state.anonymous = true
-      expect(isHttpError(await wikiLoadOutcome(entry), 401)).toBe(true)
+      const refused = await mountLoadOutcome(path)
+      expect(isRedirect(refused)).toBe(true)
+      if (isRedirect(refused)) expect(refused.location.startsWith("/login?returnUrl=")).toBe(true)
       expect(state.licenceChecks).toEqual([])
     })
 
-    it(`page ${entry.path} answers 403 with the HiveMind licence card once signed in`, async () => {
-      expect(hiveMindLicenceCard(await wikiLoadOutcome(entry))).toEqual(HIVEMIND_LICENCE_CARD)
+    it(`page ${path} answers 403 with the feature's licence card once signed in`, async () => {
+      expect(licenceCard(await mountLoadOutcome(path))).toEqual(expectedLicenceCard(path))
     })
-  }
 
-  for (const entry of WIKI_ACTION_MODULES) {
-    it(`every form action on ${entry.path} answers 401 to an anonymous caller before any licence check`, async () => {
+    it(`a form action on ${path} answers 401 to an anonymous caller before any licence check`, async () => {
       state.anonymous = true
-      const outcomes = await wikiActionOutcomes(entry)
-      expect(outcomes.length).toBeGreaterThan(0)
-      expect(outcomes.map(([name, outcome]) => [name, isHttpError(outcome, 401)])).toEqual(
-        outcomes.map(([name]) => [name, true]),
-      )
+      expect(isHttpError(await callMountAction(path), 401)).toBe(true)
       expect(state.licenceChecks).toEqual([])
     })
 
-    it(`every form action on ${entry.path} answers 403 with the HiveMind licence card once signed in`, async () => {
-      const outcomes = await wikiActionOutcomes(entry)
-      expect(outcomes.map(([name, outcome]) => [name, hiveMindLicenceCard(outcome)])).toEqual(
-        outcomes.map(([name]) => [name, HIVEMIND_LICENCE_CARD]),
-      )
+    it(`a form action on ${path} answers 403 with the feature's licence card once signed in`, async () => {
+      expect(licenceCard(await callMountAction(path))).toEqual(expectedLicenceCard(path))
     })
   }
 })

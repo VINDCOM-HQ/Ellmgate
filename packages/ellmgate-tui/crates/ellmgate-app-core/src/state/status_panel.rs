@@ -43,6 +43,7 @@ impl AppState {
             ConfigState::LicenseBlocked { .. } => String::from("licence blocked"),
             ConfigState::NoModels { .. } => String::from("no models assigned"),
             ConfigState::Failed { reason, .. } => format!("failed ({reason})"),
+            ConfigState::EngineUpdateRequired => String::from("needs a newer version of Ellmgate"),
         };
         vec![
             row("admin console", console),

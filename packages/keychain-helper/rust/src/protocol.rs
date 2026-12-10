@@ -51,8 +51,14 @@ pub fn run(binary: &Path, args: &[&str], stdin_data: Option<&[u8]>) -> Result<He
                 .stdin
                 .take()
                 .ok_or_else(|| String::from("no stdin pipe"))?;
-            stdin.write_all(data).map_err(|error| error.to_string())?;
+            let write_result = stdin.write_all(data);
             drop(stdin);
+            if let Err(error) = write_result
+                && error.kind() != std::io::ErrorKind::BrokenPipe
+            {
+                let _ = child.wait();
+                return Err(error.to_string());
+            }
         }
         None => drop(child.stdin.take()),
     }
@@ -136,6 +142,17 @@ mod tests {
         let run = run(&helper, &["load", "svc", "acct"], None).expect("run");
         assert_eq!(run.code, HELPER_NOT_FOUND_EXIT);
         assert!(run.stdout.is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_helper_that_closes_stdin_keeps_its_exit_code() {
+        let dir = scratch("closed-stdin");
+        let helper = mock_helper(&dir, "exit 3");
+        for _ in 0..32 {
+            let run = run(&helper, &["store", "svc", "acct"], Some(b"secret")).expect("run");
+            assert_eq!(run.code, 3);
+        }
     }
 
     #[cfg(unix)]

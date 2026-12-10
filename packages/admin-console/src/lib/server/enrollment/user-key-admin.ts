@@ -1,4 +1,5 @@
 import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm"
+import { ConsoleChangeFields } from "#lib/server/console-change-fields.ts"
 import type { EnrollmentUserKeyAdmin } from "@vindcom/platform-core/schemas/enrollment-user-key-admin"
 import { db, withTenantDbTransaction } from "#db"
 import {
@@ -66,7 +67,12 @@ export async function setActivationUserKeyCap(input: {
           action: "enrollment_user_key_cap_change",
           resource: "enrollment_activation",
           resourceId: input.activationId,
-          details: { before: current.cap, after: input.cap },
+          details: {
+            change: ConsoleChangeFields.changeDetail("enrollment_activation", {
+              before: { userKeyCap: current.cap },
+              after: { userKeyCap: input.cap },
+            }),
+          },
         }),
       ),
     )
@@ -110,7 +116,7 @@ export async function updateUserKeySettings(input: {
         action: "enrollment_user_key_settings_change",
         resource: "tenant",
         resourceId: input.tenantId,
-        details: { before, after: { ...before, ...input.changes } },
+        details: { change: ConsoleChangeFields.changeDetail("tenant", { before, after: { ...before, ...input.changes } }) },
       }),
       ...(requirementChanged
         ? [
@@ -120,7 +126,7 @@ export async function updateUserKeySettings(input: {
               action: "tenant_require_enrolled_device_change",
               resource: "tenant",
               resourceId: input.tenantId,
-              details: { beforeMode: before.requireEnrolledDeviceMode, afterMode: mode },
+              details: { change: ConsoleChangeFields.changeDetail("tenant", { fields: ["requireEnrolledDeviceMode"] }) },
             }),
           ]
         : []),

@@ -1,0 +1,14 @@
+{
+  "event": "session.policy_blocked",
+  "workspace": "/abs/path",
+  "data": {
+    "sessionId": "sn_01",
+    "messageId": "mg_01",
+    "hold": {
+      "class": "file_delete",
+      "heldAt": "2024-11-14T02:07:10.000Z",
+      "reason": "policy_blocked",
+      "acknowledgementRequired": false
+    }
+  }
+}

@@ -104,6 +104,8 @@ export async function seedEveryCommunityFamily(
   await configSigning.getOrCreateActiveKey(tenantId)
   const { ConsoleAssertionKeys } = await import("../console-assertion-keys")
   await ConsoleAssertionKeys.publish(tenantId)
+  const fingerprintKeys = await import("../audit-fingerprint-keys")
+  await fingerprintKeys.currentAuditFingerprintKey(tenantId)
   const credentials = await import("../tenant-credential-seal")
   await sql`
     UPDATE "tenant" SET
@@ -155,6 +157,8 @@ export async function openEveryCommunityFamily(sql: postgres.Sql, seeded: Seeded
   const { ConsoleAssertionKeys } = await import("../console-assertion-keys")
   ConsoleAssertionKeys.clearCache()
   const assertionKey = await ConsoleAssertionKeys.signingKey(tenantId)
+  const fingerprintKeys = await import("../audit-fingerprint-keys")
+  fingerprintKeys.forgetAuditFingerprintKeys()
   const read = async (family: Parameters<typeof readTenantField>[3], table: string, column: string) =>
     readTenantField<unknown>(await value(sql, table, column, tenantId), tenantId, null, family)
   const models =
@@ -233,5 +237,6 @@ export async function openEveryCommunityFamily(sql: postgres.Sql, seeded: Seeded
     ).toString("hex"),
     "session_export.title": await openTitle(await value(sql, "session_export", "title_enc", tenantId), context),
     "session_export.content": await openContent(await value(sql, "session_export", "content_enc", tenantId), context),
+    "audit_fingerprint_key.key": await fingerprintKeys.usernameAuditFingerprint(tenantId, "rotation-probe"),
   }
 }

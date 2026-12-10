@@ -47,7 +47,7 @@ fn effect(value: &Value) -> Option<ToolRuleEffect> {
     match value.get("action").and_then(Value::as_str)? {
         "allow" => Some(ToolRuleEffect::Allow),
         "deny" => Some(ToolRuleEffect::Deny),
-        "ask" | "ask_allow_session" => Some(ToolRuleEffect::Ask),
+        "ask" | "ask_allow_session" | "ask_every_time" => Some(ToolRuleEffect::Ask),
         _ => None,
     }
 }
@@ -157,6 +157,7 @@ pub(crate) fn session(record: &Value) -> AgentSession {
         change_summary: change_summary(record),
         tool_rules: tool_rules(record.get("permission")),
         rewind: rewind(record),
+        policy_hold: crate::policy_block::hold_of(record),
     }
 }
 

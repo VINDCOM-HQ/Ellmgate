@@ -16,6 +16,7 @@ import {
   GATE_TENANT,
   communityLicenceContext,
   isEnterpriseOnlyFeature,
+  navClaimingExtensions,
   type PageGate,
 } from "./enterprise-nav-gates.test-fixture.ts"
 
@@ -32,9 +33,8 @@ const community = communityLicenceContext()
 
 const ADMIN_FLAGS: Readonly<Record<string, boolean>> = { ...GLOBAL_ADMINISTRATOR_PERMISSIONS }
 
-const state: { anonymous: boolean; hiveMindLoads: number; flags: Readonly<Record<string, boolean>> } = {
+const state: { anonymous: boolean; flags: Readonly<Record<string, boolean>> } = {
   anonymous: false,
-  hiveMindLoads: 0,
   flags: ADMIN_FLAGS,
 }
 
@@ -79,11 +79,9 @@ mock.module("#lib/server/identity-provider-store.ts", () => ({
   IdentityProviderStore: { isSaved: async () => false },
 }))
 
-mock.module("#lib/server/enterprise/loaders/hivemind-console.ts", () => ({
-  loadHiveMindConsole: async () => {
-    state.hiveMindLoads += 1
-    return { courier: { isConfigured: () => false } }
-  },
+mock.module("#lib/server/enterprise/loaders/console-extensions.ts", () => ({
+  loadConsoleExtensions: async () => navClaimingExtensions(),
+  loadOptionalConsoleExtensions: async () => navClaimingExtensions(),
 }))
 
 const appPage: { data: Record<string, unknown>; url: URL } = {
@@ -168,7 +166,6 @@ function gateFor(href: string) {
 
 beforeEach(() => {
   state.anonymous = false
-  state.hiveMindLoads = 0
   state.flags = ADMIN_FLAGS
 })
 
@@ -239,7 +236,7 @@ function expectLicenceCard(refused: unknown, featureLabel: string | null): void 
 }
 
 function expectAnonymousRefusal(gate: PageGate, refused: unknown): void {
-  if (gate.kind === "layout") {
+  if (gate.kind === "mount") {
     expect(isRedirect(refused)).toBe(true)
     if (isRedirect(refused)) expect(refused.location.startsWith("/login?returnUrl=")).toBe(true)
     return
@@ -274,7 +271,7 @@ describe("Enterprise page loads under a Community licence", () => {
 
     it(`deep link ${link.route} refuses an anonymous caller`, async () => {
       state.anonymous = true
-      expect(isHttpError(await outcome(link.page, link.route), 401)).toBe(true)
+      expectAnonymousRefusal(link.page, await outcome(link.page, link.route.replaceAll(/\[[^\]]+\]/g, "x")))
     })
   }
 })

@@ -38,19 +38,24 @@ describe("startup guidance for an engine that cannot start", () => {
 })
 
 describe("startup guidance for sign-in settings refusals, worded like the TUI", () => {
-  it("explains a development device with no console and how to start and enrol one", () => {
+  it("explains a development device with no console and how to enrol it from an administrator shell", () => {
     const view = StartupGuidance.view(settings("enrolled_device_required"), "development")
     expect(view.title).toBe("No admin console is configured for this development build, so Ellmgate cannot start.")
     expect(text(view)).toContain("cd packages/admin-console && bun run dev")
-    expect(text(view)).toContain(`"Ellmgate: Enrol Device" and enter ${CONSOLE}`)
-    expect(view.actions[0]).toBe("enrol")
+    expect(text(view)).toContain(
+      `From an administrator shell, enrol this device: bun run --cwd packages/ellmgate-tui dev -- enroll ${CONSOLE} --token-stdin`,
+    )
+    expect(view.actions).toEqual(["retry", "showLog"])
   })
 
-  it("never shows development commands to a release user with no console", () => {
+  it("sends a release user with no console to their IT administrator", () => {
     const view = StartupGuidance.view(settings("enrolled_device_required"), "release")
     expect(view.title).toBe("This device is not enrolled with an admin console, so Ellmgate cannot start.")
     expect(text(view)).not.toContain("bun run")
-    expect(text(view)).toContain("Ask IT")
+    expect(view.lines).toEqual([
+      "Enrolment needs administrator rights. Ask your IT administrator to enrol this device.",
+    ])
+    expect(view.actions).toEqual(["retry", "showLog"])
   })
 
   it("names the console a not-enrolled device was pointed at", () => {
@@ -61,15 +66,19 @@ describe("startup guidance for sign-in settings refusals, worded like the TUI", 
     expect(view.title).toBe(
       "This device is not enrolled with the admin console at https://console.example.com, so Ellmgate cannot start.",
     )
+    expect(view.lines).toEqual([
+      "Enrolment needs administrator rights. Ask your IT administrator to enrol this device with the admin console at https://console.example.com.",
+    ])
   })
 
-  it("treats a mismatched enrolment as another console and offers status, unenrol and enrol", () => {
+  it("treats a mismatched enrolment as another console and offers only the status", () => {
     const view = StartupGuidance.view(
       settings("enrolled_device_required", { state: "mismatch", consoleUrl: "https://old.example.com" }),
       "development",
     )
     expect(view.title).toContain("enrolled with a different admin console (https://old.example.com)")
-    expect(view.actions).toEqual(["enrolmentStatus", "unenrol", "enrol", "retry"])
+    expect(text(view)).toContain("Only your IT administrator can move this device to a different admin console.")
+    expect(view.actions).toEqual(["enrolmentStatus", "retry"])
   })
 
   it("explains unverified settings on an enrolled device as a reset or replaced console", () => {
@@ -80,7 +89,8 @@ describe("startup guidance for sign-in settings refusals, worded like the TUI", 
   it("explains a revoked enrolment", () => {
     const view = StartupGuidance.view(settings("enrollment_revoked"), "release")
     expect(view.title).toBe("This device's enrolment was revoked, so Ellmgate cannot start.")
-    expect(view.actions).toContain("unenrol")
+    expect(view.lines).toEqual(["Ask your IT administrator to enrol this device again."])
+    expect(view.actions).toEqual(["enrolmentStatus", "retry"])
   })
 
   it("explains an unreachable console for each build", () => {
@@ -126,8 +136,9 @@ describe("startup guidance for the enrolment and trust refusals, worded like the
       expect(view.title).toBe(
         `This device is enrolled with a different admin console from the one Ellmgate is set to use now at ${console}, so Ellmgate cannot start.`,
       )
-      expect(text(view)).toContain('"Ellmgate: Unenrol Device"')
-      expect(view.actions).toEqual(["enrolmentStatus", "unenrol", "enrol", "retry"])
+      expect(text(view)).toContain('"Ellmgate: Enrolment Status"')
+      expect(text(view)).not.toContain("Unenrol Device")
+      expect(view.actions).toEqual(["enrolmentStatus", "retry"])
     }
   })
 
@@ -141,8 +152,7 @@ describe("startup guidance for the enrolment and trust refusals, worded like the
       expect(text(view)).toContain("does not help")
       expect(text(view)).not.toContain("Enrol Device")
       expect(text(view)).not.toContain("Unenrol")
-      expect(view.actions).not.toContain("enrol")
-      expect(view.actions).not.toContain("unenrol")
+      expect(view.actions).toEqual(["retry", "showLog"])
     }
     expect(text(StartupGuidance.view(settings("console_mismatch"), "release"))).toContain("Ask IT to correct it")
   })
@@ -151,11 +161,11 @@ describe("startup guidance for the enrolment and trust refusals, worded like the
     for (const code of ["deployment_mismatch", "fingerprint_mismatch"]) {
       const view = StartupGuidance.view(settings(code), "release")
       expect(view.title).toContain("enrolled with a different admin console")
-      expect(view.actions).toEqual(["enrolmentStatus", "unenrol", "enrol", "retry"])
+      expect(view.actions).toEqual(["enrolmentStatus", "retry"])
     }
   })
 
-  it("asks to enrol with the console in use when the trust store was set aside", () => {
+  it("asks the IT administrator to enrol again when the trust store was set aside", () => {
     const view = StartupGuidance.view(
       settings("trust_store_set_aside", { state: "unenrolled", consoleUrl: console }),
       "release",
@@ -163,10 +173,10 @@ describe("startup guidance for the enrolment and trust refusals, worded like the
     expect(view.title).toContain("was set aside")
     expect(view.title).toContain(`no longer trusts the admin console at ${console}`)
     expect(text(view)).not.toContain("not enrolled")
-    expect(text(view)).toContain(`"Ellmgate: Enrol Device" and enter ${console}`)
-    expect(view.actions[0]).toBe("enrol")
-    expect(text(StartupGuidance.view(settings("trust_store_set_aside"), "release"))).toContain(
-      "enter the admin console address",
+    expect(view.lines).toEqual(["Ask your IT administrator to enrol this device with the admin console again."])
+    expect(view.actions).toEqual(["retry", "showLog"])
+    expect(text(StartupGuidance.view(settings("trust_store_set_aside"), "development"))).toContain(
+      "enroll <console-url> --token-stdin",
     )
   })
 
@@ -177,8 +187,7 @@ describe("startup guidance for the enrolment and trust refusals, worded like the
       for (const code of ["machine_policy_invalid", "enrollment_state_unavailable"]) {
         const view = StartupGuidance.view(settings(code), build)
         expect(text(view).toLowerCase()).not.toContain("enrol device")
-        expect(view.actions).not.toContain("enrol")
-        expect(view.actions).not.toContain("unenrol")
+        expect(view.actions).toEqual(["retry", "showLog"])
       }
     }
     expect(text(policy)).toContain("Ask IT to repair it")
@@ -197,6 +206,34 @@ describe("startup guidance for the enrolment and trust refusals, worded like the
   it("parses every refusal code the engine documents for the sign-in settings route", () => {
     const documented = openapi.paths["/api/v1/sign-in/settings"].get["x-ellmgate-error-codes"]
     expect([...EngineSignInSettings.ErrorCode.options].sort()).toEqual([...documented].sort())
+  })
+})
+
+describe("startup guidance never offers to enrol or unenrol", () => {
+  it("offers no enrol or unenrol step or button for any cause in any build", () => {
+    const codes = [
+      "enrolled_device_required",
+      "console_not_configured",
+      "deployment_mismatch",
+      "fingerprint_mismatch",
+      "enrolled_console_mismatch",
+      "console_mismatch",
+      "trust_store_set_aside",
+      "machine_policy_invalid",
+      "enrollment_state_unavailable",
+      "sign_in_settings_unverified",
+      "enrollment_revoked",
+      "console_unavailable",
+      "settings_refused",
+    ]
+    for (const build of ["development", "release"] as const) {
+      for (const code of codes) {
+        const view = StartupGuidance.view(settings(code, { state: "unenrolled", consoleUrl: CONSOLE }), build)
+        expect(text(view)).not.toContain("Enrol Device")
+        expect(text(view)).not.toContain("Unenrol Device")
+        expect(view.actions.every((action) => ["retry", "enrolmentStatus", "showLog"].includes(action))).toBe(true)
+      }
+    }
   })
 })
 

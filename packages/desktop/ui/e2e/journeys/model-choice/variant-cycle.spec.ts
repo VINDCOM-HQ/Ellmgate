@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test"
 import { test, expect } from "../../support/harness"
 import { dom } from "../../support/dom-hooks"
+import { offerTestModels } from "../../support/offered-models"
 
 async function advanceVariant(button: Locator) {
   const label = (await button.innerText()).trim()
@@ -9,6 +10,7 @@ async function advanceVariant(button: Locator) {
 }
 
 test("the variant button cycles the model variant label", async ({ page, openSession }) => {
+  await offerTestModels(page)
   await openSession()
   await page.addStyleTag({ content: `${dom.variantCycle} { display: inline-block !important; }` })
 

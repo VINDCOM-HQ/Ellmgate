@@ -238,6 +238,7 @@ export namespace SessionExport {
       secretHandling: z.enum(["redact", "block"]),
       ownerCanDelete: z.boolean(),
       adminContentAccess: z.enum(["full", "support_and_hold_only"]),
+      ownerCanDownload: z.boolean().optional(),
     })
     .refine((policy) => policy.defaultTtlDays <= policy.maxTtlDays, {
       path: ["defaultTtlDays"],
@@ -258,6 +259,18 @@ export namespace SessionExport {
     secretHandling: "redact",
     ownerCanDelete: true,
     adminContentAccess: "full",
+    ownerCanDownload: true,
+  }
+
+  export function chatDownloadAllowed(policy: Pick<Policy, "ownerCanDownload">): boolean {
+    return policy.ownerCanDownload !== false
+  }
+
+  export type EnginePolicy = Omit<Policy, "ownerCanDownload">
+
+  export function enginePolicy(policy: Policy): EnginePolicy {
+    const { ownerCanDownload: _ownerCanDownload, ...engine } = policy
+    return engine
   }
 
   export function jsonDepth(value: unknown): number {

@@ -137,11 +137,25 @@ pub const ROUTES: &[Route] = &[
         Reply::NoContent,
     ),
     route(
+        "sessions.policyHold.acknowledge",
+        Method::Post,
+        "/api/v1/sessions/{sessionId}/policy-hold/acknowledgement",
+        Request::None,
+        Reply::NoContent,
+    ),
+    route(
         "sessions.messages.list",
         Method::Get,
         "/api/v1/sessions/{sessionId}/messages",
         Request::Query("MessageListQuery"),
         Reply::Page("MessageView"),
+    ),
+    route(
+        "sessions.download.get",
+        Method::Get,
+        "/api/v1/sessions/{sessionId}/download",
+        Request::None,
+        Reply::Json("SessionDownload"),
     ),
     route(
         "sessions.summaries.create",
@@ -319,6 +333,20 @@ pub const ROUTES: &[Route] = &[
         Reply::Created("ShareInfo"),
     ),
     route(
+        "sessions.shares.get",
+        Method::Get,
+        "/api/v1/sessions/{sessionId}/shares",
+        Request::None,
+        Reply::Json("ShareAccess"),
+    ),
+    route(
+        "sessions.shares.update",
+        Method::Patch,
+        "/api/v1/sessions/{sessionId}/shares",
+        Request::Json("UpdateShareRequest"),
+        Reply::Json("ShareAccess"),
+    ),
+    route(
         "sessions.shares.delete",
         Method::Delete,
         "/api/v1/sessions/{sessionId}/shares",
@@ -345,6 +373,13 @@ pub const ROUTES: &[Route] = &[
         "/api/v1/share-audience",
         Request::Query("ShareAudienceQuery"),
         Reply::Json("ShareAudienceResponse"),
+    ),
+    route(
+        "sharePolicy.get",
+        Method::Get,
+        "/api/v1/share-policy",
+        Request::None,
+        Reply::Json("SharePolicyView"),
     ),
     route(
         "webSearches.create",

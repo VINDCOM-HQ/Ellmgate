@@ -10,12 +10,15 @@ import {
 } from "@thisbeyond/solid-dnd"
 import { LockDragHorizontal } from "@/utils/drag-axis-lock"
 import { Button } from "@ellmgate-ai/ui/controls/button"
+import { GlyphButton } from "@ellmgate-ai/ui/controls/glyph-button"
+import { Tooltip } from "@ellmgate-ai/ui/overlays/tooltip"
 import { Icon } from "@ellmgate-ai/ui/display/icon"
 import { ContextMenu } from "@ellmgate-ai/ui/overlays/context-menu"
 import { type LocalProject } from "@/context/workbench/workbench"
 import { useLocale } from "@/context/locale/locale"
 import { displayName } from "./helpers"
 import { parentDirOf } from "@ellmgate-ai/util/file-path"
+import { toBase64Url } from "@ellmgate-ai/util/base64url"
 
 export type SidebarProjectsPanelProps = {
   projects: Accessor<LocalProject[]>
@@ -50,13 +53,18 @@ function ProjectListItem(props: {
   })
 
   return (
-    <div use:sortable classList={{ "opacity-30": sortable.isActiveDraggable }}>
+    <div
+      use:sortable
+      class="group/projectrow relative"
+      data-project={toBase64Url(props.project.worktree)}
+      classList={{ "opacity-30": sortable.isActiveDraggable }}
+    >
       <ContextMenu>
         <ContextMenu.Trigger
           as="button"
           type="button"
           classList={{
-            "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left cursor-default transition-colors": true,
+            "w-full flex items-center gap-3 py-2 pr-10 pl-3 rounded-lg text-left cursor-default transition-colors": true,
             "bg-selected text-link": props.selected,
             "hover:bg-hover text-foreground": !props.selected,
           }}
@@ -75,11 +83,27 @@ function ProjectListItem(props: {
             </ContextMenu.Item>
             <ContextMenu.Separator />
             <ContextMenu.Item onSelect={props.onClose}>
-              <ContextMenu.ItemLabel>{i18n.t("shared.btn.close")}</ContextMenu.ItemLabel>
+              <ContextMenu.ItemLabel>{i18n.t("projects.removeFromList")}</ContextMenu.ItemLabel>
             </ContextMenu.Item>
           </ContextMenu.Content>
         </ContextMenu.Portal>
       </ContextMenu>
+      <div class="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 opacity-0 transition-opacity group-focus-within/projectrow:pointer-events-auto group-focus-within/projectrow:opacity-100 group-hover/projectrow:pointer-events-auto group-hover/projectrow:opacity-100">
+        <Tooltip content={i18n.t("projects.removeFromList")} placement="top">
+          <GlyphButton
+            glyph="close"
+            look="quiet"
+            class="size-6 rounded-md"
+            aria-label={i18n.t("projects.removeFromList")}
+            data-action="remove-project"
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              props.onClose()
+            }}
+          />
+        </Tooltip>
+      </div>
     </div>
   )
 }

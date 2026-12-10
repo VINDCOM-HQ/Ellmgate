@@ -2,9 +2,11 @@ import { test, expect } from "../../support/harness"
 import { dismissDialog, escapeAndExpectClosed } from "../../pages/dialogs"
 import { firstListedModel, modelRow, openModelPicker, openModelsSettings } from "../../pages/models"
 import { dom } from "../../support/dom-hooks"
+import { offerTestModels } from "../../support/offered-models"
 
 test.describe("model visibility in settings", () => {
-  test.beforeEach(async ({ openSession }) => {
+  test.beforeEach(async ({ page, openSession }) => {
+    await offerTestModels(page)
     await openSession()
   })
 

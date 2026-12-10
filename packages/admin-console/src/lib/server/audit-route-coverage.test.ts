@@ -5,7 +5,8 @@ import { join, relative, sep } from "node:path"
 const SRC_DIR = join(import.meta.dir, "..", "..")
 const ROUTES_DIR = join(SRC_DIR, "routes")
 
-const AUDIT_CALL = /\bauditLog\w*\(|\bauditTrailTable\b|\bauditAuthEvent\(/
+const AUDIT_CALL =
+  /\bauditLog\w*\(|\bauditTrailTable\b|\bauditAuthEvent\(|\brecordConsoleChange(?:Atomically)?\(|\brecordAuditEntryChange\(|\bconsoleChangeSink\(/
 
 const MUTATING_EXPORT =
   /export\s+(?:const|let|async\s+function|function)\s+(?:POST|PUT|PATCH|DELETE)\b|export\s*\{[^}]*\b(?:POST|PUT|PATCH|DELETE)\b[^}]*\}/
@@ -19,13 +20,15 @@ const AUDITED_MODULES: Readonly<Record<string, RegExp>> = {
   "#lib/server/session-export/http.ts": DELEGATED_AUDIT,
   "#lib/server/session-export/service.ts": DELEGATED_AUDIT,
   "#lib/server/session-export/gateway.ts": DELEGATED_AUDIT,
-  "#lib/server/observability-route.ts": /\bauditLog\(/,
+  "#lib/server/observability-route.ts": AUDIT_CALL,
   "#lib/server/web-threat-feeds/admin.ts": AUDIT_CALL,
-  "#lib/server/wiki-route.ts": /\bloadHiveMindConsole\(/,
+  "#lib/server/console-extension-route.ts": /\bloadOptionalConsoleExtensions\b/,
+  "#lib/server/console-extension-endpoint.ts": /\bloadOptionalConsoleExtensions\b/,
   "#lib/server/mcp-observed-catalogue.ts": /\brecordAudit\(/,
-  "#lib/server/evaluations-route.ts": /\bauditLog\(/,
-  "#lib/server/disaster-recovery/recovery-key-http.ts": /\bauditLog\(/,
-  "#lib/server/session-assurance-http.ts": /\bauditLog\(/,
+  "#lib/server/evaluations-route.ts": AUDIT_CALL,
+  "#lib/server/disaster-recovery/recovery-key-http.ts": AUDIT_CALL,
+  "#lib/server/session-assurance-http.ts": AUDIT_CALL,
+  "#lib/server/console-change-history-http.ts": AUDIT_CALL,
   "#lib/server/enterprise/loaders/evaluations.ts": /import\("@vindcom\/admin-console-enterprise\/evaluations"\)/,
   "#lib/server/enrollment/enrollment-repository.ts": AUDIT_CALL,
   "#lib/server/enrollment/activation-store.ts": AUDIT_CALL,
@@ -41,6 +44,8 @@ const AUDITED_MODULES: Readonly<Record<string, RegExp>> = {
   "#lib/server/mcp-tool-decisions-http.ts": AUDIT_CALL,
   "#lib/server/enrollment/attestation-deps.ts": /\bpersistMachineAttestation\b/,
   "#lib/server/enterprise/loaders/bot-host.ts": /import\("@vindcom\/bot-console"\)/,
+  "#lib/server/device-audit-ingest.ts": AUDIT_CALL,
+  "#lib/server/device-audit-report.ts": AUDIT_CALL,
 }
 
 const EVALUATIONS_BUILDER = "owned by the Evaluations builder"
@@ -55,6 +60,8 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   "api/v1/device/bootstrap/+server.ts":
     "device bootstrap: provisions only the caller's own user record and is recorded in the interactive sign-in log, not admin configuration",
   "api/v1/assistant/sessions/+server.ts": CHAT_SESSION,
+  "api/v1/assistant/sessions/[sessionId]/+server.ts": CHAT_SESSION,
+  "api/v1/assistant/sessions/[sessionId]/messages/+server.ts": CHAT_SESSION,
   "api/v1/assistant/sessions/[sessionId]/turns/+server.ts": CHAT_SESSION,
   "api/v1/assistant/sessions/[sessionId]/turns/[turnId]/cancellation/+server.ts": CHAT_SESSION,
   "api/v1/assistant/sessions/[sessionId]/compactions/+server.ts": CHAT_SESSION,
@@ -77,6 +84,7 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   "internal/v1/gateway/policy-evaluations/+server.ts": GATEWAY_HOT_PATH,
   "internal/v1/gateway/subject-identity/resolutions/+server.ts": GATEWAY_HOT_PATH,
   "internal/v1/gateway/users/[userId]/agent-tools/calls/+server.ts": GATEWAY_HOT_PATH,
+  "internal/v1/gateway/users/[userId]/agent-tools/task-resolutions/+server.ts": GATEWAY_HOT_PATH,
   "internal/v1/gateway/users/[userId]/quota/checks/+server.ts": GATEWAY_HOT_PATH,
   "internal/v1/gateway/users/[userId]/quota/records/+server.ts": GATEWAY_HOT_PATH,
   "internal/v1/gateway/users/[userId]/quota/reservations/+server.ts": GATEWAY_HOT_PATH,

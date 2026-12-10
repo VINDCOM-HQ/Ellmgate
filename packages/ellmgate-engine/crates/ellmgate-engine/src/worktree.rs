@@ -169,7 +169,9 @@ fn parse_worktree_entries(stdout: &str) -> Vec<(Option<String>, Option<String>)>
             continue;
         }
         if let Some(rest) = line.strip_prefix("worktree ") {
-            entries.push((Some(rest.trim().to_string()), None));
+            let printed = rest.trim();
+            let path = crate::git_path::native(printed).unwrap_or_else(|| printed.to_string());
+            entries.push((Some(path), None));
             continue;
         }
         let Some(current) = entries.last_mut() else {
@@ -275,6 +277,8 @@ fn run_start_command(directory: &str, command: &str) -> i32 {
         web_policy_directory: Some(directory),
         timeout: Some(START_COMMAND_TIMEOUT),
         cancel: None,
+        stop_session: None,
+        background_owner: None,
     });
     crate::tools::governed_shell::audit_shell_execution(
         directory,

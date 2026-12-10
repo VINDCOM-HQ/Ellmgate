@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 import { dict as en } from "@/i18n/en"
 import {
@@ -129,28 +130,29 @@ describe("every blocked shape says something the reader can act on", () => {
 })
 
 describe("no call site of the seam can leave a promise floating", () => {
-  async function sources(root: string, label: string): Promise<ReadonlyArray<{ file: string; text: string }>> {
-    const glob = new Bun.Glob("**/*.{ts,tsx}")
-    const files: Array<{ file: string; text: string }> = []
-    for await (const relative of glob.scan({ cwd: root })) {
-      if (relative.endsWith(".test.ts") || relative.endsWith(".test.tsx")) continue
-      files.push({
+  type Source = { readonly file: string; readonly text: string }
+
+  function sources(root: string, label: string): ReadonlyArray<Source> {
+    return [...new Bun.Glob("**/*.{ts,tsx}").scanSync({ cwd: root })]
+      .filter((relative) => !relative.endsWith(".test.ts") && !relative.endsWith(".test.tsx"))
+      .map((relative) => ({
         file: `${label}/${relative.replaceAll("\\", "/")}`,
-        text: await Bun.file(`${root}/${relative}`).text(),
-      })
-    }
-    return files
+        text: readFileSync(`${root}/${relative}`, "utf8"),
+      }))
   }
 
-  async function everySource(): Promise<ReadonlyArray<{ file: string; text: string }>> {
-    return [...(await sources(APP_SRC, "app")), ...(await sources(DESKTOP_SRC, "desktop"))]
+  const appSources = sources(APP_SRC, "app")
+  const desktopSources = sources(DESKTOP_SRC, "desktop")
+
+  function everySource(): ReadonlyArray<Source> {
+    return [...appSources, ...desktopSources]
   }
 
-  test("every host openLink call is either awaited or explicitly discarded", async () => {
+  test("every host openLink call is either awaited or explicitly discarded", () => {
     const unguarded: string[] = []
     let calls = 0
 
-    for (const { file, text } of await everySource()) {
+    for (const { file, text } of everySource()) {
       for (const line of text.split("\n")) {
         for (const match of line.matchAll(/(?:platform|host|hostBridge)\.openLink\(/g)) {
           calls += 1
@@ -164,8 +166,8 @@ describe("no call site of the seam can leave a promise floating", () => {
     expect(unguarded).toEqual([])
   })
 
-  test("the surfaces that reach the seam are the ones this change audited", async () => {
-    const reaching = (await everySource())
+  test("the surfaces that reach the seam are the ones this change audited", () => {
+    const reaching = everySource()
       .filter(({ text }) => /(?:platform|host|hostBridge)\.openLink\(|useLinkOpener\(\)/.test(text))
       .map(({ file }) => file)
 
@@ -173,13 +175,12 @@ describe("no call site of the seam can leave a promise floating", () => {
       "app/components/settings/servers-tab.tsx",
       "app/hooks/use-link-opener.ts",
       "app/pages/crash-screen.tsx",
-      "app/pages/shell.tsx",
       "desktop/shell/desktop-root.tsx",
     ])
   })
 
-  test("no surface reaches past the seam for a browser of its own", async () => {
-    const offenders = (await sources(APP_SRC, "app"))
+  test("no surface reaches past the seam for a browser of its own", () => {
+    const offenders = appSources
       .filter(({ text }) => /window\.open\(|@tauri-apps\/plugin-shell/.test(text))
       .map(({ file }) => file)
     expect(offenders).toEqual([])

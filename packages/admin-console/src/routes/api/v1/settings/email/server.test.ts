@@ -221,20 +221,27 @@ describe("/api/v1/settings/email", () => {
         details: expect.objectContaining({ password: "replaced" }),
       }),
     ])
-    const details = audits[0]?.details as { changed: string[]; after: Record<string, unknown> }
-    expect(details.changed).toEqual(
-      expect.arrayContaining(["enabled", "host", "username", "passwordConfigured", "fromAddress", "replyTo"]),
+    const details = audits[0]?.details as Record<string, unknown> & {
+      change: { v: number; fields: string[]; masked: string[] }
+    }
+    expect(details.change.v).toBe(1)
+    expect(details.change.fields).toEqual(
+      expect.arrayContaining([
+        "enabled",
+        "host",
+        "username",
+        "passwordConfigured",
+        "fromAddress",
+        "replyTo",
+        "password",
+      ]),
     )
-    expect(details.after).toEqual({
-      enabled: true,
-      host: "smtp.corp.example",
-      port: 587,
-      security: "starttls",
-      usernameConfigured: true,
-      passwordConfigured: true,
-      fromAddressConfigured: true,
-      replyToConfigured: true,
-    })
+    expect(details.change.masked).toEqual(
+      expect.arrayContaining(["username", "passwordConfigured", "fromAddress", "password"]),
+    )
+    expect(details).not.toHaveProperty("before")
+    expect(details).not.toHaveProperty("after")
+    expect(details).not.toHaveProperty("changed")
     const text = JSON.stringify(audits)
     for (const secret of [PASSWORD, "console@corp.example", "security@corp.example", "ellmgate-console"]) {
       expect(text).not.toContain(secret)
@@ -292,7 +299,7 @@ describe("/api/v1/settings/email/test-messages", () => {
         action: "email_settings.test_sent",
         resource: "email_settings",
         resourceId: TENANT,
-        details: { recipientCount: 1, outcome: "sent" },
+        details: { recipientCount: 1, outcome: "sent", change: { v: 1, fields: [], masked: [] } },
       }),
     ])
     expect(JSON.stringify(audits)).not.toContain(ADMIN_EMAIL)
@@ -344,6 +351,7 @@ describe("/api/v1/settings/email/test-messages", () => {
       expect(audits[0]?.details).toEqual({
         recipientCount: 1,
         outcome: outcome.status === "failed" ? outcome.failure : outcome.status,
+        change: { v: 1, fields: [], masked: [] },
       })
     }
   })

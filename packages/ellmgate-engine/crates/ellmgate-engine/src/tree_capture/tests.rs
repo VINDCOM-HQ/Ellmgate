@@ -388,6 +388,67 @@ fn pruning_keeps_referenced_snapshots_and_drops_the_rest() {
 }
 
 #[test]
+fn a_second_prune_keeps_a_tree_it_kept_before_and_drops_the_rest() {
+    let (bench, capture_root) = Bench::in_namespace("prune-again");
+    bench.put(
+        "a.txt", b"kept
+",
+    );
+    let kept = bench.capture();
+    bench.put(
+        "a.txt", b"later
+",
+    );
+    let later = bench.capture();
+    let both = [kept.clone(), later.clone()];
+    prune_with(&capture_root, PROJECT, &both, false, "--expire=now");
+    assert!(bench.workspace.holds_tree(&kept));
+    assert!(bench.workspace.holds_tree(&later));
+
+    bench.put(
+        "a.txt", b"unkept
+",
+    );
+    let unkept = bench.capture();
+    bench.put(
+        "a.txt", b"staged
+",
+    );
+    let staged = bench.capture();
+    prune_with(
+        &capture_root,
+        PROJECT,
+        std::slice::from_ref(&kept),
+        false,
+        "--expire=now",
+    );
+    assert!(
+        bench.workspace.holds_tree(&kept),
+        "a tree kept by both prunes survives"
+    );
+    assert!(
+        !bench.workspace.holds_tree(&unkept),
+        "an unkept tree is removed"
+    );
+    assert!(
+        !bench.workspace.holds_tree(&later),
+        "a tree no longer kept is removed"
+    );
+    assert!(bench.workspace.holds_tree(&staged));
+
+    let refs = bench
+        .workspace
+        .store
+        .run(&["for-each-ref", "--format=%(refname)", KEEP_REFS])
+        .map(|raw| String::from_utf8_lossy(&raw).into_owned())
+        .unwrap_or_default();
+    assert_eq!(
+        refs.lines().collect::<Vec<_>>(),
+        vec![format!("{KEEP_REFS}{kept}")]
+    );
+}
+
+#[test]
 fn recent_snapshots_survive_the_grace_period_even_without_a_reference() {
     let (bench, capture_root) = Bench::in_namespace("prune-grace");
     bench.put("a.txt", b"in flight\n");

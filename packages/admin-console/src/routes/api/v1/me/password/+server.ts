@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { parseBody, handleError, ApiError } from "#lib/server/api-utils.ts"
 import { constantTimeEqual, requireAuth, type AuthContext } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { LocalAuth } from "#lib/server/local-auth.ts"
 import { LocalAdmin } from "#lib/server/local-admin.ts"
 import { LocalPasswordChange } from "#lib/server/local-password-change.ts"
@@ -63,10 +63,11 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
     })
     if (auth.session) clearAuthCookies(cookies)
 
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       resource: "user_password",
       resourceId: identity.userUuid,
       action: "password.change",
+      fields: ["password"],
       details: {
         forcedChange: identity.mustChangePassword,
         currentPasswordVerified: !identity.mustChangePassword,

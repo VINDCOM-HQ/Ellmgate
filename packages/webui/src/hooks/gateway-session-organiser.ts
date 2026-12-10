@@ -1,13 +1,5 @@
 import { createMemo, createResource, onCleanup, type Accessor } from "solid-js"
-import type {
-  CreateShareRequest,
-  GatewayClient,
-  GatewayFolder,
-  GatewaySession,
-  ShareAudienceResponse,
-  ShareInfo,
-  SharedView,
-} from "@/api/gateway-client"
+import type { GatewayClient, GatewayFolder, GatewaySession } from "@/api/gateway-client"
 import type { SessionBroadcast } from "@/utils/session-broadcast"
 import { messageFromError } from "@/utils/gateway-error-message"
 
@@ -104,60 +96,11 @@ export function createGatewaySessionOrganiser(options: GatewaySessionOrganiserOp
       ),
   )
 
-  function tagsOf(sessionId: string): string[] {
-    return rawSessions().find((s) => s.id === sessionId)?.tags ?? []
-  }
-
-  const allTags = createMemo<string[]>(() => {
-    const set = new Set<string>()
-    for (const s of rawSessions()) {
-      if (s.archivedAt != null) continue
-      for (const t of s.tags ?? []) set.add(t)
-    }
-    return [...set].sort((a, b) => a.localeCompare(b))
-  })
-
   async function archiveSession(sessionId: string, archived: boolean): Promise<void> {
     setFlowError(null)
     try {
       await client.setArchived(sessionId, archived)
       if (archived && selectedSessionId() === sessionId) setSelectedSessionId(null)
-      await refetchSessions()
-      broadcast.notify("session.list.changed")
-    } catch (e) {
-      setFlowError(messageFromError(e))
-    }
-  }
-
-  async function shareSession(sessionId: string, request: CreateShareRequest): Promise<ShareInfo> {
-    return client.createShare(sessionId, request)
-  }
-  async function loadShareAudience(query: string): Promise<ShareAudienceResponse> {
-    return client.getShareAudience(query)
-  }
-  async function unshareSession(sessionId: string): Promise<boolean> {
-    setFlowError(null)
-    try {
-      await client.revokeShare(sessionId)
-      return true
-    } catch (e) {
-      setFlowError(messageFromError(e))
-      return false
-    }
-  }
-  async function loadShared(shareId: string): Promise<SharedView | null> {
-    try {
-      return await client.getShared(shareId)
-    } catch (e) {
-      setFlowError(messageFromError(e))
-      return null
-    }
-  }
-
-  async function setTags(sessionId: string, tags: string[]): Promise<void> {
-    setFlowError(null)
-    try {
-      await client.setTags(sessionId, tags)
       await refetchSessions()
       broadcast.notify("session.list.changed")
     } catch (e) {
@@ -186,14 +129,7 @@ export function createGatewaySessionOrganiser(options: GatewaySessionOrganiserOp
     deleteFolder,
     setSessionFolder,
     archivedIds,
-    tagsOf,
-    allTags,
     archiveSession,
-    shareSession,
-    loadShareAudience,
-    unshareSession,
-    loadShared,
-    setTags,
     renameSession,
   }
 }

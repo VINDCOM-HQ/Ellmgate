@@ -5,7 +5,7 @@ import { mcpServerTable } from "#schema"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
 import type { AuthContext } from "#lib/server/auth.ts"
 import { parseBody, handleError, ApiError } from "#lib/server/api-utils.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { logger } from "#lib/server/server-logger.ts"
 import { hasAuthorizationHeader, normalizeMcpHeaders } from "#lib/mcp-headers.ts"
 import { testMcpServerConnection } from "#lib/server/mcp-connection-test.ts"
@@ -161,7 +161,8 @@ export const POST: RequestHandler = async ({ request }) => {
       result.recommendedCredentialMode,
     )
 
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
+      fields: [],
       details: {
         mode: "serverId" in body ? "stored" : "adhoc",
         serverId: "serverId" in body ? body.serverId : undefined,
@@ -173,7 +174,7 @@ export const POST: RequestHandler = async ({ request }) => {
   } catch (error) {
     const response = handleError(error)
     if (auth) {
-      await auditLog(auth, request, response.status, { details: { outcome: "rejected" } })
+      await recordConsoleChange(auth, request, response.status, { fields: [], details: { outcome: "rejected" } })
     }
     return response
   }

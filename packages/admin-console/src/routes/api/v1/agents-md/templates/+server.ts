@@ -1,9 +1,8 @@
 import { AgentsMd } from "@vindcom/platform-core/schemas/agents-md"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { withNoStore } from "#lib/server/gateway-tenant-directory.ts"
-import { templateAuditView } from "#lib/server/agents-md/content.ts"
 import { noStoreJson, publishAgentsMdChange } from "#lib/server/agents-md/http.ts"
 import { createAgentsMdTemplate, listAgentsMdTemplates } from "#lib/server/agents-md/templates.ts"
 import type { RequestHandler } from "./$types"
@@ -25,8 +24,11 @@ export const POST: RequestHandler = async ({ request }) => {
     return await createdOnce("agents-md.templates", request, auth, input, async () => {
       const change = await createAgentsMdTemplate(auth.tenantId, auth.userId, input)
       if (!change.after) throw new Error("AGENTS.md template was not created")
-      await auditLog(auth, request, 201, {
-        details: { section: "agents-md", entity: "template", before: null, after: templateAuditView(change.after) },
+      await recordConsoleChange(auth, request, 201, {
+        resourceId: change.after.id,
+        before: null,
+        after: change.after,
+        details: { section: "agents-md", entity: "template" },
       })
       publishAgentsMdChange(auth.tenantId)
       return createdResponse(request, change.after.id, { data: change.after }, { "Cache-Control": "no-store" })

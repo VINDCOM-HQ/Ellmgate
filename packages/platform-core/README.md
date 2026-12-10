@@ -23,7 +23,6 @@ flowchart TB
 
   subgraph Seams["Fail-closed seam targets (NOT here)"]
     EntCore["enterprise-core<br/><sub>OIDC, scanner-suite, audit upstream,<br/>observability engines</sub>"]
-    HiveMind["hivemind<br/><sub>HiveMind Enterprise LLM Wiki</sub>"]
   end
 
   subgraph Consumers["Consumers"]
@@ -43,7 +42,7 @@ flowchart TB
   classDef seam fill:#4f46e5,color:#fff,stroke:#312e81
   classDef cons fill:#0ea5e9,color:#fff,stroke:#075985
   class Core,Config,Security,Usage,Enrollment,Agents,Schemas,Support core
-  class Seams,EntCore,HiveMind seam
+  class Seams,EntCore seam
   class Consumers,Vscode,Desktop,Admin,App cons
 ```
 
@@ -96,11 +95,11 @@ The posture is fail-closed: if the OS keystore is unavailable, secrets are refus
 | `test-writer.md`     | Test authoring agent                                              |
 | `documentation.md`   | Documentation agent                                               |
 
-The Community orchestrator prompt names no HiveMind tools (`test/orchestrator-prompt.test.ts`).
+The Community orchestrator prompt names no Enterprise-only tools (`test/orchestrator-prompt.test.ts`).
 
 ### Schemas (`schemas/`)
 
-The Zod schemas the admin console, clients and gateway contracts read and write, including `LlmConfig`, `Policy`, `Role`, `TokenLimit`, `TokenUsage`, `License`, `EnrollmentToken` and the `managed-*` resource schemas. HiveMind is Enterprise-only: Community ships no HiveMind config schema, and `ApiContract` strips any `hiveMind` key from bootstrap and config payloads. Use `z.infer<typeof Schema>` for type derivation.
+The Zod schemas the admin console, clients and gateway contracts read and write, including `LlmConfig`, `Policy`, `Role`, `TokenLimit`, `TokenUsage`, `License`, `EnrollmentToken` and the `managed-*` resource schemas. Community ships no schema for an Enterprise feature's own config: `ManagedConfigSections.Extensions` carries Enterprise extension sections as named JSON objects next to the Shadow AI catalogue, and each Enterprise package validates its own section. Use `z.infer<typeof Schema>` for type derivation.
 
 ### Supporting subsystems
 

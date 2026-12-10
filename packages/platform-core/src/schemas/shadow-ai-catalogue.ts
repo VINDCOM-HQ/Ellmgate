@@ -1,8 +1,11 @@
 import z from "zod"
 
 export namespace ShadowAiCatalogue {
-  export const SCHEMA_VERSION = 1
+  export const SCHEMA_VERSION = 2
+  export const SCHEMA_VERSIONS = [1, 2] as const
   export const MAX_ENTRIES = 1000
+  export const MAX_CUSTOM_ENTRIES = 500
+  export const CUSTOM_PREFIX = "custom."
   const MAX_TOKENS = 16
 
   export const Source = z.enum([
@@ -13,8 +16,22 @@ export namespace ShadowAiCatalogue {
     "browser_extension",
     "model_file",
     "sdk_package",
+    "ai_agent",
+    "mcp_server",
+    "agent_plugin",
+    "api_key",
   ])
   export type Source = z.infer<typeof Source>
+
+  export const SCHEMA_1_SOURCES: ReadonlySet<Source> = new Set([
+    "installed_app",
+    "cli_tool",
+    "local_model_server",
+    "ide_extension",
+    "browser_extension",
+    "model_file",
+    "sdk_package",
+  ])
 
   export const ID_PREFIX: Readonly<Record<Source, string>> = {
     installed_app: "app",
@@ -24,13 +41,33 @@ export namespace ShadowAiCatalogue {
     browser_extension: "browser",
     model_file: "model",
     sdk_package: "sdk",
+    ai_agent: "agent",
+    mcp_server: "mcp",
+    agent_plugin: "plugin",
+    api_key: "key",
   }
 
   export const Id = z
     .string()
-    .max(96)
-    .regex(/^(app|cli|server|ide|browser|model|sdk)\.[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/)
+    .max(103)
+    .regex(
+      /^(custom\.)?(app|cli|server|ide|browser|model|sdk|agent|mcp|plugin|key)\.[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/,
+    )
   export type Id = z.infer<typeof Id>
+
+  export function isCustomId(id: string): boolean {
+    return id.startsWith(CUSTOM_PREFIX)
+  }
+
+  function sourcePrefixOf(id: string): string {
+    return (isCustomId(id) ? id.slice(CUSTOM_PREFIX.length) : id).split(".")[0] ?? ""
+  }
+
+  export const UNCLASSIFIED_VENDOR = "unclassified"
+
+  function vendorSegmentOf(id: string): string {
+    return (isCustomId(id) ? id.slice(CUSTOM_PREFIX.length) : id).split(".")[1] ?? ""
+  }
 
   export const Version = z.string().regex(/^\d{4}\.\d{1,2}\.\d{1,3}$/)
 
@@ -138,12 +175,130 @@ export namespace ShadowAiCatalogue {
     stores: z.array(ModelStore).min(1).max(8),
   })
 
+  const Command = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/)
+  const NpmName = z.string().regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]{0,127}$/)
+  const PypiName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/)
+
   export const SdkPackage = z
     .strictObject({
-      npm: tokens(z.string().regex(/^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]{0,127}$/)),
-      pypi: tokens(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/)),
+      npm: tokens(NpmName),
+      pypi: tokens(PypiName),
     })
     .refine((value) => value.npm.length + value.pypi.length > 0, "An SDK signature needs a package")
+
+  export const AgentAdapter = z.enum([
+    "claude-code",
+    "codex",
+    "copilot-cli",
+    "gemini-cli",
+    "antigravity-cli",
+    "grok-build",
+    "devin",
+    "claude-desktop",
+  ])
+  export type AgentAdapter = z.infer<typeof AgentAdapter>
+
+  export const ConfigLocation = ModelStore.omit({ layout: true })
+
+  export const Hostname = z
+    .string()
+    .max(253)
+    .regex(/^(\*\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/)
+
+  export const AiAgent = z
+    .strictObject({
+      commands: tokens(Command),
+      configDirs: z.array(ConfigLocation).max(8).default([]),
+      macBundleIds: tokens(FileToken),
+      windowsDisplayNames: tokens(DisplayToken),
+      adapter: AgentAdapter.optional(),
+    })
+    .refine(
+      (value) =>
+        value.commands.length + value.configDirs.length + value.macBundleIds.length + value.windowsDisplayNames.length >
+        0,
+      "An AI agent signature needs a command, a config folder or an app name",
+    )
+
+  export const McpServer = z
+    .strictObject({
+      npm: tokens(NpmName),
+      pypi: tokens(PypiName),
+      commands: tokens(Command),
+      urlHosts: tokens(Hostname),
+    })
+    .refine(
+      (value) => value.npm.length + value.pypi.length + value.commands.length + value.urlHosts.length > 0,
+      "An MCP server signature needs a package, a command or a host",
+    )
+
+  export const PluginKind = z.enum(["plugin", "skill", "hook", "command", "agent", "rule"])
+
+  export const AgentPlugin = z.strictObject({
+    agents: z.array(AgentAdapter).min(1).max(8),
+    kinds: z
+      .array(PluginKind)
+      .min(1)
+      .max(6)
+      .refine((kinds) => !kinds.includes("hook"), "Hooks are reported per agent and cannot be catalogued by name"),
+    names: z.array(FileToken).min(1).max(MAX_TOKENS),
+  })
+
+  export const AI_KEY_KINDS = [
+    "openai_key",
+    "openai_admin_key",
+    "anthropic_key",
+    "openai_key_legacy",
+    "huggingface_token",
+    "groq_key",
+    "replicate_token",
+    "cohere_key",
+  ] as const
+  export const AiKeyKind = z.enum(AI_KEY_KINDS)
+
+  export const ApiKey = z.strictObject({
+    secretKinds: z.array(AiKeyKind).min(1).max(MAX_TOKENS),
+  })
+
+  export const ControlAction = z.enum([
+    "govern",
+    "remove_config",
+    "terminate",
+    "block_lan",
+    "block_local",
+    "export_only",
+  ])
+  export type ControlAction = z.infer<typeof ControlAction>
+
+  export const CONTROL_SOURCES: Readonly<Record<ControlAction, ReadonlySet<Source> | "any">> = {
+    govern: new Set(["ai_agent"]),
+    remove_config: new Set(["mcp_server", "agent_plugin"]),
+    terminate: new Set(["installed_app", "cli_tool", "ai_agent", "local_model_server"]),
+    block_lan: new Set(["local_model_server"]),
+    block_local: new Set(["local_model_server"]),
+    export_only: "any",
+  }
+
+  export const Control = z.strictObject({
+    action: ControlAction,
+    os: z.array(Os).min(1).max(3),
+  })
+  export type Control = z.infer<typeof Control>
+
+  export const Exports = z
+    .strictObject({
+      hostnames: tokens(Hostname),
+      windowsExeNames: tokens(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._+ -]{0,123}\.exe$/i)),
+      macTeamIds: tokens(z.string().regex(/^[A-Z0-9]{10}$/)),
+      macSigningIds: tokens(FileToken),
+    })
+    .refine(
+      (value) =>
+        value.hostnames.length + value.windowsExeNames.length + value.macTeamIds.length + value.macSigningIds.length >
+        0,
+      "Exports need at least one identifier",
+    )
+  export type Exports = z.infer<typeof Exports>
 
   export const ATTESTED_FIELDS = [
     "macBundleIds",
@@ -151,6 +306,8 @@ export namespace ShadowAiCatalogue {
     "jetbrainsPlugins",
     "chromiumIds",
     "firefoxIds",
+    "configDirs",
+    "urlHosts",
   ] as const
 
   export const Provenance = z.strictObject({
@@ -168,6 +325,8 @@ export namespace ShadowAiCatalogue {
     name: z.string().min(1).max(128),
     vendor: z.string().min(1).max(128),
     provenance: z.array(Provenance).max(16).default([]),
+    controls: z.array(Control).max(8).default([]),
+    exports: Exports.optional(),
   }
 
   function present(value: unknown): boolean {
@@ -183,10 +342,31 @@ export namespace ShadowAiCatalogue {
       z.strictObject({ ...Common, source: z.literal("browser_extension"), match: BrowserExtension }),
       z.strictObject({ ...Common, source: z.literal("model_file"), match: ModelFile }),
       z.strictObject({ ...Common, source: z.literal("sdk_package"), match: SdkPackage }),
+      z.strictObject({ ...Common, source: z.literal("ai_agent"), match: AiAgent }),
+      z.strictObject({ ...Common, source: z.literal("mcp_server"), match: McpServer }),
+      z.strictObject({ ...Common, source: z.literal("agent_plugin"), match: AgentPlugin }),
+      z.strictObject({ ...Common, source: z.literal("api_key"), match: ApiKey }),
     ])
     .superRefine((entry, context) => {
-      if (!entry.id.startsWith(`${ID_PREFIX[entry.source]}.`))
+      if (sourcePrefixOf(entry.id) !== ID_PREFIX[entry.source])
         context.addIssue({ code: "custom", path: ["id"], message: "The id prefix must name the entry's source" })
+      if (vendorSegmentOf(entry.id) === UNCLASSIFIED_VENDOR)
+        context.addIssue({ code: "custom", path: ["id"], message: "The unclassified vendor is reserved for findings" })
+      for (const [index, control] of entry.controls.entries()) {
+        const allowed = CONTROL_SOURCES[control.action]
+        if (allowed !== "any" && !allowed.has(entry.source))
+          context.addIssue({
+            code: "custom",
+            path: ["controls", index, "action"],
+            message: `${control.action} does not apply to ${entry.source}`,
+          })
+        if (control.action === "govern" && (entry.source !== "ai_agent" || entry.match.adapter === undefined))
+          context.addIssue({
+            code: "custom",
+            path: ["controls", index, "action"],
+            message: "Only an agent with a known adapter can be governed",
+          })
+      }
       const fields = new Map<string, unknown>(Object.entries(entry.match))
       for (const [index, item] of entry.provenance.entries()) {
         if (!present(fields.get(item.field)))
@@ -203,9 +383,19 @@ export namespace ShadowAiCatalogue {
     })
   export type Entry = z.infer<typeof Entry>
 
+  export const CustomEntry = Entry.refine((entry) => isCustomId(entry.id), {
+    message: `A custom entry id must start with ${CUSTOM_PREFIX}`,
+    path: ["id"],
+  })
+  export type CustomEntry = z.infer<typeof CustomEntry>
+
+  function usesSchema2(entry: Entry): boolean {
+    return !SCHEMA_1_SOURCES.has(entry.source) || entry.controls.length > 0 || entry.exports !== undefined
+  }
+
   export const Catalogue = z
     .strictObject({
-      schemaVersion: z.literal(SCHEMA_VERSION),
+      schemaVersion: z.union([z.literal(1), z.literal(2)]),
       catalogueVersion: Version,
       entries: z.array(Entry).min(1).max(MAX_ENTRIES),
     })
@@ -215,6 +405,12 @@ export namespace ShadowAiCatalogue {
         if (seen.has(entry.id))
           context.addIssue({ code: "custom", path: ["entries", index, "id"], message: `Duplicate id ${entry.id}` })
         seen.add(entry.id)
+        if (catalogue.schemaVersion === 1 && usesSchema2(entry))
+          context.addIssue({
+            code: "custom",
+            path: ["entries", index],
+            message: `${entry.id} uses schema 2 features in a schema 1 catalogue`,
+          })
       }
     })
   export type Catalogue = z.infer<typeof Catalogue>

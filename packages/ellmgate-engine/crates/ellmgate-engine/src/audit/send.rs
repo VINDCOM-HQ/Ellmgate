@@ -5,7 +5,7 @@ use futures_util::future::BoxFuture;
 use super::{BatchSender, Reply, SendOutcome};
 use crate::AppState;
 use crate::device_api::DataBody;
-use crate::device_api::audit_batch::{AUDIT_PATH, AuditBatchAccepted};
+use crate::device_api::audit_batch::{AUDIT_PATH, AuditBatchAccepted, REPORT_PATH};
 use crate::enrollment::console::{ConsoleConsumer, resolve_admin_console_for};
 use crate::enrollment::protocol::ProofPurpose;
 use crate::enrollment::proved::{ProvedReply, send_proved};
@@ -41,44 +41,52 @@ pub(super) struct HttpSender {
     pub(super) state: AppState,
 }
 
+impl HttpSender {
+    async fn post(&self, path: &str, key: Option<String>, body: String) -> Option<Reply> {
+        let console = resolve_admin_console_for(ConsoleConsumer::Audit)
+            .ok()
+            .flatten()?;
+        let bearer = crate::provision::read_bearer()?;
+        let request =
+            crate::house_headers::house(self.state.client.post(format!("{}{path}", console.url())))
+                .header("Authorization", format!("Bearer {bearer}"))
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json");
+        let request = match key {
+            Some(key) => request.header("Idempotency-Key", key),
+            None => request,
+        }
+        .body(body)
+        .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS));
+        match send_proved(&console, ProofPurpose::Audit, &bearer, request).await? {
+            ProvedReply::Answered(response) => {
+                let status = response.status().as_u16();
+                let retry_after = retry_after_of(response.headers());
+                let body = crate::enrollment::client::bounded_text(response)
+                    .await
+                    .unwrap_or_default();
+                Some(Reply {
+                    status,
+                    body,
+                    retry_after,
+                })
+            }
+            ProvedReply::Refused(status) => Some(Reply {
+                status,
+                body: String::new(),
+                retry_after: None,
+            }),
+        }
+    }
+}
+
 impl BatchSender for HttpSender {
     fn send(&self, key: String, body: String) -> BoxFuture<'_, Option<Reply>> {
-        Box::pin(async move {
-            let console = resolve_admin_console_for(ConsoleConsumer::Audit)
-                .ok()
-                .flatten()?;
-            let bearer = crate::provision::read_bearer()?;
-            let request = crate::house_headers::house(
-                self.state
-                    .client
-                    .post(format!("{}{AUDIT_PATH}", console.url())),
-            )
-            .header("Authorization", format!("Bearer {bearer}"))
-            .header("Accept", "application/json")
-            .header("Content-Type", "application/json")
-            .header("Idempotency-Key", key)
-            .body(body)
-            .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS));
-            match send_proved(&console, ProofPurpose::Audit, &bearer, request).await? {
-                ProvedReply::Answered(response) => {
-                    let status = response.status().as_u16();
-                    let retry_after = retry_after_of(response.headers());
-                    let body = crate::enrollment::client::bounded_text(response)
-                        .await
-                        .unwrap_or_default();
-                    Some(Reply {
-                        status,
-                        body,
-                        retry_after,
-                    })
-                }
-                ProvedReply::Refused(status) => Some(Reply {
-                    status,
-                    body: String::new(),
-                    retry_after: None,
-                }),
-            }
-        })
+        Box::pin(self.post(AUDIT_PATH, Some(key), body))
+    }
+
+    fn send_report(&self, body: String) -> BoxFuture<'_, Option<Reply>> {
+        Box::pin(self.post(REPORT_PATH, None, body))
     }
 }
 

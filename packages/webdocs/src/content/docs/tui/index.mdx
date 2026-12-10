@@ -28,9 +28,9 @@ Every command-line option is on the [CLI](/cli) page. The first start signs you 
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Header       | The current agent and model, with a small face that shows whether the agent is working, waiting for approval or offline.             |
 | Session list | Your sessions for this folder. Open one with **Enter**.                                                                              |
-| Transcript   | The conversation: your prompts, replies, reasoning, tool calls and diffs. See [Chat Interface](/tui/chat-interface).            |
+| Transcript   | The conversation: your prompts, replies, reasoning, tool calls and diffs. See [Chat Interface](/tui/chat-interface).                 |
 | Sidebar      | The working folder, Git branch, the agent's plan, changed files, recent tools, subagents and context use. Toggle it with `/sidebar`. |
-| Prompt box   | Where you type. See [Writing Prompts](/tui/writing-prompts).                                                                    |
+| Prompt box   | Where you type. See [Writing Prompts](/tui/writing-prompts).                                                                         |
 | Status line  | The current state, pending approvals, queued prompts, context use, spend and a hint for the keys that apply now.                     |
 
 <Screenshot
@@ -44,21 +44,21 @@ The sidebar opens by itself when the window is at least 120 columns wide. With n
 
 ## Where to Find Things
 
-| Task                                          | Page                                                                                 |
-| --------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Install, update or remove the client          | [Installation](/tui/installation)                                               |
-| Enrol the device                              | [Managed Deployment](/tui/enterprise-mode)                                      |
-| Sign in and out                               | [Signing In and Out](/tui/sign-in)                                              |
-| A guided first session                        | [Your First Session](/tui/first-session)                                        |
-| Mentions, images, shell commands, drafts      | [Writing Prompts](/tui/writing-prompts)                                         |
-| Choose a model                                | [Models](/tui/models-and-providers)                                             |
-| Switch agents and use plan mode               | [Personas and Agents](/tui/personas-and-agents)                                 |
-| Answer permission requests                    | [Tools and Permissions](/tui/tools-and-permissions)                             |
-| Resume, fork, undo, export and share sessions | [Sessions](/tui/sessions-management)                                            |
-| MCP servers and signing in to them            | [MCP Servers](/tui/mcp-and-extensions)                                          |
+| Task                                          | Page                                                                       |
+| --------------------------------------------- | -------------------------------------------------------------------------- |
+| Install, update or remove the client          | [Installation](/tui/installation)                                          |
+| Enrol the device                              | [Managed Deployment](/tui/enterprise-mode)                                 |
+| Sign in and out                               | [Signing In and Out](/tui/sign-in)                                         |
+| A guided first session                        | [Your First Session](/tui/first-session)                                   |
+| Mentions, images, shell commands, drafts      | [Writing Prompts](/tui/writing-prompts)                                    |
+| Choose a model                                | [Models](/tui/models-and-providers)                                        |
+| Switch agents and use plan mode               | [Personas and Agents](/tui/personas-and-agents)                            |
+| Answer permission requests                    | [Tools and Permissions](/tui/tools-and-permissions)                        |
+| Resume, fork, undo, export and share sessions | [Sessions](/tui/sessions-management)                                       |
+| MCP servers and signing in to them            | [MCP Servers](/tui/mcp-and-extensions)                                     |
 | Every command and key                         | [Slash Commands](/tui/slash-commands-and-skills), [Keys](/tui/keybindings) |
-| Themes and display switches                   | [Themes](/tui/themes-and-customization)                                         |
-| Fix a problem                                 | [Troubleshooting](/tui/troubleshooting)                                         |
+| Themes and display switches                   | [Themes](/tui/themes-and-customization)                                    |
+| Fix a problem                                 | [Troubleshooting](/tui/troubleshooting)                                    |
 
 ---
 
@@ -69,7 +69,7 @@ The sidebar opens by itself when the window is at least 120 columns wide. With n
 | `/new`           | Start a session                                              |                              |
 | `/resume`        | Switch session                                               |                              |
 | `/model`         | Pick a model                                                 |                              |
-| `/mode`          | Cycle mode: the primary agents your organisation allows      | **Shift+Tab**                |
+| `/mode`          | Cycle mode: the primary agents your organisation allows      | **Tab** / **Shift+Tab**      |
 | `/undo`, `/redo` | Take back the last turn and its file changes, or put it back |                              |
 | `/compact`       | Summarise the session to free context                        |                              |
 | `/interrupt`     | Stop the running reply                                       | **Esc**                      |

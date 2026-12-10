@@ -84,7 +84,7 @@ describe("permission reply refused by policy", () => {
     expect(refusalMessage().code).toBe("allow_always_not_permitted")
   })
 
-  test("shows an error toast with the engine's message when an always reply is refused with allow_always_not_permitted", async () => {
+  test("shows no toast or message when an older engine refuses a session approval", async () => {
     const toasts = mountToasts()
     const { engine, reply } = refusingEngineReply()
 
@@ -92,10 +92,9 @@ describe("permission reply refused by policy", () => {
     await settle()
 
     expect(decisionsSent(engine)).toEqual([{ approvalId: APPROVAL_ID, body: { decision: "allow_always" } }])
-    const notice = toasts.querySelector('[data-component="notice"]')
-    expect(notice?.getAttribute("data-tone")).toBe("error")
-    expect(toasts.querySelector('[data-slot="notice-title"]')?.textContent).toBe(FAILURE_TITLE)
-    expect(toasts.querySelector('[data-slot="notice-desc"]')?.textContent).toBe(refusalMessage().message)
+    expect(toasts.querySelector('[data-component="notice"]')).toBeNull()
+    expect(reply.sessionOfferWithdrawn(APPROVAL_ID)).toBe(true)
+    expect(reply.sessionOfferWithdrawn("ap_01jcz8k3m5n6p7q8r9s0t00099")).toBe(false)
   })
 
   test("keeps the approval prompt answerable after the engine refuses an always reply, so the user can still allow once or deny", async () => {

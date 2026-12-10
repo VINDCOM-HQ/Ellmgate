@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { handleError, parseBody } from "#lib/server/api-utils.ts"
 import { createdOnce } from "#lib/server/created-once.ts"
 import { startTenantDataKeyRotation } from "#lib/server/data-key-rotation/start.ts"
@@ -18,10 +18,11 @@ export const POST: RequestHandler = async ({ request }) => {
     const body = await parseBody(request, RotationBody)
     return await createdOnce(ROUTE_ID, request, auth, body, async () => {
       const rotation = await startTenantDataKeyRotation(auth.tenantId, auth.userId)
-      await auditLog(auth, request, 202, {
+      await recordConsoleChange(auth, request, 202, {
         action: "data_key_rotation_started",
         resource: "tenant_data_key",
         resourceId: rotation.id,
+        fields: ["dataKey"],
         details: { fromVersion: rotation.fromVersion, toVersion: rotation.toVersion },
       })
       kickDataKeyRotation(rotation.id)

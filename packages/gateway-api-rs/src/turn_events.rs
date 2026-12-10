@@ -54,6 +54,19 @@ pub struct RateLimitSnapshot {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct TurnFinished {
     pub finish_reason: TurnFinishReason,
+    pub refusal_class: Option<String>,
+    pub policy_hold: Option<crate::sessions::PolicyHold>,
+}
+
+impl TurnFinished {
+    #[must_use]
+    pub const fn with_reason(finish_reason: TurnFinishReason) -> Self {
+        Self {
+            finish_reason,
+            refusal_class: None,
+            policy_hold: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +77,8 @@ pub enum TurnFinishReason {
     Length,
     ToolCalls,
     ContentFilter,
+    PolicyBlocked,
+    PolicyBlockLimit,
 }
 
 impl TurnFinishReason {
@@ -74,6 +89,16 @@ impl TurnFinishReason {
             Self::Length => "length",
             Self::ToolCalls => "tool_calls",
             Self::ContentFilter => "content_filter",
+            Self::PolicyBlocked => "policy_blocked",
+            Self::PolicyBlockLimit => "policy_block_limit",
+        }
+    }
+
+    #[must_use]
+    pub const fn openai_str(self) -> &'static str {
+        match self {
+            Self::PolicyBlocked | Self::PolicyBlockLimit => "stop",
+            other => other.as_str(),
         }
     }
 }

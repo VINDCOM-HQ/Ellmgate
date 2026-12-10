@@ -70,10 +70,10 @@ mock.module("./evaluations-lifecycle", () => ({ seedDefaultEvalSuitesIfInstalled
 let personaDefaults: unknown = null
 mock.module("#lib/server/enterprise-loader.ts", () => ({
   isEnterpriseEditionRequired: (error: unknown) => error instanceof EnterpriseEditionRequired,
-  loadHiveMindConsole: async () => {
-    if (personaDefaults === null) throw new EnterpriseEditionRequired()
-    return { personaDefaults }
-  },
+}))
+mock.module("#lib/server/enterprise/loaders/agent-config-extensions.ts", () => ({
+  loadOptionalAgentConfigExtensions: async () =>
+    personaDefaults === null ? null : { sectionSources: [], personaDefaultSources: [async () => personaDefaults] },
 }))
 mock.module("./activation-registration", () => ({ mintActivationRegistrationTokenForTenant: async () => null }))
 mock.module("./server-logger", () => ({
@@ -132,10 +132,10 @@ function seededPermission(name: string): Record<string, unknown> | undefined {
 }
 
 describe("default persona permission seeds", () => {
-  test("Community seeds no HiveMind permission", async () => {
+  test("Community seeds no extension permission", async () => {
     await ensureTenant(COMMUNITY_SEED_DIRECTORY_ID, "entra", [], BOOTSTRAP_SUBJECT)
     for (const persona of rowsFor(agentPersonaTable)) {
-      expect(Object.keys(persona.permission as Record<string, unknown>)).not.toContain("hive_mind_search")
+      expect(Object.keys(persona.permission as Record<string, unknown>)).not.toContain("extension_lookup")
     }
     expect(seededPermission("plan")).toBeDefined()
   })
@@ -143,12 +143,12 @@ describe("default persona permission seeds", () => {
   test("Enterprise contributions seed the plan and explore personas", async () => {
     personaDefaults = {
       toolCategories: [],
-      permissionSeeds: { plan: { hive_mind_search: "allow" }, explore: { hive_mind_search: "allow" } },
+      permissionSeeds: { plan: { extension_lookup: "allow" }, explore: { extension_lookup: "allow" } },
     }
     await ensureTenant(ENTERPRISE_SEED_DIRECTORY_ID, "entra", [], BOOTSTRAP_SUBJECT)
-    expect(seededPermission("plan")?.hive_mind_search).toBe("allow")
-    expect(seededPermission("explore")?.hive_mind_search).toBe("allow")
-    expect(seededPermission("build")?.hive_mind_search).toBeUndefined()
+    expect(seededPermission("plan")?.extension_lookup).toBe("allow")
+    expect(seededPermission("explore")?.extension_lookup).toBe("allow")
+    expect(seededPermission("build")?.extension_lookup).toBeUndefined()
   })
 })
 
@@ -157,6 +157,6 @@ describe("auto-provision source", () => {
     const source = await Bun.file(new URL("./auto-provision.ts", import.meta.url)).text()
     expect(source.includes("UNLIMITED_TENANT_ID")).toBe(false)
     expect(source.includes("isUnlimited")).toBe(false)
-    expect(source.includes("hive_mind")).toBe(false)
+    expect(source.includes("extension_lookup")).toBe(false)
   })
 })

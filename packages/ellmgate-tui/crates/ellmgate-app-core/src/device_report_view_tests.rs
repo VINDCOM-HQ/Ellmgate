@@ -158,3 +158,20 @@ fn the_status_list_shows_the_shadow_ai_rows_after_the_local_rows() {
             .any(|item| item.detail == "Ollama CLI (command line tools)")
     );
 }
+
+#[test]
+fn the_agent_mcp_plugin_and_key_sources_have_names() {
+    let rows = shadow_ai_rows(&[report(
+        DeviceReportStatus::Sent,
+        vec![
+            item("Claude Code", "ai_agent", Vec::new()),
+            item("Docs", "mcp_server", Vec::new()),
+            item("Release skill", "agent_plugin", Vec::new()),
+            item("OpenAI API key", "api_key", Vec::new()),
+        ],
+    )]);
+    assert_eq!(
+        labelled(&rows, "found in"),
+        vec!["AI agents, MCP servers, agent plugins, AI API keys"]
+    );
+}

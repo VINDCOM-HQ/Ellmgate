@@ -73,6 +73,9 @@ jobs:
         with:
           rust: "1.93"
           cargo-cache: packages/ellmgate-engine
+      - name: Engine build dependencies
+        if: matrix.label == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
       - name: Browsers for playwright
         working-directory: packages/desktop/ui
         env:

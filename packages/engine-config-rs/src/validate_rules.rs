@@ -15,6 +15,10 @@ pub(crate) fn semantic_issues(config: &ManagedConfigV2, prefix: &str) -> Vec<Iss
             &config.tool_permissions,
             &format!("{prefix}/toolPermissions"),
         ),
+        rule_id_issues(
+            &config.tool_permissions,
+            &format!("{prefix}/toolPermissions"),
+        ),
         persona_issues(config, prefix),
         model_issues(config, prefix),
         tool_surface_issues(config, prefix),
@@ -22,6 +26,7 @@ pub(crate) fn semantic_issues(config: &ManagedConfigV2, prefix: &str) -> Vec<Iss
         default_agent_issues(config, prefix),
         command_agent_issues(config, prefix),
         effort_issues(config.effort_policy.as_ref(), prefix),
+        elevated_execution_issues(config.elevated_execution.as_ref(), prefix),
     ]
     .into_iter()
     .flatten()
@@ -51,6 +56,25 @@ fn rule_issues(rules: &[PolicyRule], base: &str) -> Vec<Issue> {
             ]
             .into_iter()
             .flatten()
+        })
+        .collect()
+}
+
+fn rule_id_issues(rules: &[PolicyRule], base: &str) -> Vec<Issue> {
+    rules
+        .iter()
+        .enumerate()
+        .filter_map(|(index, rule)| rule.rule_id.as_ref().map(|id| (index, id)))
+        .scan(BTreeSet::new(), |seen, (index, id)| {
+            Some((index, id, !seen.insert(id.clone())))
+        })
+        .filter(|(_, _, repeated)| *repeated)
+        .map(|(index, id, _)| {
+            Issue::new(
+                format!("{base}/{index}/ruleId"),
+                IssueCode::DuplicateName,
+                format!("rule id {id} appears more than once"),
+            )
         })
         .collect()
 }
@@ -338,4 +362,35 @@ fn effort_issues(policy: Option<&EffortPolicy>, prefix: &str) -> Vec<Issue> {
     } else {
         Vec::new()
     }
+}
+
+fn elevated_execution_issues(
+    section: Option<&crate::elevated_execution::ElevatedExecution>,
+    prefix: &str,
+) -> Vec<Issue> {
+    let Some(section) = section else {
+        return Vec::new();
+    };
+    let base = format!("{prefix}/elevatedExecution/boundTo");
+    let subject =
+        (!crate::elevated_execution::is_bound_subject(&section.bound_to.subject)).then(|| {
+            Issue::new(
+                format!("{base}/subject"),
+                IssueCode::InvalidShape,
+                "the bound subject must be 1 to 512 characters",
+            )
+        });
+    let thumbprint = section
+        .bound_to
+        .device_key_thumbprint
+        .as_deref()
+        .filter(|value| !crate::elevated_execution::is_device_key_thumbprint(value))
+        .map(|_| {
+            Issue::new(
+                format!("{base}/deviceKeyThumbprint"),
+                IssueCode::InvalidShape,
+                "the device key thumbprint must be 43 base64url characters",
+            )
+        });
+    subject.into_iter().chain(thumbprint).collect()
 }

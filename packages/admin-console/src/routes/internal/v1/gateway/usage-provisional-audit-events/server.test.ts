@@ -40,9 +40,12 @@ const client = {
 
 mock.module("#db", () => ({
   db: () => client,
+  withTenantDbTransaction: async (_tenantId: string, run: (tx: typeof client) => Promise<unknown>) => run(client),
 }))
 
 const { POST } = await import("./+server")
+const Receipts = await import("#lib/server/audit-ingest-receipt.ts")
+Receipts.useAuditReceiptStore(Receipts.createMemoryAuditReceiptStore())
 const { SYSTEM_AUDIT_ACTOR_ID } = await import("#lib/server/audit-constants.ts")
 
 const baseEvent = {

@@ -107,7 +107,10 @@ pub(crate) async fn load_list(client: &Client, kind: ListKind) -> Vec<Row> {
                 (id, short, String::from("interrupted"))
             })
             .collect(),
-        ListKind::KillAgents | ListKind::Drafts | ListKind::StatusConfig => Vec::new(),
+        ListKind::KillAgents
+        | ListKind::Drafts
+        | ListKind::StatusConfig
+        | ListKind::BackgroundProcesses => Vec::new(),
     }
 }
 

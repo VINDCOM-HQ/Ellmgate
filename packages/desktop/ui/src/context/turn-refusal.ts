@@ -4,6 +4,8 @@ export const MODEL_NOT_AVAILABLE_CODE = "model_not_available"
 export const CONFIG_PENDING_CODE = "config_pending"
 export const CONFIG_OFFLINE_EXPIRED_CODE = "config_offline_expired"
 export const DEVICE_KEY_UNAVAILABLE_CODE = "device_key_unavailable"
+export const POLICY_HOLD_CODE = "policy_hold"
+export const ENGINE_UPDATE_REQUIRED_CODE = "engine_update_required"
 export const MAX_REFUSAL_SUGGESTIONS = 10
 const MAX_ID_LENGTH = 256
 
@@ -24,6 +26,13 @@ export type TurnRefusal =
   | { code: typeof CONFIG_PENDING_CODE }
   | { code: typeof CONFIG_OFFLINE_EXPIRED_CODE }
   | { code: typeof DEVICE_KEY_UNAVAILABLE_CODE; reason: DeviceKeyReason }
+  | { code: typeof POLICY_HOLD_CODE }
+  | { code: typeof ENGINE_UPDATE_REQUIRED_CODE }
+
+export type NoticeRefusal = Exclude<
+  TurnRefusal,
+  { code: typeof POLICY_HOLD_CODE } | { code: typeof ENGINE_UPDATE_REQUIRED_CODE }
+>
 
 const Suggestions = z
   .array(z.unknown())
@@ -53,6 +62,8 @@ function toRefusal(coded: Coded): TurnRefusal | null {
     return { code: coded.code, suggestions: coded.details?.suggestions ?? [] }
   if (coded.code === CONFIG_PENDING_CODE) return { code: coded.code }
   if (coded.code === CONFIG_OFFLINE_EXPIRED_CODE) return { code: coded.code }
+  if (coded.code === POLICY_HOLD_CODE) return { code: coded.code }
+  if (coded.code === ENGINE_UPDATE_REQUIRED_CODE) return { code: coded.code }
   if (coded.code === DEVICE_KEY_UNAVAILABLE_CODE)
     return { code: coded.code, reason: coded.details?.reason ?? "unknown" }
   return null

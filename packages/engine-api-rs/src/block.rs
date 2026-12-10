@@ -109,6 +109,98 @@ pub enum ToolFailure {
     PolicyDenied,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RefusalSource {
+    Organisation,
+    Agent,
+    BuiltIn,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RefusalClass {
+    FileDelete,
+    FileWrite,
+    FilePermission,
+    FileRead,
+    NetworkOutbound,
+    NetworkListen,
+    ProcessControl,
+    PackageInstall,
+    SystemAdmin,
+    PrivilegeEscalation,
+    ArbitraryCode,
+    ContainerExec,
+    GitDestructive,
+    DestructiveIo,
+    DiskWriteBulk,
+    Opaque,
+    ReadOnly,
+    NoShell,
+    Command,
+    Tool,
+    ElevatedExecution,
+}
+
+impl RefusalClass {
+    pub const ALL: [RefusalClass; 21] = [
+        Self::FileDelete,
+        Self::FileWrite,
+        Self::FilePermission,
+        Self::FileRead,
+        Self::NetworkOutbound,
+        Self::NetworkListen,
+        Self::ProcessControl,
+        Self::PackageInstall,
+        Self::SystemAdmin,
+        Self::PrivilegeEscalation,
+        Self::ArbitraryCode,
+        Self::ContainerExec,
+        Self::GitDestructive,
+        Self::DestructiveIo,
+        Self::DiskWriteBulk,
+        Self::Opaque,
+        Self::ReadOnly,
+        Self::NoShell,
+        Self::Command,
+        Self::Tool,
+        Self::ElevatedExecution,
+    ];
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::FileDelete => "file_delete",
+            Self::FileWrite => "file_write",
+            Self::FilePermission => "file_permission",
+            Self::FileRead => "file_read",
+            Self::NetworkOutbound => "network_outbound",
+            Self::NetworkListen => "network_listen",
+            Self::ProcessControl => "process_control",
+            Self::PackageInstall => "package_install",
+            Self::SystemAdmin => "system_admin",
+            Self::PrivilegeEscalation => "privilege_escalation",
+            Self::ArbitraryCode => "arbitrary_code",
+            Self::ContainerExec => "container_exec",
+            Self::GitDestructive => "git_destructive",
+            Self::DestructiveIo => "destructive_io",
+            Self::DiskWriteBulk => "disk_write_bulk",
+            Self::Opaque => "opaque",
+            Self::ReadOnly => "read_only",
+            Self::NoShell => "no_shell",
+            Self::Command => "command",
+            Self::Tool => "tool",
+            Self::ElevatedExecution => "elevated_execution",
+        }
+    }
+
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|class| class.as_str() == name)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolCallFailed {
@@ -117,6 +209,12 @@ pub struct ToolCallFailed {
     pub failure: ToolFailure,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub feedback: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refusal_source: Option<RefusalSource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refusal_class: Option<RefusalClass>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_detail: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<ToolMetadata>,
     pub started_at: Timestamp,
@@ -216,6 +314,8 @@ pub enum FinishReason {
     Length,
     ToolCalls,
     ContentFilter,
+    PolicyBlocked,
+    PolicyBlockLimit,
     Unknown,
 }
 
@@ -227,6 +327,8 @@ impl FinishReason {
             "length" => Self::Length,
             "tool_calls" => Self::ToolCalls,
             "content_filter" => Self::ContentFilter,
+            "policy_blocked" => Self::PolicyBlocked,
+            "policy_block_limit" => Self::PolicyBlockLimit,
             _ => Self::Unknown,
         }
     }
@@ -238,6 +340,8 @@ impl FinishReason {
             Self::Length => "length",
             Self::ToolCalls => "tool_calls",
             Self::ContentFilter => "content_filter",
+            Self::PolicyBlocked => "policy_blocked",
+            Self::PolicyBlockLimit => "policy_block_limit",
             Self::Unknown => "unknown",
         }
     }

@@ -16,7 +16,7 @@
   import { notifyGettingStartedChanged } from "#lib/getting-started/events.ts"
   import LicenseUpgradeBanner from "#lib/components/LicenseUpgradeBanner.svelte"
   import type { FeatureAccess } from "@vindcom/platform-core/schemas/license-access"
-  import { CircleHelp, X, Bot, ExternalLink } from "@lucide/svelte"
+  import { CircleHelp, X, Bot, BookOpen, ExternalLink } from "@lucide/svelte"
 
   interface Persona {
     id: string
@@ -45,6 +45,12 @@
     modelId?: string
   }
 
+  interface DocSource {
+    id: string
+    name: string
+    url: string
+  }
+
   let personas: Persona[] = $state([])
   let assignedPersonaName: string | null = $state(null)
   let selectedPersonaName: string = $state("")
@@ -52,6 +58,11 @@
   let loading = $state(true)
   let saving = $state(false)
   let showHelp = $state(false)
+  let docSources: DocSource[] = $state([])
+  let docName = $state("")
+  let docUrl = $state("")
+  let docSaving = $state(false)
+  let docError = $state("")
 
   const isAdmin = $derived(page.data.permissionFlags?.manage_platform === true)
 
@@ -174,9 +185,60 @@
     await saveAssignment()
   }
 
+  async function loadDocSources() {
+    const response = await consoleFetch("/api/v1/assistant/doc-sources")
+    if (!response.ok) return
+    const data = await response.json()
+    docSources = data.data?.sources ?? []
+  }
+
+  async function addDocSource() {
+    docSaving = true
+    docError = ""
+    try {
+      const response = await consoleFetch("/api/v1/assistant/doc-sources", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: docName, url: docUrl }),
+      })
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}))
+        docError = errorMessageOf(err, "Could not add that page.")
+        return
+      }
+      docName = ""
+      docUrl = ""
+      await loadDocSources()
+    } catch {
+      docError = "Could not add that page."
+    } finally {
+      docSaving = false
+    }
+  }
+
+  async function removeDocSource(source: DocSource) {
+    docSaving = true
+    docError = ""
+    try {
+      const response = await consoleFetch(`/api/v1/assistant/doc-sources/${source.id}`, { method: "DELETE" })
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}))
+        docError = errorMessageOf(err, "Could not remove that page.")
+        return
+      }
+      await loadDocSources()
+    } catch {
+      docError = "Could not remove that page."
+    } finally {
+      docSaving = false
+    }
+  }
+
   onMount(async () => {
     try {
-      await Promise.all([loadTenantAssignment(), loadPersonas(), loadStatus()])
+      const loads = [loadTenantAssignment(), loadPersonas(), loadStatus()]
+      if (isAdmin && consoleAssistantLicensed) loads.push(loadDocSources())
+      await Promise.all(loads)
     } finally {
       loading = false
     }
@@ -323,6 +385,94 @@
           </p>
         {/if}
       </div>
+
+      <div class="card p-6 space-y-5">
+        <div class="flex items-center gap-2">
+          <BookOpen class="h-5 w-5 text-[var(--ellmgate-text-secondary)]" />
+          <h2 class="text-lg font-medium text-[var(--ellmgate-text)]">Documentation</h2>
+        </div>
+        <p class="text-sm text-[var(--ellmgate-text-secondary)]">
+          The assistant searches the official Ellmgate docs and any pages you add here. It cites only these sources.
+        </p>
+        <div class="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-[var(--ellmgate-text)]">Ellmgate docs</p>
+            <a
+              href="https://docs.ellmgate.ai"
+              class="mt-0.5 block truncate text-sm text-[var(--ellmgate-text-secondary)] underline underline-offset-2"
+              target="_blank"
+              rel="noreferrer"
+            >https://docs.ellmgate.ai</a>
+          </div>
+          <span class="badge badge-green shrink-0">Included</span>
+        </div>
+        <form
+          class="grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto] sm:items-end"
+          onsubmit={(event) => {
+            event.preventDefault()
+            void addDocSource()
+          }}
+        >
+          <div>
+            <label for="console-assistant-doc-name" class="mb-1.5 block text-sm font-medium text-[var(--ellmgate-text)]">
+              Name
+            </label>
+            <input
+              id="console-assistant-doc-name"
+              class="input-field w-full"
+              maxlength="80"
+              bind:value={docName}
+              autocomplete="off"
+            />
+          </div>
+          <div>
+            <label for="console-assistant-doc-url" class="mb-1.5 block text-sm font-medium text-[var(--ellmgate-text)]">
+              Page URL
+            </label>
+            <input
+              id="console-assistant-doc-url"
+              class="input-field w-full"
+              type="url"
+              inputmode="url"
+              maxlength="2048"
+              placeholder="https://"
+              bind:value={docUrl}
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+          <button class="btn-primary" type="submit" disabled={docSaving || docName.trim().length === 0 || docUrl.trim().length === 0}>
+            {docSaving ? "Saving…" : "Add page"}
+          </button>
+        </form>
+        {#if docError}
+          <p class="text-sm text-[var(--ellmgate-error)]" role="alert">{docError}</p>
+        {/if}
+        {#if docSources.length === 0}
+          <p class="text-sm text-[var(--ellmgate-text-secondary)]">
+            No extra pages. The assistant still searches the official docs.
+          </p>
+        {:else}
+          <ul class="divide-y divide-[var(--border)]">
+            {#each docSources as source (source.id)}
+              <li class="flex items-center justify-between gap-3 py-3">
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-[var(--ellmgate-text)]">{source.name}</p>
+                  <a
+                    href={source.url}
+                    class="mt-0.5 block truncate text-sm text-[var(--ellmgate-text-secondary)] underline underline-offset-2"
+                    target="_blank"
+                    rel="noreferrer"
+                  >{source.url}</a>
+                </div>
+                <button class="btn-ghost shrink-0" type="button" disabled={docSaving} onclick={() => { void removeDocSource(source) }}>
+                  Remove
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
     {/if}
   {/if}
 </div>
@@ -355,7 +505,14 @@
           <li>Ensure the model exists and is enabled on the Models page.</li>
           <li>Assign the persona on <strong class="text-[var(--ellmgate-text)]">this page</strong> (Console Assistant) &mdash; not under System navigation.</li>
         </ol>
-        <p class="mt-2 text-[var(--ellmgate-text-secondary)]">Only administrators see the Persona assignment card. Non-admins see status and fix hints only.</p>
+        <p class="mt-2 text-[var(--ellmgate-text-secondary)]">Only administrators see the Persona assignment and Documentation cards. Non-admins see status and fix hints only.</p>
+      </div>
+
+      <div>
+        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-2">Documentation</h3>
+        <p class="text-[var(--ellmgate-text-secondary)]">
+          Official Ellmgate docs stay included. Add an https page when the assistant should read and cite that page as well. Private addresses are refused. The assistant cites only the official docs and the pages listed here.
+        </p>
       </div>
 
       <div>

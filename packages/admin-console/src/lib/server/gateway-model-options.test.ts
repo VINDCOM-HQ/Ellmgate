@@ -24,7 +24,8 @@ describe("servedModelOptions", () => {
   test("serves every enforced option when the customModels licence is active", () => {
     const served = servedModelOptions({ ...advanced, reasoning: true, isSmallModel: false }, true)
     expect(served).toEqual({ readable: true, options: advanced })
-    if (served.readable && served.options) expect(GatewayCatalogueApi.ModelOptions.parse(served.options)).toEqual(advanced)
+    if (served.readable && served.options)
+      expect(GatewayCatalogueApi.ModelOptions.parse(served.options)).toEqual(advanced)
   })
 
   test("never serves the engine-only keys or keys the gateway does not enforce", () => {

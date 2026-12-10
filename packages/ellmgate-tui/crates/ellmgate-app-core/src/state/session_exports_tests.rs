@@ -53,6 +53,11 @@ fn settings_with_policy(
         ),
         effort_policy: None,
         logging: None,
+        execution: ellmgate_engine_api::settings::ExecutionStatus {
+            elevated: false,
+            kinds: Vec::new(),
+            effective: ellmgate_engine_api::settings::ElevatedExecutionMode::Refuse,
+        },
     }
 }
 

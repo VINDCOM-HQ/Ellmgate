@@ -1,4 +1,4 @@
-use ellmgate_engine_api::block::{ToolCallBlock, ToolFailure};
+use ellmgate_engine_api::block::{RefusalSource, ToolCallBlock, ToolFailure};
 use ellmgate_engine_api::tool_metadata::{DiffStats, PatchedFileChange, ToolMetadata};
 use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
@@ -106,7 +106,8 @@ pub(super) fn tool_lines(
 
     if status == "failed" {
         if let Some((kind, feedback)) = refusal {
-            if let Some(detail) = refusal_detail(kind, error_text, feedback) {
+            let source = tool.refusal_source();
+            if let Some(detail) = refusal_detail(kind, source, error_text, feedback) {
                 lines.extend(preview_lines(&detail, width, theme.tool_err, 4, 4));
             }
         } else if let Some(error) = error_text {
@@ -187,11 +188,24 @@ fn refusal_caption(kind: ToolFailure) -> &'static str {
     }
 }
 
+pub(crate) const ORGANISATION_REFUSAL_TEXT: &str = "Blocked by your organisation's policy.";
+
+fn refused_by_organisation(kind: ToolFailure, source: Option<RefusalSource>) -> bool {
+    matches!(
+        kind,
+        ToolFailure::PermissionDenied | ToolFailure::PolicyDenied
+    ) && source.is_none_or(|source| source == RefusalSource::Organisation)
+}
+
 fn refusal_detail(
     kind: ToolFailure,
+    source: Option<RefusalSource>,
     error_text: Option<&str>,
     feedback: Option<&str>,
 ) -> Option<String> {
+    if refused_by_organisation(kind, source) {
+        return Some(String::from(ORGANISATION_REFUSAL_TEXT));
+    }
     let (label, raw) = match kind {
         ToolFailure::PermissionRejected => ("your reason", feedback),
         ToolFailure::PermissionDenied | ToolFailure::PolicyDenied => ("reason", error_text),

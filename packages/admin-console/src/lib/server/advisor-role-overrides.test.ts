@@ -29,9 +29,10 @@ describe("applyRoleOverrides", () => {
   })
 
   it("never makes the review stricter than the tenant setting", () => {
-    expect(applyRoleOverrides({ ...BASE, sensitivity: "balanced" }, [{ advisorPolicy: { sensitivity: "strict" } }]).sensitivity).toBe(
-      "balanced",
-    )
+    expect(
+      applyRoleOverrides({ ...BASE, sensitivity: "balanced" }, [{ advisorPolicy: { sensitivity: "strict" } }])
+        .sensitivity,
+    ).toBe("balanced")
   })
 
   it("ignores a malformed override", () => {

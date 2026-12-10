@@ -94,6 +94,12 @@ export type MsiInspection = {
     readonly name: string
     readonly event: number
   }[]
+  readonly serviceConfigs?: readonly {
+    readonly name: string
+    readonly event: number
+    readonly configType: number
+    readonly argument: string
+  }[]
 }
 
 export type MsiExpectation = {

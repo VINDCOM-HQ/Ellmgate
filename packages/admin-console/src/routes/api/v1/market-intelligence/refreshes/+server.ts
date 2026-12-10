@@ -1,6 +1,6 @@
 import { requireRole } from "#lib/server/auth.ts"
 import { apiErrorResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { isPricePerTokenBenchmarkKey, PRICE_PER_TOKEN_BENCHMARK_KEYS } from "#lib/server/price-per-token-catalog.ts"
 import { isPricePerTokenApiEndpointSlug, PRICE_PER_TOKEN_API_ENDPOINTS } from "#lib/server/price-per-token-endpoints.ts"
 import { refreshMarketDataset } from "#lib/server/market-intelligence-datasets.ts"
@@ -36,9 +36,10 @@ export const POST: RequestHandler = async ({ request }) => {
       )
     }
     const result = await refreshMarketDataset(auth.tenantId, body)
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       resource: "market_intelligence",
       action: "market_intelligence.refresh",
+      fields: [],
       details: { dataset: body.dataset },
     })
     return Response.json(

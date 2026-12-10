@@ -64,7 +64,6 @@ impl ReqBuilder {
         self
     }
 
-    #[cfg(test)]
     pub(crate) fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = Some(timeout);
         self

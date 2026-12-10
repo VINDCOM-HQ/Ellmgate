@@ -1,7 +1,7 @@
 import { DepartmentIdpRules } from "#lib/department-idp-rules.ts"
 import { requireAnyPermission } from "#lib/server/department-auth.ts"
 import { requireIdentityProviderLicence } from "#lib/server/identity-provider-licence.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { createdResponse, parseBody, handleError } from "#lib/server/api-utils.ts"
 import { createIdpRule, listIdpRules } from "#lib/server/department-utils.ts"
 import type { RequestHandler } from "./$types"
@@ -24,8 +24,10 @@ export const POST: RequestHandler = async ({ request }) => {
     const body = await parseBody(request, DepartmentIdpRules.Create)
     return await createdOnce("department-idp-rules", request, auth, body, async () => {
       const rule = await createIdpRule(auth.tenantId, body)
-      await auditLog(auth, request, 201, {
-        forceLog: true,
+      await recordConsoleChange(auth, request, 201, {
+        resourceId: rule.id,
+        before: null,
+        after: rule,
         details: { resource: "department_idp_rule", action: "create", ruleId: rule.id },
       })
       return createdResponse(request, rule.id, { data: rule })

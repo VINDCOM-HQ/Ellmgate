@@ -155,6 +155,20 @@ pub(crate) fn requested_or_default(
         .unwrap_or_else(|| default_for(directory, client))
 }
 
+pub(crate) async fn requested_or_default_off_runtime(
+    directory: &str,
+    requested: Option<&str>,
+    client: Option<ClientApp>,
+) -> String {
+    let owned = directory.to_string();
+    let requested = requested.map(str::to_string);
+    crate::blocking::spawn_blocking(move || {
+        requested_or_default(&owned, requested.as_deref(), client)
+    })
+    .await
+    .unwrap_or_default()
+}
+
 pub(crate) fn mark_default(agents: Vec<Value>, default: Option<&str>) -> Vec<Value> {
     agents
         .into_iter()

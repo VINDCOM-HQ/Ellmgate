@@ -43,7 +43,7 @@ async fn an_mcp_call_with_no_standing_rule_asks_the_human_with_mcp_metadata_and_
         let tool_name = tool_name.to_string();
         async move {
             let client = reqwest::Client::new();
-            let inventory = fresh(&tool_name, crate::mcp_client::Severity::Read);
+            let inventory = fresh(&tool_name, crate::mcp_client::Severity::Unknown);
             dispatch_mcp_tool(
                 call(&client, &inventory, &directory, &session_id, &[]),
                 &tool_name,

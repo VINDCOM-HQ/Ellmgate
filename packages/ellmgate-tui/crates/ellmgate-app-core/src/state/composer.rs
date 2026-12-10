@@ -546,6 +546,9 @@ impl AppState {
         {
             return None;
         }
+        if self.session_held(&session_id) {
+            return None;
+        }
         if self.busy.contains(&session_id) {
             if self.steering {
                 return None;
@@ -642,6 +645,10 @@ impl AppState {
         }
         if self.loading.is_some() {
             self.toast("still loading, try again");
+            return None;
+        }
+        if self.hold_blocks_send() {
+            self.set_composer_text(&text);
             return None;
         }
         if self.model_send_blocked() {

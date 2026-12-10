@@ -1,4 +1,5 @@
 import z from "zod"
+import { ShadowAiCatalogue } from "../schemas/shadow-ai-catalogue"
 import { ShadowAiSettings } from "../schemas/shadow-ai-settings"
 
 export namespace ManagedConfigSections {
@@ -86,7 +87,7 @@ export namespace ManagedConfigSections {
     }),
     pciProtection: z.strictObject({ enabled: z.boolean(), action: DataAction, validateLuhn: z.boolean() }),
     piiProtection: z.strictObject({ enabled: z.boolean(), action: DataAction }),
-    shadowAiDiscovery: ShadowAiSettings.Managed,
+    shadowAiDiscovery: ShadowAiSettings.Delivered,
     allowOpenTelemetryExport: z.boolean(),
     allowOperationalLogExport: z.boolean(),
     allowObservabilityContentAccess: z.boolean(),
@@ -160,16 +161,25 @@ export namespace ManagedConfigSections {
   })
   export type NetworkProxy = z.infer<typeof NetworkProxy>
 
-  export const HiveMind = z.strictObject({
-    enabled: z.boolean(),
-    participationMode: z.enum(["enabled", "mandatory"]),
-    collections: z.array(z.string()),
-    projects: z.array(z.string()),
-    teams: z.array(z.string()),
-  })
-  export type HiveMind = z.infer<typeof HiveMind>
+  export const EXTENSION_KEY_PATTERN = /^[a-z][A-Za-z0-9]{0,63}$/
 
-  export const Extensions = z.strictObject({ hiveMind: HiveMind.optional() })
+  export const ExtensionSection = z.record(z.string(), z.unknown())
+  export type ExtensionSection = z.infer<typeof ExtensionSection>
+
+  export const Extensions = z
+    .object({ shadowAiCatalogue: ShadowAiCatalogue.Catalogue.optional() })
+    .catchall(ExtensionSection)
+    .superRefine((extensions, context) => {
+      Object.keys(extensions)
+        .filter((key) => !EXTENSION_KEY_PATTERN.test(key))
+        .forEach((key) =>
+          context.addIssue({
+            code: "custom",
+            path: [key],
+            message: "an extension section name must be a lower camel case word of at most 64 letters and digits",
+          }),
+        )
+    })
   export type Extensions = z.infer<typeof Extensions>
-  export type ExtensionKey = keyof Extensions
+  export type ExtensionKey = string
 }

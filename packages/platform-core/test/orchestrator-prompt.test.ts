@@ -11,10 +11,9 @@ describe("orchestrator prompt", () => {
     expect(prompt).toContain("exactly once")
   })
 
-  it("carries no HiveMind tool guidance in the Community prompt", () => {
+  it("carries no Enterprise knowledge tool guidance in the Community prompt", () => {
     const prompt = EnterpriseAgents.getOrchestratorAgent().prompt
     expect(prompt).not.toContain("Collective Intelligence")
     expect(prompt).not.toContain("neuralMapFocus")
-    expect(prompt.toLowerCase()).not.toMatch(/hive[ _-]?mind/)
   })
 })

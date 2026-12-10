@@ -472,6 +472,7 @@ async fn post_chat_completions_inner(
     }
 
     let attachments_omitted = stream_params.attachments_omitted;
+    let tools_unavailable = stream_params.tools_unavailable;
     if stream_params.agent_tool_registry.is_some() {
         let advisor_review = advisor_gate::AdvisorReview::default();
         let buffered_reply = wire_mode == WireMode::OpenAi && !wire_opts.stream;
@@ -491,9 +492,9 @@ async fn post_chat_completions_inner(
         if let Some(refusal) = advisor_review.take_refusal() {
             return Err(refusal);
         }
-        return Ok(with_attachment_notice(
-            response.into_response(),
-            attachments_omitted,
+        return Ok(turn_files::with_tools_notice(
+            with_attachment_notice(response.into_response(), attachments_omitted),
+            tools_unavailable,
         ));
     }
 
@@ -630,11 +631,14 @@ async fn post_chat_completions_inner(
         ));
     }
 
-    Ok(with_attachment_notice(
-        start_stream(stream_params, Some(permit))
-            .await?
-            .into_response(),
-        attachments_omitted,
+    Ok(turn_files::with_tools_notice(
+        with_attachment_notice(
+            start_stream(stream_params, Some(permit))
+                .await?
+                .into_response(),
+            attachments_omitted,
+        ),
+        tools_unavailable,
     ))
 }
 
@@ -663,6 +667,7 @@ pub(crate) struct StartStreamParams {
     pub attachment_count: u32,
     pub attachment_bytes: u64,
     pub attachments_omitted: u32,
+    pub tools_unavailable: bool,
     pub tools: Option<Vec<ToolDefinition>>,
     pub tool_choice: Option<gateway_core::request_options::ToolChoice>,
     pub top_p: Option<f32>,
@@ -712,6 +717,8 @@ pub(crate) struct BufferedChatOutcome {
     pub wire_model: String,
     pub finish_reason: String,
     pub text_already_streamed: bool,
+    pub refusal_class: Option<String>,
+    pub policy_hold: Option<ellmgate_gateway_api::sessions::PolicyHold>,
 }
 
 impl BufferedChatOutcome {

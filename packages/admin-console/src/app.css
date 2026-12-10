@@ -511,6 +511,27 @@
     @apply bg-cyan-50 text-cyan-700 dark:bg-cyan-500/10 dark:text-cyan-400 ring-1 ring-inset ring-cyan-600/10 dark:ring-cyan-500/20;
   }
 
+  .status-dot {
+    @apply inline-block h-2 w-2 shrink-0 rounded-full;
+    background: color-mix(in srgb, var(--ellmgate-text-secondary) 55%, transparent);
+  }
+
+  .status-dot[data-tone="green"] {
+    background: var(--ellmgate-success);
+  }
+
+  .status-dot[data-tone="red"] {
+    background: var(--ellmgate-error);
+  }
+
+  .status-dot[data-tone="amber"] {
+    background: var(--ellmgate-warning);
+  }
+
+  .status-dot[data-tone="blue"] {
+    background: color-mix(in srgb, var(--ellmgate-steel) 55%, var(--ellmgate-accent));
+  }
+
   .alert {
     @apply flex items-start gap-3 rounded-xl border px-4 py-3 text-sm;
   }

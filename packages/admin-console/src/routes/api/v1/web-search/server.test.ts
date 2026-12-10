@@ -279,19 +279,16 @@ describe("Web Access policy audit", () => {
     expect(audits[0]).toMatchObject({
       resource: "web_search_policy",
       action: "web_search_policy.update",
-      details: { before: null, after: { enabled: false, blockedDomains: ["example.com"] } },
+      details: { change: { v: 1, fields: expect.arrayContaining(["enabled", "blockedDomains"]), masked: [] } },
     })
+    expect(audits[0]?.details).not.toHaveProperty("after")
   })
 
-  it("audits a change with before, after and the changed keys", async () => {
+  it("audits a change by the changed field names only", async () => {
     await put({ enabled: true })
     audits.length = 0
     await put({ enabled: false })
-    expect(audits[0]?.details).toMatchObject({
-      before: { enabled: true },
-      after: { enabled: false },
-      changed: ["enabled"],
-    })
+    expect(audits[0]?.details).toEqual({ change: { v: 1, fields: ["enabled"], masked: [] } })
   })
 
   it("writes no audit for a refused save", async () => {

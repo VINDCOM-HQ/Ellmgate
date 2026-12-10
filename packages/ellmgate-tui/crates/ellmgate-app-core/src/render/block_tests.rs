@@ -370,8 +370,12 @@ fn a_policy_denial_is_captioned_blocked_not_rejected() {
     let body: Vec<String> = lines.iter().map(|line| line.to_string()).collect();
     assert!(
         body.iter()
-            .any(|line| line.contains("reason: Organisation Policy Denial")),
-        "the reason the engine sent should be shown under the header: {body:?}"
+            .any(|line| line.contains("Blocked by your organisation's policy.")),
+        "an organisation refusal shows only the plain text: {body:?}"
+    );
+    assert!(
+        !body.iter().any(|line| line.contains("reason:")),
+        "{body:?}"
     );
 }
 
@@ -379,7 +383,7 @@ fn a_policy_denial_is_captioned_blocked_not_rejected() {
 fn a_web_policy_denial_shows_the_engine_reason_and_keeps_the_header_struck() {
     let theme = Theme::dusk();
     let tool = part(
-        r#"{"id":"p","sessionId":"s","messageId":"m","order":1,"type":"tool_call","callId":"c","toolName":"webfetch","executor":"engine","progress":{"status":"failed","input":{"url":"https://example.test"},"errorMessage":"This organisation's web access policy does not permit example.test.","failure":"policy_denied","startedAt":"1970-01-01T00:00:00.000Z","endedAt":"1970-01-01T00:00:00.000Z"}}"#,
+        r#"{"id":"p","sessionId":"s","messageId":"m","order":1,"type":"tool_call","callId":"c","toolName":"webfetch","executor":"engine","progress":{"status":"failed","input":{"url":"https://example.test"},"errorMessage":"Blocked by your organisation's policy.","failure":"policy_denied","refusalSource":"organisation","policyDetail":"This organisation's web access policy does not permit example.test (blocked category: Gambling).","startedAt":"1970-01-01T00:00:00.000Z","endedAt":"1970-01-01T00:00:00.000Z"}}"#,
     );
     let lines = block_lines(
         &tool,
@@ -402,18 +406,57 @@ fn a_web_policy_denial_shows_the_engine_reason_and_keeps_the_header_struck() {
         "{text:?}"
     );
     assert!(
-        text.iter().any(|line| line.contains(
-            "reason: This organisation's web access policy does not permit example.test."
-        )),
+        text.iter()
+            .any(|line| line.trim() == "Blocked by your organisation's policy."),
         "{text:?}"
+    );
+    assert!(
+        !text
+            .iter()
+            .any(|line| line.contains("does not permit") || line.contains("Gambling")),
+        "the matched rule never reaches the transcript: {text:?}"
     );
     let reason = lines
         .iter()
-        .find(|line| line.to_string().contains("reason:"))
-        .expect("reason line");
+        .find(|line| line.to_string().contains("Blocked by your organisation"))
+        .expect("refusal line");
     assert!(
         reason.spans.iter().all(|span| span.style == theme.tool_err),
-        "the reason uses the error tone: {reason:?}"
+        "the refusal uses the error tone: {reason:?}"
+    );
+}
+
+#[test]
+fn an_agent_permission_denial_still_names_its_rule() {
+    let theme = Theme::dusk();
+    let tool = part(
+        r#"{"id":"p","sessionId":"s","messageId":"m","order":1,"type":"tool_call","callId":"c","toolName":"edit","executor":"engine","progress":{"status":"failed","input":{"filePath":"a.rs"},"errorMessage":"Blocked by this agent's permissions: edit is not allowed.","failure":"permission_denied","refusalSource":"agent","startedAt":"1970-01-01T00:00:00.000Z","endedAt":"1970-01-01T00:00:00.000Z"}}"#,
+    );
+    let lines = block_lines(
+        &tool,
+        &theme,
+        120,
+        &PartRender {
+            details: false,
+            spinner: "•",
+            pending: false,
+            diff_wrap: false,
+            conceal: false,
+            show_thinking: true,
+            child_summary: None,
+        },
+    );
+    let text: Vec<String> = lines.iter().map(|line| line.to_string()).collect();
+    assert!(
+        text.iter().any(|line| line
+            .contains("reason: Blocked by this agent's permissions: edit is not allowed.")),
+        "{text:?}"
+    );
+    assert!(
+        !text
+            .iter()
+            .any(|line| line.contains("Blocked by your organisation")),
+        "{text:?}"
     );
 }
 

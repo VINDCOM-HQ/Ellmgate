@@ -125,36 +125,48 @@ fn the_agentic_loop_leaves_managed_web_tool_arguments_to_the_web_scan() {
 }
 
 #[test]
-fn every_managed_entry_point_checks_the_organisation_policy_on_each_call_before_the_persona_and_dispatch()
- {
-    let source = include_str!("agent_tools.rs").replace("\r\n", "\n");
-    for (entry, checked) in [
+fn every_gateway_tool_call_checks_the_organisation_policy_before_the_persona_and_dispatch() {
+    let source = include_str!("agent_tools.rs").replace(
+        "
+", "
+",
+    );
+    let call_tool = source
+        .split("pub async fn call_tool(")
+        .nth(1)
+        .and_then(|body| body.split("async fn call_mcp_tool(").next())
+        .expect("call_tool");
+    let task = source
+        .split("pub async fn call_task_tool_streaming(")
+        .nth(1)
+        .expect("task");
+    for (body, start, dispatch) in [
         (
-            "pub async fn call_tool(",
-            "let policy = self.managed_policy.gate(wire_name, arguments)?;",
+            call_tool,
+            "registry.find_tool(wire_name)",
+            "self.call_mcp_tool(",
         ),
         (
-            "pub async fn call_task_tool_streaming(",
-            "let policy = self.managed_policy.gate(TASK_TOOL, arguments)?;",
+            call_tool,
+            "registry.plugin_name(wire_name)",
+            "registry.call_tool(",
         ),
+        (
+            call_tool,
+            "self.offers_managed_tool(wire_name)",
+            "self.admin",
+        ),
+        (task, "self.offers_managed_tool(TASK_TOOL)", "run_task("),
     ] {
-        let body = source.split(entry).nth(1).expect(entry);
-        let offered = body.find("self.offers_managed_tool(").expect("offered");
-        let check = body.find(checked).expect(checked);
-        let persona = body[offered..]
-            .find(".authorise_with(PersonaCall::managed(")
-            .map(|at| at + offered)
-            .expect("persona");
-        let dispatch = body.find("self.admin").expect("dispatch");
-        assert!(offered < check, "{entry} checks the offer first");
+        let branch = &body[body.find(start).expect(start)..];
+        let check = branch.find(".gate(").expect("policy gate");
+        let persona = branch.find(".authorise_with(").expect("persona");
+        let dispatched = branch.find(dispatch).expect(dispatch);
         assert!(
             check < persona,
-            "{entry} checks the policy before the persona"
+            "{start} checks the policy before the persona"
         );
-        assert!(
-            check < dispatch,
-            "{entry} checks the policy before dispatching"
-        );
+        assert!(persona < dispatched, "{start} asks before dispatching");
     }
 }
 
@@ -171,6 +183,7 @@ fn a_remembered_session_approval_is_scoped_to_both_the_persona_and_the_organisat
             description: String::new(),
             parameters: serde_json::json!({ "type": "object" }),
             policy_rules: vec![ManagedToolPolicyRule {
+                rule_id: None,
                 permission: WEB_FETCH_TOOL.to_string(),
                 pattern: "*".to_string(),
                 action: action.to_string(),
@@ -186,21 +199,97 @@ fn a_remembered_session_approval_is_scoped_to_both_the_persona_and_the_organisat
         .collect();
         PersonaToolRules::from_permissions(&permission)
     };
-    let base = approval_fingerprint(Some(&persona("ask")), &policy("ask_allow_session"));
+    let tool_policy = |action: &str| {
+        crate::tool_policy::CallerToolPolicy::new(crate::admin::ToolPolicy {
+            rules: vec![crate::admin::ToolPolicyRule {
+                rule_id: None,
+                permission: WEB_FETCH_TOOL.to_string(),
+                pattern: String::from("*"),
+                action: action.to_string(),
+                position: 0,
+                on_block: None,
+            }],
+            controls: Vec::new(),
+            policy_block: crate::admin::PolicyBlockSettings::default(),
+        })
+    };
+    let asked = tool_policy("ask");
+    let fingerprint = |persona_rules: Option<&PersonaToolRules>, managed: &str, caller| {
+        approval_fingerprint(persona_rules, &policy(managed), caller)
+    };
+    let base = fingerprint(Some(&persona("ask")), "ask_allow_session", Some(&asked));
     assert_eq!(
         base,
-        approval_fingerprint(Some(&persona("ask")), &policy("ask_allow_session"))
+        fingerprint(Some(&persona("ask")), "ask_allow_session", Some(&asked))
     );
     assert_ne!(
         base,
-        approval_fingerprint(Some(&persona("ask")), &policy("ask"))
+        fingerprint(Some(&persona("ask")), "ask", Some(&asked))
     );
     assert_ne!(
         base,
-        approval_fingerprint(Some(&persona("allow")), &policy("ask_allow_session"))
+        fingerprint(Some(&persona("allow")), "ask_allow_session", Some(&asked))
     );
+    assert_ne!(base, fingerprint(None, "ask_allow_session", Some(&asked)));
     assert_ne!(
         base,
-        approval_fingerprint(None, &policy("ask_allow_session"))
+        fingerprint(
+            Some(&persona("ask")),
+            "ask_allow_session",
+            Some(&tool_policy("ask_every_time"))
+        )
     );
+}
+
+#[tokio::test]
+async fn a_managed_web_fetch_is_gated_on_the_url_it_will_fetch() {
+    let prepared = super::PreparedWebCall::parse(
+        WEB_FETCH_TOOL,
+        r#"{"url":"  HTTPS://EVIL.example:443/x#top  "}"#,
+    )
+    .expect("a valid fetch");
+    let fetched = match &prepared {
+        super::PreparedWebCall::Fetch(request) => request.url.as_str().to_string(),
+        super::PreparedWebCall::Search(_) => String::new(),
+    };
+    assert_eq!(
+        prepared.policy_arguments(),
+        serde_json::json!({ "url": fetched }).to_string()
+    );
+    let policy = crate::tool_policy::CallerToolPolicy::new(crate::admin::ToolPolicy {
+        rules: vec![crate::admin::ToolPolicyRule {
+            rule_id: Some("r-evil".into()),
+            permission: "webfetch".into(),
+            pattern: "https://evil.example/*".into(),
+            action: "deny".into(),
+            position: 0,
+            on_block: None,
+        }],
+        controls: Vec::new(),
+        policy_block: crate::admin::PolicyBlockSettings::default(),
+    });
+    let refused = crate::tool_policy_gate::gate_call(
+        &policy,
+        &super::managed_tool(WEB_FETCH_TOOL),
+        "Ellmgate",
+        &prepared.policy_arguments(),
+        None,
+    )
+    .await
+    .expect_err("denied");
+    assert!(crate::tool_policy::policy_refusal_of(&refused).is_some());
+}
+
+#[test]
+fn a_managed_web_fetch_puts_every_redirect_hop_to_the_tool_policy() {
+    let source = include_str!("agent_tools.rs");
+    let web = source
+        .split("async fn call_web_tool(")
+        .nth(1)
+        .expect("call_web_tool");
+    assert!(web.contains("PolicyHops::new("));
+    assert!(web.contains(".fetch(&self.web_caller(), request, &hops)"));
+    let route = include_str!("routes/web.rs");
+    assert!(route.contains("PolicyHops::new("));
+    assert!(route.contains(".fetch(&caller, request, &hops)"));
 }

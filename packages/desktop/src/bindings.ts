@@ -47,18 +47,7 @@ export type AuditEvent = { action: "login_success"; kind: SignInKind; provider: 
 
 export type DebugLogLevel = "error" | "warn" | "info" | "debug";
 
-export type EngineReply = { kind: "status"; enrollment: EnrollmentStatus } | { kind: "prepared"; prepared: EnrollmentPrepared } | { kind: "confirmed"; confirmed: EnrollmentConfirmed } | { kind: "cancelled" } | { kind: "unenrolled"; unenrolled: EnrollmentUnenrolled } | { kind: "refused"; refusal: EnrollmentRefusal } | { kind: "declined" } | { kind: "unexpected" };
-
-export type EnrollmentConfirmed = {
-	enrollment: EnrollmentStatus,
-	restartRequired: boolean,
-};
-
-export type EnrollmentPrepared = {
-	flowId: string,
-	expiresInSeconds: number,
-	enrollment: EnrollmentStatus,
-};
+export type EngineReply = { kind: "status"; enrollment: EnrollmentStatus } | { kind: "refused"; refusal: EnrollmentRefusal } | { kind: "unexpected" };
 
 export type EnrollmentRefusal = {
 	status: number,
@@ -66,7 +55,7 @@ export type EnrollmentRefusal = {
 	retryAfterSeconds?: number | null,
 };
 
-export type EnrollmentRequest = { kind: "status" } | { kind: "prepare_link"; link: string } | { kind: "prepare_token"; consoleUrl: string; token: string } | { kind: "confirm"; pendingId: string } | { kind: "cancel"; pendingId: string } | { kind: "unenroll"; scope: UnenrollScope };
+export type EnrollmentRequest = { kind: "status" };
 
 export type EnrollmentSource = "mdm" | "user";
 
@@ -83,11 +72,6 @@ export type EnrollmentStatus = {
 	kid?: string | null,
 	recoveryKid?: string | null,
 	userKey?: EnrollmentUserKeyStatus | null,
-};
-
-export type EnrollmentUnenrolled = {
-	enrollment: EnrollmentStatus,
-	consoleNotified: boolean,
 };
 
 export type EnrollmentUserKeyStatus = {
@@ -176,8 +160,6 @@ export type SnapTargetChanged = {
 };
 
 export type SnapTargetPointer = "enter" | "leave" | "press" | "release";
-
-export type UnenrollScope = "user" | "machine";
 
 export type UserKeyBinding = "machine_attested" | "asserted";
 

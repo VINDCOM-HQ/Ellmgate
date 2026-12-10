@@ -5,7 +5,6 @@
     "packages/admin-console/scripts/backfill-usage-departments.ts": 1,
     "packages/admin-console/scripts/generate-favicon-mark.ts": 1,
     "packages/admin-console/scripts/mcp-stdio-preflight.ts": 2,
-    "packages/admin-console/scripts/migrate-hivemind.ts": 1,
     "packages/admin-console/scripts/migrate.ts": 1,
     "packages/admin-console/scripts/provision.ts": 1,
     "packages/admin-console/scripts/sync-branding-assets.ts": 1,

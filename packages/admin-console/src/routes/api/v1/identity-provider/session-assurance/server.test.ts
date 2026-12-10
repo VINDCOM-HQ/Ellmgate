@@ -195,11 +195,16 @@ describe("/api/v1/identity-provider/session-assurance", () => {
     expect(audits).toEqual([
       {
         status: 200,
-        options: {
+        options: expect.objectContaining({
           action: "agent_session_assurance_confirm_downgrade",
           resource: "agent_session_assurance",
-          details: { issuer: IDP_ISSUER, from: "idp_auth_time", to: "engine_tracked", cause: "administrator" },
-        },
+          forceLog: true,
+          details: {
+            issuer: IDP_ISSUER,
+            cause: "administrator",
+            change: { v: 1, fields: ["level"], masked: [] },
+          },
+        }),
       },
     ])
     expect(issuerSeen).toEqual([IDP_ISSUER])
@@ -261,8 +266,10 @@ describe("/api/v1/identity-provider/session-assurance", () => {
     expect((await act({ action: "set_pin", pinned: true })).status).toBe(200)
     expect(audits[0]?.options).toMatchObject({
       action: "agent_session_assurance_pin",
-      details: { from: false, to: true },
+      details: { issuer: IDP_ISSUER, unobserved: false, change: { v: 1, fields: ["pinned"], masked: [] } },
     })
+    expect(audits[0]?.options.details).not.toHaveProperty("from")
+    expect(audits[0]?.options.details).not.toHaveProperty("to")
   })
 
   it("strict mode for an identity provider no agent has signed in through needs an acknowledgement, which is audited", async () => {
@@ -279,11 +286,15 @@ describe("/api/v1/identity-provider/session-assurance", () => {
     expect(audits).toEqual([
       {
         status: 200,
-        options: {
+        options: expect.objectContaining({
           action: "agent_session_assurance_pin",
           resource: "agent_session_assurance",
-          details: { issuer: IDP_ISSUER, from: false, to: true, unobserved: true },
-        },
+          details: {
+            issuer: IDP_ISSUER,
+            unobserved: true,
+            change: { v: 1, fields: ["pinned"], masked: [] },
+          },
+        }),
       },
     ])
   })

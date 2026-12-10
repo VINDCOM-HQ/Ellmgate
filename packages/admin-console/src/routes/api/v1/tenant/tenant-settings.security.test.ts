@@ -120,7 +120,8 @@ describe("PATCH /api/v1/tenant tenant enabled switch", () => {
           resource: "tenant",
           resourceId: HOME_TENANT_ID,
           action: "tenant.disable",
-          details: { fields: ["enabled"], enabled: { from: true, to: false } },
+          route: undefined,
+          details: { change: { v: 1, fields: ["enabled"], masked: [] } },
         },
       },
     ])
@@ -131,7 +132,7 @@ describe("PATCH /api/v1/tenant tenant enabled switch", () => {
     expect(tenantWrites()[0]?.values).toMatchObject({ enabled: true, name: "Renamed" })
     expect(audited[0]?.options).toMatchObject({
       action: "tenant.enable",
-      details: { fields: ["enabled", "name"], enabled: { from: true, to: true } },
+      details: { change: { v: 1, fields: ["name", "enabled"], masked: [] } },
     })
   })
 
@@ -142,7 +143,8 @@ describe("PATCH /api/v1/tenant tenant enabled switch", () => {
       resource: "tenant",
       resourceId: HOME_TENANT_ID,
       action: "tenant.update",
-      details: { fields: ["name"] },
+      route: undefined,
+      details: { change: { v: 1, fields: ["name"], masked: [] } },
     })
   })
 

@@ -10,6 +10,16 @@ fn managed(permission: &str, pattern: &str, action: &str) -> Value {
     json!({ "permission": permission, "pattern": pattern, "action": action, "managed": true })
 }
 
+fn approval(permission: &str, pattern: &str, deciding: &Value) -> Value {
+    json!({
+        "permission": permission,
+        "pattern": pattern,
+        "action": "allow",
+        "exact": true,
+        "rule": rule_identity(deciding),
+    })
+}
+
 fn decide(permission: &str, pattern: &str, ruleset: &[Value], approved: &[Value]) -> String {
     let contexts = build_contexts_with(
         TargetKind::Text,
@@ -29,10 +39,13 @@ fn decide(permission: &str, pattern: &str, ruleset: &[Value], approved: &[Value]
 #[test]
 fn a_standing_always_on_read_never_overrides_a_managed_read_deny() {
     let ruleset = vec![
-        rule("read", "*", "ask"),
+        rule("read", "*", "ask_allow_session"),
         managed("read", "secrets/*", "deny"),
     ];
-    let approved = vec![rule("read", "*", "allow")];
+    let approved = vec![
+        approval("read", ".env", &ruleset[0]),
+        approval("read", "secrets/key.pem", &ruleset[0]),
+    ];
     assert_eq!(
         decide("read", "secrets/key.pem", &ruleset, &approved),
         "deny"
@@ -42,12 +55,18 @@ fn a_standing_always_on_read_never_overrides_a_managed_read_deny() {
 
 #[test]
 fn a_standing_webfetch_origin_approval_never_overrides_a_managed_path_deny() {
-    let ruleset = vec![managed(
-        "webfetch",
-        "https://intranet.example/secret/*",
-        "deny",
-    )];
-    let approved = vec![rule("webfetch", "https://intranet.example/*", "allow")];
+    let ruleset = vec![
+        rule("webfetch", "*", "ask_allow_session"),
+        managed("webfetch", "https://intranet.example/secret/*", "deny"),
+    ];
+    let approved = vec![
+        approval("webfetch", "https://intranet.example/wiki", &ruleset[0]),
+        approval(
+            "webfetch",
+            "https://intranet.example/secret/payroll",
+            &ruleset[0],
+        ),
+    ];
     assert_eq!(
         decide(
             "webfetch",
@@ -79,30 +98,6 @@ fn non_managed_denies_keep_last_match_semantics() {
         "allow"
     );
     assert_eq!(decide("edit", "src/main.rs", &ruleset, &[]), "deny");
-}
-
-#[test]
-fn a_blanket_always_is_not_offered_when_a_managed_deny_covers_the_permission() {
-    let ruleset = vec![managed("read", "secrets/*", "deny")];
-    let offered = offered_always(
-        "read",
-        &[String::from("*")],
-        &[String::from("/repo/.env")],
-        &ruleset,
-    );
-    assert_eq!(offered, vec![String::from("/repo/.env")]);
-}
-
-#[test]
-fn a_blanket_always_is_still_offered_without_a_managed_deny() {
-    let ruleset = vec![rule("read", "secrets/*", "deny")];
-    let offered = offered_always(
-        "read",
-        &[String::from("*")],
-        &[String::from("/repo/.env")],
-        &ruleset,
-    );
-    assert_eq!(offered, vec![String::from("*")]);
 }
 
 #[tokio::test]
@@ -152,11 +147,58 @@ fn a_managed_persona_allow_after_its_own_blanket_deny_decides_after_approvals() 
 }
 
 #[test]
-fn a_standing_approval_still_answers_a_managed_persona_ask() {
-    let ruleset = vec![managed("lookup_find", "*", "ask")];
-    let approved = vec![rule("lookup_find", "*", "allow")];
+fn a_standing_approval_answers_a_managed_ask_that_allows_session_approval() {
+    let ruleset = vec![managed("lookup_find", "*", "ask_allow_session")];
+    let approved = vec![approval("lookup_find", "x", &ruleset[0])];
     assert_eq!(decide("lookup_find", "x", &ruleset, &approved), "allow");
-    assert_eq!(decide("lookup_find", "x", &ruleset, &[]), "ask");
+    assert_eq!(
+        decide("lookup_find", "y", &ruleset, &approved),
+        "ask_allow_session"
+    );
+    assert_eq!(
+        decide("lookup_find", "x", &ruleset, &[]),
+        "ask_allow_session"
+    );
+}
+
+#[test]
+fn a_standing_approval_never_answers_a_managed_ask_every_time() {
+    let ruleset = vec![managed("lookup_find", "*", "ask_every_time")];
+    let approved = vec![approval("lookup_find", "x", &ruleset[0])];
+    assert_eq!(
+        decide("lookup_find", "x", &ruleset, &approved),
+        "ask_every_time"
+    );
+}
+
+#[test]
+fn a_blanket_session_approval_never_skips_a_narrower_organisation_ask() {
+    let ruleset = vec![
+        managed("read", "*", "ask_allow_session"),
+        managed("read", "/repo/secrets/*", "ask"),
+    ];
+    let approved = vec![
+        approval("read", "/repo/README.md", &ruleset[0]),
+        approval("read", "/repo/secrets/key", &ruleset[0]),
+    ];
+    assert_eq!(
+        decide("read", "/repo/README.md", &ruleset, &approved),
+        "allow"
+    );
+    assert_eq!(
+        decide("read", "/repo/secrets/key", &ruleset, &approved),
+        "ask"
+    );
+}
+
+#[test]
+fn a_session_approval_never_overrides_an_agent_deny() {
+    let ruleset = vec![
+        rule("read", "*", "ask_allow_session"),
+        rule("edit", "*", "deny"),
+    ];
+    let approved = vec![rule("edit", "*", "allow")];
+    assert_eq!(decide("edit", "src/main.rs", &ruleset, &approved), "deny");
 }
 
 #[test]
@@ -171,4 +213,91 @@ fn an_organisation_deny_after_the_persona_block_still_wins() {
         decide("webfetch", "https://example.com", &ruleset, &approved),
         "deny"
     );
+}
+
+fn delete_intent(action: &str) -> Value {
+    json!({ "permission": "*", "pattern": "*", "intent": "delete", "recursive": true, "action": action })
+}
+
+fn managed_delete_intent(action: &str) -> Value {
+    json!({ "permission": "*", "pattern": "*", "intent": "delete", "recursive": true, "action": action, "managed": true })
+}
+
+fn opaque_decision(ruleset: &[Value], approved: &[Value], opaque: bool) -> Value {
+    let command = crate::shell_parser::NormalisedCommand {
+        raw: String::from("eval \"$cleanup\""),
+        opaque,
+        ..Default::default()
+    };
+    build_contexts_with(
+        TargetKind::Text,
+        "bash",
+        &[String::from("eval \"$cleanup\"")],
+        ruleset,
+        approved,
+        Some(&command),
+    )
+    .into_iter()
+    .next()
+    .map(|(_, decision)| decision)
+    .unwrap_or(Value::Null)
+}
+
+fn action(decision: &Value) -> &str {
+    decision
+        .get("action")
+        .and_then(Value::as_str)
+        .unwrap_or("none")
+}
+
+#[test]
+fn an_opaque_command_is_denied_under_an_organisation_delete_deny() {
+    let ruleset = vec![
+        rule("*", "*", "allow"),
+        delete_intent("deny"),
+        managed_delete_intent("deny"),
+    ];
+    let decision = opaque_decision(&ruleset, &[], true);
+    assert_eq!(action(&decision), "deny");
+    let denial = Denial::from_rule(&decision, "bash", false);
+    assert_eq!(denial.source, DenialSource::Organisation);
+}
+
+#[test]
+fn a_session_approval_never_turns_an_opaque_organisation_deny_into_an_allow() {
+    let ruleset = vec![
+        rule("*", "*", "ask_allow_session"),
+        delete_intent("deny"),
+        managed_delete_intent("deny"),
+    ];
+    let approved = vec![rule("bash", "*", "allow")];
+    assert_eq!(action(&opaque_decision(&ruleset, &approved, true)), "deny");
+}
+
+#[test]
+fn an_opaque_command_asks_under_an_organisation_delete_ask() {
+    for ask in ["ask", "ask_allow_session"] {
+        let ruleset = vec![rule("*", "*", "allow"), managed_delete_intent(ask)];
+        assert_eq!(
+            action(&opaque_decision(&ruleset, &[], true)),
+            "ask_every_time",
+            "{ask}"
+        );
+        let ruleset = vec![rule("*", "*", "allow"), delete_intent(ask)];
+        assert_eq!(
+            action(&opaque_decision(&ruleset, &[], true)),
+            "ask_every_time",
+            "{ask}"
+        );
+    }
+}
+
+#[test]
+fn a_command_the_engine_understood_is_not_caught_by_an_unscoped_delete_deny() {
+    let ruleset = vec![
+        rule("*", "*", "allow"),
+        delete_intent("deny"),
+        managed_delete_intent("deny"),
+    ];
+    assert_eq!(action(&opaque_decision(&ruleset, &[], false)), "allow");
 }

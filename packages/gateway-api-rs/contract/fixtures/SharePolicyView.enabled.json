@@ -1,0 +1,21 @@
+{
+  "sharingAllowed": true,
+  "downloadAllowed": true,
+  "policy": {
+    "enabled": true,
+    "defaultTtlDays": 30,
+    "maxTtlDays": 90,
+    "allowedPurposes": [
+      "colleague",
+      "support"
+    ],
+    "audience": {
+      "users": true,
+      "roles": true,
+      "departments": true,
+      "includeSubDepartments": true
+    },
+    "supportRoleIds": [],
+    "ownerCanDownload": true
+  }
+}

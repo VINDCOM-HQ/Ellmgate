@@ -295,6 +295,7 @@ pub fn parse(command: &str) -> NormalisedCommand {
             raw: command.to_string(),
         }],
         raw: command.to_string(),
+        ..NormalisedCommand::default()
     };
 
     let Some(mutex) = parser() else {
@@ -329,6 +330,7 @@ pub fn parse(command: &str) -> NormalisedCommand {
     NormalisedCommand {
         intents,
         raw: command.to_string(),
+        ..NormalisedCommand::default()
     }
 }
 

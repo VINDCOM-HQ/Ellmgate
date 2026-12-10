@@ -6,13 +6,12 @@ import { integrationAccessKeyTable } from "#schema"
 import { requireRole } from "#lib/server/auth.ts"
 import { requireCanaryPlantingAuthority } from "#lib/server/integration-key-canary-authority.ts"
 import { handleError, parseBody, parseInput, ApiError } from "#lib/server/api-utils.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { IntegrationAccessKey } from "@vindcom/platform-core/schemas/integration-access-key"
 import {
   disableSyntheticIntegrationUser,
   enrichIntegrationKeyInfo,
   loadAssignedUserSummaries,
-  toIntegrationKeyInfo,
   assertAssignableHumanUser,
   assertValidIpAllowlist,
   assertActivatableMcpServerNames,
@@ -27,6 +26,14 @@ import { requireLicenseFeature } from "#lib/server/license-features.ts"
 import type { RequestHandler } from "./$types"
 
 const KeyId = z.string().uuid()
+
+const REVOKED_KEY_VALUES = {
+  revoked: true,
+  rotationReceiptIdempotencyKey: null,
+  rotationReceiptOverlapSeconds: null,
+  rotationReceiptTokenEnc: null,
+  rotationReceiptExpiresAt: null,
+} as const
 
 export const GET: RequestHandler = async ({ request, params }) => {
   try {
@@ -141,18 +148,15 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
 
     const assignedUsers = await loadAssignedUserSummaries(row.assignedUserId ? [row.assignedUserId] : [])
 
-    await auditLog(auth, request, 200, {
-      details: {
-        before: toIntegrationKeyInfo(existing),
-        after: enrichIntegrationKeyInfo(row, assignedUsers),
-      },
-    })
+    await recordConsoleChange(auth, request, 200, { resourceId: row.id, before: existing, after: row })
     if (existing.plantCanaryTokens !== row.plantCanaryTokens) {
-      await auditLog(auth, request, 200, {
+      await recordConsoleChange(auth, request, 200, {
         action: "integration_access_key.canary_planting_changed",
         resource: "integration_access_key",
         resourceId: row.id,
-        details: { plantCanaryTokens: { before: existing.plantCanaryTokens, after: row.plantCanaryTokens } },
+        before: existing,
+        after: row,
+        keys: ["plantCanaryTokens"],
       })
     }
 
@@ -180,13 +184,7 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
       if (!row.revoked) {
         await tx
           .update(integrationAccessKeyTable)
-          .set({
-            revoked: true,
-            rotationReceiptIdempotencyKey: null,
-            rotationReceiptOverlapSeconds: null,
-            rotationReceiptTokenEnc: null,
-            rotationReceiptExpiresAt: null,
-          })
+          .set(REVOKED_KEY_VALUES)
           .where(and(eq(integrationAccessKeyTable.id, id), eq(integrationAccessKeyTable.tenantId, auth.tenantId)))
       }
       return row
@@ -198,7 +196,11 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
       await clearIntegrationAgentHeartbeat(existing.agentRegistrationId)
     }
 
-    await auditLog(auth, request, 204)
+    await recordConsoleChange(auth, request, 204, {
+      resourceId: existing.id,
+      before: existing,
+      after: existing.revoked ? existing : { ...existing, ...REVOKED_KEY_VALUES },
+    })
 
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })
   } catch (e) {

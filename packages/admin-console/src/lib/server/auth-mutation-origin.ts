@@ -1,5 +1,6 @@
 import { env } from "#runtime-env"
 import { configuredAdditionalOrigins } from "#lib/server/configured-origins.ts"
+import { loopbackWebuiOrigins } from "#lib/server/loopback-webui-origins.ts"
 
 function parseAdminConsoleOrigin(value: string): string | null {
   if (!URL.canParse(value)) return null
@@ -30,6 +31,11 @@ export function allowedAuthMutationOrigins(): Set<string> {
   for (const entry of configuredAdditionalOrigins()) {
     origins.add(entry)
   }
+  try {
+    for (const entry of loopbackWebuiOrigins(env().ADMIN_CONSOLE_URL)) {
+      origins.add(entry)
+    }
+  } catch {}
   for (const entry of developmentOrigins()) {
     origins.add(entry)
   }

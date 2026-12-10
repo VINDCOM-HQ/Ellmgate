@@ -57,21 +57,19 @@ describe(".env.example matches docker-compose.yml", () => {
     expect(composeText).not.toMatch(/pgvector\/pgvector:pg17(?!@sha256:[0-9a-f]{64})/)
   })
 
-  it("ships no vendor activation service, HiveMind CA default or private-tree reference", () => {
+  it("ships no vendor activation service or private-tree reference", () => {
     for (const text of [composeText, envText]) {
       expect(text).not.toMatch(
         /activation-server|POSTGRES_ACTIVATION|ADMIN_API_KEY_HASH|LICENSE_SIGNING_KEY|MASTER_SECRET/i,
       )
-      expect(text).not.toContain("hivemind-courier-ca")
       expect(text).not.toMatch(/(?<![\w.-])priv\//)
     }
     expect(composeText).not.toContain("ACTIVATION_SERVER_URL")
     expect(envText).not.toContain("ACTIVATION_SERVER_URL")
   })
 
-  it("keeps the Enterprise HiveMind image ref out of the Community release example", () => {
+  it("lists only the Community image refs in the Community release example", () => {
     const releaseText = readFileSync(join(REPO_ROOT, ".env.release.example"), "utf8")
-    expect(releaseText).not.toMatch(/HIVEMIND/i)
     expect(envExampleKeys(releaseText)).toEqual([
       "ADMIN_CONSOLE_IMAGE_REF",
       "DOCKER_TAG",

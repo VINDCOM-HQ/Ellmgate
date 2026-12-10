@@ -1,6 +1,7 @@
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
+use crate::audit_outbox::{AuditOutbox, AuditRecord};
 use crate::auth::AuthedUser;
 use crate::db::Db;
 use crate::error::{GatewayError, Result};
@@ -55,6 +56,34 @@ pub(super) struct NewShare {
     pub export_id: Uuid,
     pub leaf_message_id: Option<Uuid>,
     pub expires_at: DateTime<Utc>,
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct OwnedShare {
+    pub id: Uuid,
+    pub export_id: Uuid,
+    pub expires_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+}
+
+pub(super) async fn owned_live_share(
+    db: &Db,
+    authed: &AuthedUser,
+    session_id: Uuid,
+    now: DateTime<Utc>,
+) -> Result<Option<OwnedShare>> {
+    let mut scoped = db.scope(authed).await?;
+    let share: Option<OwnedShare> = sqlx::query_as(
+        "SELECT id, export_id, expires_at, created_at FROM chat_shares
+         WHERE session_id = $1 AND owner_user_id = $2 AND revoked_at IS NULL AND expires_at > $3",
+    )
+    .bind(session_id)
+    .bind(authed.user().as_uuid())
+    .bind(now)
+    .fetch_optional(scoped.tx().as_mut())
+    .await?;
+    scoped.commit().await?;
+    Ok(share)
 }
 
 pub(super) async fn load_owned_session(
@@ -160,6 +189,36 @@ pub(super) async fn owned_export(
     Ok(export_id)
 }
 
+pub(super) async fn owned_exports(db: &Db, authed: &AuthedUser) -> Result<Vec<Uuid>> {
+    let mut scoped = db.scope(authed).await?;
+    let export_ids: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT export_id FROM chat_shares WHERE owner_user_id = $1 ORDER BY created_at, id",
+    )
+    .bind(authed.user().as_uuid())
+    .fetch_all(scoped.tx().as_mut())
+    .await?;
+    scoped.commit().await?;
+    Ok(export_ids)
+}
+
+pub(super) async fn session_has_share(
+    db: &Db,
+    tenant: TenantId,
+    owner: UserId,
+    session_id: Uuid,
+) -> Result<bool> {
+    let mut owner_scoped = db.scope_raw(tenant, owner).await?;
+    let shared: Option<Uuid> = sqlx::query_scalar(
+        "SELECT export_id FROM chat_shares WHERE session_id = $1 AND owner_user_id = $2",
+    )
+    .bind(session_id)
+    .bind(owner.as_uuid())
+    .fetch_optional(owner_scoped.tx().as_mut())
+    .await?;
+    owner_scoped.commit().await?;
+    Ok(shared.is_some())
+}
+
 pub(super) async fn delete_owned(db: &Db, authed: &AuthedUser, export_id: Uuid) -> Result<()> {
     let mut scoped = db.scope(authed).await?;
     sqlx::query("DELETE FROM chat_shares WHERE export_id = $1 AND owner_user_id = $2")
@@ -168,6 +227,28 @@ pub(super) async fn delete_owned(db: &Db, authed: &AuthedUser, export_id: Uuid) 
         .execute(scoped.tx().as_mut())
         .await?;
     scoped.commit().await?;
+    Ok(())
+}
+
+pub(super) async fn release_owned(
+    db: &Db,
+    authed: &AuthedUser,
+    export_id: Uuid,
+    audit: Option<(&AuditOutbox, &AuditRecord)>,
+) -> Result<()> {
+    let mut scoped = db.scope(authed).await?;
+    sqlx::query("DELETE FROM chat_shares WHERE export_id = $1 AND owner_user_id = $2")
+        .bind(export_id)
+        .bind(authed.user().as_uuid())
+        .execute(scoped.tx().as_mut())
+        .await?;
+    if let Some((outbox, record)) = audit {
+        outbox.stage_in(&mut scoped, record).await?;
+    }
+    scoped.commit().await?;
+    if let Some((outbox, _)) = audit {
+        outbox.wake();
+    }
     Ok(())
 }
 

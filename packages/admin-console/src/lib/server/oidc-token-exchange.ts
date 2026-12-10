@@ -128,6 +128,13 @@ export namespace TokenExchangeGrant {
     const now = Math.floor(nowMs() / 1000)
     const ttlSeconds = Math.min(TTL_SECONDS, claims.exp - now)
     const issued = await issueGatewayAccessToken(auth, { clientId: request.clientId, ttlSeconds })
+    await auditAuthEvent("oidc.token_grant", {
+      tenantId: auth.tenantId,
+      userId: auth.userId,
+      subjectSpace: auth.subjectSpace,
+      clientId: request.clientId,
+      grantType: "token_exchange",
+    })
     return Response.json(
       {
         access_token: issued.token,

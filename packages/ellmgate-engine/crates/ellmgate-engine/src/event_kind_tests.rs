@@ -86,7 +86,11 @@ fn the_audit_events_are_internal_and_nothing_else_is() {
             "enterprise.permission.rejected",
             "enterprise.permission.auto_approve_blocked",
             "enterprise.shell.executed",
+            "enterprise.tool_call.executed",
             "agent.permission.denied",
+            "policy.repeated_block",
+            "execution.elevated_refused",
+            "execution.elevated_session",
         ])
     );
 }

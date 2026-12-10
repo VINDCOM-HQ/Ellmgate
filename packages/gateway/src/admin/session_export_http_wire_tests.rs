@@ -99,6 +99,8 @@ async fn delete_maps_hold_and_missing() {
         (200, SessionExportDeletion::Deleted),
         (404, SessionExportDeletion::NotFound),
         (409, SessionExportDeletion::LegalHold),
+        (403, SessionExportDeletion::Refused { status: 403 }),
+        (400, SessionExportDeletion::Refused { status: 400 }),
     ] {
         let router = Router::new().route(
             "/internal/v1/gateway/session-exports/{id}",
@@ -129,6 +131,36 @@ async fn delete_maps_hold_and_missing() {
         .await
         .unwrap();
         assert_eq!(outcome, expected);
+    }
+}
+
+#[tokio::test]
+async fn delete_reports_a_console_wide_failure_as_unavailable() {
+    for status in [401u16, 408, 429, 500, 503] {
+        let router = Router::new().route(
+            "/internal/v1/gateway/session-exports/{id}",
+            delete(move || async move {
+                StatusCode::from_u16(status)
+                    .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR)
+                    .into_response()
+            }),
+        );
+        let base = serve(router).await;
+        let http = reqwest::Client::new();
+        let outcome = super::delete(
+            ConsoleEndpoint {
+                http: &http,
+                base_url: &base,
+                bearer: "Bearer svc".into(),
+            },
+            Uuid::new_v4(),
+            &viewer(),
+        )
+        .await;
+        assert!(
+            matches!(outcome, Err(GatewayError::AdminConsoleUnavailable)),
+            "{status}"
+        );
     }
 }
 
@@ -216,7 +248,8 @@ async fn audience_forwards_the_caller_identity_and_merges_the_policy() {
                     "allowedPurposes": ["colleague"],
                     "audience": { "users": true, "roles": true, "departments": false, "includeSubDepartments": false },
                     "supportRoleIds": [], "includeReasoning": false, "toolOutput": "none",
-                    "secretHandling": "redact", "ownerCanDelete": true, "adminContentAccess": "full"
+                    "secretHandling": "redact", "ownerCanDelete": true, "adminContentAccess": "full",
+                    "ownerCanDownload": true
                 }, "viewer": { "isAdmin": true } }}))
             }),
         );
@@ -234,10 +267,68 @@ async fn audience_forwards_the_caller_identity_and_merges_the_policy() {
     .unwrap();
     assert_eq!(response.users.len(), 1);
     assert_eq!(response.policy.max_ttl_days, 90);
+    assert!(response.policy.owner_can_download);
     let wire = serde_json::to_value(&response).unwrap();
     assert!(wire.get("viewer").is_none());
     assert!(wire["policy"].get("adminContentAccess").is_none());
     assert_eq!(wire["users"][0]["displayName"], "Ann");
+}
+
+#[tokio::test]
+async fn the_policy_carries_the_console_download_setting() {
+    let router = Router::new().route(
+        "/api/v1/session-export-policy",
+        get(|| async {
+            axum::Json(serde_json::json!({ "data": { "policy": {
+                "enabled": false, "maxBundleBytes": 1,
+                "defaultTtlDays": 30, "maxTtlDays": 90,
+                "allowedPurposes": ["colleague"],
+                "audience": { "users": true, "roles": true, "departments": false, "includeSubDepartments": false },
+                "supportRoleIds": [], "includeReasoning": false, "toolOutput": "none",
+                "secretHandling": "redact", "ownerCanDelete": true, "adminContentAccess": "full",
+                "ownerCanDownload": false
+            }}}))
+        }),
+    );
+    let base = serve(router).await;
+    let http = reqwest::Client::new();
+    let summary = policy(ConsoleEndpoint {
+        http: &http,
+        base_url: &base,
+        bearer: "Bearer caller-token".into(),
+    })
+    .await
+    .unwrap();
+    assert!(!summary.owner_can_download);
+    assert!(!summary.enabled);
+}
+
+#[tokio::test]
+async fn a_policy_without_the_download_setting_refuses_downloads() {
+    let router = Router::new().route(
+        "/api/v1/session-export-policy",
+        get(|| async {
+            axum::Json(serde_json::json!({ "data": { "policy": {
+                "enabled": true, "maxBundleBytes": 1,
+                "defaultTtlDays": 30, "maxTtlDays": 90,
+                "allowedPurposes": ["colleague"],
+                "audience": { "users": true, "roles": true, "departments": false, "includeSubDepartments": false },
+                "supportRoleIds": [], "includeReasoning": false, "toolOutput": "none",
+                "secretHandling": "redact", "ownerCanDelete": true, "adminContentAccess": "full"
+            }}}))
+        }),
+    );
+    let base = serve(router).await;
+    let http = reqwest::Client::new();
+    let summary = policy(ConsoleEndpoint {
+        http: &http,
+        base_url: &base,
+        bearer: "Bearer caller-token".into(),
+    })
+    .await
+    .unwrap();
+    assert!(!summary.owner_can_download);
+    assert!(summary.enabled);
 }
 
 #[tokio::test]

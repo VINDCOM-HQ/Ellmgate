@@ -1,4 +1,4 @@
-import type { BrowserContext, APIRequestContext } from "@playwright/test"
+import { test, type BrowserContext, type APIRequestContext } from "@playwright/test"
 import { WIKI_FIXTURE_PATH, WIKI_FIXTURE_SESSIONS_PATH } from "../../scripts/vite-e2e-wiki-fixture"
 import { sessionCookieFor } from "./cookie-names"
 
@@ -35,7 +35,7 @@ export type MintedWikiFixture = {
   csrfToken: string
   tenantId: string
   role: WikiFixtureRole
-  hiveMind: boolean
+  enterprise: boolean
 }
 
 export async function probeWikiFixture(request: APIRequestContext): Promise<boolean> {
@@ -43,12 +43,17 @@ export async function probeWikiFixture(request: APIRequestContext): Promise<bool
   return response.status() === 200
 }
 
+export type WikiFixtureSessionOptions = {
+  readonly withAiAdministrator?: boolean
+}
+
 export async function mintWikiFixtureSession(
   request: APIRequestContext,
   role: WikiFixtureRole,
+  options: WikiFixtureSessionOptions = {},
 ): Promise<MintedWikiFixture | null> {
   const response = await request.post(WIKI_FIXTURE_SESSIONS_PATH, {
-    data: { role },
+    data: { role, worker: test.info().parallelIndex, ...options },
   })
   if (response.status() === 404) return null
   if (!response.ok()) {
@@ -62,8 +67,9 @@ export async function applyWikiFixtureSession(
   context: BrowserContext,
   request: APIRequestContext,
   role: WikiFixtureRole,
+  options: WikiFixtureSessionOptions = {},
 ): Promise<MintedWikiFixture | null> {
-  const minted = await mintWikiFixtureSession(request, role)
+  const minted = await mintWikiFixtureSession(request, role, options)
   if (!minted) return null
   await applySessionCookie(context, minted.sessionId)
   return minted

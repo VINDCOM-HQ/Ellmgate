@@ -37,8 +37,14 @@
       "configStatus": {
         "type": "string",
         "enum": [
-          "config_format_unsupported"
+          "config_format_unsupported",
+          "engine_update_required"
         ]
+      },
+      "configContract": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10000
       },
       "sessionCount": {
         "type": "integer",
@@ -66,6 +72,43 @@
         "required": [
           "id",
           "secret"
+        ],
+        "additionalProperties": false
+      },
+      "execution": {
+        "type": "object",
+        "properties": {
+          "elevated": {
+            "type": "boolean"
+          },
+          "kinds": {
+            "maxItems": 15,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "system_account",
+                "service_account",
+                "administrators",
+                "full_token",
+                "high_integrity",
+                "privileged_group",
+                "privileged_right",
+                "root",
+                "capabilities",
+                "userns_root",
+                "undetermined",
+                "unsupported_os",
+                "elevatable",
+                "silent_elevation",
+                "root_equivalent_group"
+              ]
+            }
+          }
+        },
+        "required": [
+          "elevated",
+          "kinds"
         ],
         "additionalProperties": false
       }
@@ -418,6 +461,130 @@
         "required": [
           "accepted",
           "duplicate"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "AuditReportRequest": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "deviceId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "agentType": {
+        "type": "string",
+        "enum": [
+          "tui",
+          "desktop",
+          "vscode"
+        ]
+      },
+      "firstSequence": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "lastSequence": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "records": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000
+      },
+      "integrityAlerts": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000
+      },
+      "prev": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "head": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "key": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "signature": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{86}$"
+      }
+    },
+    "required": [
+      "deviceId",
+      "agentType",
+      "firstSequence",
+      "lastSequence",
+      "records",
+      "integrityAlerts",
+      "prev",
+      "head",
+      "key"
+    ],
+    "additionalProperties": false
+  },
+  "AuditReportReplyBody": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "recorded": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recorded"
         ],
         "additionalProperties": false
       }

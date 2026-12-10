@@ -36,27 +36,24 @@ Hover over a chat and select **⋯** (**Chat actions**) to open its menu.
   alt="The WebUI chat menu with rename, share and archive actions."
 />
 
-| Item                | What it does                                                                                            |
-| ------------------- | ------------------------------------------------------------------------------------------------------- |
-| **Pin** / **Unpin** | Keep the chat at the top of the list. Pins are kept in this browser only.                               |
-| **Rename**          | Change the title                                                                                        |
-| **Export**          | Download the chat as a Markdown file. See [Exporting a chat](#exporting-a-chat).                        |
-| **Edit tags…**      | Add tags, separated by commas. Press **Enter** to save or **Esc** to cancel.                            |
-| **Share…**          | Share a read-only copy with colleagues. See [Sharing a chat](#sharing-a-chat).                          |
-| **Unshare**         | Stop sharing the chat                                                                                   |
-| **Archive**         | Move the chat to **Archived** at the bottom of the list                                                 |
-| **Move to folder**  | Put the chat in a folder, take it out with **Remove from folder**, or create one with **+ New folder…** |
-| **Delete**          | Delete the chat and its history. The WebUI asks you to confirm. This cannot be undone.                  |
+| Item               | What it does                                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Rename**         | Change the title. Press **Enter** or click away to save, or **Esc** to cancel.                                                    |
+| **Export**         | Download the chat as a Markdown file, when your administrator allows it. See [Exporting a chat](#exporting-a-chat).               |
+| **Share…**         | Share a read-only copy with colleagues, or stop sharing it. See [Sharing a chat](#sharing-a-chat).                                |
+| **Archive**        | Move the chat to **Archived** at the bottom of the list                                                                           |
+| **Move to folder** | Put the chat in a folder, take it out with **Remove from folder**, or create one with **+ New folder…**. See [Folders](#folders). |
+| **Delete**         | Delete the chat and its history. The WebUI asks you to confirm. This cannot be undone.                                            |
 
 ---
 
-## Folders and Tags
+## Folders
 
-Folders and tags are kept with your chats, so they follow you to any browser.
+Folders are kept with your chats, so they follow you to any browser.
+
+Under **Move to folder**, the chat menu lists your folders by name. Past eight folders the list scrolls. Choose **+ New folder…** to open the **New folder** dialog, type a name and press **Enter** or select **Create**; the chat moves into the new folder. Press **Esc** or select **Cancel** to close it without creating a folder. A name cannot be blank.
 
 Once you have a folder, a row of folder buttons appears above the list. Select one to show only the chats in it, or **Ungrouped** for chats in no folder. With a folder selected, **Rename** and **Delete** change or remove it. Deleting a folder keeps its chats; they become ungrouped.
-
-Tags appear under a chat's title and as buttons above the list. Select a tag to show only the chats that carry it. Select it again to clear the filter.
 
 ---
 
@@ -68,9 +65,21 @@ Archived chats are listed under **Archived** at the bottom of the chat list, wit
 
 ## Exporting a Chat
 
-Choose **Export** from a chat's menu. The WebUI downloads a Markdown file named after the chat and the date, for example `billing-region-risks-2026-11-25.md`. It holds the title, the export time and the messages, each headed **You** or **Assistant** with the model name.
+Choose **Export** from a chat's menu. The gateway prepares the file and the WebUI downloads it as Markdown, named after the chat and the date, for example `billing-region-risks-2026-11-25.md`. It holds the title, the export time and the messages, each headed **You** or **Assistant** with the model name.
 
-Attachments are not included in the file.
+The file holds the conversation as you see it: when you edited a message or asked for another answer, only the version currently shown is included, not the ones you moved away from. Attachments are not included in the file.
+
+A file holds at most 5,000 messages and 8 MiB of text, and you can download at most 10 chats a minute.
+
+Your organisation decides whether you can download chats. When it does not, **Export** is not in the chat menu. Every download is recorded in your organisation's audit trail with the chat and the number of messages, never the title or what the chat says.
+
+If a download is refused, the WebUI shows why:
+
+- **Your organisation does not allow downloading chats.** Your administrator turned downloads off; **Export** disappears from the menu.
+- **The chat could not be downloaded because your organisation's policy could not be checked.** The gateway could not reach the admin console, so nothing was downloaded. Try again shortly.
+- **This chat could not be found.** The chat was deleted, for example in another tab.
+- **This chat is too large to download as one file.** The chat is past the message or size limit above, so nothing was downloaded.
+- **Your organisation's rate limit was reached.** You downloaded too many chats in the last minute. Wait a minute, then try again.
 
 ---
 
@@ -84,23 +93,13 @@ You can share a read-only copy of a chat with named colleagues, roles or departm
 4. Under **Share with**, search for people, roles or departments and select them. For a department, tick **sub-departments** to include them too. Remove a choice with its cross.
 5. Select **Create link**, then **Copy** to copy the link.
 
-Only the people you chose can open the link, and only until it expires. Messages you add after sharing are not included. Sharing the chat again replaces the link. To stop sharing, choose **Unshare** from the chat's menu or **Stop sharing** in the dialog.
+Only the people you chose can open the link, and only until it expires. Messages you add after sharing are not included. Sharing the chat again replaces the link. To stop sharing, choose **Share…** from the chat's menu and select **Stop sharing** in the dialog.
 
 ### Opening a shared chat
 
 Open the link in your browser and sign in to the WebUI. The shared chat shows who shared it, its purpose and when it expires. Select **Show earlier messages** to load the start of a long chat.
 
 If the chat has expired, was unshared, or was not shared with you, the WebUI shows "This shared chat isn’t available". Ask the person who shared it to add you.
-
----
-
-## Projects
-
-The second button in the sidebar opens a list of projects for the persona you have chosen. Its name follows the persona: for example **Builds** for `build`, **Reviews** for `code-review` and **Plans** for `plan`.
-
-Type a name and select **Add** to add a project, or select the bin next to one to remove it. You can also add one from the composer with **+**, then **Add to project**, then **Create project…**.
-
-Projects are a list of names kept in this browser only. They do not group chats and are not shared with other browsers or people.
 
 ---
 

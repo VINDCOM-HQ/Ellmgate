@@ -32,17 +32,13 @@ const ADMIN_MANAGED_HOOKS = [
 ]
 
 describe("composer add menu entries", () => {
-  it("offers only files, projects and reply style", () => {
-    expect(Object.values(COMPOSER_ADD_MENU_LABELS)).toEqual(["Add files or photos", "Add to project", "Use style"])
+  it("offers only files and reply style", () => {
+    expect(Object.values(COMPOSER_ADD_MENU_LABELS)).toEqual(["Add files or photos", "Use style"])
   })
 
   it("describes only what the menu offers in the trigger hint", () => {
     expect(COMPOSER_ADD_MENU_HINT_TITLE).toBe("Add to this chat")
-    expect([...COMPOSER_ADD_MENU_HINT_ITEMS]).toEqual([
-      "Attach files or photos",
-      "Add to a persona project",
-      "Choose reply style",
-    ])
+    expect([...COMPOSER_ADD_MENU_HINT_ITEMS]).toEqual(["Attach files or photos", "Choose reply style"])
     for (const item of COMPOSER_ADD_MENU_HINT_ITEMS) {
       expect(item).not.toMatch(/skill|mcp|plugin|admin/i)
     }
@@ -65,5 +61,12 @@ describe("composer add menu entries", () => {
     const mount = APP_SOURCE.slice(APP_SOURCE.indexOf("<ComposerAddMenu"))
     const props = mount.slice(0, mount.indexOf("/>"))
     expect(props).not.toMatch(/skill|mcp|plugin|openAdminConsolePath/i)
+  })
+
+  it("offers no projects: the WebUI is for chat sessions only", () => {
+    const sidebar = readFileSync(join(import.meta.dir, "app-sidebar.tsx"), "utf8")
+    for (const source of [MENU_SOURCE, APP_SOURCE, sidebar]) {
+      expect(source).not.toMatch(/project/i)
+    }
   })
 })

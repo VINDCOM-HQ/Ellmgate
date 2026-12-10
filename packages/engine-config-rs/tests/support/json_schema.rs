@@ -73,6 +73,13 @@ fn check(root: &Value, schema: &Value, instance: &Value, path: &str) -> Vec<Stri
     {
         found.push(format!("{path}: below {min}"));
     }
+    if let (Some(max), Some(number)) = (
+        schema.get("maximum").and_then(Value::as_f64),
+        instance.as_f64(),
+    ) && number > max
+    {
+        found.push(format!("{path}: above {max}"));
+    }
     if let Some(items) = instance.as_array() {
         if let Some(min) = schema.get("minItems").and_then(Value::as_u64)
             && (items.len() as u64) < min
@@ -94,8 +101,17 @@ fn check(root: &Value, schema: &Value, instance: &Value, path: &str) -> Vec<Stri
                 }
             }
         }
+        let name_pattern = schema
+            .get("propertyNames")
+            .and_then(|names| names.get("pattern"))
+            .and_then(Value::as_str);
         for (key, value) in object {
             let child = format!("{path}/{key}");
+            if let Some(pattern) = name_pattern
+                && !regex::Regex::new(pattern).is_ok_and(|compiled| compiled.is_match(key))
+            {
+                found.push(format!("{child}: name does not match {pattern}"));
+            }
             match properties.and_then(|props| props.get(key)) {
                 Some(property) => found.extend(check(root, property, value, &child)),
                 None => match schema.get("additionalProperties") {

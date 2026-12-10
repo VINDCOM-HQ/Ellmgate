@@ -144,6 +144,18 @@ export function canAccessExport(
   }
 }
 
+export type GatewayDeleteVerdict = "delete" | "held" | "deny"
+
+export function gatewayDeleteVerdict(
+  actor: ExportActor,
+  record: ExportRecord,
+  decision: AccessDecision,
+): GatewayDeleteVerdict {
+  const isOwner = actor.userId !== null && actor.userId === record.ownerUserId
+  if (record.legalHold && (isOwner || decision.allowed)) return "held"
+  return decision.allowed ? "delete" : "deny"
+}
+
 export function departmentAncestryFromPath(path: string): string[] {
   return path.split("/").filter((segment) => segment.length > 0)
 }

@@ -81,7 +81,8 @@ describe("RoleActions.sheetAccess", () => {
         canSave: false,
         membership: false,
         permissions: false,
-        notice: "Only a Global Administrator can create, change, assign or remove roles that carry console permissions.",
+        notice:
+          "Only a Global Administrator can create, change, assign or remove roles that carry console permissions.",
       })
     }
   })

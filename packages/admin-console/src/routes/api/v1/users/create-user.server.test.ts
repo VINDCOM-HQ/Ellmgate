@@ -214,7 +214,8 @@ describe("POST /api/v1/users — create local member", () => {
           action: "create",
           resource: "user",
           resourceId: "33333333-3333-3333-3333-333333333333",
-          details: { email: "member@local.test" },
+          forceLog: true,
+          details: { change: { v: 1, fields: ["email", "password"], masked: ["email", "password"] } },
         },
       },
     ])

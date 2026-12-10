@@ -423,6 +423,19 @@ export const PersonaPermissionRule = z.union([z.string(), z.record(z.string(), z
 
 export type PersonaPermissionRule = z.infer<typeof PersonaPermissionRule>
 
+export const PolicyHoldReason = z.enum(["policy_blocked", "policy_block_limit", "session_limit"])
+
+export type PolicyHoldReason = z.infer<typeof PolicyHoldReason>
+
+export const PolicyHold = z.strictObject({
+  acknowledgementRequired: z.boolean(),
+  class: z.string(),
+  heldAt: z.iso.datetime(),
+  reason: PolicyHoldReason,
+})
+
+export type PolicyHold = z.infer<typeof PolicyHold>
+
 export const ProviderRetryStage = z.enum(["waiting", "reopened"])
 
 export type ProviderRetryStage = z.infer<typeof ProviderRetryStage>
@@ -536,6 +549,23 @@ export const SelectablePersona = z.strictObject({
 
 export type SelectablePersona = z.infer<typeof SelectablePersona>
 
+export const SessionDownloadFormat = z.enum(["markdown"])
+
+export type SessionDownloadFormat = z.infer<typeof SessionDownloadFormat>
+
+export const SessionDownload = z.strictObject({
+  content: z.string(),
+  exportedAt: z.iso.datetime(),
+  format: SessionDownloadFormat,
+  mediaType: z.string(),
+  messageCount: z.number().int().min(0),
+  sealedContentUnavailable: z.boolean().optional(),
+  sessionId: z.uuid(),
+  title: z.string(),
+})
+
+export type SessionDownload = z.infer<typeof SessionDownload>
+
 export const SessionMemoryConsentView = z.strictObject({
   destination: z.union([MemoryDestination, z.null()]).optional(),
   destinationDepartmentId: z.string().nullable().optional(),
@@ -556,8 +586,10 @@ export const SessionSummary = z.strictObject({
   folderId: z.uuid().nullable(),
   id: z.uuid(),
   modelId: z.string().nullable(),
+  policyHold: z.union([PolicyHold, z.null()]),
   providerId: z.string().nullable(),
   sealedContentUnavailable: z.boolean().optional(),
+  shared: z.boolean().optional(),
   tags: z.array(z.string()),
   title: z.string(),
   updatedAt: z.iso.datetime(),
@@ -574,12 +606,39 @@ export const SetSessionMemoryConsentRequest = z.strictObject({
 
 export type SetSessionMemoryConsentRequest = z.infer<typeof SetSessionMemoryConsentRequest>
 
+export const ShareAudienceKind = z.enum(["user", "role", "department"])
+
+export type ShareAudienceKind = z.infer<typeof ShareAudienceKind>
+
+export const ShareAudienceEntry = z.strictObject({
+  email: z.string().nullable(),
+  id: z.uuid(),
+  includeSubDepartments: z.boolean().optional(),
+  kind: ShareAudienceKind,
+  name: z.string().nullable(),
+})
+
+export type ShareAudienceEntry = z.infer<typeof ShareAudienceEntry>
+
+export const ShareAccess = z.strictObject({
+  audience: z.array(ShareAudienceEntry),
+  expiresAt: z.iso.datetime(),
+  exportId: z.uuid(),
+  legalHold: z.boolean().optional(),
+  purpose: SharePurpose,
+  shareId: z.uuid(),
+  sharedAt: z.iso.datetime(),
+})
+
+export type ShareAccess = z.infer<typeof ShareAccess>
+
 export const SharePolicySummary = z.strictObject({
   allowedPurposes: z.array(SharePurpose),
   audience: AudienceKinds,
   defaultTtlDays: z.number().int().min(0),
   enabled: z.boolean(),
   maxTtlDays: z.number().int().min(0),
+  ownerCanDownload: z.boolean(),
   supportRoleIds: z.array(z.uuid()),
 })
 
@@ -603,6 +662,14 @@ export const ShareInfo = z.strictObject({
 })
 
 export type ShareInfo = z.infer<typeof ShareInfo>
+
+export const SharePolicyView = z.strictObject({
+  downloadAllowed: z.boolean(),
+  policy: SharePolicySummary,
+  sharingAllowed: z.boolean(),
+})
+
+export type SharePolicyView = z.infer<typeof SharePolicyView>
 
 export const ShareProvenance = z.strictObject({
   expiresAt: z.iso.datetime(),
@@ -758,11 +825,22 @@ export const TurnUsage = z.strictObject({
 
 export type TurnUsage = z.infer<typeof TurnUsage>
 
-export const TurnFinishReason = z.enum(["stop", "length", "tool_calls", "content_filter"])
+export const TurnFinishReason = z.enum([
+  "stop",
+  "length",
+  "tool_calls",
+  "content_filter",
+  "policy_blocked",
+  "policy_block_limit",
+])
 
 export type TurnFinishReason = z.infer<typeof TurnFinishReason>
 
-export const TurnFinished = z.strictObject({ finishReason: TurnFinishReason })
+export const TurnFinished = z.strictObject({
+  finishReason: TurnFinishReason,
+  policyHold: z.union([PolicyHold, z.null()]),
+  refusalClass: z.string().nullable(),
+})
 
 export type TurnFinished = z.infer<typeof TurnFinished>
 
@@ -912,6 +990,10 @@ export const UpdateSessionRequest = z.strictObject({
 })
 
 export type UpdateSessionRequest = z.infer<typeof UpdateSessionRequest>
+
+export const UpdateShareRequest = z.strictObject({ grants: ShareGrants })
+
+export type UpdateShareRequest = z.infer<typeof UpdateShareRequest>
 
 export const WebEgressDetail = z.enum([
   "policy",

@@ -18,7 +18,7 @@ There is no separate download for the terminal client. It comes in the Ellmgate 
 You also need:
 
 - **A deployment.** The engine sends every model request to your deployment's gateway, which holds the provider credentials. Provider keys on your machine, such as `ANTHROPIC_API_KEY`, are not read.
-- **An enrolled device.** IT enrols the machine through device management, or sends you an enrolment link or token. See [Managed Deployment](/tui/enterprise-mode#enrolling-this-device).
+- **An enrolled device.** Only an administrator can enrol it: IT enrols the machine through device management or from an administrator shell. See [Managed Deployment](/tui/enterprise-mode#enrolling-this-device).
 - **A terminal.** 80 columns or wider; the sidebar opens by itself from 120 columns. Terminals that support the Kitty keyboard protocol (Windows Terminal, WezTerm, Kitty, Ghostty, iTerm2) report key combinations most reliably. True colour gives the themes their intended colours.
 - **Git**, if you want `/undo` and checkpoints to take back file changes. See [Sessions](/tui/sessions-management#undo-revert-and-checkpoints).
 
@@ -75,7 +75,7 @@ An installed client only starts the engine installed next to it, and refuses to 
 ## First Start
 
 1. Open a terminal in your project folder and run `ellmgate-tui`.
-2. Enrol the device if the TUI says it is not enrolled. See [Managed Deployment](/tui/enterprise-mode#enrolling-this-device).
+2. If the TUI says the device is not enrolled, ask your IT administrator to enrol it. See [Managed Deployment](/tui/enterprise-mode#enrolling-this-device).
 3. Sign in. See [Signing In and Out](/tui/sign-in).
 4. Wait for **Applying your organisation's configuration...** to finish.
 5. Type a prompt and press **Enter**. [Your First Session](/tui/first-session) walks through the rest.
@@ -92,10 +92,10 @@ If the TUI shows "Update Ellmgate on this device", your installed version is old
 
 ## Removing It
 
-Unenrol first if you are allowed to, so the admin console knows the device has gone:
+Ask your IT administrator to unenrol the device first, so the admin console knows the device has gone. Unenrolling needs an elevated administrator shell (on macOS and Linux, `sudo`); for a machine enrolment the administrator runs:
 
 ```bash
-ellmgate-tui unenroll
+ellmgate-tui unenroll --machine --yes
 ```
 
 Then remove the package, which needs administrator rights:
@@ -124,7 +124,7 @@ Developers working on Ellmgate run a development build instead. From `packages/e
 | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | "the Ellmgate engine is not installed beside the terminal client"                                       | Reinstall the package from IT.                                                               |
 | "the Ellmgate engine installed for the terminal client is missing or not protected by an administrator" | The engine is missing or in a folder users can change. Reinstall the package from IT.        |
-| The TUI says the device is not enrolled                                                                 | Enrol it, or ask IT to.                                                                      |
+| The TUI says the device is not enrolled                                                                 | Ask your IT administrator to enrol it.                                                       |
 | macOS blocks the program                                                                                | Allow it under **System Settings > Privacy & Security**, or ask IT to reinstall the package. |
 | Sign-in fails                                                                                           | See [Troubleshooting: Sign-in](/tui/troubleshooting#sign-in).                                |
 

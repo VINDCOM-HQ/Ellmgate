@@ -1,6 +1,23 @@
 use super::gate_step::{CompactionContext, GateStep, apply_gate};
 use super::*;
 
+fn publish_turn_cancelled(
+    directory: &str,
+    session_id: &str,
+    assistant_id: &str,
+    assistant: &mut Value,
+) {
+    let error = json!({ "name": crate::turn_gate::TURN_CANCELLED_ERROR_NAME, "data": { "message": "aborted" } });
+    if let Value::Object(map) = assistant {
+        map.insert(String::from("error"), error.clone());
+    }
+    crate::event_hub::publish(
+        directory,
+        crate::event_kind::EventKind::TurnFailed,
+        json!({ "sessionId": session_id, "messageId": assistant_id, "error": error }),
+    );
+}
+
 pub(crate) async fn drive_session(
     state: &AppState,
     directory: &str,
@@ -46,6 +63,8 @@ pub(crate) async fn drive_session(
         &crate::store::workspace_of(directory),
         session_id,
     )?;
+
+    crate::policy_block::begin_turn(state, directory, session_id);
 
     if is_compaction_request(&last_user) {
         return crate::compaction::run_compaction(
@@ -98,6 +117,12 @@ pub(crate) async fn drive_session(
         mcp_keys,
     } = turn_tools(directory, &mcp_inventory);
     let (ruleset, agent_only_ruleset) = session_rulesets(directory, &agent);
+    let mut policy_blocks = crate::policy_block::TurnBlocks::begin(
+        crate::policy_block::BlockSettings::current(),
+        directory,
+        session_id,
+        crate::policy_block::root_session(state, directory, session_id),
+    );
     clock.mark("tools_and_rules");
     crate::agents_md::sync_before_turn(directory).await;
     clock.mark("agents_md");
@@ -116,10 +141,20 @@ pub(crate) async fn drive_session(
         },
         &mut clock,
     );
+    let preview_scope = crate::office_preview::Scope {
+        directory: directory.to_string(),
+        session_id: session_id.to_string(),
+        cwd: cwd.to_string(),
+        agent: agent.to_string(),
+        provider_id: provider_id.clone(),
+        model_id: model_id.clone(),
+    };
     let mut abort_token = crate::abort::register(session_id);
     let cost_table = crate::providers::model_cost(directory, &provider_id, &model_id);
     let model_limit = crate::providers::model_limit(directory, &provider_id, &model_id);
     clock.mark("model_catalog");
+    let snapshots = step_snapshot::StepSnapshots::open(state, worktree, directory).await;
+    clock.mark("snapshot_store");
     let mut total_cost = 0.0f64;
     let mut total_tokens = zero_tokens();
 
@@ -242,20 +277,15 @@ pub(crate) async fn drive_session(
         }
 
         clock.mark("step_checks");
-        let step_snapshot = track_snapshot(state, worktree, directory).await;
-        clock.mark("snapshot");
-        let mut step_start = json!({
+        let step_start = json!({
             "id": id_mint::mint_string(crate::id_mint::EidKind::Block),
             "messageId": assistant_id,
             "sessionId": session_id,
             "type": "step-start",
         });
-        if let Some(snapshot) = &step_snapshot
-            && let Value::Object(map) = &mut step_start
-        {
-            map.insert(String::from("snapshot"), json!(snapshot));
-        }
         session::update_part(state, directory, &step_start, None);
+        let step_capture = snapshots.begin(&step_start);
+        clock.mark("snapshot");
 
         let mut gateway_messages: Vec<Value> = system
             .iter()
@@ -428,21 +458,14 @@ pub(crate) async fn drive_session(
             }
         }
         last_rate_limit = outcome.rate_limit;
+        crate::office_preview::retire(state, directory, session_id);
 
         if outcome.aborted {
             if let Some(fresh) = crate::abort::take_steer(session_id) {
                 abort_token = fresh;
                 continue;
             }
-            let error = json!({ "name": crate::turn_gate::TURN_CANCELLED_ERROR_NAME, "data": { "message": "aborted" } });
-            if let Value::Object(map) = &mut assistant {
-                map.insert(String::from("error"), error.clone());
-            }
-            crate::event_hub::publish(
-                directory,
-                crate::event_kind::EventKind::TurnFailed,
-                json!({ "sessionId": session_id, "messageId": assistant_id, "error": error }),
-            );
+            publish_turn_cancelled(directory, session_id, &assistant_id, &mut assistant);
             break;
         }
 
@@ -492,8 +515,36 @@ pub(crate) async fn drive_session(
         session::update_message(state, directory, &assistant);
 
         let mut halt_after_reject = false;
+        let mut step_changes_files = false;
 
         for invocation in &outcome.tool_calls {
+            if policy_blocks.absorb(&ruleset).is_some() {
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    Err(crate::tool_refusal::not_run_by_policy()),
+                );
+                continue;
+            }
+            step_changes_files |= step_snapshot::changes_files(&invocation.name);
+            if crate::abort::stop_requested(&abort_token, session_id)
+                || !snapshots
+                    .ready_for_tool(&step_capture, &invocation.name, &abort_token, session_id)
+                    .await
+            {
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    Err(crate::tool_execution_audit::stopped_before_run()),
+                );
+                continue;
+            }
             let ctx = ToolContext {
                 session_id: session_id.to_string(),
                 message_id: assistant_id.clone(),
@@ -538,6 +589,24 @@ pub(crate) async fn drive_session(
                     &assistant_id,
                     invocation,
                     Err(anyhow::anyhow!(refusal)),
+                );
+                continue;
+            }
+            if let Some(refused) = crate::elevated_execution::screen(
+                directory,
+                session_id,
+                &invocation.name,
+                mcp_keys.contains(&invocation.name),
+            )
+            .await
+            {
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    Err(refused),
                 );
                 continue;
             }
@@ -655,20 +724,25 @@ pub(crate) async fn drive_session(
                 continue;
             }
             if mcp_keys.contains(&invocation.name) {
-                let (result, halt) = dispatch_mcp_tool(
-                    McpCall {
-                        client: &state.client,
-                        endpoint: mcp_endpoint.as_ref(),
-                        inventory: &mcp_inventory,
-                        directory,
-                        session_id,
-                        ruleset: &ruleset,
-                        agent_ruleset: &agent_only_ruleset,
-                    },
-                    &invocation.name,
-                    &invocation.input,
-                )
-                .await;
+                let (result, halt) = tokio::select! {
+                    biased;
+                    () = crate::abort::stopped(&abort_token, session_id) => {
+                        (Err(crate::tool_execution_audit::stopped_while_running()), false)
+                    }
+                    dispatched = dispatch_mcp_tool(
+                        McpCall {
+                            client: &state.client,
+                            endpoint: mcp_endpoint.as_ref(),
+                            inventory: &mcp_inventory,
+                            directory,
+                            session_id,
+                            ruleset: &ruleset,
+                            agent_ruleset: &agent_only_ruleset,
+                        },
+                        &invocation.name,
+                        &invocation.input,
+                    ) => dispatched,
+                };
                 halt_after_reject |= halt;
                 finish_tool_part(
                     state,
@@ -729,38 +803,44 @@ pub(crate) async fn drive_session(
                     continue;
                 }
             };
-            let result = match tools::permission_request(&invocation.name, &canonical_input, &ctx) {
-                Some((permission, patterns, always)) => {
-                    let normalised =
-                        normalised_shell_command_for(&permission, &canonical_input, directory);
-                    match crate::permission::ask_with_agent_ruleset(crate::permission::AskRequest {
-                        directory,
-                        session_id,
-                        permission: &permission,
-                        patterns: &patterns,
-                        always: &always,
-                        ruleset: &ruleset,
-                        is_mcp: false,
-                        agent_ruleset: Some(&agent_only_ruleset),
-                        normalised: normalised.as_ref(),
-                        severity: crate::permission::AskSeverity::default(),
-                    })
-                    .await
-                    {
-                        crate::permission::Decision::Allowed => {
-                            run_tool(&invocation.name, &canonical_input, ctx).await
-                        }
-                        crate::permission::Decision::Denied(denial) => {
-                            Err(crate::tool_refusal::permission_denied_by(&denial))
-                        }
-                        crate::permission::Decision::Rejected(message) => {
-                            halt_after_reject |= message.is_none();
-                            Err(crate::tool_refusal::permission_rejected(message.as_deref()))
-                        }
-                    }
-                }
-                None => run_tool(&invocation.name, &canonical_input, ctx).await,
+            let call_gate = crate::capability::gate::CallGate {
+                directory,
+                session_id,
+                ruleset: &ruleset,
+                agent_ruleset: &agent_only_ruleset,
             };
+            let shell = if invocation.name == "bash" {
+                tools::bash::shell(directory)
+            } else {
+                String::new()
+            };
+            let decision = crate::capability::gate::authorise_call(
+                &call_gate,
+                &invocation.name,
+                &canonical_input,
+                &ctx,
+                &shell,
+            )
+            .await;
+            let result = match decision {
+                None | Some(crate::permission::Decision::Allowed) => {
+                    run_tool(&invocation.name, &canonical_input, ctx).await
+                }
+                Some(crate::permission::Decision::Denied(denial)) => {
+                    Err(crate::tool_refusal::permission_denied_by(&denial))
+                }
+                Some(crate::permission::Decision::Rejected(message)) => {
+                    halt_after_reject |= message.is_none();
+                    Err(crate::tool_refusal::permission_rejected(message.as_deref()))
+                }
+            };
+            let (result, preview) = crate::office_preview::after_tool(
+                &preview_scope,
+                &invocation.name,
+                &canonical_input,
+                result,
+            )
+            .await;
             finish_tool_part(
                 state,
                 directory,
@@ -769,45 +849,66 @@ pub(crate) async fn drive_session(
                 invocation,
                 result,
             );
+            if let Some(prepared) = preview {
+                crate::office_preview::post(state, &preview_scope, &prepared);
+            }
         }
 
-        let finish_snapshot = track_snapshot(state, worktree, directory).await;
-        let mut step_finish = json!({
+        let policy_end = policy_blocks.absorb(&ruleset);
+
+        if crate::abort::stop_requested(&abort_token, session_id) {
+            publish_turn_cancelled(directory, session_id, &assistant_id, &mut assistant);
+            break;
+        }
+
+        let step_reason = policy_end.map_or_else(
+            || outcome.finish_reason.clone(),
+            |end| end.finish_reason().to_string(),
+        );
+        if policy_end.is_some()
+            && let Value::Object(map) = &mut assistant
+        {
+            map.insert(String::from("finish"), json!(step_reason));
+        }
+
+        let step_finish = json!({
             "id": id_mint::mint_string(crate::id_mint::EidKind::Block),
             "messageId": assistant_id,
             "sessionId": session_id,
             "type": "step-finish",
-            "reason": outcome.finish_reason,
+            "reason": step_reason,
             "tokens": tokens.unwrap_or_else(|| json!({ "input": 0, "output": 0, "reasoning": 0, "cache": { "read": 0, "write": 0 } })),
             "cost": 0,
         });
-        if let Some(snapshot) = &finish_snapshot
-            && let Value::Object(map) = &mut step_finish
-        {
-            map.insert(String::from("snapshot"), json!(snapshot));
-        }
         session::update_part(state, directory, &step_finish, None);
 
-        if let Some(start) = &step_snapshot {
-            let patch = patch_snapshot(state, worktree, directory, start).await;
-            if !patch.files.is_empty() {
-                let patch_part = json!({
-                    "id": id_mint::mint_string(crate::id_mint::EidKind::Block),
-                    "messageId": assistant_id,
-                    "sessionId": session_id,
-                    "type": "patch",
-                    "hash": patch.hash,
-                    "files": patch.files,
-                });
-                session::update_part(state, directory, &patch_part, None);
-            }
+        let last_step =
+            halt_after_reject || policy_end.is_some() || outcome.finish_reason != "tool_calls";
+        let settles_in_background = last_step
+            && policy_end.is_none()
+            && !step_changes_files
+            && step_capture.settled().is_none();
+        let step_end = if settles_in_background {
+            snapshots.finish_unchanged(&step_capture, &step_finish)
+        } else {
+            snapshots.finish(&step_capture, &step_finish)
+        };
+        if !settles_in_background
+            && !step_snapshot::settled_unless_stopped(&step_end, &abort_token, session_id).await
+        {
+            publish_turn_cancelled(directory, session_id, &assistant_id, &mut assistant);
+            break;
         }
-
-        if halt_after_reject || outcome.finish_reason != "tool_calls" {
+        if last_step {
             break;
         }
     }
 
+    if let Some(end) = policy_blocks.ended()
+        && !crate::abort::stop_requested(&abort_token, session_id)
+    {
+        crate::policy_block::finish(state, directory, session_id, &assistant_id, end);
+    }
     crate::abort::clear(session_id);
     Ok(finish_turn(
         state,

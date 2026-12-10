@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "description": "What happens to a tool call that no custom rule matches, by tool kind. Organisation controls still apply first and persona rules can only tighten the result.",
+  "defaults": [
+    { "kind": "web_search", "effect": "any", "action": "allow", "note": "Always goes through Ellmgate web search and the web access policy" },
+    { "kind": "web_fetch", "effect": "any", "action": "allow", "note": "Always goes through Ellmgate web fetch and the web access policy" },
+    { "kind": "task", "effect": "any", "action": "allow", "note": "The sub-agent's own calls are checked on their own" },
+    { "kind": "mcp", "effect": "read", "action": "allow", "note": "An MCP tool the administrator classed as read-only (tool severity read, or listed in Read-Only's read-only tools)" },
+    { "kind": "mcp", "effect": "unknown", "action": "ask", "note": "An MCP tool that may change something; the person may allow this exact call for the session" },
+    { "kind": "mcp", "effect": "change", "action": "ask_every_time", "note": "An MCP tool the administrator classed as destructive" },
+    { "kind": "mcp", "effect": "forced", "action": "ask_every_time", "note": "An MCP tool that always needs a person's approval" },
+    { "kind": "plugin", "effect": "read", "action": "allow", "note": "A plugin tool listed in Read-Only's read-only tools" },
+    { "kind": "plugin", "effect": "unknown", "action": "ask_every_time", "note": "A plugin tool calls an outside service and may change something" },
+    { "kind": "plugin", "effect": "change", "action": "ask_every_time", "note": "A plugin tool calls an outside service and may change something" },
+    { "kind": "plugin", "effect": "forced", "action": "ask_every_time", "note": "A plugin tool that always needs a person's approval" }
+  ]
+}

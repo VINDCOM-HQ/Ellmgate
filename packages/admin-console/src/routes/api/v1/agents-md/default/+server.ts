@@ -1,15 +1,14 @@
 import { AgentsMd } from "@vindcom/platform-core/schemas/agents-md"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { handleError, parseBody } from "#lib/server/api-utils.ts"
 import { withNoStore } from "#lib/server/gateway-tenant-directory.ts"
-import { auditSummary } from "#lib/server/agents-md/content.ts"
 import { noStoreJson, publishAgentsMdChange } from "#lib/server/agents-md/http.ts"
 import { setAgentsMdDefault, type AgentsMdTemplateRecord } from "#lib/server/agents-md/templates.ts"
 import type { RequestHandler } from "./$types"
 
 function defaultView(template: AgentsMdTemplateRecord | null) {
-  return template ? { templateId: template.id, ...auditSummary(template) } : null
+  return { templateId: template?.id ?? null }
 }
 
 export const PATCH: RequestHandler = async ({ request }) => {
@@ -19,13 +18,15 @@ export const PATCH: RequestHandler = async ({ request }) => {
     const change = await setAgentsMdDefault(auth.tenantId, auth.userId, body.templateId)
     const before = defaultView(change.before)
     const after = defaultView(change.after)
-    if (before?.templateId !== after?.templateId) {
-      await auditLog(auth, request, 200, {
-        details: { section: "agents-md", entity: "default", before, after },
+    if (before.templateId !== after.templateId) {
+      await recordConsoleChange(auth, request, 200, {
+        before,
+        after,
+        details: { section: "agents-md", entity: "default" },
       })
       publishAgentsMdChange(auth.tenantId)
     }
-    return noStoreJson({ templateId: after?.templateId ?? null })
+    return noStoreJson({ templateId: after.templateId })
   } catch (e) {
     return withNoStore(handleError(e))
   }

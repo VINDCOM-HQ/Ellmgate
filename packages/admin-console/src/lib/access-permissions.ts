@@ -44,6 +44,23 @@ export const FLEET_VIEW_PERMISSIONS = ["view_fleet", "view_all_usage", "manage_d
 
 export const AUDIT_TRAIL_VIEW_PERMISSIONS = ["view_audit_trail"] as const
 
+export const POLICY_VIEW_PERMISSIONS: readonly string[] = [
+  ...new Set([...configurationReaders("security"), ...ROLE_DIRECTORY_PERMISSIONS]),
+]
+
+export const CONSOLE_CHANGE_RESTORE_PERMISSIONS = [
+  "manage_ai",
+  "manage_security",
+  "manage_platform",
+  "manage_departments",
+  "manage_usage",
+  "manage_admin_roles",
+  "manage_role_assignments",
+  "manage_observability_dashboards",
+] as const
+
+export const AUDIT_DESTINATION_VIEW_PERMISSIONS = ["manage_security", ...AUDIT_TRAIL_VIEW_PERMISSIONS] as const
+
 export type ConfigurationArea = "security" | "devices" | "ai" | "platform" | "knowledge" | "usage"
 
 export function configurationReaders(area: ConfigurationArea): readonly string[] {

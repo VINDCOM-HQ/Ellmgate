@@ -50,7 +50,18 @@ mock.module("#lib/server/department-auth.ts", () => ({
   ...actualDepartmentAuth,
   requirePermission: access.requirePermission,
 }))
-mock.module("#lib/server/audit.ts", () => ({ ...actualAudit, auditLog: async () => undefined }))
+const auditDetails: Array<Record<string, unknown> | undefined> = []
+mock.module("#lib/server/audit.ts", () => ({
+  ...actualAudit,
+  auditLog: async (
+    _auth: unknown,
+    _request: Request,
+    _status: number,
+    options?: { details?: Record<string, unknown> },
+  ) => {
+    auditDetails.push(options?.details)
+  },
+}))
 mock.module("#db", () => ({ db: fake.db }))
 
 const { GET, POST } = await import("./+server")
@@ -76,6 +87,7 @@ const validAdjustment = {
 
 beforeEach(() => {
   fake.writes.length = 0
+  auditDetails.length = 0
   access.signIn(principal({ userId: ADMIN_USER_ID, flags: { manage_departments: true } }))
 })
 
@@ -128,6 +140,15 @@ describe("/api/v1/usage/adjustments", () => {
     expect(response.headers.get("Location")).toBe(`${PATH}/${created.data.id}`)
     const insert = fake.writes.find((write) => write.op === "insert")
     expect((insert?.values as { tenantId: string }).tenantId).toBe(HOME_TENANT_ID)
+    expect(auditDetails).toEqual([
+      expect.objectContaining({
+        adjustmentId: created.data.id,
+        change: expect.objectContaining({
+          v: 1,
+          fields: expect.arrayContaining(["departmentId", "costMicroCentsDelta", "reason"]),
+        }),
+      }),
+    ])
   })
 
   it("refuses a department from a foreign tenant with 400", async () => {

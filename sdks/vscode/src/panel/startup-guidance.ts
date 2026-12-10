@@ -52,10 +52,9 @@ export namespace StartupGuidance {
     "settings_refused",
   ]
 
-  const ENROL = '"Ellmgate: Enrol Device"'
   const STATUS = '"Ellmgate: Enrolment Status"'
-  const UNENROL = '"Ellmgate: Unenrol Device"'
   const LOCAL_CONSOLE = "http://127.0.0.1:5000"
+  const NEEDS_ADMINISTRATOR = "Enrolment needs administrator rights."
 
   export function needsEnrolmentStatus(code: string): boolean {
     return (
@@ -114,8 +113,8 @@ export namespace StartupGuidance {
     return console ? { kind: "notEnrolled", console } : { kind: "noConsole" }
   }
 
-  function enrolLine(console: string): string {
-    return `Run ${ENROL} and enter ${console} with the enrolment token, or paste the enrolment link.`
+  function developmentEnrolLine(console: string): string {
+    return `From an administrator shell, enrol this device: bun run --cwd packages/ellmgate-tui dev -- enroll ${console} --token-stdin`
   }
 
   function noConsole(build: ReleasePolicy.Build): View {
@@ -126,30 +125,29 @@ export namespace StartupGuidance {
           "To run against a local admin console:",
           '1. Start it: cd packages/admin-console && bun run dev (see DEVELOPMENT.md, "Running the Admin Console").',
           "2. Create an enrolment token in the admin console.",
-          `3. ${enrolLine(LOCAL_CONSOLE)}`,
+          `3. ${developmentEnrolLine(LOCAL_CONSOLE)}`,
         ],
-        actions: ["enrol", "retry", "showLog"],
+        actions: ["retry", "showLog"],
       }
     }
     return {
       title: "This device is not enrolled with an admin console, so Ellmgate cannot start.",
-      lines: [
-        "Ask IT for an enrolment link, or for the admin console address and an enrolment token.",
-        `Then run ${ENROL}.`,
-      ],
-      actions: ["enrol", "retry", "showLog"],
+      lines: [`${NEEDS_ADMINISTRATOR} Ask your IT administrator to enrol this device.`],
+      actions: ["retry", "showLog"],
     }
   }
 
   function notEnrolled(build: ReleasePolicy.Build, console: string): View {
-    const token =
+    const lines =
       build === "development"
-        ? "Create an enrolment token in that admin console."
-        : "Ask IT for an enrolment token or link."
+        ? ["Create an enrolment token in that admin console.", developmentEnrolLine(console)]
+        : [
+            `${NEEDS_ADMINISTRATOR} Ask your IT administrator to enrol this device with the admin console at ${console}.`,
+          ]
     return {
       title: `This device is not enrolled with the admin console at ${console}, so Ellmgate cannot start.`,
-      lines: [token, enrolLine(console)],
-      actions: ["enrol", "retry", "showLog"],
+      lines,
+      actions: ["retry", "showLog"],
     }
   }
 
@@ -165,12 +163,10 @@ export namespace StartupGuidance {
     return {
       title,
       lines: [
-        "To move this device to the admin console you want:",
-        `1. Check the current enrolment: ${STATUS}.`,
-        `2. Remove it: ${UNENROL} (a device-wide enrolment needs ellmgate-engine unenroll --machine --yes from an administrator shell).`,
-        `3. Enrol again with a token from the new admin console: ${ENROL}.`,
+        `Check the current enrolment: ${STATUS}.`,
+        "Only your IT administrator can move this device to a different admin console. Ask them to unenrol it and enrol it with the admin console you need.",
       ],
-      actions: ["enrolmentStatus", "unenrol", "enrol", "retry"],
+      actions: ["enrolmentStatus", "retry"],
     }
   }
 
@@ -202,31 +198,27 @@ export namespace StartupGuidance {
   }
 
   function trustSetAside(build: ReleasePolicy.Build, console: string | undefined): View {
-    const token =
+    const lines =
       build === "development"
-        ? "Create an enrolment token in that admin console."
-        : "Ask IT for an enrolment token or link."
+        ? ["Create an enrolment token in that admin console.", developmentEnrolLine(console ?? "<console-url>")]
+        : ["Ask your IT administrator to enrol this device with the admin console again."]
     return {
       title: `This device's local trust data could not be opened and was set aside, so Ellmgate no longer trusts the admin console${at(console)} and cannot start.`,
-      lines: [
-        "Enrol this device with the admin console again.",
-        token,
-        enrolLine(console ?? "the admin console address"),
-      ],
-      actions: ["enrol", "retry", "showLog"],
+      lines,
+      actions: ["retry", "showLog"],
     }
   }
 
   function revoked(build: ReleasePolicy.Build, console: string | undefined): View {
     const named = console ? ` (${console})` : ""
-    const token =
+    const lines =
       build === "development"
-        ? "Create a new enrolment token in the admin console."
-        : "Ask IT for a new enrolment token or link."
+        ? ["Create a new enrolment token in the admin console.", developmentEnrolLine(console ?? "<console-url>")]
+        : ["Ask your IT administrator to enrol this device again."]
     return {
       title: `This device's enrolment${named} was revoked, so Ellmgate cannot start.`,
-      lines: [`Remove the old enrolment with ${UNENROL}.`, token, enrolLine(console ?? "the admin console address")],
-      actions: ["unenrol", "enrol", "retry"],
+      lines,
+      actions: ["enrolmentStatus", "retry"],
     }
   }
 

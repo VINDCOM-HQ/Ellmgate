@@ -124,6 +124,25 @@ describe("PATCH /api/v1/session-export-policy", () => {
     expect(saved.map((entry) => entry.tenantId)).toEqual([HOME_TENANT_ID])
   })
 
+  it("saves the chat download setting when an administrator switches it off", async () => {
+    const response = await patch(policyWith({ ownerCanDownload: false }))
+    expect(response.status).toBe(200)
+    expect(saved.map((entry) => entry.policy.ownerCanDownload)).toEqual([false])
+  })
+
+  it("accepts a body from an older client that does not send the download setting", async () => {
+    const { ownerCanDownload: _omitted, ...older } = SessionExport.DEFAULT_POLICY
+    const response = await patch(older)
+    expect(response.status).toBe(200)
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.policy.ownerCanDownload).toBeUndefined()
+  })
+
+  it("refuses a download setting that is not a boolean with 400", async () => {
+    expect((await patch({ ...policyWith({}), ownerCanDownload: "off" })).status).toBe(400)
+    expect(saved).toEqual([])
+  })
+
   it("refuses a support role that belongs to a foreign tenant with 400", async () => {
     const response = await patch(policyWith({ supportRoleIds: [FOREIGN_ROLE_ID] }))
     expect(response.status).toBe(400)

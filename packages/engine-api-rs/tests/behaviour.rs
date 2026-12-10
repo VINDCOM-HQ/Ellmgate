@@ -247,6 +247,7 @@ fn internal_audit_names_are_not_public_events() {
     for name in [
         "enterprise.permission.denied",
         "enterprise.shell.executed",
+        "enterprise.tool_call.executed",
         "agent.permission.denied",
     ] {
         assert!(!EngineEvent::is_known(name), "{name}");

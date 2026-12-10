@@ -39,6 +39,7 @@ pub struct ApprovalAsk<'a> {
     pub server_name: &'a str,
     pub arguments: &'a str,
     pub session_approval: bool,
+    pub decided_by: &'a str,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,7 +190,13 @@ impl TurnApprovals {
     }
 
     #[must_use]
-    pub fn session_key(&self, server_name: &str, wire_name: &str, arguments: &str) -> String {
+    pub fn session_key(
+        &self,
+        server_name: &str,
+        wire_name: &str,
+        arguments: &str,
+        decided_by: &str,
+    ) -> String {
         let mut hasher = Sha256::new();
         for part in [
             self.scope.tenant.to_string(),
@@ -199,6 +206,7 @@ impl TurnApprovals {
             server_name.to_string(),
             wire_name.to_string(),
             canonical_arguments(arguments),
+            decided_by.to_string(),
         ] {
             hasher.update(part.as_bytes());
             hasher.update([0x1f]);
@@ -213,7 +221,12 @@ impl TurnApprovals {
             session_approval: ask.session_approval && !summary.truncated,
             ..ask
         };
-        let key = self.session_key(ask.server_name, ask.wire_name, ask.arguments);
+        let key = self.session_key(
+            ask.server_name,
+            ask.wire_name,
+            ask.arguments,
+            ask.decided_by,
+        );
         if ask.session_approval && self.store.session_approved(&key).await {
             return self
                 .recorded(Uuid::new_v4(), ask, Answer::CoveredBySession)
@@ -248,6 +261,7 @@ impl TurnApprovals {
                 outcome,
                 tool_name: ask.wire_name.to_string(),
                 server_name: ask.server_name.to_string(),
+                policy: None,
             })
             .await;
         if audited || !answer.allows() {

@@ -191,7 +191,7 @@ describe("POST/DELETE /api/v1/users/[id]/suspension", () => {
     expect(updates).toHaveLength(0)
   })
 
-  it("suspends a user, revokes every console session and audits before and after", async () => {
+  it("suspends a user, revokes every console session and audits the changed fields", async () => {
     const res = await call(POST, TARGET_ID)
     expect(res.status).toBe(200)
     const body = (await res.json()) as { data: { suspendedAt: string; suspendedBy: string } }
@@ -201,7 +201,9 @@ describe("POST/DELETE /api/v1/users/[id]/suspension", () => {
     expect(revoked.map((row) => row.subject).sort()).toEqual([TARGET_ID, `idp-${TARGET_ID}`].sort())
     expect(revoked.every((row) => row.tenantId === TENANT)).toBe(true)
     expect(audits[0]).toMatchObject({ action: "user.suspend", resource: "user", resourceId: TARGET_ID })
-    expect((audits[0]?.details as { before: { suspendedAt: null } }).before.suspendedAt).toBeNull()
+    expect(audits[0]?.details).toMatchObject({ change: { v: 1, fields: ["suspendedAt", "suspendedBy"], masked: [] } })
+    expect(audits[0]?.details).not.toHaveProperty("before")
+    expect(audits[0]?.details).not.toHaveProperty("after")
   })
 
   it("bumps the credential version inside the suspension transaction and audits it", async () => {
@@ -218,7 +220,11 @@ describe("POST/DELETE /api/v1/users/[id]/suspension", () => {
     expect(res.status).toBe(204)
     expect(await res.text()).toBe("")
     expect(updates.at(-1)).toEqual({ suspendedAt: null, suspendedBy: null })
-    expect(audits.at(-1)).toMatchObject({ action: "user.restore", resourceId: TARGET_ID })
+    expect(audits.at(-1)).toMatchObject({
+      action: "user.restore",
+      resourceId: TARGET_ID,
+      details: { change: { v: 1, fields: ["suspendedAt"], masked: [] } },
+    })
   })
 
   it("refuses to suspend yourself or the owner", async () => {

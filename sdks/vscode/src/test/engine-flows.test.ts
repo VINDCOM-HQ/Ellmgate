@@ -2,7 +2,7 @@ import * as assert from "assert"
 import * as os from "os"
 import { AgentBridge } from "../panel/agent-bridge"
 import type { AgentConnection } from "../panel/agent-server"
-import { SESSION_APPROVAL_REFUSED, sendDecision, type DecisionChoice } from "../panel/approval-decision"
+import { sendDecision, type DecisionChoice } from "../panel/approval-decision"
 import { omittedNotice } from "../panel/attachment-rules"
 import type { EngineFrame } from "../panel/protocol"
 import { initialState, reduce, type ChatState } from "../webview/store"
@@ -71,18 +71,21 @@ function nextEvent(): { readonly onEvent: (frame: EngineFrame) => void; readonly
 
 async function decide(engine: EngineDouble, choice: DecisionChoice) {
   const bridge = bridgeTo(engine)
-  const informed: string[] = []
+  const reprompted: number[] = []
   const failed: string[] = []
   try {
     await sendDecision(choice, {
       send: (next) => bridge.replyPermission(APPROVAL_ID, next.reply, next.message),
-      inform: (message) => informed.push(message),
+      reprompt: async () => {
+        reprompted.push(reprompted.length + 1)
+        return { reply: "allow_once" }
+      },
       fail: (message) => failed.push(message),
     })
   } finally {
     bridge.dispose()
   }
-  return { informed, failed }
+  return { reprompted, failed }
 }
 
 async function slashCommandEngine(command: EngineReply): Promise<Replies> {
@@ -190,7 +193,7 @@ suite("Ellmgate engine flows in the editor host", () => {
     )
   })
 
-  test("allows once with the administrator notice when the engine refuses a session approval", async () => {
+  test("asks again without the session option, with no notice, when the engine refuses a session approval", async () => {
     const forbidden = await recordedReply("decideApproval.always-forbidden")
     const once = await recordedReply("decideApproval.allow-once")
     const route = approvalRoute((call) =>
@@ -198,11 +201,7 @@ suite("Ellmgate engine flows in the editor host", () => {
     )
     await withEngine(route, async (engine) => {
       const outcome = await decide(engine, { reply: "allow_always" })
-      assert.deepStrictEqual(outcome.informed, [SESSION_APPROVAL_REFUSED])
-      assert.strictEqual(
-        SESSION_APPROVAL_REFUSED,
-        "Your administrator requires approval every time for this action, so it was allowed once. You will be asked again next time.",
-      )
+      assert.deepStrictEqual(outcome.reprompted, [1])
       assert.deepStrictEqual(outcome.failed, [])
       assert.deepStrictEqual(decisionsOf(engine), ["allow_always", "allow_once"])
     })
@@ -217,7 +216,7 @@ suite("Ellmgate engine flows in the editor host", () => {
       approvalRoute(() => missing),
       async (engine) => {
         const outcome = await decide(engine, { reply: "allow_always" })
-        assert.deepStrictEqual(outcome.informed, [])
+        assert.deepStrictEqual(outcome.reprompted, [])
         assert.deepStrictEqual(outcome.failed, [
           "Ellmgate could not send your decision: This approval is no longer waiting.",
         ])
@@ -232,7 +231,7 @@ suite("Ellmgate engine flows in the editor host", () => {
       approvalRoute(() => forbidden),
       async (engine) => {
         const outcome = await decide(engine, { reply: "deny", message: "use approach B" })
-        assert.deepStrictEqual(outcome.informed, [])
+        assert.deepStrictEqual(outcome.reprompted, [])
         assert.deepStrictEqual(outcome.failed, [
           "Ellmgate could not send your decision: Your administrator requires approval every time",
         ])

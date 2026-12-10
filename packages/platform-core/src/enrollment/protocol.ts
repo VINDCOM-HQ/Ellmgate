@@ -137,6 +137,9 @@ export namespace EnrollmentProtocol {
     "attest",
     "relinquish",
     "register",
+    "agent_heartbeat",
+    "agent_policy",
+    "agent_inventory",
   ])
   export type DeviceProofPurpose = z.infer<typeof DeviceProofPurpose>
 

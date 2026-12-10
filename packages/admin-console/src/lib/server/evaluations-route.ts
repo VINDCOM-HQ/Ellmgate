@@ -6,8 +6,8 @@ import type {
   EvaluationsRunTarget,
 } from "@vindcom/platform-core/enterprise-contracts/evaluations"
 import { ApiError, handleError } from "#lib/server/api-utils.ts"
-import { auditLog } from "#lib/server/audit.ts"
 import { requireRole } from "#lib/server/auth.ts"
+import { consoleChangeSink } from "#lib/server/console-change.ts"
 import { areaRequirement } from "#lib/access-permissions.ts"
 import { requireEvaluationsLicense } from "#lib/server/edition-gates.ts"
 import { requireEvaluations } from "#lib/server/enterprise/loaders/evaluations.ts"
@@ -55,7 +55,7 @@ export async function evaluationsRoute(
       params: event.params,
       tenantId: auth.tenantId,
       userId: auth.userId,
-      audit: (status, entry) => auditLog(auth, event.request, status, entry),
+      audit: consoleChangeSink(auth, event.request),
     })
   } catch (e) {
     return handleError(e)

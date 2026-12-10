@@ -28,7 +28,7 @@ describe("usesHouseErrors", () => {
 
   it("covers the service-to-service routes under /internal", () => {
     expect(usesHouseErrors("/internal/v1/gateway/license")).toBe(true)
-    expect(usesHouseErrors("/internal/v1/hivemind/entitlement")).toBe(true)
+    expect(usesHouseErrors("/internal/v1/extension-service/status")).toBe(true)
     expect(usesHouseErrors("/internal/v1/gateway/no-such-route")).toBe(true)
     expect(usesHouseErrors("/internals")).toBe(false)
   })

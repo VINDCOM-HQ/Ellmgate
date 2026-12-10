@@ -76,7 +76,7 @@ export const FILE_ALLOWLIST: readonly AllowlistEntry[] = [
   { pattern: "packages/gateway/src/routes/mcp_oauth/transaction.rs", reason: RUST_INLINE_TESTS },
   { pattern: "packages/gateway/src/routes/mcp_oauth/transaction_sealing.rs", reason: RUST_INLINE_TESTS },
   {
-    pattern: "ee/gateway-enterprise/src/hivemind/evidence_summary.rs",
+    pattern: "ee/gateway-enterprise/src/*/evidence_summary.rs",
     reason: RUST_INLINE_TESTS,
     enterpriseOnly: true,
   },

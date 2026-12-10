@@ -127,6 +127,7 @@ describe("fetchSse admin console control refusals", () => {
       "Your organisation's budget for this period has been used up. Ask your administrator to raise it.",
     ],
     ["model_not_available", 400, "Your organisation does not allow this model for you. Choose another model."],
+    ["policy_blocked", 403, "Blocked by your organisation's policy."],
     ["mcp_tool_denied", 403, TOOL_REFUSED],
     ["mcp_definition_drift", 403, TOOL_REFUSED],
     ["mcp_gate_required", 403, TOOL_REFUSED],

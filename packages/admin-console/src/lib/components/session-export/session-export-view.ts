@@ -28,6 +28,10 @@ export function readAdminContentAccess(value: string): AdminContentAccess {
   return value === "full" ? "full" : "support_and_hold_only"
 }
 
+export function chatDownloadAllowed(policy: Pick<SessionExport.Policy, "ownerCanDownload">): boolean {
+  return SessionExport.chatDownloadAllowed(policy)
+}
+
 export function exportListScopes(isAdmin: boolean): readonly ExportListScope[] {
   return isAdmin ? ["mine", "shared", "all"] : ["mine", "shared"]
 }

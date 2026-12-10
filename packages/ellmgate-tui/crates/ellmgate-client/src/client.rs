@@ -1,5 +1,7 @@
+mod audit_events;
 mod call;
 mod catalog;
+mod policy;
 mod recovery_notices;
 mod sessions;
 mod streams;
@@ -9,12 +11,18 @@ mod turns;
 mod device_reports_tests;
 #[cfg(test)]
 mod idempotency_tests;
+#[cfg(test)]
+mod policy_tests;
 
 use ellmgate_engine_api::handshake::{ClientIdentity, ClientType};
 use ellmgate_engine_api::version::{CLIENT_HEADER, WORKSPACE_HEADER};
 
+pub use audit_events::AuditDelivery;
+#[cfg(test)]
+pub(crate) use call::classify_reply;
 pub use call::{EngineError, EngineIncompatible};
 pub(crate) use call::{decode as decode_reply, engine_error, refusal_of};
+pub use policy::{POLICY_HOLD_CODE, is_engine_update_required, is_gone, is_policy_hold};
 pub use turns::TurnRequest;
 
 pub(crate) const API_PREFIX: &str = "/api/v1";

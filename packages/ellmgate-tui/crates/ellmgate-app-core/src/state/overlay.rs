@@ -372,6 +372,20 @@ impl AppState {
                     self.focus = Focus::Transcript;
                     None
                 }
+                (
+                    Some(Overlay::List {
+                        kind: ListKind::BackgroundProcesses,
+                        picker,
+                    }),
+                    Some(id),
+                ) => {
+                    let label = picker
+                        .items
+                        .iter()
+                        .find(|item| item.id == id)
+                        .map(|item| item.label.clone());
+                    self.confirm_stop_background_process(id, label)
+                }
                 (Some(Overlay::List { kind, .. }), Some(id)) => self.list_choose(kind, id),
                 _ => None,
             },

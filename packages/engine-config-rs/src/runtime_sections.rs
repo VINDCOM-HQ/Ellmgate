@@ -171,30 +171,76 @@ pub struct NetworkProxySettings {
     pub proxy_resolves_names: Option<bool>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum HiveMindParticipation {
-    Enabled,
-    Mandatory,
+pub const EXTENSION_KEY_PATTERN: &str = "^[a-z][A-Za-z0-9]{0,63}$";
+pub const EXTENSION_KEY_MAX_LEN: usize = 64;
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct ExtensionKey(String);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvalidExtensionKey;
+
+impl std::fmt::Display for InvalidExtensionKey {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "an extension section name must match {EXTENSION_KEY_PATTERN}"
+        )
+    }
 }
 
-impl HiveMindParticipation {
-    pub const ALL: [&'static str; 2] = ["enabled", "mandatory"];
+impl std::error::Error for InvalidExtensionKey {}
+
+impl ExtensionKey {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    fn is_valid(key: &str) -> bool {
+        let mut characters = key.chars();
+        key.len() <= EXTENSION_KEY_MAX_LEN
+            && characters
+                .next()
+                .is_some_and(|first| first.is_ascii_lowercase())
+            && characters.all(|rest| rest.is_ascii_alphanumeric())
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct HiveMindExtension {
-    pub enabled: bool,
-    pub participation_mode: HiveMindParticipation,
-    pub collections: Vec<String>,
-    pub projects: Vec<String>,
-    pub teams: Vec<String>,
+impl TryFrom<String> for ExtensionKey {
+    type Error = InvalidExtensionKey;
+
+    fn try_from(key: String) -> Result<Self, Self::Error> {
+        if Self::is_valid(&key) {
+            Ok(Self(key))
+        } else {
+            Err(InvalidExtensionKey)
+        }
+    }
 }
+
+impl From<ExtensionKey> for String {
+    fn from(key: ExtensionKey) -> Self {
+        key.0
+    }
+}
+
+pub type ExtensionSectionBody = serde_json::Map<String, serde_json::Value>;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct Extensions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hive_mind: Option<HiveMindExtension>,
+    pub shadow_ai_catalogue: Option<serde_json::Map<String, serde_json::Value>>,
+    #[serde(flatten)]
+    pub sections: std::collections::BTreeMap<ExtensionKey, ExtensionSectionBody>,
+}
+
+impl Extensions {
+    pub fn section(&self, key: &str) -> Option<&ExtensionSectionBody> {
+        self.sections
+            .iter()
+            .find(|(name, _)| name.as_str() == key)
+            .map(|(_, body)| body)
+    }
 }

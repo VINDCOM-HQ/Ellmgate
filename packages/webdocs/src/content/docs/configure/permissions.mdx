@@ -8,8 +8,8 @@ Before any tool runs, the engine looks up a decision for it:
 | Decision          | What happens                                                                                             |
 | ----------------- | -------------------------------------------------------------------------------------------------------- |
 | `allow`           | The call runs straight away.                                                                             |
-| `askAllowSession` | The call waits for you. You can approve it once, or approve matching calls for the rest of this session. |
-| `ask`             | The call waits for you every time. You can approve it once or reject it.                                 |
+| `ask`             | The call waits for you. You can approve it once, or approve this exact call for the rest of this session. |
+| `ask_every_time`  | The call waits for you every time. You can approve it once or reject it.                                 |
 | `deny`            | The call is refused and the agent is told why.                                                           |
 
 When no rule matches, the decision is `ask`.
@@ -26,10 +26,10 @@ A rule names a permission, a pattern and an action:
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `permission`                                                              | A name from the [permission table](#permission-names); `*` stands for every permission.                     |
 | `pattern`                                                                 | What the tool is acting on: the file path, the shell command, the URL, as the table lists. `*` matches all. |
-| `action`                                                                  | `allow`, `ask`, `askAllowSession` or `deny`.                                                                |
-| `intent`, `pathPattern`, `recursive`, `force`, `urlPattern`, `envPattern` | Optional matchers for what a shell command does, such as deleting files under a path.                       |
+| `action`                                                                  | `allow`, `ask`, `ask_every_time` or `deny`. The older `ask_allow_session` is read as `ask`.                 |
+| `intent`, `pathPattern`, `recursive`, `force`, `urlPattern`, `envPattern` | Optional matchers for what a shell command or file tool does, such as deleting files under a path. They decide only the calls they match. |
 
-`ask` asks every time and offers no **Always** answer. `askAllowSession` asks too and offers **Always**, which lasts for the current session only.
+`ask` offers **Always**, which covers only that exact call, under the same rule, for the current session. `ask_every_time` asks every time and offers no **Always** answer.
 
 For example, a policy for a team that runs tests freely but must never publish packages:
 
@@ -66,8 +66,8 @@ Your skill folders and the engine's own output-truncation folder are always reac
 | `glob`                                                                                | Files are found by pattern                                                           | The glob                   |
 | `grep`                                                                                | File contents are searched                                                           | The search expression      |
 | `edit`                                                                                | Any file change: `edit`, `write`, `apply_patch`, `office_write`                      | File path                  |
-| `bash`                                                                                | A shell command with no risk category runs                                           | The command                |
-| `bash:<category>`                                                                     | A risky shell command runs (see [Tools](/configure/tools#risky-shell-commands)) | The command                |
+| `bash`                                                                                | A shell command runs                                                                 | The command                |
+| `capability:<name>`                                                                   | A command or file tool does something risky (see [Tools](/configure/tools#risky-shell-commands)); `bash:<name>` is the older spelling | The command, or the file path |
 | `task`                                                                                | A subagent is started, by `task` or `teammate`                                       | Subagent name              |
 | `todowrite`                                                                           | The task list changes                                                                | --                         |
 | `webfetch`                                                                            | A URL is fetched                                                                     | The URL                    |
@@ -104,7 +104,7 @@ When a call needs approval, the client shows what the agent wants to do and wait
 | Answer     | Effect                                                                                                                      |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
 | **Once**   | Run this call only.                                                                                                         |
-| **Always** | Run this call and later ones in this session that match the pattern shown. Offered only when the rule is `askAllowSession`. |
+| **Always** | Run this call, and the same call again later in this session while the same rule decides it. Offered only when the rule is `ask`. |
 | **Reject** | Refuse the call. You can add a note telling the agent what to do instead.                                                   |
 
 | Client  | Where the request appears                                                                                                      |
@@ -113,9 +113,9 @@ When a call needs approval, the client shows what the agent wants to do and wait
 | Desktop | An **Approval needed** card above the prompt box. See [Approvals](/desktop/features-overview#approvals)                   |
 | VS Code | A notification, with a diff for file edits. See [Approving Tools and Edits](/vscode/chat-panel#approving-tools-and-edits) |
 
-The WebUI runs no tools on your machine, so it never asks.
+The WebUI runs no tools on your machine. Tools the gateway runs for it can still ask, in the chat (see [Tools in the WebUI and Integrations](/admin-console/policies#tools-in-the-webui-and-integrations)).
 
-**Always** covers the session you answered in, and ends when that session is deleted or your organisation's policy is refreshed. Other sessions, in the same app or another one, ask again. It is narrower in a few cases: for risky shell command categories, MCP tools and `webfetch` it covers only the exact pattern you approved, and a destructive command is approved for that one call only. When the rule is `ask`, the engine refuses an **Always** answer and the request keeps waiting for **Once** or **Reject**. VS Code answers **Once** for you in that case and tells you so.
+**Always** covers the session you answered in, and ends when that session is deleted or your organisation's policy is refreshed. Other sessions, in the same app or another one, ask again. It is narrower in a few cases: for capabilities, MCP tools and `webfetch` it covers only the exact pattern you approved, and a destructive command is approved for that one call only. When the rule is `ask_every_time`, or the call is forced or destructive, the engine refuses an **Always** answer and the request keeps waiting for **Once** or **Reject**. VS Code answers **Once** for you in that case and tells you so.
 
 ---
 

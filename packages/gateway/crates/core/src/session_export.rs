@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub use ellmgate_gateway_api::share::{
-    AudienceCandidates, ShareAudienceResponse, ShareGrants, SharePolicySummary, SharePurpose,
+    AudienceCandidates, ShareAudienceEntry, ShareAudienceResponse, ShareGrants, SharePolicySummary,
+    SharePurpose,
 };
 
 pub const MAX_TITLE_CHARS: usize = 200;
@@ -100,11 +101,45 @@ pub struct SessionExportAuthorization {
     pub owner_display_name: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SessionExportStatus {
+    Live,
+    Expired,
+    Revoked,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SessionExportAudienceView {
+    pub export_id: Uuid,
+    pub purpose: SharePurpose,
+    pub status: SessionExportStatus,
+    pub expires_at: DateTime<Utc>,
+    pub legal_hold: bool,
+    pub audience: Vec<ShareAudienceEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionExportAudienceUpdate {
+    pub audience: ShareGrants,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SessionExportAudienceChange {
+    Updated(SessionExportAudienceView),
+    NotFound,
+    LegalHold,
+    Inactive,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionExportDeletion {
     Deleted,
     NotFound,
     LegalHold,
+    Refused { status: u16 },
 }
 
 #[cfg(test)]
@@ -171,6 +206,39 @@ mod tests {
             "{value}"
         );
         assert!(value.get("tenantDirectoryId").is_none());
+    }
+
+    #[test]
+    fn the_audience_update_body_carries_only_the_audience() {
+        let body = SessionExportAudienceUpdate {
+            audience: ShareGrants {
+                users: vec![Uuid::nil()],
+                roles: vec![],
+                departments: vec![],
+            },
+        };
+        let value = serde_json::to_value(&body).unwrap_or_default();
+        assert_eq!(value.as_object().map(serde_json::Map::len), Some(1));
+        assert_eq!(value["audience"]["users"][0], Uuid::nil().to_string());
+    }
+
+    #[test]
+    fn the_audience_view_refuses_unknown_fields_and_reads_entries() {
+        let raw = serde_json::json!({
+            "exportId": Uuid::nil(),
+            "purpose": "colleague",
+            "status": "revoked",
+            "expiresAt": "2026-11-16T09:30:00.000Z",
+            "legalHold": false,
+            "audience": [{"kind": "department", "id": Uuid::nil(), "name": "Platform", "email": null, "includeSubDepartments": true}]
+        });
+        let view: SessionExportAudienceView =
+            serde_json::from_value(raw.clone()).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(view.status, SessionExportStatus::Revoked);
+        assert!(view.audience[0].include_sub_departments);
+        let mut widened = raw;
+        widened["tenantId"] = serde_json::json!("x");
+        assert!(serde_json::from_value::<SessionExportAudienceView>(widened).is_err());
     }
 
     #[test]

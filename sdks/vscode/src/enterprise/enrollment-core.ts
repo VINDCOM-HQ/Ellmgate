@@ -1,14 +1,11 @@
 import { EngineEnrollment } from "@vindcom/platform-core/enrollment/engine-enrollment"
 import type { EngineSignInSettings } from "@vindcom/platform-core/auth/engine-sign-in-settings"
 import { engineHttpRequest } from "@ellmgate-ai/sdk/engine-http"
-import { EnrollmentFlow } from "@vindcom/platform-core/enrollment/enrollment-flow"
 import { EnrollmentTarget } from "@vindcom/platform-core/enrollment/enrollment-target"
 import type { Dispatcher } from "undici"
 import type { AgentConnection } from "../panel/agent-server"
 import { engineEndpoint } from "../panel/engine-v1"
 
-const URI_PATH = "/enroll"
-const TOKEN_FRAGMENT = "token="
 const MAX_REPLY_BYTES = EngineEnrollment.MAX_REPLY_BYTES
 
 export type EngineFetch = (
@@ -83,45 +80,27 @@ export function signInSettingsTransport(
   }
 }
 
+export const ENROLMENT_NEEDS_ADMINISTRATOR =
+  "Enrolment needs administrator rights. Ask your IT administrator to enrol this device."
+
+const ENROLMENT_URI_PATH = "/enroll"
+
+export function isEnrolmentUri(path: string): boolean {
+  return path === ENROLMENT_URI_PATH
+}
+
 export type VsCodeEnrollmentDeps = {
   readonly connection: () => Promise<AgentConnection>
   readonly request: EngineFetch
-  readonly prompts: EnrollmentFlow.Prompts
-  readonly restart: () => Promise<void>
-  readonly endSession: () => Promise<void>
 }
 
 export type VsCodeEnrollment = {
-  readonly enrol: (input: EnrollmentFlow.Input) => Promise<EnrollmentFlow.Outcome>
   readonly status: () => Promise<EngineEnrollment.Result<EngineEnrollment.Status>>
-  readonly unenroll: () => Promise<EngineEnrollment.Result<EngineEnrollment.Unenrolled>>
 }
 
 export function createVsCodeEnrollment(deps: VsCodeEnrollmentDeps): VsCodeEnrollment {
   const client = EngineEnrollment.client(connectionTransport(deps.connection, deps.request))
-  const flow = EnrollmentFlow.create({ client, prompts: deps.prompts, restart: deps.restart })
-  return {
-    enrol: flow.run,
-    status: client.status,
-    unenroll: async () => {
-      const result = await client.unenroll("user")
-      if (!result.ok) return result
-      await deps.endSession()
-      return result
-    },
-  }
-}
-
-export type UriParts = { readonly path: string; readonly query: string; readonly fragment: string }
-
-export function inputFromUri(uri: UriParts): EnrollmentFlow.Input | null {
-  if (uri.path !== URI_PATH || !uri.fragment.startsWith(TOKEN_FRAGMENT)) return null
-  const params = new URLSearchParams(uri.query)
-  const consoles = params.getAll("console")
-  const keys = [...params.keys()]
-  const [consoleUrl] = consoles
-  if (consoles.length !== 1 || keys.length !== 1 || !consoleUrl) return null
-  return { kind: "console", consoleUrl, token: uri.fragment.slice(TOKEN_FRAGMENT.length) }
+  return { status: client.status }
 }
 
 const STATE_LABELS: Readonly<Record<EngineEnrollment.Status["state"], string>> = {
@@ -167,41 +146,4 @@ export function describeStatus(status: EngineEnrollment.Status): string[] {
     ...(status.enrolledAt ? [`Enrolled at: ${status.enrolledAt}`] : []),
     ...(deviceKey ? [`Device key: ${deviceKey}`] : []),
   ]
-}
-
-export function warningMessage(warning: EnrollmentTarget.Warning): string {
-  switch (warning) {
-    case "idn":
-      return "This address uses international characters and is shown in its ASCII (punycode) form. Make sure it is the address you expect."
-    case "mixed_script":
-      return "This address mixes letters from different alphabets, a common way to imitate a real address. Do not continue unless IT confirmed it."
-    case "insecure":
-      return "This address does not use HTTPS."
-  }
-}
-
-export const INVALID_MESSAGES: Readonly<Record<EnrollmentTarget.Failure, string>> = {
-  invalid_link: "This is not a valid enrolment link. Ask IT for a new one.",
-  invalid_console: "The admin console address is not valid.",
-  invalid_token: "The enrolment token is not valid.",
-}
-
-export function outcomeMessage(outcome: EnrollmentFlow.Outcome): { level: "info" | "error"; text: string } {
-  switch (outcome.kind) {
-    case "enrolled":
-      return {
-        level: "info",
-        text: outcome.restartRequired
-          ? "This device is enrolled. Reload the window to sign in with your organisation."
-          : "This device is enrolled.",
-      }
-    case "declined":
-      return { level: "info", text: "Enrolment cancelled. Nothing was saved." }
-    case "busy":
-      return { level: "info", text: "Another enrolment is already waiting for your answer." }
-    case "invalid":
-      return { level: "error", text: INVALID_MESSAGES[outcome.error] }
-    case "failed":
-      return { level: "error", text: EngineEnrollment.messageFor(outcome.code) }
-  }
 }

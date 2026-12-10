@@ -113,7 +113,7 @@ fn tool_states_map_to_progress_statuses() {
     );
 }
 
-fn failed_message(state: Value) -> String {
+fn failed_call(state: Value) -> ellmgate_engine_api::block::ToolCallFailed {
     let failed = block::block(&part(
         "tool",
         json!({ "tool": "webfetch", "callId": "c1", "state": state }),
@@ -124,24 +124,77 @@ fn failed_message(state: Value) -> String {
     let ToolCallProgress::Failed(failed) = call.progress else {
         panic!("failed");
     };
-    failed.error_message
+    failed
+}
+
+fn failed_message(state: Value) -> String {
+    failed_call(state).error_message
 }
 
 #[test]
-fn a_failed_tool_shows_people_its_reason_and_never_a_model_directive() {
+fn an_organisation_refusal_shows_people_only_the_plain_text_and_carries_the_detail_apart() {
+    let failed = failed_call(json!({
+        "status": "error", "input": {}, "error": "Organisation Policy Denial",
+        "reason": "Blocked by your organisation's policy.",
+        "refusalSource": "organisation",
+        "policyDetail": "Your organisation's policy does not allow bash \"rm *\".",
+        "failure": "permission_denied", "time": { "start": 1, "end": 2 }
+    }));
+    assert_eq!(
+        failed.error_message,
+        "Blocked by your organisation's policy."
+    );
+    assert_eq!(
+        failed.refusal_source,
+        Some(ellmgate_engine_api::block::RefusalSource::Organisation)
+    );
+    assert_eq!(
+        failed.policy_detail.as_deref(),
+        Some("Your organisation's policy does not allow bash \"rm *\".")
+    );
+}
+
+#[test]
+fn a_stored_refusal_without_a_source_never_shows_its_old_rule_text() {
+    for (failure, reason) in [
+        (
+            "permission_denied",
+            "Blocked by your organisation's policy: bash \"rm *\" is not allowed.",
+        ),
+        (
+            "policy_denied",
+            "This organisation's web access policy does not permit facebook.com.",
+        ),
+    ] {
+        let failed = failed_call(json!({
+            "status": "error", "input": {}, "error": "Organisation Policy Denial",
+            "reason": reason, "failure": failure, "time": { "start": 1, "end": 2 }
+        }));
+        assert_eq!(
+            failed.error_message,
+            "Blocked by your organisation's policy."
+        );
+        assert_eq!(failed.refusal_source, None);
+        assert_eq!(failed.policy_detail, None);
+    }
+}
+
+#[test]
+fn an_agent_refusal_keeps_its_reason_for_people() {
     assert_eq!(
         failed_message(json!({
             "status": "error", "input": {}, "error": "Organisation Policy Denial",
-            "reason": "Blocked by your organisation's policy: bash \"rm *\" is not allowed.",
+            "reason": "Blocked by this agent's permissions: edit is not allowed.",
+            "refusalSource": "agent",
             "failure": "permission_denied", "time": { "start": 1, "end": 2 }
         })),
-        "Blocked by your organisation's policy: bash \"rm *\" is not allowed."
+        "Blocked by this agent's permissions: edit is not allowed."
     );
     assert_eq!(
         failed_message(json!({
             "status": "error", "input": {},
             "error": "This organisation's web access policy does not permit facebook.com. Do not try to reach it another way.",
-            "failure": "policy_denied", "time": { "start": 1, "end": 2 }
+            "failure": "error", "time": { "start": 1, "end": 2 }
         })),
         "This organisation's web access policy does not permit facebook.com."
     );

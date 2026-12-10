@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { isAbsolute, join } from "node:path"
 import {
   BUNDLED_MANIFEST_PATH,
   BUNDLED_PACK_PATH,
@@ -24,16 +24,34 @@ export interface WebCategoryBundlePaths {
 
 const IMAGE_BUNDLE_DIRECTORY = "web-categories"
 
-export function resolveWebCategoryBundlePaths(root: string = process.cwd()): WebCategoryBundlePaths {
-  const imageDirectory = join(root, IMAGE_BUNDLE_DIRECTORY)
-  const imagePack = join(imageDirectory, "pack", "categories.pack")
-  if (existsSync(imagePack)) {
-    return {
-      pack: imagePack,
-      manifest: join(imageDirectory, "pack", "manifest.json"),
-      safetyNet: join(imageDirectory, "safety-net.txt"),
-    }
+export const TEST_WEB_CATEGORY_DIR_ENV = "ELLMGATE_TEST_WEB_CATEGORY_DIR"
+
+const TEST_DIRECTORY_NODE_ENVS: ReadonlySet<string> = new Set(["development", "test"])
+
+type BundleEnvironment = Readonly<Record<string, string | undefined>>
+
+function bundleIn(directory: string): WebCategoryBundlePaths {
+  return {
+    pack: join(directory, "pack", "categories.pack"),
+    manifest: join(directory, "pack", "manifest.json"),
+    safetyNet: join(directory, "safety-net.txt"),
   }
+}
+
+function testBundleDirectory(environment: BundleEnvironment): string | null {
+  const directory = environment[TEST_WEB_CATEGORY_DIR_ENV]?.trim()
+  if (!directory || !isAbsolute(directory)) return null
+  return TEST_DIRECTORY_NODE_ENVS.has(environment.NODE_ENV ?? "") ? directory : null
+}
+
+export function resolveWebCategoryBundlePaths(
+  root: string = process.cwd(),
+  environment: BundleEnvironment = process.env,
+): WebCategoryBundlePaths {
+  const testDirectory = testBundleDirectory(environment)
+  if (testDirectory !== null) return bundleIn(testDirectory)
+  const image = bundleIn(join(root, IMAGE_BUNDLE_DIRECTORY))
+  if (existsSync(image.pack)) return image
   return { pack: BUNDLED_PACK_PATH, manifest: BUNDLED_MANIFEST_PATH, safetyNet: BUNDLED_SAFETY_NET_PATH }
 }
 

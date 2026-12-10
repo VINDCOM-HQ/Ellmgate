@@ -71,6 +71,18 @@ describe("classifyTurnRefusal", () => {
     expect(result).toEqual({ code: "model_not_available", suggestions: many.slice(0, MAX_REFUSAL_SUGGESTIONS - 3) })
   })
 
+  test("reads the recorded policy_hold refusal", () => {
+    expect(classifyTurnRefusal(recordedExchange("startTurn", "policy-hold").response.body)).toEqual({
+      code: "policy_hold",
+    })
+  })
+
+  test("reads engine_update_required from a request refusal", () => {
+    expect(
+      classifyTurnRefusal({ error: { code: "engine_update_required", message: "Update Ellmgate", status: 409 } }),
+    ).toEqual({ code: "engine_update_required" })
+  })
+
   test("ignores old named errors and unrelated or hostile values", () => {
     expect(classifyTurnRefusal(undefined)).toBeNull()
     expect(classifyTurnRefusal("model_not_available")).toBeNull()

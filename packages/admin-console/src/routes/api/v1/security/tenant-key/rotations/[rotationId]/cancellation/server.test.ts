@@ -133,10 +133,17 @@ describe("POST /api/v1/security/tenant-key/rotations/{rotationId}/cancellation",
     expect(audits).toEqual([
       {
         status: 200,
+        forceLog: true,
         action: "data_key_rotation_cancelled",
         resource: "tenant_data_key",
         resourceId: ROTATION_ID,
-        details: { fromVersion: 1, toVersion: 2, keptVersion: 1, reason: "tenant_secret_unreadable" },
+        details: {
+          fromVersion: 1,
+          toVersion: 2,
+          keptVersion: 1,
+          reason: "tenant_secret_unreadable",
+          change: { v: 1, fields: ["status"], masked: [] },
+        },
       },
     ])
   })

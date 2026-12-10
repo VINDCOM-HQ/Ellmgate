@@ -12,6 +12,7 @@ export type LimitedAction =
   | "gateway-refusals"
   | "gateway-heartbeat"
   | "device-policy-report"
+  | "device-agent"
 export type LimitBucket = "address" | "subject" | "global" | "enrollment" | "attested"
 
 type ActionLimits = Readonly<Partial<Record<LimitBucket, RateLimiter.RateLimitConfig>>>
@@ -32,6 +33,7 @@ const LIMITS: Readonly<Record<LimitedAction, ActionLimits>> = {
   "gateway-refusals": { address: perMinute(120), global: perMinute(600) },
   "gateway-heartbeat": { address: perMinute(30), global: perMinute(300) },
   "device-policy-report": { subject: perMinute(30), global: perMinute(300) },
+  "device-agent": { address: perMinute(600), subject: perMinute(12), global: perMinute(12000) },
 }
 
 const BUCKETS: readonly LimitBucket[] = ["address", "subject", "global", "enrollment", "attested"]

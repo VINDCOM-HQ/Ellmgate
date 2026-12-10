@@ -114,7 +114,11 @@ describe("POST /api/v1/updates/dismissal", () => {
           forceLog: true,
           resource: "update_notice",
           action: "update.dismiss",
-          details: { component: "admin_console", version: "2.0.0" },
+          details: {
+            component: "admin_console",
+            version: "2.0.0",
+            change: { v: 1, fields: ["component", "version"], masked: [] },
+          },
         },
       },
     ])

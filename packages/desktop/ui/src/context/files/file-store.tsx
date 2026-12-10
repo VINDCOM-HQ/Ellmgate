@@ -120,8 +120,8 @@ function createFiles() {
     return entry
   }
 
-  const findPaths = (query: string, includeDirs: boolean) =>
-    dirClient.client.searchWorkspaceFiles({ query, kind: includeDirs ? "any" : "file" }).then(
+  const findPaths = (query: string, includeDirs: boolean, signal?: AbortSignal) =>
+    dirClient.client.searchWorkspaceFiles({ query, kind: includeDirs ? "any" : "file" }, { signal }).then(
       (response) => (response.data?.data ?? []).map(paths.normalize),
       () => [],
     )
@@ -171,7 +171,7 @@ function createFiles() {
     setSelectedLines: (input: string, range: SelectedLineRange | null) =>
       view().setSelectedLines(paths.normalize(input), range),
     searchFiles: (query: string) => findPaths(query, false),
-    searchFilesAndDirectories: (query: string) => findPaths(query, true),
+    searchFilesAndDirectories: (query: string, signal?: AbortSignal) => findPaths(query, true, signal),
   }
 }
 

@@ -1,5 +1,5 @@
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { handleError } from "#lib/server/api-utils.ts"
 import {
   deleteGatewayMcpToolAllowlistEntryForAdmin,
@@ -22,6 +22,7 @@ export const GET: RequestHandler = async ({ request, params }) => {
 export const DELETE: RequestHandler = async ({ request, params }) => {
   try {
     const auth = await requireRole(request, "manage_ai")
+    const current = await getGatewayMcpToolAllowlistEntryForAdmin({ tenantId: auth.tenantId, entryId: params.id })
     const result = await deleteGatewayMcpToolAllowlistEntryForAdmin({
       tenantId: auth.tenantId,
       entryId: params.id,
@@ -29,7 +30,11 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
     if (!result.ok) {
       throw gatewayStoreRefusal(result.reasonCode)
     }
-    await auditLog(auth, request, 204)
+    await recordConsoleChange(auth, request, 204, {
+      resourceId: params.id,
+      before: current.ok ? current.entry : null,
+      after: null,
+    })
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })
   } catch (e) {
     return handleError(e)

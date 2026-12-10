@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { createRoot } from "solid-js"
-import { createGatewayChatStream } from "./gateway-chat-stream"
+import { createGatewayChatStream, type PolicyStopEvent } from "./gateway-chat-stream"
 
 const WARNING = {
   type: "budget_warning",
@@ -10,6 +10,9 @@ const WARNING = {
 function harness() {
   const notices: Array<string | null> = []
   const attachmentNotices: Array<string | null> = []
+  const policyNotices: Array<string | null> = []
+  const toolsNotices: Array<string | null> = []
+  const policyStops: Array<PolicyStopEvent | null> = []
   const errors: string[] = []
   const stream = createRoot(() =>
     createGatewayChatStream({
@@ -20,13 +23,80 @@ function harness() {
       setCompactionNotice: () => undefined,
       setBudgetNotice: (notice) => notices.push(notice),
       setAttachmentNotice: (notice) => attachmentNotices.push(notice),
+      setPolicyNotice: (notice) => policyNotices.push(notice),
+      notePolicyStop: (stop) => policyStops.push(stop),
+      setToolsNotice: (notice) => toolsNotices.push(notice),
       setLivePromptTokens: () => undefined,
     }),
   )
   const send = (event: Parameters<typeof stream.handleChatStreamEvent>[0]) =>
     stream.handleChatStreamEvent(event, "s1", (message) => errors.push(message))
-  return { notices, attachmentNotices, errors, send, stream }
+  return { notices, attachmentNotices, policyNotices, policyStops, toolsNotices, errors, send, stream }
 }
+
+describe("createGatewayChatStream organisation policy stops", () => {
+  it("shows a calm notice, not a failed turn, when an organisation block ends the turn", () => {
+    const { policyNotices, errors, send, stream } = harness()
+    stream.setStreamingAssistant({ sessionId: "s1", content: "", modelId: "m", providerId: "p" })
+    send({ type: "delta", content: "Checking the docs first." })
+    send({ type: "done", finishReason: "policy_blocked", refusalClass: "network_outbound" })
+    expect(policyNotices).toEqual([
+      "Your organisation's policy blocked network access. The agent stopped so you can review.",
+    ])
+    expect(stream.streamingAssistant()?.content).toBe("Checking the docs first.")
+    expect(errors).toEqual([])
+  })
+
+  it("says the policy blocked the action again when the block limit ends the turn", () => {
+    const { policyNotices, errors, send } = harness()
+    send({ type: "done", finishReason: "policy_block_limit", refusalClass: null })
+    expect(policyNotices).toEqual(["Your organisation's policy blocked an action again, so the agent stopped."])
+    expect(errors).toEqual([])
+  })
+
+  it("reports the stop and the session hold to the hold state", () => {
+    const { policyStops, send } = harness()
+    const policyHold = {
+      class: "tool",
+      heldAt: "2026-12-09T10:15:00Z",
+      reason: "session_limit",
+      acknowledgementRequired: true,
+    } as const
+    send({ type: "done", finishReason: "policy_block_limit", refusalClass: "tool", policyHold })
+    expect(policyStops).toEqual([
+      { sessionId: "s1", finishReason: "policy_block_limit", refusalClass: "tool", policyHold },
+    ])
+    send({ type: "done", finishReason: "stop", refusalClass: null, policyHold: null })
+    expect(policyStops).toHaveLength(1)
+  })
+
+  it("shows no policy notice when the turn finishes on its own", () => {
+    const { policyNotices, send } = harness()
+    send({ type: "done", finishReason: "stop", refusalClass: null })
+    send({ type: "done", finishReason: "length" })
+    expect(policyNotices).toEqual([])
+  })
+})
+
+describe("createGatewayChatStream tools unavailable", () => {
+  it("tells the person tools are unavailable for this reply without failing the turn", () => {
+    const { toolsNotices, errors, send } = harness()
+    send({ type: "toolsUnavailable" })
+    expect(toolsNotices).toEqual([
+      "Tools are unavailable for this reply because your organisation's tool settings could not be loaded. Try again shortly.",
+    ])
+    expect(errors).toEqual([])
+  })
+
+  it("clears the per-reply notices when the next turn starts", () => {
+    const { policyNotices, toolsNotices, send, stream } = harness()
+    send({ type: "toolsUnavailable" })
+    send({ type: "done", finishReason: "policy_blocked", refusalClass: "tool" })
+    stream.clearTurnNotices()
+    expect(policyNotices.at(-1)).toBeNull()
+    expect(toolsNotices.at(-1)).toBeNull()
+  })
+})
 
 describe("createGatewayChatStream budget notices", () => {
   it("shows a soft budget notice once per budget and period without failing the turn", () => {

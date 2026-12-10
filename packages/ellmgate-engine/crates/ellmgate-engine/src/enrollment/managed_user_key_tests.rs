@@ -610,3 +610,24 @@ fn only_a_successful_forget_starts_the_reregistration_window() {
         100 + REREGISTER_INTERVAL_SECONDS
     ));
 }
+
+#[test]
+fn another_threads_registration_leaves_this_threads_pending_reregistration_alone() {
+    let _guard = guard();
+    request_reregistration();
+    std::thread::spawn(clear_reregistration)
+        .join()
+        .expect("other thread");
+    assert!(reregistration_pending());
+    clear_reregistration();
+}
+
+#[tokio::test]
+async fn blocking_work_shares_the_reregistration_state_of_the_task_that_started_it() {
+    let _guard = guard();
+    crate::blocking::spawn_blocking(request_reregistration)
+        .await
+        .expect("blocking work");
+    assert!(reregistration_pending());
+    clear_reregistration();
+}

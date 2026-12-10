@@ -13,6 +13,14 @@ export const MAIL_SEND_LIMIT: RateLimiter.RateLimitConfig = {
   refillInterval: TEN_MINUTES_MS,
 }
 
+export const MAIL_SHADOW_AI_LIMIT: RateLimiter.RateLimitConfig = {
+  maxTokens: 10,
+  refillRate: 10,
+  refillInterval: 6 * TEN_MINUTES_MS,
+}
+
+export type SendBudget = "shared" | "shadow_ai"
+
 export const MAIL_TEST_LIMIT: RateLimiter.RateLimitConfig = {
   maxTokens: 5,
   refillRate: 5,
@@ -23,12 +31,14 @@ export type LimitVerdict = { readonly allowed: true } | { readonly allowed: fals
 
 export type DebounceRedis = {
   readonly set: (key: string, value: string, px: "PX", ttlMs: number, nx: "NX") => Promise<"OK" | null>
+  readonly del: (key: string) => Promise<number>
 }
 
 export type MailLimits = {
-  readonly consumeSend: (tenantId: string) => Promise<LimitVerdict>
+  readonly consumeSend: (tenantId: string, budget?: SendBudget) => Promise<LimitVerdict>
   readonly consumeTest: (tenantId: string, userId: string) => Promise<LimitVerdict>
   readonly claim: (key: string, ttlMs: number) => Promise<boolean>
+  readonly release: (key: string) => Promise<void>
 }
 
 function limiterOf(
@@ -43,9 +53,14 @@ async function verdict(limiter: RateLimiter.Limiter, key: string): Promise<Limit
   return { allowed: false, retryAfterSeconds: Math.max(1, await limiter.retryAfterSeconds(key)) }
 }
 
-function memoryClaims(nowMs: () => number): (key: string, ttlMs: number) => boolean {
+type MemoryClaims = {
+  readonly claim: (key: string, ttlMs: number) => boolean
+  readonly release: (key: string) => void
+}
+
+function memoryClaims(nowMs: () => number): MemoryClaims {
   const expiries = new Map<string, number>()
-  return (key, ttlMs) => {
+  const claim = (key: string, ttlMs: number): boolean => {
     const now = nowMs()
     if (expiries.size >= MEMORY_DEBOUNCE_MAX) {
       for (const [stored, expiry] of expiries) if (expiry <= now) expiries.delete(stored)
@@ -55,6 +70,7 @@ function memoryClaims(nowMs: () => number): (key: string, ttlMs: number) => bool
     expiries.set(key, now + ttlMs)
     return true
   }
+  return { claim, release: (key) => void expiries.delete(key) }
 }
 
 export function createMailLimits(
@@ -63,18 +79,31 @@ export function createMailLimits(
   store: RateLimiter.DistributedStore | null = null,
 ): MailLimits {
   const sends = limiterOf(MAIL_SEND_LIMIT, store)
+  const shadowAiSends = limiterOf(MAIL_SHADOW_AI_LIMIT, store)
   const tests = limiterOf(MAIL_TEST_LIMIT, store)
   const inMemory = memoryClaims(nowMs)
   return {
-    consumeSend: (tenantId) => verdict(sends, `mail:send:${tenantId}`),
+    consumeSend: (tenantId, budget = "shared") =>
+      budget === "shadow_ai"
+        ? verdict(shadowAiSends, `mail:send:shadow_ai:${tenantId}`)
+        : verdict(sends, `mail:send:${tenantId}`),
     consumeTest: (tenantId, userId) => verdict(tests, `mail:test:${tenantId}:${userId}`),
     claim: async (key, ttlMs) => {
-      if (!redis) return inMemory(key, ttlMs)
+      if (!redis) return inMemory.claim(key, ttlMs)
       try {
         return (await redis.set(`${DEBOUNCE_PREFIX}${key}`, "1", "PX", ttlMs, "NX")) === "OK"
       } catch {
         logger.warn("mail debounce could not reach Redis; using this replica's memory")
-        return inMemory(key, ttlMs)
+        return inMemory.claim(key, ttlMs)
+      }
+    },
+    release: async (key) => {
+      inMemory.release(key)
+      if (!redis) return
+      try {
+        await redis.del(`${DEBOUNCE_PREFIX}${key}`)
+      } catch {
+        logger.warn("mail debounce could not reach Redis to release a claim")
       }
     },
   }
@@ -85,7 +114,10 @@ let shared: Promise<MailLimits> | null = null
 async function buildShared(): Promise<MailLimits> {
   const client = await getCommandClient().catch(() => null)
   if (!client) return createMailLimits(null)
-  const redis: DebounceRedis = { set: (key, value, px, ttlMs, nx) => client.set(key, value, px, ttlMs, nx) }
+  const redis: DebounceRedis = {
+    set: (key, value, px, ttlMs, nx) => client.set(key, value, px, ttlMs, nx),
+    del: (key) => client.del(key),
+  }
   return createMailLimits(redis, Date.now, createRedisStore(client))
 }
 

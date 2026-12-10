@@ -185,6 +185,23 @@ pub struct AgentToolCallResponse {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AgentTaskResolutionRequest<'a> {
+    pub arguments: &'a str,
+    pub persona_name: &'a str,
+    pub provider_id: &'a str,
+    pub model_id: &'a str,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct AgentTaskPlan {
+    pub subagent_type: String,
+    pub system_prompt: String,
+    pub user_content: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct QuotaCheckRequest<'a> {
     pub model_id: &'a str,
 }

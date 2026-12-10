@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm"
 import { db } from "#db"
 import { sandboxPolicyTable } from "#schema"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, handleError, ApiError, apiErrorResponse } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { updateSandboxPolicySchema } from "#lib/server/sandbox-policy-validation.ts"
@@ -93,23 +93,11 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
       return apiErrorResponse({ status: 404, message: "Sandbox policy not found" })
     }
 
-    await auditLog(auth, request, 200, {
-      details: {
-        action: "sandbox_policy.update",
-        policyId: updated.id,
-        before: {
-          mode: pre.mode,
-          allowNetwork: pre.allowNetwork,
-          allowHostsCount: (pre.allowHosts ?? []).length,
-          allowPathsCount: (pre.allowPaths ?? []).length,
-        },
-        after: {
-          mode: updated.mode,
-          allowNetwork: updated.allowNetwork,
-          allowHostsCount: (updated.allowHosts ?? []).length,
-          allowPathsCount: (updated.allowPaths ?? []).length,
-        },
-      },
+    await recordConsoleChange(auth, request, 200, {
+      resourceId: updated.id,
+      before: pre,
+      after: updated,
+      details: { action: "sandbox_policy.update", policyId: updated.id },
     })
     publish(auth.tenantId)
     return Response.json({ data: updated })
@@ -132,13 +120,14 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
       return apiErrorResponse({ status: 404, message: "Sandbox policy not found" })
     }
 
-    await auditLog(auth, request, 204, {
+    await recordConsoleChange(auth, request, 204, {
+      resourceId: deleted.id,
+      before: deleted,
+      after: null,
       details: {
         action: "sandbox_policy.delete",
         policyId: deleted.id,
         scope: deleted.scope,
-        scopeId: deleted.scopeId,
-        mode: deleted.mode,
       },
     })
     publish(auth.tenantId)

@@ -1,4 +1,6 @@
 import { mock } from "bun:test"
+import type { ConsoleChangeHistory } from "@vindcom/platform-core/enterprise-contracts/console-change-history"
+import { ApiError } from "@vindcom/platform-core/http/api-error"
 import * as actualDb from "#db"
 import * as actualAuth from "#lib/server/auth.ts"
 import * as actualAudit from "#lib/server/audit.ts"
@@ -10,6 +12,18 @@ import * as actualLicenseFeatures from "#lib/server/license-features.ts"
 import * as actualObservabilityLicense from "#lib/server/observability-license.ts"
 import { createAccessSimulator, createFakeDb, type AccessSimulator } from "#lib/server/route-access.test-fixture.ts"
 
+
+const EMPTY_CONSOLE_CHANGE_HISTORY: ConsoleChangeHistory.Module = {
+  digest: async () => "0".repeat(64),
+  record: async () => undefined,
+  history: async () => ({ versions: [], headId: null }),
+  version: async () => null,
+  headId: async () => null,
+  planRestore: async () => {
+    throw new ApiError(404, "Change not found", "not_found")
+  },
+  valuesFor: async () => new Map(),
+}
 export type FakeTables = Record<string, Record<string, unknown>[]>
 
 export interface ConsoleRouteMocks {
@@ -49,6 +63,10 @@ export function installConsoleRouteMocks(tables: FakeTables = {}): ConsoleRouteM
     resolveAllowedDepartmentIds: access.resolveAllowedDepartmentIds,
   }))
   mock.module("#lib/server/audit.ts", () => ({ ...actualAudit, auditLog: async () => undefined }))
+  mock.module("#lib/server/enterprise/loaders/console-change-history.ts", () => ({
+    loadConsoleChangeHistory: async () => EMPTY_CONSOLE_CHANGE_HISTORY,
+    loadOptionalConsoleChangeHistory: async () => null,
+  }))
   mock.module("#lib/server/license-features.ts", () => ({
     ...actualLicenseFeatures,
     getEffectiveLicenseContext: async () => LICENSED_CONTEXT,

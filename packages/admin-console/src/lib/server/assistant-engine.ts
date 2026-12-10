@@ -10,6 +10,11 @@ const MAX_TOOL_STEPS = 5
 
 export { MAX_TOOL_STEPS }
 
+export function assistantPrepareStep(stepNumber: number): { toolChoice: "none" } | undefined {
+  if (stepNumber >= MAX_TOOL_STEPS - 1) return { toolChoice: "none" }
+  return undefined
+}
+
 interface StreamAssistantChatInput {
   provider: { id: string; modelId: string; apiConfig: Record<string, unknown> }
   gateway: GatewayTarget
@@ -36,6 +41,7 @@ export async function streamAssistantChat(input: StreamAssistantChatInput): Prom
     system: systemPrompt,
     tools,
     stopWhen: stepCountIs(MAX_TOOL_STEPS),
+    prepareStep: ({ stepNumber }) => assistantPrepareStep(stepNumber),
     abortSignal: input.abort,
   })
 

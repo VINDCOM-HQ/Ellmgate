@@ -42,6 +42,20 @@ describe("shadowAiReportView", () => {
     ])
   })
 
+  it("knows the agent, MCP, plugin and key sources", () => {
+    const items = ["ai_agent", "mcp_server", "agent_plugin", "api_key"].map((category, index) => ({
+      ...report.items[0],
+      id: `n${index}`,
+      category,
+    }))
+    expect(shadowAiReportView([{ ...report, items }])?.sources).toEqual([
+      { kind: "known", source: "ai_agent" },
+      { kind: "known", source: "mcp_server" },
+      { kind: "known", source: "agent_plugin" },
+      { kind: "known", source: "api_key" },
+    ])
+  })
+
   it("has no sent time unless the report was sent", () => {
     expect(shadowAiReportView([{ ...report, status: "pending" }])?.sentAt).toBeUndefined()
     expect(shadowAiReportView([{ ...report, status: "refused" }])?.status).toBe("refused")

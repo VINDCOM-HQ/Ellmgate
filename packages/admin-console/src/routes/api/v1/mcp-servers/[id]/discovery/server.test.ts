@@ -238,6 +238,7 @@ describe("POST /api/v1/mcp-servers/[id]/discovery", () => {
     await post({})
     expect(auditCalls[0]?.status).toBe(200)
     expect(auditCalls[0]?.details?.discoveryStatus).toBe("synced")
+    expect(auditCalls[0]?.details?.change).toEqual(expect.objectContaining({ v: 1, masked: [] }))
   })
 
   test("responses are not cacheable", async () => {

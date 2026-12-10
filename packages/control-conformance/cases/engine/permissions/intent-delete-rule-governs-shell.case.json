@@ -1,6 +1,6 @@
 {
   "id": "community.engine-permissions.intent-delete-rule-governs-shell",
-  "title": "A shell intent rule for delete denies the parsed command whose target matches, while an intent allow rule lets the other command run",
+  "title": "A shell intent rule for delete denies the parsed command whose target matches, while an intent allow rule lets the other command run once the seeded Block destructive floor is off",
   "control": "Policies: shell intent rule (delete)",
   "proves": ["engine.permission.intent-delete"],
   "enforcedBy": "engine",
@@ -19,6 +19,29 @@
     "packages/platform-core/src/schemas/policy.ts"
   ],
   "setup": [
+    {
+      "method": "GET",
+      "path": "/api/v1/policies?limit=100",
+      "capture": [
+        {
+          "as": "blockDestructiveId",
+          "from": "id",
+          "where": {
+            "in": "data",
+            "matches": {
+              "name": "Block destructive commands"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/policies/{{capture:blockDestructiveId}}",
+      "body": {
+        "enabled": false
+      }
+    },
     {
       "method": "POST",
       "path": "/api/v1/policies",
@@ -60,7 +83,7 @@
         ],
         "roleIds": [],
         "userIds": [],
-        "priority": 100,
+        "priority": 110,
         "enabled": true
       },
       "capture": [
@@ -75,6 +98,13 @@
     {
       "method": "DELETE",
       "path": "/api/v1/policies/{{capture:policyId}}"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/policies/{{capture:blockDestructiveId}}",
+      "body": {
+        "enabled": true
+      }
     }
   ],
   "script": [

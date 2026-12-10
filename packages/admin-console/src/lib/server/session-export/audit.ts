@@ -3,6 +3,7 @@ import { db } from "#db"
 import { auditTrailTable } from "#schema"
 import { auditLog } from "#lib/server/audit.ts"
 import type { AuthContext } from "#lib/server/auth.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { logger } from "#lib/server/server-logger.ts"
 import { signAuditRow } from "#lib/server/audit-signing.ts"
 import type { SubjectSpace } from "#lib/server/subject-space.ts"
@@ -31,7 +32,21 @@ export type ExportAuditAction =
   | "gateway_register"
   | "gateway_authorize"
   | "gateway_delete"
+  | "gateway_view"
+  | "gateway_update"
   | "purge"
+
+const STORED_EXPORT_FIELDS = ["purpose", "content", "grants", "expiresAt"] as const
+const LEGAL_HOLD_FIELDS = ["legalHold", "legalHoldSetAt", "legalHoldSetBy"] as const
+
+const CHANGE_FIELDS: Readonly<Partial<Record<ExportAuditAction, readonly string[]>>> = {
+  upload: STORED_EXPORT_FIELDS,
+  update: [],
+  revoke: ["revokedAt", "revokedBy"],
+  delete: STORED_EXPORT_FIELDS,
+  legal_hold_set: LEGAL_HOLD_FIELDS,
+  legal_hold_released: LEGAL_HOLD_FIELDS,
+}
 
 export type ExportAuditDetails = {
   readonly via?: "owner" | "admin" | "grant" | null
@@ -78,6 +93,12 @@ function asAuthContext(actor: ExportAuditActor): AuthContext {
   }
 }
 
+function changeFields(action: ExportAuditAction, details: ExportAuditDetails | undefined): string[] | undefined {
+  const fields = CHANGE_FIELDS[action]
+  if (!fields) return undefined
+  return [...fields, ...(details?.changed ?? [])]
+}
+
 export async function auditExport(input: {
   actor: ExportAuditActor
   request: Request
@@ -87,13 +108,19 @@ export async function auditExport(input: {
   details?: ExportAuditDetails
 }): Promise<void> {
   try {
-    await auditLog(asAuthContext(input.actor), input.request, input.status, {
-      forceLog: true,
+    const auth = asAuthContext(input.actor)
+    const target = {
       resource: AUDIT_RESOURCE,
       action: `${AUDIT_RESOURCE}.${input.action}`,
       resourceId: input.exportId,
-      details: { ...(input.details ?? {}), actorUserId: input.actor.consoleUserId },
-    })
+    }
+    const details = { ...(input.details ?? {}), actorUserId: input.actor.consoleUserId }
+    const fields = changeFields(input.action, input.details)
+    if (fields) {
+      await recordConsoleChange(auth, input.request, input.status, { ...target, fields, details })
+      return
+    }
+    await auditLog(auth, input.request, input.status, { forceLog: true, ...target, details })
   } catch (error) {
     logger.error("session export audit failed", { error: error })
   }

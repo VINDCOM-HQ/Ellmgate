@@ -24,7 +24,26 @@ pub(crate) struct Entry {
     pub sequence: u64,
     pub event: DeviceAuditEvent,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub routed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seal: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ReportWindow {
+    pub device_id: String,
+    pub agent_type: String,
+    pub first_sequence: u64,
+    pub last_sequence: u64,
+    pub records: u64,
+    pub integrity_alerts: u64,
+    pub prev: String,
+    pub head: String,
+    pub key: String,
+    pub opened_ms: u64,
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -38,6 +57,10 @@ pub(crate) struct QueueState {
     pub owners: BTreeMap<String, u64>,
     #[serde(default)]
     pub pending: Vec<Entry>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub heads: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reports: Vec<ReportWindow>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seal: Option<String>,
 }
@@ -145,7 +168,10 @@ pub(crate) fn record_finding(state: &mut QueueState, finding: &Finding) {
 }
 
 fn append(state: &mut QueueState, identity: AuditIdentity, event: DeviceAuditEvent) {
-    super::sink::forward(&identity, &event);
+    let full_detail = crate::audit_sink_seam::hooks().full_detail();
+    let Some(event) = super::routing::for_edition(event, full_detail) else {
+        return;
+    };
     let sequence = state.claim_sequence(&identity.device_id);
     state.pending.push(Entry {
         device_id: identity.device_id,
@@ -153,6 +179,8 @@ fn append(state: &mut QueueState, identity: AuditIdentity, event: DeviceAuditEve
         owner: String::new(),
         sequence,
         event,
+        record: None,
+        routed: false,
         seal: None,
     });
 }

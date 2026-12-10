@@ -5,14 +5,13 @@ import { tokenLimitTable } from "#schema"
 import { requireRole } from "#lib/server/auth.ts"
 import { requireAnyPermission, resolveAllowedDepartmentIds } from "#lib/server/department-auth.ts"
 import { USAGE_VIEW_PERMISSIONS } from "#lib/access-permissions.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, handleError, ApiError } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import {
   UpdateTokenLimitBody,
   assertTokenLimitTargetsExist,
   normaliseTokenLimit,
-  tokenLimitAuditSnapshot,
   withUniqueLimitName,
 } from "#lib/server/token-limit-input.ts"
 import type { RequestHandler } from "./$types"
@@ -72,10 +71,11 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
 
     if (!updated) throw new ApiError(404, "Token limit not found")
 
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       resource: "token_limit",
       resourceId: id,
-      details: { before: tokenLimitAuditSnapshot(existing), after: tokenLimitAuditSnapshot(limit) },
+      before: existing,
+      after: updated,
     })
     ConfigPublisher.publishConfigChanged(auth.tenantId, "token-limits")
     return Response.json({ data: updated })
@@ -96,10 +96,11 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
 
     if (!deleted) throw new ApiError(404, "Token limit not found")
 
-    await auditLog(auth, request, 204, {
+    await recordConsoleChange(auth, request, 204, {
       resource: "token_limit",
       resourceId: id,
-      details: { before: tokenLimitAuditSnapshot(deleted), after: null },
+      before: deleted,
+      after: null,
     })
     ConfigPublisher.publishConfigChanged(auth.tenantId, "token-limits")
     return new Response(null, { status: 204 })

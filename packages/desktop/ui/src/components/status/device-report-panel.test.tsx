@@ -110,6 +110,8 @@ describe("DeviceReportPanel", () => {
 describe("device report text", () => {
   test("labels known sources from the locale and keeps other sources as sent", () => {
     expect(deviceReportSourceLabel({ kind: "known", source: "model_file" }, t)).toBe("Model files")
+    expect(deviceReportSourceLabel({ kind: "known", source: "ai_agent" }, t)).toBe("AI agents")
+    expect(deviceReportSourceLabel({ kind: "known", source: "agent_plugin" }, t)).toBe("Agent plugins")
     expect(deviceReportSourceLabel({ kind: "other", text: "new_source" }, t)).toBe("new_source")
   })
 

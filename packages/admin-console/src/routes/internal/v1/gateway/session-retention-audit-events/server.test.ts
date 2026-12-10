@@ -29,6 +29,8 @@ mock.module("#db", () => ({
 }))
 
 const { POST } = await import("./+server")
+const Receipts = await import("#lib/server/audit-ingest-receipt.ts")
+Receipts.useAuditReceiptStore(Receipts.createMemoryAuditReceiptStore())
 const { SYSTEM_AUDIT_ACTOR_ID } = await import("#lib/server/audit-constants.ts")
 
 const TENANT = "a1111111-1111-4111-8111-111111111111"

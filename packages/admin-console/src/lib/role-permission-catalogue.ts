@@ -93,8 +93,8 @@ export const PERMISSION_FLAGS: readonly PermissionFlagDefinition[] = [
   flag(
     "manage_knowledge",
     "configuration",
-    "Manage HiveMind Wiki knowledge",
-    "Can administer the HiveMind Wiki: review, audit, policies and operations.",
+    "Manage Enterprise wiki knowledge",
+    "Can administer the Enterprise knowledge wiki: review, audit, policies and operations.",
     true,
   ),
   flag(

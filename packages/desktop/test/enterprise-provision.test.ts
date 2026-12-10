@@ -3,6 +3,7 @@ import { EngineProvision } from "@vindcom/platform-core/enrollment/engine-provis
 import {
   desktopClientHeader,
   engineAuthorization,
+  provisionFailureKey,
   provisionMessageKey,
   sessionEndOutcomeCode,
   signInFailureCode,
@@ -10,11 +11,31 @@ import {
   signInPrompt,
 } from "../src/enterprise-provision"
 import { messages } from "../src/l10n/messages/en"
+import { dict as appEn } from "../ui/src/i18n/en"
 
 describe("provisionMessageKey", () => {
   it("has a fixed Desktop message for every reason the engine can block provisioning", () => {
     const missing = EngineProvision.BlockReason.options.filter((reason) => !(provisionMessageKey(reason) in messages))
     expect(missing).toEqual([])
+  })
+})
+
+describe("provisionFailureKey", () => {
+  it("says the organisation's policy needs a newer Ellmgate when provisioning answers engine_update_required", () => {
+    const answer = {
+      status: 409,
+      body: { error: { code: "engine_update_required", message: "Update Ellmgate on this device", status: 409 } },
+    }
+    expect(provisionFailureKey("update_required", answer)).toBe("update.required.body")
+    expect(appEn["update.required.body"]).toBe(
+      "Your organisation's policy needs a newer version of Ellmgate. Ask your IT team to update it.",
+    )
+  })
+
+  it("keeps the fixed message of every other block reason", () => {
+    const answer = { status: 409, body: { error: { code: "client_api_unsupported", message: "x", status: 409 } } }
+    expect(provisionFailureKey("update_required", answer)).toBe("desktop.provision.error.update_required")
+    expect(provisionFailureKey("generic", null)).toBe("desktop.provision.error.generic")
   })
 })
 

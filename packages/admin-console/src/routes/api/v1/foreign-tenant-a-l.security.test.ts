@@ -17,7 +17,7 @@ import {
   type SweptRoute,
 } from "../../../../test/helpers/route-sweep"
 
-const OWN_FAMILIES = /^\/api\/v1\/(device|internal|bot-hosts|evals|eval-config|assistant|hivemind)(\/|$)/
+const OWN_FAMILIES = /^\/api\/v1\/(device|internal|bot-hosts|evals|eval-config|assistant|console-changes)(\/|$)/
 const CALLER_KEYED = new Set(["/api/v1/config-lists/[configKey]"])
 const EDITION_GATED: ReadonlySet<string> = new Set(["POST /api/v1/bot-host-discord-links/[linkId]/revocation"])
 

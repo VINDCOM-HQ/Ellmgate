@@ -157,8 +157,15 @@ pub(crate) fn cause(code: Option<&str>, enrolment: Option<&EnrollmentStatus>) ->
     }
 }
 
+const ADMINISTRATOR_ENROLS: &str =
+    "Enrolment needs administrator rights. Ask your IT administrator to enrol this device.";
+const ADMINISTRATOR_MOVES: &str = "Only your IT administrator can move this device to a different admin console. Ask them to unenrol it and enrol it with the admin console you need.";
+
 fn enrol_line(build: BuildKind, console: &str) -> String {
-    format!("  {} enroll {console} --token-stdin", build.command())
+    format!(
+        "From an administrator shell, enrol this device: {} enroll {console} --token-stdin",
+        build.command()
+    )
 }
 
 fn no_console(build: BuildKind) -> String {
@@ -168,32 +175,41 @@ fn no_console(build: BuildKind) -> String {
             "To run against a local admin console:",
             "  1. Start it: cd packages/admin-console && bun run dev (see DEVELOPMENT.md, \"Running the Admin Console\").",
             "  2. Set ELLMGATE_ADMIN_CONSOLE_URL=http://127.0.0.1:5000 in packages/ellmgate-tui/.env (copy packages/ellmgate-tui/.env.example).",
-            "  3. Create an enrolment token in the admin console and enrol this device:",
-            &enrol_line(build, "http://127.0.0.1:5000"),
+            "  3. Create an enrolment token in the admin console.",
+            &format!("  4. {}", enrol_line(build, "http://127.0.0.1:5000")),
         ]
-        .join("\n"),
+        .join("
+"),
         BuildKind::Release => [
             "This device is not enrolled with an admin console, so Ellmgate cannot start.",
-            "Ask IT for an enrolment token and the admin console address, then run:",
-            &enrol_line(build, "<console-url>"),
+            ADMINISTRATOR_ENROLS,
         ]
-        .join("\n"),
+        .join("
+"),
     }
 }
 
 fn not_enrolled(build: BuildKind, console: &str) -> String {
-    let token = match build {
-        BuildKind::Development => "Create an enrolment token in that admin console, then run:",
-        BuildKind::Release => "Ask IT for an enrolment token, then run:",
-    };
-    [
-        &format!(
-            "This device is not enrolled with the admin console at {console}, so Ellmgate cannot start."
-        ),
-        token,
-        &enrol_line(build, console),
-    ]
-    .join("\n")
+    let title = format!(
+        "This device is not enrolled with the admin console at {console}, so Ellmgate cannot start."
+    );
+    match build {
+        BuildKind::Development => [
+            title.as_str(),
+            "Create an enrolment token in that admin console.",
+            &enrol_line(build, console),
+        ]
+        .join("
+"),
+        BuildKind::Release => [
+            title,
+            format!(
+                "Enrolment needs administrator rights. Ask your IT administrator to enrol this device with the admin console at {console}."
+            ),
+        ]
+        .join("
+"),
+    }
 }
 
 fn other_console_summary(enrolled_with: Option<&str>, confirmed: bool) -> String {
@@ -211,16 +227,13 @@ fn other_console_summary(enrolled_with: Option<&str>, confirmed: bool) -> String
 }
 
 fn move_steps(build: BuildKind, first: String) -> Vec<String> {
-    let command = build.command();
     vec![
         first,
-        String::from("To move this device to the admin console you want:"),
-        format!("  1. Check the current enrolment: {command} enrollment status"),
         format!(
-            "  2. Remove it: {command} unenroll --yes (a device-wide enrolment needs {command} unenroll --machine --yes from an administrator shell)"
+            "Check the current enrolment: {} enrollment status",
+            build.command()
         ),
-        String::from("  3. Enrol again with a token from the new admin console:"),
-        enrol_line(build, "<console-url>"),
+        String::from(ADMINISTRATOR_MOVES),
     ]
 }
 
@@ -231,7 +244,10 @@ fn other_console(build: BuildKind, enrolled_with: Option<&str>, confirmed: bool)
             "Also check ELLMGATE_ADMIN_CONSOLE_URL in packages/ellmgate-tui/.env points at that admin console.",
         ));
     }
-    lines.join("\n")
+    lines.join(
+        "
+",
+    )
 }
 
 fn named(console: Option<&str>, prefix: &str) -> String {
@@ -271,42 +287,46 @@ fn console_address_mismatch(build: BuildKind, console: Option<&str>) -> String {
 }
 
 fn trust_set_aside(build: BuildKind, console: Option<&str>) -> String {
-    let token = match build {
-        BuildKind::Development => "Create an enrolment token in that admin console, then run:",
-        BuildKind::Release => "Ask IT for an enrolment token, then run:",
-    };
-    [
-        format!(
-            "This device's local trust data could not be opened and was set aside, so Ellmgate no longer trusts the admin console{} and cannot start.",
-            named(console, " at ")
+    let first = format!(
+        "This device's local trust data could not be opened and was set aside, so Ellmgate no longer trusts the admin console{} and cannot start.",
+        named(console, " at ")
+    );
+    let next = match build {
+        BuildKind::Development => enrol_line(build, console.unwrap_or("<console-url>")),
+        BuildKind::Release => String::from(
+            "Ask your IT administrator to enrol this device with the admin console again.",
         ),
-        String::from("Enrol this device with the admin console again."),
-        String::from(token),
-        enrol_line(build, console.unwrap_or("<console-url>")),
-    ]
-    .join("
-")
-}
-
-fn revoked(build: BuildKind, console: Option<&str>) -> String {
-    let command = build.command();
-    let named = console
-        .map(|console| format!(" ({console})"))
-        .unwrap_or_default();
-    let token = match build {
-        BuildKind::Development => "Create a new enrolment token in the admin console, then run:",
-        BuildKind::Release => "Ask IT for a new enrolment token, then run:",
     };
-    [
-        format!("This device's enrolment{named} was revoked, so Ellmgate cannot start."),
-        format!("Remove the old enrolment with {command} unenroll --yes."),
-        String::from(token),
-        enrol_line(build, console.unwrap_or("<console-url>")),
-    ]
-    .join(
+    [first, next].join(
         "
 ",
     )
+}
+
+fn revoked(build: BuildKind, console: Option<&str>) -> String {
+    let named = console
+        .map(|console| format!(" ({console})"))
+        .unwrap_or_default();
+    let first = format!("This device's enrolment{named} was revoked, so Ellmgate cannot start.");
+    match build {
+        BuildKind::Development => [
+            first,
+            String::from("Create a new enrolment token in the admin console."),
+            enrol_line(build, console.unwrap_or("<console-url>")),
+        ]
+        .join(
+            "
+",
+        ),
+        BuildKind::Release => [
+            first,
+            String::from("Ask your IT administrator to enrol this device again."),
+        ]
+        .join(
+            "
+",
+        ),
+    }
 }
 
 fn unreachable(build: BuildKind, console: Option<&str>) -> String {

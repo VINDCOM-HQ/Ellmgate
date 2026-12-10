@@ -35,7 +35,7 @@ const LOADERS: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
   ["loadEnterpriseScanners", loader.loadEnterpriseScanners],
   ["loadSiemExportEngine", loader.loadSiemExportEngine],
   ["loadGatewayRequestLog", loader.loadGatewayRequestLog],
-  ["loadHiveMindConsole", loader.loadHiveMindConsole],
+  ["loadConsoleExtensions", loader.loadConsoleExtensions],
   ["loadEvaluations", loader.loadEvaluations],
 ]
 

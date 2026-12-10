@@ -13,7 +13,7 @@ const SCANNED_FILES = [
   "scripts/startup.ts",
   "scripts/run-migrations.ts",
   "scripts/enterprise-console-migrations.ts",
-  "scripts/run-hivemind-migrations.ts",
+  "scripts/extension-databases.ts",
   "scripts/seed-branding.mjs",
   "scripts/hydrate-package-dotenv.mjs",
   "scripts/log-safety.ts",
@@ -84,7 +84,7 @@ function isServerRouteFile(path: string): boolean {
 }
 
 function isScanned(relativePath: string): boolean {
-  if (isTest(relativePath)) return false
+  if (isTest(relativePath) || relativePath.startsWith("src/lib/server/vendor/")) return false
   if (relativePath.endsWith(".svelte")) return true
   if (!SCRIPT_EXTENSIONS.some((extension) => relativePath.endsWith(extension))) return false
   if (relativePath.startsWith("src/routes/")) return isServerRouteFile(relativePath)

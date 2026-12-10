@@ -50,8 +50,6 @@ async fn a_tenant_is_claimed_once_per_interval() {
     assert!(sweeper.claim(tenant()).await);
 }
 
-const NO_WAIT: [Duration; 3] = [Duration::ZERO; 3];
-
 #[tokio::test]
 async fn no_policy_or_an_unreachable_console_never_touches_the_database() {
     let sweeper = SessionRetentionSweeper::default();
@@ -132,6 +130,7 @@ fn report() -> PurgeReport {
     PurgeReport {
         total: 5,
         per_user: [(alice, 3), (bob, 2)].into_iter().collect(),
+        ..PurgeReport::default()
     }
 }
 
@@ -163,6 +162,21 @@ fn the_audit_is_a_distinct_system_action_with_per_user_counts_and_the_cutoff() {
 }
 
 #[test]
+fn a_batch_event_carries_the_key_derived_from_the_sweep_and_the_batch() {
+    let sweep = uuid::Uuid::now_v7();
+    let first = uuid::Uuid::new_v5(&sweep, &0u64.to_be_bytes());
+    let second = uuid::Uuid::new_v5(&sweep, &1u64.to_be_bytes());
+    assert_ne!(first, second);
+    let event = retention_batch_event(first, now(), 30, &report());
+    assert_eq!(event.request_id, first);
+    assert_eq!(event.sessions_purged, 5);
+    assert_eq!(
+        retention_batch_event(first, now(), 30, &report()).request_id,
+        event.request_id
+    );
+}
+
+#[test]
 fn a_huge_purge_caps_the_user_list_and_says_so() {
     let per_user = (0..(MAX_AUDITED_USERS as u128 + 5))
         .map(|index| (uuid::Uuid::from_u128(index + 1), 1))
@@ -170,6 +184,7 @@ fn a_huge_purge_caps_the_user_list_and_says_so() {
     let big = PurgeReport {
         total: MAX_AUDITED_USERS as u64 + 5,
         per_user,
+        ..PurgeReport::default()
     };
     let event = retention_audit_event(now(), 7, &big);
     assert_eq!(event.users.len(), MAX_AUDITED_USERS);
@@ -178,37 +193,32 @@ fn a_huge_purge_caps_the_user_list_and_says_so() {
 }
 
 #[tokio::test]
-async fn delivery_retries_with_back_off_until_the_console_accepts() {
+async fn the_audit_is_handed_over_once_and_never_retried_in_memory() {
     let admin = CountingAdmin::serving(None);
-    admin.fail_retention_audits(2);
     let event = retention_audit_event(now(), 30, &report());
-    let outcome = deliver_retention_audit(&admin, event, &NO_WAIT).await;
-    assert_eq!(outcome, AuditDelivery::Delivered);
-    assert_eq!(admin.retention_audit_attempts.load(Ordering::SeqCst), 3);
+    let outcome = record_retention_audit(&admin, event).await;
+    assert_eq!(outcome, AuditDelivery::Recorded);
+    assert_eq!(admin.retention_audit_attempts.load(Ordering::SeqCst), 1);
     assert_eq!(admin.retention_audits.lock().expect("lock").len(), 1);
 }
 
 #[tokio::test]
-async fn delivery_gives_up_after_the_retries_and_reports_the_loss() {
+async fn a_refused_hand_over_is_reported_as_lost_without_an_in_memory_retry() {
     let admin = CountingAdmin::serving(None);
     admin.fail_retention_audits(10);
     let event = retention_audit_event(now(), 30, &report());
-    let outcome = deliver_retention_audit(&admin, event, &NO_WAIT).await;
+    let outcome = record_retention_audit(&admin, event).await;
     assert_eq!(outcome, AuditDelivery::Lost);
-    assert_eq!(
-        admin.retention_audit_attempts.load(Ordering::SeqCst),
-        NO_WAIT.len() + 1
-    );
+    assert_eq!(admin.retention_audit_attempts.load(Ordering::SeqCst), 1);
     assert!(admin.retention_audits.lock().expect("lock").is_empty());
-    assert_eq!(AUDIT_RETRY_BACKOFF.len(), 3);
 }
 
 #[tokio::test]
-async fn a_console_without_the_retention_route_loses_the_audit_and_posts_nothing_else() {
+async fn a_console_without_the_retention_route_posts_nothing_else() {
     let admin = CountingAdmin::serving(None);
     admin.without_retention_audit_endpoint();
     let event = retention_audit_event(now(), 30, &report());
-    let outcome = deliver_retention_audit(&admin, event, &NO_WAIT).await;
+    let outcome = record_retention_audit(&admin, event).await;
     assert_eq!(outcome, AuditDelivery::Lost);
     assert_eq!(admin.retention_audit_attempts.load(Ordering::SeqCst), 1);
     assert!(admin.crypto_audits.lock().expect("lock").is_empty());

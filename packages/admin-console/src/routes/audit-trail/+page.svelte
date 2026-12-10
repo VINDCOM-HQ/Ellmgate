@@ -5,6 +5,8 @@
   import Sheet from "#lib/components/Sheet.svelte"
   import { page } from "$app/state"
   import AuditEventList from "#lib/components/audit/AuditEventList.svelte"
+  import DeviceReportingCard from "#lib/components/audit/DeviceReportingCard.svelte"
+  import AuditDestinationsCard from "#lib/components/audit/AuditDestinationsCard.svelte"
   import { CircleHelp, ShieldAlert, ShieldCheck } from "@lucide/svelte"
   import {
     canVerifyAuditTrail,
@@ -145,6 +147,10 @@
     </div>
   {/if}
 
+  <DeviceReportingCard />
+
+  <AuditDestinationsCard />
+
   <AuditEventList />
 </div>
 
@@ -201,6 +207,16 @@
           A gap means one or more local enforcement events never reached the central trail (offline agent, upload
           failure, or buffer overflow). Investigate affected devices if missing events appear — silent loss of
           compliance evidence is a security concern.
+        </p>
+      </div>
+
+      <div>
+        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Device reporting and audit destinations</h3>
+        <p class="text-slate-500">
+          With an audit export licence you choose where enrolled devices write their audit events: the admin console,
+          the device's OS log, or both, for every device or per enrolment token. Devices set to OS log only send the
+          console signed reports of the sequences they wrote instead of the records, so the gap check counts those
+          sequences as received. A device whose last report is more than 24 hours old is marked silent.
         </p>
       </div>
 

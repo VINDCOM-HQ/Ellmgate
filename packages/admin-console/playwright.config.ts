@@ -7,6 +7,7 @@ const ci = !!process.env.CI
 const port = Number(process.env.PLAYWRIGHT_PORT ?? 5000)
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${port}`
 const target = process.env.PLAYWRIGHT_TARGET === "build" ? "build" : "dev"
+const externalServer = process.env.PLAYWRIGHT_REUSE_SERVER === "1"
 const forwardedProto = new URL(baseURL).protocol.replace(":", "")
 
 const devServer = {
@@ -43,7 +44,7 @@ export default defineConfig({
   webServer: {
     command: server.command,
     url: baseURL,
-    reuseExistingServer: !ci && target === "dev",
+    reuseExistingServer: externalServer || (!ci && target === "dev"),
     timeout: target === "build" ? 600_000 : 180_000,
     env: server.env,
   },

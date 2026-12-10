@@ -174,7 +174,17 @@ fn a_session_is_updated_by_one_partial_patch() {
         .filter(|route| route.method == Method::Patch && route.path.starts_with("/api/v1/sessions"))
         .map(|route| route.path)
         .collect();
-    assert_eq!(patches, vec!["/api/v1/sessions/{sessionId}"]);
+    assert_eq!(
+        patches,
+        vec![
+            "/api/v1/sessions/{sessionId}",
+            "/api/v1/sessions/{sessionId}/shares"
+        ]
+    );
+    let share = routes::find(Method::Patch, "/api/v1/sessions/{sessionId}/shares")
+        .unwrap_or_else(|| panic!("share audience route"));
+    assert_eq!(share.request, Request::Json("UpdateShareRequest"));
+    assert_eq!(share.reply, Reply::Json("ShareAccess"));
     let partial: UpdateSessionRequest =
         serde_json::from_str(r#"{"archived":true}"#).unwrap_or_else(|e| panic!("{e}"));
     assert_eq!(partial.archived, Some(true));
@@ -234,4 +244,45 @@ fn the_gateway_offers_no_per_user_provider_sign_in() {
             .iter()
             .all(|route| !route.operation_id.starts_with("providerAuthorizations."))
     );
+}
+
+#[test]
+fn a_chat_download_is_a_read_only_sub_resource_of_its_session() {
+    let route = routes::find(Method::Get, "/api/v1/sessions/{sessionId}/download")
+        .unwrap_or_else(|| panic!("chat download route"));
+    assert_eq!(route.request, Request::None);
+    assert_eq!(route.reply, Reply::Json("SessionDownload"));
+    let writes: Vec<&str> = ROUTES
+        .iter()
+        .filter(|route| route.method != Method::Get && route.path.ends_with("/download"))
+        .map(|route| route.path)
+        .collect();
+    assert!(writes.is_empty(), "{writes:?}");
+}
+
+#[test]
+fn a_share_policy_without_the_download_setting_refuses_downloads() {
+    let older = json!({
+        "enabled": true,
+        "defaultTtlDays": 30,
+        "maxTtlDays": 90,
+        "allowedPurposes": ["colleague"],
+        "audience": {"users": true, "roles": true, "departments": true, "includeSubDepartments": true},
+        "supportRoleIds": []
+    });
+    let summary: ellmgate_gateway_api::share::SharePolicySummary =
+        serde_json::from_value(older).unwrap_or_else(|error| panic!("{error}"));
+    assert!(!summary.owner_can_download);
+    let view = ellmgate_gateway_api::share::SharePolicyView::from(summary.clone());
+    assert!(!view.download_allowed);
+    assert!(view.sharing_allowed);
+    let on = ellmgate_gateway_api::share::SharePolicyView::from(
+        ellmgate_gateway_api::share::SharePolicySummary {
+            owner_can_download: true,
+            enabled: false,
+            ..summary
+        },
+    );
+    assert!(on.download_allowed);
+    assert!(!on.sharing_allowed);
 }

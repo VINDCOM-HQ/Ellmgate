@@ -20,7 +20,7 @@ The Desktop App is a native window around the Ellmgate chat interface. It starts
 - **Linux** has the Desktop for Debian and Ubuntu only. RHEL 8, 9 and 10 (and AlmaLinux and Rocky Linux) have no Desktop app: install the `ellmgate` rpm there and use the [terminal client](/tui/installation#linux) or the [VS Code extension](/vscode/installation).
 - **Linux** packages depend on WebKitGTK 4.1, GTK 3, the app indicator library (for the tray icon), libnotify, D-Bus and `bubblewrap`, which the engine uses to sandbox commands. Your package manager installs them with Ellmgate. On Debian and Ubuntu the web view package is `libwebkit2gtk-4.1-0`, version 2.46 or later: the Desktop always runs its web view in WebKit's bubblewrap sandbox, which earlier versions cannot turn on for it.
 - **Linux** hosts must let users create user namespaces: the engine's command sandbox and the Desktop's web view sandbox both use them. Most distributions allow this by default. On Ubuntu 24.04, which restricts them through AppArmor, the `ellmgate` package installs and loads an AppArmor profile (`/etc/apparmor.d/ellmgate`) that allows them for the Ellmgate app and engine only. On hosts hardened to switch them off (`user.max_user_namespaces=0`, or `kernel.unprivileged_userns_clone=0` on Debian and Ubuntu), the engine runs agent commands in a Landlock and seccomp sandbox instead when the kernel has Landlock (Linux 5.13 or later with Landlock enabled; not RHEL 8). That sandbox keeps commands to the workspace without your home folder, and commands under a network egress policy get no network. Without Landlock, commands that need the sandbox are refused with `linux_sandbox_unavailable` and the reason, and the Desktop shows a message in its window instead of the app, because its web view sandbox has no fallback. Both are reported to the admin console. Ask IT to allow user namespaces for Ellmgate users.
-- This list is the supported set for Ellmgate 1.0.0.
+- This list is the supported set for Ellmgate 1.1.0.
 - A network connection to your organisation's admin console and gateway. Every model request goes through the gateway. Provider API keys on your machine, such as `ANTHROPIC_API_KEY`, are never used.
 
 ---
@@ -35,7 +35,7 @@ Use the installer from your IT team, or let device management (for example Intun
 | macOS    | `Ellmgate.app` in `/Applications`, with the engine, the network proxy helper, the keychain helper and the terminal client in `/Library/Application Support/ellmgate/bin`.                                              |
 | Linux    | The app as `/usr/bin/ellmgate`, with `ellmgate-engine`, `ellmgate-tui` and `ellmgate-netproxy` in `/usr/bin`, and an **Ellmgate** entry in your applications menu.                                                     |
 
-The installer also registers the `ellmgate://` link type, so enrolment links from IT open the app.
+The installer also registers the `ellmgate://` link type, so `ellmgate://` links open the app. Enrolment links are refused there: enrolment needs your IT administrator ([Enrolling This Device](/desktop/enterprise-login#enrolling-this-device)).
 
 :::note
 The terminal client is installed alongside the Desktop App. You can use [`ellmgate-tui`](/tui) from a terminal with the same enrolment and sign-in.
@@ -46,7 +46,7 @@ The terminal client is installed alongside the Desktop App. You can use [`ellmga
 ## First Launch
 
 1. Start **Ellmgate** from the Start menu, Applications folder or applications menu.
-2. If the device is not enrolled yet, the window shows **Enrol this device**. Open the enrolment link from IT, or paste it. See [Enrolment and Sign-in](/desktop/enterprise-login#enrolling-this-device).
+2. If the device is not enrolled yet, the window shows **Enrol this device** and asks you to contact your IT administrator, who enrols it. See [Enrolment and Sign-in](/desktop/enterprise-login#enrolling-this-device).
 3. Sign in. Single sign-on opens your browser; a Community Edition deployment asks for your email address and password in the window.
 4. The app shows **Applying your organisation's settings…** while it loads your configuration, then opens the main window.
 
@@ -75,7 +75,7 @@ The Desktop App does not download or install updates itself. New versions arrive
 | macOS    | Ask IT, who remove the package with device management.                                                   |
 | Linux    | `sudo apt remove ellmgate`, which also removes `ellmgate-desktop`.                                       |
 
-If you enrolled the device yourself, unenrol it first in **Settings → Device** so the admin console knows. See [Status and unenrolling](/desktop/enterprise-login#status-and-unenrolling).
+Unenrolling needs administrator rights: ask your IT administrator to unenrol the device so the admin console knows. See [Enrolling This Device](/desktop/enterprise-login#enrolling-this-device).
 
 Uninstalling leaves your sessions, settings and logs. To remove them too, delete these folders after uninstalling:
 

@@ -6,11 +6,9 @@ import {
   removeScratchDirSync,
   type ScratchDir,
 } from "../../packages/platform-core/src/testing/scratch-dir"
-import {
-  isUnderMarkedDirectory,
-  markedDirectories,
-} from "./exclude-marker"
+import { isUnderMarkedDirectory, markedDirectories } from "./exclude-marker"
 import { enterpriseNpmNames, isExcluded, type Editions } from "./editions"
+import { rewriteEditionsForExport } from "./editions-export"
 
 const GIT_ENV_KEYS: ReadonlySet<string> = new Set([
   "GIT_DIR",
@@ -27,6 +25,7 @@ const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "peerDependencies"
 
 export type TransformReport = {
   readonly manifests: readonly string[]
+  readonly editions: boolean
 }
 
 export function gitSafeEnv(extra: Record<string, string> = {}): Record<string, string> {
@@ -216,7 +215,7 @@ export function applyCommunityTransforms(dest: string, files: readonly string[],
   const manifests = files
     .filter((file) => basename(file) === "package.json" && existsSync(join(dest, file)))
     .filter((file) => rewriteManifest(join(dest, file), names, editions.excludePaths))
-  return { manifests }
+  return { manifests, editions: rewriteEditionsForExport(dest, files, editions) }
 }
 
 export function initGitRepo(dest: string): void {

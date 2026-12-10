@@ -30,12 +30,16 @@ mod commands;
 #[path = "http_lists_tests.rs"]
 mod lists;
 
+#[path = "http_policy_tests.rs"]
+mod policy;
+
 pub(super) const CLIENT: &str = "desktop/0.1.0; api=1; rev=1";
 const USER: &str = "ellmgate:test-password";
 
 pub(super) struct Engine {
     pub(super) router: Router,
     pub(super) root: std::path::PathBuf,
+    pub(super) state: AppState,
 }
 
 impl Drop for Engine {
@@ -65,8 +69,9 @@ fn engine_with(storage: Storage, root: std::path::PathBuf) -> Engine {
         trusted_transport: true,
     };
     Engine {
-        router: secured(super::v1_routes(), state, security),
+        router: secured(super::v1_routes(), state.clone(), security),
         root,
+        state,
     }
 }
 

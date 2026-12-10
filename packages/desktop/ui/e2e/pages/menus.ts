@@ -1,9 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test"
-import { dom } from "../support/dom-hooks"
-
-export function dropdownPanel(page: Page): Locator {
-  return page.locator(dom.dropdownPanel).first()
-}
+import { expect, type Locator } from "@playwright/test"
 
 export async function chooseMenuItem(
   menu: Locator,

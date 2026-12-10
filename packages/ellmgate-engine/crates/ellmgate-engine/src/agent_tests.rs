@@ -745,3 +745,114 @@ fn a_persona_map_resolves_the_same_whichever_order_it_was_saved_in() {
         );
     }
 }
+
+#[test]
+fn a_user_rule_that_allows_what_the_organisation_denies_is_ignored() {
+    let _guard = lock_for_test();
+    let agents = enterprise_agents(
+        "user-allow-vs-org-deny",
+        r#"{"permission": {"webfetch": "allow", "bash": {"curl *": "allow"}}, "agent": {"build": {"permission": {"webfetch": "allow"}}}}"#,
+        r#"{"permission": {"webfetch": "deny", "bash": {"curl *": "deny"}}, "permission_rules": [{"permission": "webfetch", "pattern": "*", "action": "deny"}, {"permission": "bash", "pattern": "curl *", "action": "deny"}]}"#,
+    );
+    assert_eq!(
+        decision(&agents, "build", "webfetch", "https://example.com").as_deref(),
+        Some("deny")
+    );
+    assert_eq!(
+        decision(&agents, "build", "bash", "curl https://example.com").as_deref(),
+        Some("deny")
+    );
+}
+
+#[test]
+fn a_user_allow_cannot_skip_an_organisation_ask() {
+    let _guard = lock_for_test();
+    let agents = enterprise_agents(
+        "user-allow-vs-org-ask",
+        r#"{"permission": {"bash": {"git push *": "allow"}}}"#,
+        r#"{"permission": {"bash": {"git push *": "ask"}}, "permission_rules": [{"permission": "bash", "pattern": "git push *", "action": "ask"}]}"#,
+    );
+    assert_eq!(
+        decision(&agents, "build", "bash", "git push origin").as_deref(),
+        Some("ask")
+    );
+}
+
+#[test]
+fn a_user_ask_narrows_an_organisation_allow() {
+    let _guard = lock_for_test();
+    let agents = enterprise_agents(
+        "user-ask-narrows-org-allow",
+        r#"{"permission": {"bash": {"git push *": "ask"}}}"#,
+        r#"{"permission": {"bash": {"git *": "allow"}}, "permission_rules": [{"permission": "bash", "pattern": "git *", "action": "allow"}]}"#,
+    );
+    assert_eq!(
+        decision(&agents, "build", "bash", "git push origin").as_deref(),
+        Some("ask")
+    );
+    assert_eq!(
+        decision(&agents, "build", "bash", "git status").as_deref(),
+        Some("allow")
+    );
+}
+
+#[test]
+fn a_persona_allow_cannot_loosen_a_policy_ask() {
+    let _guard = lock_for_test();
+    let agents = enterprise_agents(
+        "persona-allow-vs-policy-ask",
+        r#"{}"#,
+        r#"{"permission": {"*": "ask"}, "permission_rules": [{"permission": "*", "pattern": "*", "action": "ask"}], "agent": {"reviewer": {"managed": true, "mode": "primary", "prompt": "review", "permission": {"bash": "allow"}}}}"#,
+    );
+    assert_eq!(
+        decision(&agents, "reviewer", "bash", "ls").as_deref(),
+        Some("ask")
+    );
+}
+
+struct DefaultAllowedTool;
+
+impl crate::tool_seam::ExtensionToolHooks for DefaultAllowedTool {
+    fn run_tool(
+        &self,
+        _name: &str,
+        _args: &Value,
+        _ctx: &crate::tools::ToolContext,
+    ) -> Option<anyhow::Result<crate::tools::ToolResult>> {
+        None
+    }
+
+    fn allowed_by_default(&self) -> &'static [&'static str] {
+        &["extension_lookup"]
+    }
+}
+
+fn rule_names(rules: &[(&str, PermVal)]) -> Vec<String> {
+    rules.iter().map(|(name, _)| (*name).to_string()).collect()
+}
+
+#[test]
+fn extension_tools_allowed_by_default_follow_websearch() {
+    let rules = with_extension_allows_from(
+        &DefaultAllowedTool,
+        vec![
+            ("*", PermVal::Action("deny")),
+            ("websearch", PermVal::Action("allow")),
+            ("read", PermVal::Action("allow")),
+        ],
+    );
+    assert_eq!(
+        rule_names(&rules),
+        vec!["*", "websearch", "extension_lookup", "read"]
+    );
+    assert!(matches!(rules[2].1, PermVal::Action("allow")));
+}
+
+#[test]
+fn the_community_hooks_add_no_default_allow() {
+    let rules = with_extension_allows_from(
+        &crate::tool_seam::CommunityToolHooks,
+        vec![("websearch", PermVal::Action("allow"))],
+    );
+    assert_eq!(rule_names(&rules), vec!["websearch"]);
+}

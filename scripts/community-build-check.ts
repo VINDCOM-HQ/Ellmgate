@@ -152,7 +152,7 @@ async function main(): Promise<number> {
     })
     if (problems.length > 0) return 1
     process.stdout.write(
-      `    ${copied.copied} files, ${copied.missing.length} tracked but absent, ${transforms.manifests.length} manifest(s) rewritten\n`,
+      `    ${copied.copied} files, ${copied.missing.length} tracked but absent, ${transforms.manifests.length} manifest(s) rewritten${transforms.editions ? ", editions registry pruned" : ""}\n`,
     )
     const scanStarted = Date.now()
     record(staticScanResult(scanTree(work, files, editions), Date.now() - scanStarted, options.logDir))
@@ -224,6 +224,7 @@ async function main(): Promise<number> {
           databaseUrl,
           redisUrl,
           logDir: options.logDir,
+          enterpriseNpmNames: enterpriseNpmNames(editions),
         })
         smoke.forEach(record)
       }

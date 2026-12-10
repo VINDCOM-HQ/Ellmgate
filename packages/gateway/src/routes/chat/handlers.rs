@@ -87,6 +87,7 @@ async fn replay_turn(
     )
     .await?;
     let attachments_omitted = stream_params.attachments_omitted;
+    let tools_unavailable = stream_params.tools_unavailable;
     let response = if stream_params.agent_tool_registry.is_some() {
         run_agentic_response(stream_params, WireMode::Native, true, false, Some(permit)).await?
     } else {
@@ -94,7 +95,10 @@ async fn replay_turn(
             .await?
             .into_response()
     };
-    Ok(super::with_attachment_notice(response, attachments_omitted))
+    Ok(super::turn_files::with_tools_notice(
+        super::with_attachment_notice(response, attachments_omitted),
+        tools_unavailable,
+    ))
 }
 
 pub(crate) async fn post_retry(

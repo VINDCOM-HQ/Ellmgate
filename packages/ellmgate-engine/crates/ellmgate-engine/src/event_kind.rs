@@ -62,6 +62,7 @@ event_kinds! {
     SessionDlpRedacted => "session.dlp.redacted", Public, Workspace;
     SessionAttachmentsOmitted => "session.attachments.omitted", Public, Workspace;
     SessionBudgetWarned => "session.budget.warned", Public, Workspace;
+    PolicyBlocked => "session.policy_blocked", Public, Workspace;
     SessionSecretDetected => "session.secret.detected", Public, Workspace;
     BackgroundTaskFinished => "session.background_task.finished", Public, Workspace;
     BackgroundTaskFailed => "session.background_task.failed", Public, Workspace;
@@ -89,7 +90,11 @@ event_kinds! {
     EnterprisePermissionRejected => "enterprise.permission.rejected", Internal, Workspace;
     EnterprisePermissionAutoApproveBlocked => "enterprise.permission.auto_approve_blocked", Internal, Workspace;
     EnterpriseShellExecuted => "enterprise.shell.executed", Internal, Workspace;
+    EnterpriseToolCallExecuted => "enterprise.tool_call.executed", Internal, Workspace;
     AgentPermissionDenied => "agent.permission.denied", Internal, Workspace;
+    PolicyRepeatedBlock => "policy.repeated_block", Internal, Workspace;
+    ElevatedExecutionRefused => "execution.elevated_refused", Internal, Workspace;
+    ElevatedExecutionSession => "execution.elevated_session", Internal, Workspace;
 }
 
 impl EventKind {

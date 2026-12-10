@@ -155,7 +155,11 @@ describe("/api/v1/agents/[id]/revocation", () => {
         status: 200,
         action: "revoke",
         resourceId: ACTIVE_ID,
-        details: { userId: "u1", agentType: "tui", before: { revoked: false }, after: { revoked: true } },
+        details: {
+          userId: "u1",
+          agentType: "tui",
+          change: { v: 1, fields: ["revokedAt", "revokedBy"], masked: [] },
+        },
       },
     ])
   })
@@ -173,6 +177,11 @@ describe("/api/v1/agents/[id]/revocation", () => {
     expect(await res.text()).toBe("")
     expect(updates).toEqual([{ revokedAt: null, revokedBy: null }])
     expect(audits[0]).toMatchObject({ action: "restore", resourceId: REVOKED_ID })
+    expect(audits[0]?.details).toEqual({
+      userId: "u2",
+      agentType: "desktop",
+      change: expect.objectContaining({ v: 1, fields: expect.arrayContaining(["revokedAt"]), masked: [] }),
+    })
   })
 
   it("answers 204 when restoring a registration that is not revoked", async () => {

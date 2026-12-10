@@ -71,6 +71,15 @@ pub(super) struct TurnTools {
     pub(super) mcp_keys: std::collections::HashSet<String>,
 }
 
+fn tool_name(definition: &Value) -> &str {
+    definition
+        .get("function")
+        .and_then(|function| function.get("name"))
+        .or_else(|| definition.get("name"))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
 pub(super) fn turn_tools(
     directory: &str,
     mcp_inventory: &crate::mcp_client::Inventory,
@@ -80,9 +89,11 @@ pub(super) fn turn_tools(
     tool_defs.extend(crate::mode_switch::definitions());
     tool_defs.extend(crate::tools::task_teammate::definitions(directory));
     tool_defs.extend(crate::tools::memory_tool::definitions(directory));
-    tool_defs.extend(crate::tool_catalog::hive_mind_search_definitions(
-        &crate::config_get::config_get_internal(directory),
-    ));
+    tool_defs.extend(
+        crate::tool_seam::definitions(&crate::config_get::config_get_internal(directory))
+            .iter()
+            .map(crate::tool_seam::ExtensionToolDefinition::function),
+    );
     tool_defs.extend(crate::declarative::plugins::definitions(directory));
     tool_defs.extend(mcp_inventory.definitions());
     let tool_defs = crate::bot_seam::hooks().narrow_tools(tool_defs, &|name| {
@@ -90,12 +101,36 @@ pub(super) fn turn_tools(
             .tool(name)
             .map(|tool| tool.server_name.clone())
     });
+    let declarative_keys: std::collections::HashSet<String> =
+        crate::declarative::plugins::keys(directory)
+            .into_iter()
+            .collect();
+    let mcp_keys: std::collections::HashSet<String> = mcp_inventory.keys().into_iter().collect();
+    let elevated = crate::elevated_execution::assess();
+    let tool_defs: Vec<Value> = tool_defs
+        .into_iter()
+        .filter(|definition| {
+            let name = tool_name(definition);
+            crate::elevated_execution::offered(&elevated, name, mcp_keys.contains(name))
+        })
+        .collect();
+    let controls = crate::capability::controls::active();
+    let tool_defs = if controls.is_empty() {
+        tool_defs
+    } else {
+        tool_defs
+            .into_iter()
+            .filter(|definition| {
+                let name = tool_name(definition);
+                let external = mcp_keys.contains(name) || declarative_keys.contains(name);
+                controls.offers(name, external)
+            })
+            .collect()
+    };
     TurnTools {
         tool_defs,
-        declarative_keys: crate::declarative::plugins::keys(directory)
-            .into_iter()
-            .collect(),
-        mcp_keys: mcp_inventory.keys().into_iter().collect(),
+        declarative_keys,
+        mcp_keys,
     }
 }
 

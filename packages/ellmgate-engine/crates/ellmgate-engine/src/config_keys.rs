@@ -29,12 +29,17 @@ pub const USER_CONFIG_KEYS: &[&str] = &[
 ];
 
 pub const MANAGED_ONLY_CONFIG_KEYS: &[&str] = &[
+    "auditRecording",
     "dlp",
+    "documents",
+    "elevatedExecution",
     "extensions",
     "logging",
     "networkProxy",
     "permission_intents",
     "permission_rules",
+    "policyBlock",
+    "policyControls",
     "security",
     "sessionExports",
     "trustedCaCertificates",

@@ -1,7 +1,12 @@
-use ellmgate_engine_api::block::ToolFailure;
+use ellmgate_engine_api::block::{RefusalClass, RefusalSource, ToolFailure};
 
 pub const POLICY_DENIAL_MESSAGE: &str = "Organisation Policy Denial";
 pub const QUESTION_DISMISSED_MESSAGE: &str = "The user dismissed this question";
+pub const NOT_RUN_BY_POLICY_MESSAGE: &str = "not run: turn ended by organisation policy";
+
+pub fn organisation_refusal_text() -> &'static str {
+    crate::refusal_classes::person_text()
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolRefusal {
@@ -9,6 +14,22 @@ pub struct ToolRefusal {
     pub feedback: Option<String>,
     message: String,
     reason: Option<String>,
+    source: Option<RefusalSource>,
+    detail: Option<String>,
+    class: Option<RefusalClass>,
+    rule: Option<DeniedRule>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeniedRule {
+    pub permission: String,
+    pub pattern: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrganisationBlock {
+    pub class: RefusalClass,
+    pub rule: Option<DeniedRule>,
 }
 
 impl std::fmt::Display for ToolRefusal {
@@ -25,15 +46,144 @@ fn refusal(failure: ToolFailure, feedback: Option<String>, message: String) -> a
         feedback,
         message,
         reason: None,
+        source: None,
+        detail: None,
+        class: None,
+        rule: None,
     })
 }
 
+const fn refusal_source(source: crate::permission::DenialSource) -> RefusalSource {
+    match source {
+        crate::permission::DenialSource::Organisation => RefusalSource::Organisation,
+        crate::permission::DenialSource::Agent => RefusalSource::Agent,
+        crate::permission::DenialSource::BuiltIn => RefusalSource::BuiltIn,
+    }
+}
+
 pub fn permission_denied_by(denial: &crate::permission::Denial) -> anyhow::Error {
+    let source = refusal_source(denial.source);
+    let refusal = match source {
+        RefusalSource::Organisation => {
+            let class = class_of_permission(&denial.permission, &denial.pattern);
+            ToolRefusal {
+                failure: ToolFailure::PermissionDenied,
+                feedback: None,
+                message: blocked_sentence(class),
+                reason: Some(String::from(organisation_refusal_text())),
+                source: Some(source),
+                detail: Some(organisation_detail(denial)),
+                class: Some(class),
+                rule: Some(DeniedRule {
+                    permission: denial.permission.clone(),
+                    pattern: denial.pattern.clone(),
+                }),
+            }
+        }
+        RefusalSource::Agent | RefusalSource::BuiltIn => ToolRefusal {
+            failure: ToolFailure::PermissionDenied,
+            feedback: None,
+            message: String::from(POLICY_DENIAL_MESSAGE),
+            reason: Some(denial_reason(denial)),
+            source: Some(source),
+            detail: None,
+            class: None,
+            rule: None,
+        },
+    };
+    anyhow::Error::new(refusal)
+}
+
+pub fn elevated_model_text() -> String {
+    crate::refusal_classes::model_text(RefusalClass::ElevatedExecution)
+}
+
+pub fn elevated_person_text() -> String {
+    String::from(crate::refusal_classes::class_person_text(
+        RefusalClass::ElevatedExecution,
+    ))
+}
+
+pub fn elevated_refused() -> anyhow::Error {
     anyhow::Error::new(ToolRefusal {
         failure: ToolFailure::PermissionDenied,
         feedback: None,
-        message: String::from(POLICY_DENIAL_MESSAGE),
-        reason: Some(denial_reason(denial)),
+        message: elevated_model_text(),
+        reason: Some(elevated_person_text()),
+        source: Some(RefusalSource::Organisation),
+        detail: None,
+        class: Some(RefusalClass::ElevatedExecution),
+        rule: None,
+    })
+}
+
+pub fn not_run_by_policy() -> anyhow::Error {
+    refusal(
+        ToolFailure::Error,
+        None,
+        String::from(NOT_RUN_BY_POLICY_MESSAGE),
+    )
+}
+
+fn capability_class(capability: crate::capability::Capability) -> RefusalClass {
+    use crate::capability::Capability;
+    match capability {
+        Capability::FileDelete => RefusalClass::FileDelete,
+        Capability::FileWrite => RefusalClass::FileWrite,
+        Capability::FilePermission => RefusalClass::FilePermission,
+        Capability::NetworkOutbound => RefusalClass::NetworkOutbound,
+        Capability::NetworkListen => RefusalClass::NetworkListen,
+        Capability::ProcessControl => RefusalClass::ProcessControl,
+        Capability::PackageInstall => RefusalClass::PackageInstall,
+        Capability::SystemAdmin => RefusalClass::SystemAdmin,
+        Capability::PrivilegeEscalation => RefusalClass::PrivilegeEscalation,
+        Capability::ArbitraryCode => RefusalClass::ArbitraryCode,
+        Capability::ContainerExec => RefusalClass::ContainerExec,
+        Capability::GitDestructive => RefusalClass::GitDestructive,
+        Capability::DestructiveIo => RefusalClass::DestructiveIo,
+        Capability::DiskWriteBulk => RefusalClass::DiskWriteBulk,
+    }
+}
+
+pub fn class_of_permission(permission: &str, pattern: &str) -> RefusalClass {
+    if let Some(capability) = crate::capability::Capability::from_permission(permission) {
+        return capability_class(capability);
+    }
+    match permission {
+        "control:read_only" => RefusalClass::ReadOnly,
+        "control:no_shell" => RefusalClass::NoShell,
+        "control:unanalysed" => RefusalClass::Opaque,
+        crate::capability::controls::ENGINE_TOO_OLD_PERMISSION => RefusalClass::ReadOnly,
+        "edit" | "write" | "apply_patch" | "patch" | "office_write" => RefusalClass::FileWrite,
+        "read" | "glob" | "grep" | "list" => RefusalClass::FileRead,
+        "webfetch" | "websearch" | "web_search" => RefusalClass::NetworkOutbound,
+        "bash" if pattern.trim().is_empty() || pattern.trim() == "*" => RefusalClass::NoShell,
+        "bash" => RefusalClass::Command,
+        _ => RefusalClass::Tool,
+    }
+}
+
+pub fn blocked_sentence(class: RefusalClass) -> String {
+    crate::refusal_classes::model_text(class)
+}
+
+pub fn class_label(class: RefusalClass) -> String {
+    String::from(crate::refusal_classes::label(class.as_str()))
+}
+
+pub fn organisation_block_of(error: &anyhow::Error) -> Option<OrganisationBlock> {
+    if let Some(refused) = error.downcast_ref::<ToolRefusal>() {
+        if refused.source != Some(RefusalSource::Organisation) {
+            return None;
+        }
+        return Some(OrganisationBlock {
+            class: refused.class.unwrap_or(RefusalClass::Tool),
+            rule: refused.rule.clone(),
+        });
+    }
+    dispatch_failure(error).map(|_| OrganisationBlock {
+        class: RefusalClass::Tool,
+        rule: None,
     })
 }
 
@@ -54,7 +204,17 @@ pub fn question_dismissed() -> anyhow::Error {
 }
 
 pub fn policy_denied(message: String) -> anyhow::Error {
-    refusal(ToolFailure::PolicyDenied, None, message)
+    let detail = without_model_directives(&message);
+    anyhow::Error::new(ToolRefusal {
+        failure: ToolFailure::PolicyDenied,
+        feedback: None,
+        message,
+        reason: Some(String::from(organisation_refusal_text())),
+        source: Some(RefusalSource::Organisation),
+        detail: (!detail.is_empty()).then_some(detail),
+        class: Some(RefusalClass::NetworkOutbound),
+        rule: None,
+    })
 }
 
 pub fn from_decision(decision: crate::permission::Decision) -> Option<anyhow::Error> {
@@ -67,18 +227,41 @@ pub fn from_decision(decision: crate::permission::Decision) -> Option<anyhow::Er
     }
 }
 
+fn dispatch_failure(error: &anyhow::Error) -> Option<&crate::mcp_client::DispatchFailure> {
+    error
+        .downcast_ref::<crate::mcp_client::DispatchFailure>()
+        .filter(|failure| {
+            matches!(
+                failure,
+                crate::mcp_client::DispatchFailure::Denied
+                    | crate::mcp_client::DispatchFailure::DefinitionDrift { .. }
+                    | crate::mcp_client::DispatchFailure::GateRequired { .. }
+            )
+        })
+}
+
 pub fn failure_of(error: &anyhow::Error) -> (ToolFailure, Option<String>) {
     if let Some(refused) = error.downcast_ref::<ToolRefusal>() {
         return (refused.failure, refused.feedback.clone());
     }
-    match error.downcast_ref::<crate::mcp_client::DispatchFailure>() {
-        Some(
-            crate::mcp_client::DispatchFailure::Denied
-            | crate::mcp_client::DispatchFailure::DefinitionDrift { .. }
-            | crate::mcp_client::DispatchFailure::GateRequired { .. },
-        ) => (ToolFailure::PolicyDenied, None),
-        _ => (ToolFailure::Error, None),
+    if dispatch_failure(error).is_some() {
+        return (ToolFailure::PolicyDenied, None);
     }
+    (ToolFailure::Error, None)
+}
+
+pub fn refusal_of(error: &anyhow::Error) -> Option<(RefusalSource, Option<String>)> {
+    if let Some(refused) = error.downcast_ref::<ToolRefusal>() {
+        return refused
+            .source
+            .map(|source| (source, refused.detail.clone()));
+    }
+    let failure = dispatch_failure(error)?;
+    let detail = match failure {
+        crate::mcp_client::DispatchFailure::Denied => None,
+        other => Some(other.model_message().to_string()),
+    };
+    Some((RefusalSource::Organisation, detail))
 }
 
 const MODEL_DIRECTIVES: [&str; 1] = ["Do not try to reach it another way."];
@@ -104,7 +287,9 @@ fn shown_rule_text(text: &str) -> String {
 }
 
 fn rule_subject(denial: &crate::permission::Denial) -> String {
-    let permission = shown_rule_text(&denial.permission);
+    let permission = crate::capability::Capability::from_permission(&denial.permission)
+        .map(|capability| capability.activity().to_string())
+        .unwrap_or_else(|| shown_rule_text(&denial.permission));
     let pattern = shown_rule_text(&denial.pattern);
     if pattern.is_empty() || pattern == "*" {
         permission
@@ -116,9 +301,7 @@ fn rule_subject(denial: &crate::permission::Denial) -> String {
 pub fn denial_reason(denial: &crate::permission::Denial) -> String {
     let subject = rule_subject(denial);
     match denial.source {
-        crate::permission::DenialSource::Organisation => {
-            format!("Blocked by your organisation's policy: {subject} is not allowed.")
-        }
+        crate::permission::DenialSource::Organisation => String::from(organisation_refusal_text()),
         crate::permission::DenialSource::Agent => {
             format!("Blocked by this agent's permissions: {subject} is not allowed.")
         }
@@ -126,6 +309,16 @@ pub fn denial_reason(denial: &crate::permission::Denial) -> String {
             format!("Blocked by a built-in permission rule: {subject} is not allowed.")
         }
     }
+}
+
+pub fn organisation_detail(denial: &crate::permission::Denial) -> String {
+    if denial.permission == crate::capability::controls::ENGINE_TOO_OLD_PERMISSION {
+        return String::from(crate::provision::ENGINE_UPDATE_REQUIRED_MESSAGE);
+    }
+    format!(
+        "Your organisation's policy does not allow {}.",
+        rule_subject(denial)
+    )
 }
 
 pub fn without_model_directives(text: &str) -> String {
@@ -140,11 +333,23 @@ pub fn without_model_directives(text: &str) -> String {
 
 pub fn person_reason(error: &anyhow::Error) -> Option<String> {
     let text = error.to_string();
-    let reason = error
-        .downcast_ref::<ToolRefusal>()
-        .and_then(|refused| refused.reason.clone())
-        .unwrap_or_else(|| without_model_directives(&text));
+    let reason = match error.downcast_ref::<ToolRefusal>() {
+        Some(refused) => refused
+            .reason
+            .clone()
+            .unwrap_or_else(|| without_model_directives(&text)),
+        None if dispatch_failure(error).is_some() => String::from(organisation_refusal_text()),
+        None => without_model_directives(&text),
+    };
     (!reason.is_empty() && reason != text).then_some(reason)
+}
+
+pub const fn refusal_source_wire(source: RefusalSource) -> &'static str {
+    match source {
+        RefusalSource::Organisation => "organisation",
+        RefusalSource::Agent => "agent",
+        RefusalSource::BuiltIn => "built_in",
+    }
 }
 
 pub fn failed_state(
@@ -167,6 +372,21 @@ pub fn failed_state(
         }
         if let Some(reason) = person_reason(error) {
             object.insert(String::from("reason"), serde_json::json!(reason));
+        }
+        if let Some(block) = organisation_block_of(error) {
+            object.insert(
+                String::from("refusalClass"),
+                serde_json::json!(block.class.as_str()),
+            );
+        }
+        if let Some((source, detail)) = refusal_of(error) {
+            object.insert(
+                String::from("refusalSource"),
+                serde_json::json!(refusal_source_wire(source)),
+            );
+            if let Some(detail) = detail {
+                object.insert(String::from("policyDetail"), serde_json::json!(detail));
+            }
         }
     }
     state

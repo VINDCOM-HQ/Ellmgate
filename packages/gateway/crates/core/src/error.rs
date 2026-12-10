@@ -239,7 +239,11 @@ pub enum ForbiddenReason {
     BotScope,
     EnterpriseEditionRequired,
     LicenseFeatureRequired(&'static str),
+    ToolPolicyBlocked,
 }
+
+pub const TOOL_POLICY_BLOCKED_CODE: &str = "policy_blocked";
+pub const TOOL_POLICY_BLOCKED_MESSAGE: &str = "Blocked by your organisation's policy.";
 
 impl ForbiddenReason {
     pub fn client_message(&self) -> std::borrow::Cow<'_, str> {
@@ -278,6 +282,7 @@ impl ForbiddenReason {
             Self::BotScope => "this operation is not available to bots",
             Self::EnterpriseEditionRequired => ENTERPRISE_EDITION_REQUIRED_MESSAGE,
             Self::LicenseFeatureRequired(_) => LICENSE_FEATURE_REQUIRED_MESSAGE,
+            Self::ToolPolicyBlocked => TOOL_POLICY_BLOCKED_MESSAGE,
         }
     }
 }
@@ -459,6 +464,7 @@ impl GatewayError {
                 Some(ATTACHMENTS_DISABLED_CODE)
             }
             Self::Forbidden(ForbiddenReason::WebAccessDenied(_)) => Some("web_access_denied"),
+            Self::Forbidden(ForbiddenReason::ToolPolicyBlocked) => Some(TOOL_POLICY_BLOCKED_CODE),
             Self::Forbidden(ForbiddenReason::SessionExportsDisabled) => {
                 Some("session_exports_disabled")
             }

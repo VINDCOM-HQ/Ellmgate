@@ -20,6 +20,7 @@ const VALUE_DELIMITER: char = '=';
 const KEY_OPEN: char = '(';
 const KEY_CLOSE: char = ')';
 const EVERY_TARGET: &str = "*";
+const URL_TARGET_FIELD: &str = "url";
 const OPTIONAL_ARGUMENTS_SUFFIX: &str = " *";
 const NAME_RESERVED: &[char] = &['%', ';', '=', '(', ')', ':', '*', '?'];
 const VALUE_RESERVED: &[char] = &['%', ';', '(', ')', '*', '?'];
@@ -48,6 +49,11 @@ impl RuleTarget {
     }
 
     #[must_use]
+    pub fn matches_url_rule(&self, pattern: &str, action: RuleAction) -> bool {
+        crate::url_rule::url_rule_matches(self.text(), pattern, action)
+    }
+
+    #[must_use]
     pub fn text(&self) -> &str {
         match self {
             Self::ArgumentKey(text) | Self::Text(text) => text,
@@ -59,9 +65,28 @@ impl RuleTarget {
 pub fn managed_target_field(tool: &str) -> Option<&'static str> {
     match tool {
         "websearch" => Some("query"),
-        "webfetch" => Some("url"),
+        "webfetch" => Some(URL_TARGET_FIELD),
         "task" => Some("subagent_type"),
         _ => None,
+    }
+}
+
+#[must_use]
+pub fn is_url_target(tool: &str) -> bool {
+    managed_target_field(tool) == Some(URL_TARGET_FIELD)
+}
+
+#[must_use]
+pub fn tool_rule_matches(
+    tool: &str,
+    target: &RuleTarget,
+    pattern: &str,
+    action: RuleAction,
+) -> bool {
+    if is_url_target(tool) {
+        target.matches_url_rule(pattern, action)
+    } else {
+        target.matches_rule(pattern, action)
     }
 }
 

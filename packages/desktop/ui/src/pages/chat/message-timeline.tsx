@@ -7,6 +7,9 @@ import { normalizeWheelDelta } from "@/pages/chat/message-gesture"
 import { gestureReachesTimeline } from "./timeline-gesture"
 import type { ScrollFlags } from "./scroll-metrics"
 import { MAX_HELD_MESSAGES } from "@/context/conversation/message-history"
+import type { PolicyStop } from "@/context/policy/policy-outcome"
+import type { PolicyChoices } from "@/pages/chat/policy/policy-notices"
+import { PolicyBlockNotice } from "@/pages/chat/policy/policy-notices"
 
 type Translate = (key: string, vars?: Record<string, string | number | boolean>) => string
 
@@ -44,6 +47,8 @@ export type MessageTimelineProps = {
   onUnregisterMessage: (id: string) => void
   onFirstTurnMount?: () => void
   onToggleExpanded: (id: string) => void
+  policyStop?: (turnId: string) => PolicyStop | undefined
+  policyChoices?: (turnId: string, stop: PolicyStop) => PolicyChoices | undefined
 }
 
 function JumpToLatest(props: { visible: boolean; onJump: () => void }) {
@@ -121,6 +126,11 @@ function TurnSlot(props: { message: PromptMessage; timeline: MessageTimelineProp
           message: "px-4 md:px-6 w-full",
         }}
       />
+      <Show when={timeline.policyStop?.(turnID)}>
+        {(stop) => (
+          <PolicyBlockNotice stop={stop()} t={timeline.t} choices={timeline.policyChoices?.(turnID, stop())} />
+        )}
+      </Show>
     </div>
   )
 }

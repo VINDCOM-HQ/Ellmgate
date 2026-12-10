@@ -220,6 +220,9 @@ pub(crate) enum ProofPurpose {
     Packs,
     Attest,
     Relinquish,
+    AgentHeartbeat,
+    AgentPolicy,
+    AgentInventory,
     #[cfg(test)]
     Register,
 }
@@ -236,6 +239,9 @@ impl ProofPurpose {
             Self::Packs => "packs",
             Self::Attest => "attest",
             Self::Relinquish => "relinquish",
+            Self::AgentHeartbeat => "agent_heartbeat",
+            Self::AgentPolicy => "agent_policy",
+            Self::AgentInventory => "agent_inventory",
             #[cfg(test)]
             Self::Register => "register",
         }
@@ -253,6 +259,9 @@ impl ProofPurpose {
             Self::Packs,
             Self::Attest,
             Self::Relinquish,
+            Self::AgentHeartbeat,
+            Self::AgentPolicy,
+            Self::AgentInventory,
             Self::Register,
         ]
         .into_iter()
@@ -278,6 +287,9 @@ pub(crate) fn accepts_purpose(kind: ProofKind, purpose: ProofPurpose) -> bool {
                 | ProofPurpose::Logs
                 | ProofPurpose::Packs
                 | ProofPurpose::Attest
+                | ProofPurpose::AgentHeartbeat
+                | ProofPurpose::AgentPolicy
+                | ProofPurpose::AgentInventory
         ),
         ProofKind::UserKey => matches!(
             purpose,

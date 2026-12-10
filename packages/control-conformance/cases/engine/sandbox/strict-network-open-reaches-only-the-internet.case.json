@@ -94,7 +94,7 @@
         ],
         "roleIds": [],
         "userIds": [],
-        "priority": 100,
+        "priority": 110,
         "enabled": true
       },
       "capture": [

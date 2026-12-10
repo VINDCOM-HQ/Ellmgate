@@ -43,6 +43,7 @@ describe("spa OAuth redirect allowlist", () => {
   it("does not admit a plain http additional origin in production", () => {
     process.env.ADDITIONAL_CORS_ORIGINS = "http://webui.corp.example"
     expect(isAllowedSpaOAuthRedirectUri("http://webui.corp.example/auth/callback")).toBe(false)
+    expect(isAllowedSpaOAuthRedirectUri("http://localhost:4455/auth/callback")).toBe(false)
   })
 
   it("refuses the desktop shell scheme as a WebUI callback", () => {

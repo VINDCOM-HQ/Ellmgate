@@ -1,24 +1,13 @@
-import { z } from "zod"
 import { eq } from "drizzle-orm"
 import { db } from "#db"
 import { managedCommandTable } from "#schema"
 import { requireAuth, requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
+import { CommandInput } from "#lib/server/command-input.ts"
 import type { RequestHandler } from "./$types"
 import { createdOnce } from "#lib/server/created-once.ts"
-
-const createCommandSchema = z
-  .object({
-    name: z.string().min(1).max(128),
-    template: z.string().min(1),
-    description: z.string().max(512).optional(),
-    agent: z.string().max(128).optional(),
-    model: z.string().max(255).optional(),
-    subtask: z.boolean().optional(),
-  })
-  .strict()
 
 export const GET: RequestHandler = async ({ request }) => {
   try {
@@ -36,7 +25,7 @@ export const GET: RequestHandler = async ({ request }) => {
 export const POST: RequestHandler = async ({ request }) => {
   try {
     const auth = await requireRole(request, "manage_ai")
-    const body = await parseBody(request, createCommandSchema)
+    const body = await parseBody(request, CommandInput.Create)
     return await createdOnce("commands", request, auth, body, async () => {
       const [command] = await db()
         .insert(managedCommandTable)
@@ -51,7 +40,7 @@ export const POST: RequestHandler = async ({ request }) => {
         })
         .returning()
 
-      await auditLog(auth, request, 201)
+      await recordConsoleChange(auth, request, 201, { resourceId: command.id, before: null, after: command })
       ConfigPublisher.publishConfigChanged(auth.tenantId, "commands")
       return createdResponse(request, command.id, { data: command })
     })

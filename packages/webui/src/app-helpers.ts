@@ -57,19 +57,19 @@ export function readSessionsListExpanded(): boolean {
   }
 }
 
-export function pinnedStorageKey(scope: string): string {
-  return `ellmgate:webui:pinned:${scope}`
+const LEGACY_PINNED_KEY_PREFIX = "ellmgate:webui:pinned:"
+
+function legacyPinnedKeys(storage: Storage): string[] {
+  return Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter(
+    (key): key is string => key != null && key.startsWith(LEGACY_PINNED_KEY_PREFIX),
+  )
 }
 
-export function readPinnedIds(scope: string): Set<string> {
+export function removeLegacyPinnedKeys(readStorage: () => Storage = () => localStorage): void {
   try {
-    const raw = localStorage.getItem(pinnedStorageKey(scope))
-    if (!raw) return new Set()
-    const arr = JSON.parse(raw)
-    return Array.isArray(arr) ? new Set(arr.filter((x): x is string => typeof x === "string")) : new Set()
-  } catch {
-    return new Set()
-  }
+    const storage = readStorage()
+    for (const key of legacyPinnedKeys(storage)) storage.removeItem(key)
+  } catch {}
 }
 
 export function persistSessionsListExpanded(value: boolean) {

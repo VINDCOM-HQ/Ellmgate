@@ -5,7 +5,7 @@ import { z } from "zod"
 import { clearIdentityEnvVarsNotAssignedInFiles } from "./lib/server/clear-identity-env-from-dotenv"
 import { getAssignedKeysCached, hasAnyDotenvFileInPackage } from "./lib/server/env-dotenv-assignment-keys"
 import { normalizePrivateEnv } from "./lib/server/env-normalize"
-import { loadPackageDotenv } from "./lib/server/package-dotenv"
+import { loadPackageDotenv, packageDotenvDisabled } from "./lib/server/package-dotenv"
 import { applyIdentityProviderEnvRules } from "./lib/server/identity-provider-env-rules"
 import { gatewayUrlSchema } from "./lib/server/gateway-url-config"
 
@@ -98,7 +98,7 @@ export function envForIdentityProvider(): Record<string, string | undefined> {
   const fromFiles = mergePackageDotenv()
   let merged = normalizePrivateEnv(mergePrivateEnv())
 
-  if (hasAnyDotenvFileInPackage(root, mode)) {
+  if (!packageDotenvDisabled() && hasAnyDotenvFileInPackage(root, mode)) {
     const assignedKeys = getAssignedKeysCached(root, mode)
     merged = normalizePrivateEnv(clearIdentityEnvVarsNotAssignedInFiles(merged, assignedKeys))
   }
@@ -191,7 +191,6 @@ const envSchema = z
     DEK_CRYPTO_PERIOD_DAYS: z.coerce.number().int().positive().optional(),
     GATEWAY_TO_CONSOLE_TOKEN: z.string().min(32, "GATEWAY_TO_CONSOLE_TOKEN must be at least 32 characters").optional(),
     CONSOLE_TO_GATEWAY_TOKEN: z.string().min(32, "CONSOLE_TO_GATEWAY_TOKEN must be at least 32 characters").optional(),
-    HIVEMIND_SERVICE_TOKEN: z.string().min(32, "HIVEMIND_SERVICE_TOKEN must be at least 32 characters").optional(),
     GATEWAY_DATABASE_URL: z.string().url().optional(),
     GATEWAY_DATABASE_ROLE: z.string().optional(),
     GATEWAY_URL: gatewayUrlSchema,

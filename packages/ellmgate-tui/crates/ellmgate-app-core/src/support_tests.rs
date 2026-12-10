@@ -131,6 +131,7 @@ pub fn session(id: &str) -> AgentSession {
         change_summary: None,
         tool_rules: None,
         rewind: None,
+        policy_hold: None,
     }
 }
 

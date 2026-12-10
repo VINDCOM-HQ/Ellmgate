@@ -59,7 +59,7 @@ const PAGE_HELP: PageHelpEntry[] = [
     route: "/console-assistant",
     title: "Console Assistant",
     summary:
-      "Assign the persona that powers the admin console AI panel. Personas define prompt and model; Models controls LLM availability and role access.",
+      "Assign the persona that powers the admin console AI panel, and choose the documentation pages it may search. Personas define prompt and model; Models controls LLM availability and role access. Official Ellmgate docs stay included.",
   },
   {
     route: "/advisor",
@@ -125,6 +125,12 @@ const PAGE_HELP: PageHelpEntry[] = [
     route: "/sandbox-policies",
     title: "Sandbox Policies",
     summary: "Execution sandbox rules limiting filesystem, network, and subprocess access for agent commands.",
+  },
+  {
+    route: "/elevated-execution",
+    title: "Elevated execution",
+    summary:
+      "Whether the agent may run commands and use files while Ellmgate runs with administrator or root rights; Refuse is the default.",
   },
   {
     route: "/security",

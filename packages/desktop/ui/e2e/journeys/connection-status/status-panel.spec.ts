@@ -6,9 +6,9 @@ test.describe("status popover", () => {
     await openSession()
   })
 
-  test("status popover lists the servers, MCP and plugins tabs", async ({ page }) => {
+  test("status popover lists the servers and MCP tabs", async ({ page }) => {
     const popover = await openStatusPopover(page)
-    for (const tab of ["servers", "mcp", "plugins"] as const) {
+    for (const tab of ["servers", "mcp"] as const) {
       await expect(statusTab(popover, tab)).toBeVisible()
     }
     await page.keyboard.press("Escape")
@@ -21,15 +21,13 @@ test.describe("status popover", () => {
     await expect(popover.locator('[role="tabpanel"]').first().locator("button").first()).toBeVisible()
   })
 
-  for (const tab of ["mcp", "plugins"] as const) {
-    test(`status popover switches to the ${tab} tab`, async ({ page }) => {
-      const popover = await openStatusPopover(page)
-      const trigger = statusTab(popover, tab)
-      await trigger.click()
-      await expect(trigger).toHaveAttribute("aria-selected", "true")
-      await expect(visibleTabPanel(popover)).toBeVisible()
-    })
-  }
+  test("status popover switches to the MCP tab", async ({ page }) => {
+    const popover = await openStatusPopover(page)
+    const trigger = statusTab(popover, "mcp")
+    await trigger.click()
+    await expect(trigger).toHaveAttribute("aria-selected", "true")
+    await expect(visibleTabPanel(popover)).toBeVisible()
+  })
 
   test("Escape closes the status popover", async ({ page }) => {
     const popover = await openStatusPopover(page)

@@ -105,6 +105,8 @@ describe("the device report in the chat panel", () => {
 
   it("labels sources and adds the sent time only to a sent report", () => {
     expect(deviceSourceLabel({ kind: "known", source: "browser_extension" })).toBe("Browser extensions")
+    expect(deviceSourceLabel({ kind: "known", source: "mcp_server" })).toBe("MCP servers")
+    expect(deviceSourceLabel({ kind: "known", source: "api_key" })).toBe("AI API keys")
     expect(deviceSourceLabel({ kind: "other", text: "new_source" })).toBe("new_source")
     const pending = deliver(initialState, [{ ...sentReport, status: "pending" }]).deviceReport
     expect(pending && deviceReportStatus(pending, formatTime)).toBe("Waiting to be sent to your Admin Console")

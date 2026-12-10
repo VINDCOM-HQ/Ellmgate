@@ -1,0 +1,54 @@
+---
+title: "Elevated Execution"
+description: "Decide whether the agent may run commands and use files when Ellmgate is started with administrator or root rights: Refuse by default, or allow it for named people on named devices."
+---
+
+When someone starts Desktop, the TUI or VS Code with administrator rights (Run as administrator, `sudo`, or a root, SYSTEM or service account on a server), every command the agent runs and every file it reads or writes inherits those rights. Elevated execution decides whether that is allowed. It is part of Community Edition.
+
+Open **Configuration → Security → Elevated execution** in the Admin Console (`/elevated-execution`).
+
+## The Three Values
+
+| Value                   | What the agent can do while Ellmgate runs elevated                                                                                                                                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Refuse** (default)    | No command line, no file reading, listing or searching, no file changes, no local plugin tools and no subagents. Chat, web search and fetch, the organisation's MCP tools, the task list, questions and session recall still work. The turn stops and the person is told to restart Ellmgate normally. |
+| **Allow with approval** | Every local tool call asks the person first, marked "runs with administrator rights". The approval is never remembered. Where nobody can answer, such as a bot host, the call is refused.                                                                                                              |
+| **Allow**               | This check no longer stops the agent. Your policies, organisation controls, sandbox policies, web access and audit still apply.                                                                                                                                                                        |
+
+Refuse applies to every deployment from the release that introduced it, including existing ones. Nothing is allowed until you add an entry.
+
+When the value for a person and device is Refuse, running commands that raise privileges (such as `sudo`, `runas` or a privileged container) is also refused in normal sessions, including inside nested shells and wrappers. In a normal session nothing else is refused: scripts, interpreters, unknown programs and commands whose effect cannot be checked stay governed by the [organisation controls](/admin-console/policies#organisation-controls) you apply.
+
+## Entries
+
+An entry allows (or refuses) elevated execution for **people** on **devices**. Both must match the same entry:
+
+- **People:** named people, roles, or anyone.
+- **Devices:** enrolled devices, device groups (every device enrolled through one enrolment token, named by the token's label), hostnames, or any enrolled device. A hostname is reported by the device itself, so it matches only when it is the hostname recorded at enrolment and no other enrolled device has it. Prefer an enrolled device or a group.
+- Optional: require a hardware-backed machine key (TPM), an expiry date and a note.
+
+Any matching Refuse entry wins. Otherwise the stricter of Allow with approval and Allow applies. A device that is not enrolled, whose enrolment was revoked, or that looks like a copy of another device never matches. An entry that names only people warns that it applies on every device they use.
+
+The page also shows the result for a chosen person and device, the devices that reported running elevated, and recent refusals.
+
+### Starting From a Device
+
+On the [Agents](/admin-console/agents-monitoring) page, a device's row menu (**More actions**) and its detail page offer **Allow elevated execution…** for an enrolled device. It opens this page with a new entry for that device and the person signed in on it, set to **Allow with approval**. Review the people, devices, expiry and note, then choose **Create entry**; nothing changes until you do. The shortcut needs **Manage security**.
+
+The **Effective result** of a tool access policy on the [Policies](/admin-console/policies#effective-result) page also shows the elevated execution value for a chosen person and enrolled device.
+
+## On the Device
+
+The engine checks whether it runs elevated when it starts, when a turn starts and before every tool call. If the check fails, or the operating system is not supported, it treats the engine as elevated. An exception is signed by the Admin Console and bound to the person and the device key that fetched it; the engine checks the signature again whenever it uses a saved exception, and uses Refuse when the configuration is missing, cannot be verified or has expired.
+
+Elevated execution complements, and does not replace, the operating system's own account controls: keep administrator access on your devices limited with your usual device management.
+
+## Who Can Open and Change It
+
+| Action                          | Permission needed                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------- |
+| Open the page and read entries  | **Manage security** (`manage_security`) or **View configuration** (`view_configuration`) |
+| Create, edit or delete an entry | **Manage security** (`manage_security`)                                                  |
+| Use **Allow elevated execution…** on the Agents page | **Manage security** (`manage_security`)                                   |
+
+Every change is recorded in the audit trail. Devices upload `agent.tool_call.elevated_refused` and `agent.tool_call.elevated_session` events ([Audit Events](/reference/audit-events#agent-events-from-devices)).

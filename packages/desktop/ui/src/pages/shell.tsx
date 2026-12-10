@@ -12,7 +12,6 @@ import { useEngineConnection } from "@/context/engine/engine-connection"
 import { useAlerts } from "@/context/alerts/alerts"
 import { useActions } from "@/context/actions/actions"
 import { useLocale } from "@/context/locale/locale"
-import { useLinkOpener } from "@/hooks/use-link-opener"
 import { tryDecodeBase64 } from "@/utils/safe-base64"
 import { PreferencesDialog } from "@/components/settings/preferences-dialog"
 import { ProjectEditorDialog } from "@/components/project-editor/project-editor"
@@ -24,7 +23,9 @@ import { createLayoutPageStore } from "./shell/page-store"
 import { createSidebarHover } from "./shell/sidebar-hover"
 import { useUpdatePoller } from "./shell/update-poller"
 import { useAttentionAlerts } from "./shell/attention-alerts"
+import type { AgentSession } from "@ellmgate-ai/sdk"
 import { createWorkspaceActions } from "./shell/workspace-actions"
+import { DialogDeleteSession } from "@/pages/chat/dialog-delete-session"
 import { createProjectNavigation } from "./shell/project-navigation"
 import { createSessionCycler } from "./shell/session-cycling"
 import { buildLayoutCommands } from "./shell/layout-commands"
@@ -37,7 +38,6 @@ import {
   useRememberSession,
   useWindowChrome,
 } from "./shell/layout-effects"
-import { SUPPORT_FEEDBACK_URL } from "@/utils/support-contact"
 
 type DragMove = { draggable?: { id: string | number }; droppable?: { id: string | number } | null }
 
@@ -67,7 +67,6 @@ export default function Layout(props: ParentProps) {
   const registry = useActions()
   const lang = useLocale()
   const go = useNavigate()
-  const openLink = useLinkOpener()
   const theme = useTheme()
 
   const pageReady = createMemo(() => page.ready())
@@ -137,6 +136,15 @@ export default function Layout(props: ParentProps) {
   })
 
   const openSettings = () => dialogs.open(() => <PreferencesDialog />)
+  const confirmDeleteSession = (session: AgentSession) =>
+    dialogs.open(() => (
+      <DialogDeleteSession
+        name={session.title || lang.t("chats.untitled")}
+        i18n={lang}
+        dialog={dialogs}
+        onConfirm={() => actions.deleteSession(session)}
+      />
+    ))
   const archiveCurrent = () => {
     const active = workspaces.currentSessions().find((session) => session.id === route.id)
     if (active) void actions.archiveSession(active)
@@ -199,8 +207,6 @@ export default function Layout(props: ParentProps) {
           settingsLabel: () => lang.t("nav.prefs"),
           settingsKeybind: () => registry.keybind("prefs:show"),
           onOpenSettings: openSettings,
-          helpLabel: () => lang.t("nav.helpLink"),
-          onOpenHelp: () => openLink(SUPPORT_FEEDBACK_URL),
           sidebarHovering: hover.hovering,
           nav: hover.nav,
           hoverSession: hover.session,
@@ -208,6 +214,7 @@ export default function Layout(props: ParentProps) {
           clearHoverProjectSoon: hover.clearProjectSoon,
           prefetchSession: prefetch.prefetchSession,
           archiveSession: actions.archiveSession,
+          deleteSession: confirmDeleteSession,
         }}
       >
         {props.children}

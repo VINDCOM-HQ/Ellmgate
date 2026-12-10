@@ -14,6 +14,7 @@ import {
   engineTargetDir,
   type EngineProfile,
   engineProfile,
+  principalAccountEnv,
   refuseEnrolledMachine,
   startEngine,
   writeClockOffset,
@@ -81,6 +82,7 @@ import {
   stateDir,
   type StackState,
 } from "./state"
+import { ensureWebCategoryFixture, webCategoryFixtureEnv } from "./web-category-fixture"
 
 export type Cell = Pack.Cell & { readonly manifestPath: string; readonly engineManifestPath: string }
 
@@ -107,11 +109,7 @@ export type EngineLaunch = {
 
 export const ENGINE_SIGN_IN_HEADROOM_MS = 15 * 60_000
 
-export function needsFreshSignIn(
-  launch: EngineLaunch | undefined,
-  clockOffsetMs: number,
-  stackNowMs: number,
-): boolean {
+export function needsFreshSignIn(launch: EngineLaunch | undefined, clockOffsetMs: number, stackNowMs: number): boolean {
   if (launch === undefined) return false
   if (launch.signedInOffsetMs !== clockOffsetMs) return true
   return launch.signedInUntilMs !== null && launch.signedInUntilMs - stackNowMs < ENGINE_SIGN_IN_HEADROOM_MS
@@ -393,6 +391,7 @@ async function ensureConsole(stack: Stack, fakes: readonly Fake[], hook: StackEx
   const clockFile = consoleClockFile(stack.dir)
   writeClockOffset(clockFile, stack.state.clockOffsetMs)
   setDeviceOutage(deviceOutageFile(stack.dir), "up")
+  ensureWebCategoryFixture(stack.dir)
   await startConsole(
     stack.repoRoot,
     stack.state,
@@ -400,7 +399,11 @@ async function ensureConsole(stack: Stack, fakes: readonly Fake[], hook: StackEx
     consoleTrust(stack, fakes),
     (entry) => remember(stack, "console", entry),
     clockFile,
-    { ...deviceOutageEnv(stack.dir), ...(hook === null ? {} : hook.consoleEnv(extensionContext(stack, hook))) },
+    {
+      ...deviceOutageEnv(stack.dir),
+      ...webCategoryFixtureEnv(stack.dir).console,
+      ...(hook === null ? {} : hook.consoleEnv(extensionContext(stack, hook))),
+    },
   )
   stack.state = {
     ...stack.state,
@@ -547,7 +550,8 @@ async function signIn(stack: Stack, attempt = 1): Promise<ConsoleClient> {
 }
 
 export async function useGateway(stack: Stack, cell: Cell, caseEnv: Readonly<Record<string, string>>): Promise<void> {
-  const env = { ...caseEnv, ...gatewayTrustEnv(stack.anchor, caseEnv) }
+  ensureWebCategoryFixture(stack.dir)
+  const env = { ...webCategoryFixtureEnv(stack.dir).gateway, ...caseEnv, ...gatewayTrustEnv(stack.anchor, caseEnv) }
   const envKey = `${cell.id}:${JSON.stringify(Object.entries(env).sort())}`
   const fresh = stack.built.has(cell.id)
   if (fresh && stack.state.gatewayEnvKey === envKey && running(stack.state, "gateway")) return
@@ -681,7 +685,8 @@ async function startEngineAs(
   })
   const home = join(profile.root, "home")
   writeEngineFixture(home, fixture)
-  const launched = { ...profile, env: { ...profile.env, ...fixtureEnv(home, fixture, process.env) } }
+  const account = identity.name === OWNER_IDENTITY ? {} : principalAccountEnv(identity.name)
+  const launched = { ...profile, env: { ...profile.env, ...account, ...fixtureEnv(home, fixture, process.env) } }
   const caller = await launchEngine(stack, cell, launched)
   await enrolEngine(caller, client, `conformance engine ${cell.id}`)
   const handed = withHeadroom(identity, () => stackNow(stack))

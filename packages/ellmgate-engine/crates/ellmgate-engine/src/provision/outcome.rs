@@ -120,7 +120,9 @@ impl ProvisionFailure {
             "invalid-machine-policy" => ErrorCode::MachinePolicyInvalid,
             "deployment-mismatch" => ErrorCode::DeploymentMismatch,
             "trust-changed" => ErrorCode::Conflict,
-            "config-format-unsupported" => ErrorCode::EngineUpdateRequired,
+            "config-format-unsupported" | "engine-update-required" => {
+                ErrorCode::EngineUpdateRequired
+            }
             "enrollment-revoked" => ErrorCode::EnrollmentRevoked,
             "enrolled-device-required" => ErrorCode::EnrolledDeviceRequired,
             "integrity" => ErrorCode::ConfigUnverified,

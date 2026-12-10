@@ -1,0 +1,16 @@
+{
+  "id": "sn_02",
+  "workspaceId": "ws_1",
+  "workspacePath": "/abs/path",
+  "slug": "calm-heron",
+  "title": "Clean the build",
+  "engineVersion": "0.1.0",
+  "createdAt": "2024-11-14T02:06:40.000Z",
+  "updatedAt": "2024-11-14T02:07:10.000Z",
+  "policyHold": {
+    "class": "file_delete",
+    "heldAt": "2024-11-14T02:07:10.000Z",
+    "reason": "session_limit",
+    "acknowledgementRequired": true
+  }
+}

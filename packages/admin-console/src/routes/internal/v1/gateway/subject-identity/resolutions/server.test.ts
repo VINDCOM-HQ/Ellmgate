@@ -67,11 +67,11 @@ mock.module("#lib/server/api-utils.ts", () => ({
 }))
 
 mock.module("#lib/server/enterprise-loader.ts", () => ({
-  loadHiveMindConsoleServer: async () => {
+  loadConsoleExtensions: async () => {
     moduleLoads += 1
     if (!editionInstalled) throw new EnterpriseEditionRequired()
     return {
-      resolveCanonicalSubjectId: async (input: { tenantId: string; externalSubjectId: string }) => {
+      resolveSubjectIdentity: async (input: { tenantId: string; externalSubjectId: string }) => {
         resolveCalls = [...resolveCalls, input]
         return resolution
       },
@@ -124,13 +124,13 @@ describe("POST /internal/v1/gateway/subject-identity/resolutions", () => {
     expect(body.error.message).toBe("The subject identity could not be resolved")
   })
 
-  it("fails closed with license_required when the HiveMind module is absent", async () => {
+  it("fails closed with license_required when the Enterprise extension module is absent", async () => {
     editionInstalled = false
     const res = await call({ externalSubjectId: "oid-1" })
     expect(res.status).toBe(403)
     const body = (await res.json()) as { error: { code: string; message: string } }
     expect(body.error.code).toBe("license_required")
-    expect(body.error.message).not.toMatch(/node_modules|[\\/]src[\\/]|ee[\\/]|hivemind/i)
+    expect(body.error.message).not.toMatch(/node_modules|[\\/]src[\\/]|ee[\\/]|@vindcom/i)
     expect(resolveCalls).toEqual([])
   })
 

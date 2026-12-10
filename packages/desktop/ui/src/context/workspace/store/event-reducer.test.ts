@@ -125,6 +125,20 @@ describe("applyDirectoryEvent", () => {
     expect(store.sessionTotal).toBe(2)
   })
 
+  test("records the hold of a session the organisation's policy stopped", () => {
+    const { store, apply } = directory(baseState({ session: [session({ id: "sn_held" })], sessionTotal: 1 }))
+    const hold = {
+      class: "file_delete" as const,
+      heldAt: timestampOf(5),
+      reason: "session_limit" as const,
+      acknowledgementRequired: true,
+    }
+    apply(frame({ event: "session.policy_blocked", workspace: WORKSPACE, data: { sessionId: "sn_held", hold } }))
+    expect(store.session[0]?.policyHold).toEqual(hold)
+    apply(frame({ event: "session.policy_blocked", workspace: WORKSPACE, data: { sessionId: "sn_unknown", hold } }))
+    expect(store.session.map((entry) => entry.id)).toEqual(["sn_held"])
+  })
+
   test("cleans session caches when a session is archived", () => {
     const message = prompt("mg_1", "sn_1", 0)
     const { store, apply } = directory(

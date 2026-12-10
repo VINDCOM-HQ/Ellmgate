@@ -117,6 +117,11 @@ async fn run_task_tool(
         .as_ref()
         .err()
         .is_some_and(crate::tool_approval::requires_approval);
+    let policy_block = result
+        .as_ref()
+        .err()
+        .and_then(crate::tool_policy::policy_refusal_of)
+        .cloned();
     let (content, status) = match result {
         Ok(text) => {
             sink.emit(TurnEvent::SubagentDone(SubagentDone {
@@ -148,6 +153,7 @@ async fn run_task_tool(
         is_mcp: false,
         mcp_transport_failure: None,
         approval_required,
+        policy_block,
     }
 }
 
@@ -207,6 +213,11 @@ pub(super) async fn execute_tool_call_with_subagent_events(
         .as_ref()
         .err()
         .is_some_and(crate::tool_approval::requires_approval);
+    let policy_block = outcome
+        .as_ref()
+        .err()
+        .and_then(crate::tool_policy::policy_refusal_of)
+        .cloned();
     let mcp_transport_failure = outcome
         .as_ref()
         .err()
@@ -240,6 +251,7 @@ pub(super) async fn execute_tool_call_with_subagent_events(
         is_mcp,
         mcp_transport_failure,
         approval_required,
+        policy_block,
     }
 }
 
@@ -254,6 +266,8 @@ pub(super) async fn run_agentic_loop(
     let user_message_id = params.user_message_id;
     let stream_live = sse_tx.is_some();
     let advisor_review = super::advisor_gate::AdvisorReview::default();
+    let mut policy_blocks =
+        crate::policy_block::PolicyBlockTurn::new(registry.policy_block_settings());
     let params = if stream_live {
         advisor_review.watch(params)
     } else {
@@ -358,6 +372,8 @@ pub(super) async fn run_agentic_loop(
                 crate::tool_approval::APPROVAL_REQUIRED,
             ));
         }
+        let policy_end =
+            observe_policy_blocks(&mut policy_blocks, &registry, params.session_id, &records).await;
         for (tc, record) in outcome.tool_calls.iter().zip(records) {
             let tool_content = match params.content_scanner.as_ref() {
                 Some(scanner) => {
@@ -405,9 +421,76 @@ pub(super) async fn run_agentic_loop(
                 attachments: Vec::new(),
             });
         }
+        if let Some(end) = policy_end {
+            let hold = settle_policy_end(&params, &registry, &end).await;
+            final_outcome = Some(policy_ended_outcome(outcome, &end, hold));
+            break;
+        }
     }
 
     final_outcome.ok_or_else(|| GatewayError::BadRequest("agent exceeded max tool steps".into()))
+}
+
+async fn observe_policy_blocks(
+    turn: &mut crate::policy_block::PolicyBlockTurn,
+    registry: &AgentToolRegistry,
+    session_id: Uuid,
+    records: &[ToolTurnRecord],
+) -> Option<crate::policy_block::TurnPolicyEnd> {
+    let refusals: Vec<&crate::tool_policy::ToolPolicyRefusal> = records
+        .iter()
+        .filter_map(|record| record.policy_block.as_ref())
+        .collect();
+    if refusals.is_empty() {
+        return None;
+    }
+    let added = u32::try_from(refusals.len()).unwrap_or(u32::MAX);
+    let session_blocks = registry
+        .count_session_policy_blocks(session_id, added)
+        .await;
+    turn.observe(&refusals, session_blocks)
+}
+
+async fn settle_policy_end(
+    params: &StartStreamParams,
+    registry: &AgentToolRegistry,
+    end: &crate::policy_block::TurnPolicyEnd,
+) -> Option<ellmgate_gateway_api::sessions::PolicyHold> {
+    if let Some(repeated) = end.repeated {
+        registry.audit_repeated_block(end, repeated).await;
+    }
+    if !crate::routes::chat::tool_approvals::caller_can_ask(&params.authed, params.wire_mode) {
+        return None;
+    }
+    let hold = end.hold(crate::clock::now());
+    match crate::policy_hold::record(&params.db, &params.authed, params.session_id, &hold).await {
+        Ok(true) => Some(hold),
+        Ok(false) => None,
+        Err(error) => {
+            warn!(
+                error = %error,
+                reason = hold.reason.as_str(),
+                "the session's policy hold could not be recorded"
+            );
+            None
+        }
+    }
+}
+
+pub(crate) fn policy_ended_outcome(
+    outcome: BufferedChatOutcome,
+    end: &crate::policy_block::TurnPolicyEnd,
+    policy_hold: Option<ellmgate_gateway_api::sessions::PolicyHold>,
+) -> BufferedChatOutcome {
+    BufferedChatOutcome {
+        tool_calls: Vec::new(),
+        finish_reason: end.finish_reason().to_string(),
+        refusal_class: Some(
+            crate::tool_policy::contract_refusal_class(end.refusal_class()).to_string(),
+        ),
+        policy_hold,
+        ..outcome
+    }
 }
 
 pub(crate) fn agentic_step_is_tool_turn(_finish_reason: &str, tool_calls: &[ToolCall]) -> bool {
@@ -468,6 +551,8 @@ pub(super) async fn finish_agentic_sse(
                 sse_tx,
                 TurnEvent::Done(TurnFinished {
                     finish_reason: turn_finish_reason(&outcome.finish_reason),
+                    refusal_class: outcome.refusal_class.clone(),
+                    policy_hold: outcome.policy_hold.clone(),
                 }),
             )
             .await;

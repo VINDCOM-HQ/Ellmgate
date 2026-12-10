@@ -20,7 +20,7 @@ The editor tab, titled **Ellmgate**, shows the same chat as the side bar: both f
 
 The chat follows VS Code's colour theme, including the high contrast themes. The sign-in screen is always dark.
 
-While the engine starts, the chat shows **Starting Ellmgate** and the current step: starting the engine, then getting the sign-in settings from your admin console. It then shows the sign-in screen or your chat. If start-up fails, it shows a card that says what went wrong and what to do, the engine's own reason when the engine could not start, and buttons such as **Try again**, **Enrol Device** and **Show Log**. The messages are listed in [Troubleshooting](/vscode/troubleshooting#the-engine-will-not-start).
+While the engine starts, the chat shows **Starting Ellmgate** and the current step: starting the engine, then getting the sign-in settings from your admin console. It then shows the sign-in screen or your chat. If start-up fails, it shows a card that says what went wrong and what to do, the engine's own reason when the engine could not start, and buttons such as **Try again**, **Enrolment Status** and **Show Log**. When the device needs enrolling, the card tells you to ask your IT administrator. The messages are listed in [Troubleshooting](/vscode/troubleshooting#the-engine-will-not-start).
 
 :::note
 The engine works in the first folder of the workspace. In a multi-root workspace, open the folder you want the agent to work in as the first one. With no folder open, the engine works in an empty folder the extension keeps for this, so open your project folder first.
@@ -76,7 +76,7 @@ The first message in a new session creates the session, and it appears in the se
 - **Your messages**, as you typed them.
 - **Replies**, formatted as Markdown with code blocks.
 - **Thinking**, collapsed. Click it to read the model's reasoning, when the model provides it.
-- **Tool cards**, one for each tool the agent runs, with its name, a short title, any output (long output is cut after 4,000 characters) and a status: **pending**, **running**, **done** or **error**. A tool you refused shows **rejected by you**, with "Your reason:" and what you typed when you gave a reason. One your organisation's policy stopped shows **blocked by policy**, with "Reason:" and the reason the agent was given. A question you dismissed shows **dismissed**. Reasons are shown as plain text and cut after 400 characters.
+- **Tool cards**, one for each tool the agent runs, with its name, a short title, any output (long output is cut after 4,000 characters) and a status: **pending**, **running**, **done** or **error**. A tool you refused shows **rejected by you**, with "Your reason:" and what you typed when you gave a reason. One your organisation's policy stopped shows **blocked by policy** and the line "Blocked by your organisation's policy." The card never names the rule. When the engine knows which rule or check stopped the call, a collapsed **Policy details** row under that line holds it, like the collapsed **Thinking** row; click it to read it. A tool stopped by the agent's own permissions or a built-in rule shows **blocked by policy** with "Reason:" and the rule. A question you dismissed shows **dismissed**. Reasons and details are shown as plain text and cut after 400 characters.
 
 <ScreenshotPlaceholder shows="Tool steps in the VS Code chat panel as the agent reads and edits files." />
 
@@ -134,17 +134,52 @@ Your organisation's [permission rules](/configure/permissions) decide which tool
 
 **For an edit**, VS Code first opens a diff titled **Ellmgate proposes: _file_**, with the current file on the left and the proposed file on the right. The notification says **Ellmgate wants to edit _file_.**
 
-**For anything else**, such as a shell command, the notification says what the agent wants to do, for example **Ellmgate wants to bash.**
+**For anything else**, the notification says what the agent wants to do, for example **Ellmgate wants to run git push.** for a shell command.
 
-| Choice                     | Effect                                                                                                                                                                                                                                                                                  |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Approve**                | Allow this call once                                                                                                                                                                                                                                                                    |
-| **Allow for This Session** | Allow matching calls without asking again in this session. If your organisation requires approval every time, the call is allowed once and a message says `Your administrator requires approval every time for this action, so it was allowed once. You will be asked again next time.` |
-| **Reject**                 | Refuse it. A box asks **Optionally tell Ellmgate why you're rejecting this**; your reason goes back to the agent. Press **Esc** to skip it                                                                                                                                              |
+| Choice                     | Effect                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Approve**                | Allow this call once                                                                                                                        |
+| **Allow for This Session** | Allow this exact command (or request) again without asking, until the session ends. Shown only when your organisation's rule is a plain ask |
+| **Reject**                 | Refuse it. A box asks **Optionally tell Ellmgate why you're rejecting this**; your reason goes back to the agent. Press **Esc** to skip it  |
+
+When **Allow for This Session** is offered, the notification ends with **Allow for This Session covers only this exact command.** A different command, or the same one under another rule, still asks. When your organisation asks every time, for destructive actions, and when every edit needs approval, the notification offers only **Approve** and **Reject**, with no other message. If an older engine refuses the session approval, the same notification appears again without that choice, so you can approve once or reject.
 
 Closing the notification without choosing counts as **Reject**. The agent waits while a request is open, so if nothing seems to happen, check VS Code's notification centre (the bell in the status bar), especially with **Do Not Disturb** on.
 
 Shell commands and other tools run inside the engine's sandbox whatever you choose. See [Sandbox](/configure/sandbox).
+
+---
+
+## When Your Organisation's Policy Stops the Agent
+
+Your organisation can set its policy to end the turn when it blocks an action. A calm notice then appears under the agent's reply, for example "Your organisation's policy blocked deleting files. The agent stopped so you can review." It names only the kind of action, never the rule. Under the latest reply it offers two choices:
+
+- **Retry** sends "Try that again." The agent tries again, and the policy checks every call again.
+- **Continue without it** sends "Continue without that action." The agent carries on without the blocked action.
+
+You can also type a new message instead. When your organisation lets the agent carry on after a block and it is blocked again too often in one turn, the notice reads "Your organisation's policy blocked deleting files again, so the agent stopped." and offers no choices; send a new message to carry on.
+
+If the policy blocks the agent several times in one chat, the chat is paused. A **Paused by your organisation's policy** card appears above the prompt box with the same two choices. Each one first lifts the pause, then sends its message. Until you choose, Send shows "This chat is paused. Choose Retry or Continue without it before you send anything else." and keeps what you typed. If the pause cannot be lifted, the card stays and the panel shows "The chat could not be resumed. Check your connection and try again."
+
+### Running with administrator rights
+
+When VS Code, and so the Ellmgate engine, runs with administrator or root rights (Run as administrator, `sudo` or a service account), a **Running with administrator rights** banner stays at the top of the chat. It says what your organisation allows on this device:
+
+| Banner text                                                                                                                                                                                                                                         | What it means                                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `Ellmgate is running with administrator rights, so your organisation has turned off commands and local files. Close Ellmgate and start it as a normal user. If this machine must run elevated, ask your administrator to allow it for this device.` | The default. Chat, web search, web fetch and your organisation's MCP tools still work; commands and file tools do not |
+| `Ellmgate is running with administrator rights. Your organisation allows commands and local files with approval, so every tool call asks you first.`                                                                                                | Every command and file tool asks you first, and you cannot approve it for the rest of the chat                        |
+| `Ellmgate is running with administrator rights. Your organisation allows commands and local files to run with those rights.`                                                                                                                        | Your organisation allows it on this device; its other policies still apply                                            |
+
+There is no banner when Ellmgate runs as a normal user. Under the default, a turn that tried a command or file tool ends with "Your organisation's policy blocked running commands or using files with administrator rights. The agent stopped so you can review." and offers only **Continue without it**, because trying again would be blocked the same way. Close VS Code and start it normally to use those tools again. Your administrator sets this on the [Elevated execution](/admin-console/elevated-execution) page.
+
+### Background processes
+
+When a command left programs running in this chat, such as a dev server, a **Background processes** row with their number appears above the prompt box. Open it to see each one with what started it and when. **Stop** asks you to confirm with **Stop process** or **Cancel**. Nothing is shown when there are none. Only you can stop them; your organisation's policy never does.
+
+### Update needed
+
+If your organisation's policy needs a newer version of Ellmgate than the one on this computer, an **Update needed** card replaces the prompt box: "Your organisation's policy needs a newer version of Ellmgate. Ask your IT team to update it." VS Code also shows the same text as a warning. The panel does not keep retrying; ask IT to update Ellmgate.
 
 ---
 

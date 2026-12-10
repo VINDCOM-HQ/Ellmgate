@@ -50,8 +50,15 @@ pub(crate) fn is_enabled(config: &Value) -> bool {
 }
 
 pub(crate) fn workspace_key(directory: &str) -> String {
-    let worktree = crate::project::worktree(directory);
-    let normalised = match std::path::absolute(&worktree) {
+    key_for_worktree(&crate::project::worktree(directory))
+}
+
+pub(crate) async fn workspace_key_off_runtime(directory: &str) -> String {
+    key_for_worktree(&crate::project::worktree_off_runtime(directory).await)
+}
+
+fn key_for_worktree(worktree: &str) -> String {
+    let normalised = match std::path::absolute(worktree) {
         Ok(path) => path.to_string_lossy().replace('\\', "/"),
         Err(_) => worktree.replace('\\', "/"),
     };

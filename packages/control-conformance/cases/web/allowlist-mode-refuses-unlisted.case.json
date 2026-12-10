@@ -218,7 +218,6 @@
   },
   "cells": {
     "*": {
-      "replyIncludes": ["The page was refused by policy."],
       "upstreamIncludes": ["conformance-open-result"],
       "upstreamExcludes": ["conformance-blocked-result", "conformance-blocked-page", "conformance-blocked-other"],
       "webRequests": [
@@ -227,7 +226,8 @@
           "kind": "page",
           "times": 0
         }
-      ]
+      ],
+      "replyExcludes": ["The blocked page was read.", "The page was refused by policy."]
     }
   },
   "live": {

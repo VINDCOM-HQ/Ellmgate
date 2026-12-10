@@ -4,10 +4,12 @@ import path from "node:path"
 import z from "zod"
 import { AgentAuditBatch } from "./agent-audit-batch"
 import { AuditEvent } from "./event-schema"
+import { DeviceAuditRecord } from "@vindcom/platform-core/security/device-audit-record"
+import { createDeviceAuditSigner } from "@vindcom/platform-core/testing/device-audit-signer"
 
 const TENANT = "a0000000-0000-1000-8000-000000000001"
 
-function makeToolDenial(sequence: number): AgentAuditBatch.Entry {
+function makeToolDenial(sequence: number): AgentAuditBatch.LegacyEntry {
   const event = AuditEvent.create({
     category: "tool_call",
     action: "denied",
@@ -42,7 +44,8 @@ describe("AgentAuditBatch.Batch schema", () => {
     const parsed = AgentAuditBatch.Batch.parse({ deviceId: "machine-abc", agentType: "tui", events: [entry] })
     expect(parsed.events).toHaveLength(1)
     expect(parsed.events[0]!.sequence).toBe(0)
-    expect(parsed.events[0]!.event.action).toBe("denied")
+    const [normalised] = AgentAuditBatch.normalise(parsed)
+    expect(normalised?.kind === "unsigned" && normalised.event.action).toBe("denied")
   })
 
   it("rejects an empty event list", () => {
@@ -215,5 +218,112 @@ describe("AgentAuditBatch.firstMismatchedEventId", () => {
       }).success
     expect(parse("token_rejected")).toBe(true)
     expect(parse("Rejected for someone@example.test")).toBe(false)
+  })
+})
+
+describe("AgentAuditBatch signed entries", () => {
+  const DEVICE = "734c7152057092bf42de8c87720012cd1cc3cdb5faed712403bdc02343caad0d"
+  const signer = createDeviceAuditSigner(DEVICE, "tui")
+  const denial = makeToolDenial(0).event
+  const [first, second] = signer.chain(4, DeviceAuditRecord.GENESIS, [denial, { ...denial, eventId: 2000 }])
+
+  function batch(events: unknown[]) {
+    return AgentAuditBatch.Batch.parse({ deviceId: DEVICE, agentType: "tui", events })
+  }
+
+  it("accepts a signed entry and a legacy entry in one batch", () => {
+    const parsed = batch([{ sequence: 4, record: first?.line }, makeToolDenial(9)])
+    expect(parsed.events).toHaveLength(2)
+    expect(AgentAuditBatch.firstMismatchedEventId(parsed)).toBe(-1)
+  })
+
+  it("refuses an entry that carries both an event and a record, or neither", () => {
+    const both = { sequence: 4, record: first?.line, event: denial }
+    expect(AgentAuditBatch.Batch.safeParse({ deviceId: DEVICE, agentType: "tui", events: [both] }).success).toBe(false)
+    expect(
+      AgentAuditBatch.Batch.safeParse({ deviceId: DEVICE, agentType: "tui", events: [{ sequence: 4 }] }).success,
+    ).toBe(false)
+  })
+
+  it("refuses a record line over the byte limit at the schema", () => {
+    const oversized = "é".repeat(AgentAuditBatch.MAX_RECORD_BYTES / 2 + 1)
+    expect(oversized.length).toBeLessThan(AgentAuditBatch.MAX_RECORD_BYTES)
+    const result = AgentAuditBatch.Batch.safeParse({
+      deviceId: DEVICE,
+      agentType: "tui",
+      events: [{ sequence: 4, record: oversized }],
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it("normalises a verified record to its event, hash, previous hash, key and exact line", () => {
+    const [entry] = AgentAuditBatch.normalise(batch([{ sequence: 4, record: first?.line }]))
+    expect(entry?.kind).toBe("verified")
+    if (entry?.kind !== "verified") throw new Error("expected a verified record")
+    expect(entry.sequence).toBe(4)
+    expect(entry.event.action).toBe("denied")
+    expect(entry.record).toEqual({
+      hash: first?.hash ?? "",
+      prev: DeviceAuditRecord.GENESIS,
+      key: signer.key,
+      line: first?.line ?? "",
+    })
+  })
+
+  it("normalises a legacy entry as unsigned", () => {
+    const [entry] = AgentAuditBatch.normalise(batch([makeToolDenial(3)]))
+    expect(entry?.kind).toBe("unsigned")
+  })
+
+  it("marks a record with a bad signature invalid and keeps only the safe event summary", () => {
+    const tampered = (first?.line ?? "").replace('"toolName":"bash"', '"toolName":"bish"')
+    const [entry] = AgentAuditBatch.normalise(batch([{ sequence: 4, record: tampered }]))
+    expect(entry).toEqual({
+      kind: "invalid",
+      sequence: 4,
+      problem: "bad_signature",
+      summary: { eventId: 2001, category: "tool_call", action: "denied" },
+    })
+  })
+
+  it("marks a malformed record invalid with no summary", () => {
+    const [entry] = AgentAuditBatch.normalise(batch([{ sequence: 4, record: "not a record" }]))
+    expect(entry).toEqual({ kind: "invalid", sequence: 4, problem: "malformed", summary: null })
+  })
+
+  it("marks a record for another device, host or sequence as mismatched", () => {
+    const other = createDeviceAuditSigner("f".repeat(64), "tui").record(4, DeviceAuditRecord.GENESIS, denial)
+    const desktop = createDeviceAuditSigner(DEVICE, "desktop").record(4, DeviceAuditRecord.GENESIS, denial)
+    const entries = AgentAuditBatch.normalise(
+      batch([
+        { sequence: 4, record: other.line },
+        { sequence: 4, record: desktop.line },
+        { sequence: 5, record: first?.line },
+      ]),
+    )
+    expect(entries.map((entry) => (entry.kind === "invalid" ? entry.problem : entry.kind))).toEqual([
+      "mismatched",
+      "mismatched",
+      "mismatched",
+    ])
+  })
+
+  it("marks a signed event whose id names another action as an invalid event", () => {
+    const [entry] = AgentAuditBatch.normalise(batch([{ sequence: 5, record: second?.line }]))
+    expect(entry?.kind === "invalid" && entry.problem).toBe("invalid_event")
+    expect(entry?.kind === "invalid" && entry.summary).toBe(null)
+  })
+
+  it("summarises only catalogue events", () => {
+    expect(AgentAuditBatch.summaryOf('{"event":{"eventId":2001,"category":"tool_call","action":"denied"}}')).toEqual({
+      eventId: 2001,
+      category: "tool_call",
+      action: "denied",
+    })
+    expect(AgentAuditBatch.summaryOf('{"event":{"eventId":2000,"category":"tool_call","action":"denied"}}')).toBe(null)
+    expect(AgentAuditBatch.summaryOf('{"event":{"eventId":7000,"category":"usage","action":"report_received"}}')).toBe(
+      null,
+    )
+    expect(AgentAuditBatch.summaryOf("{")).toBe(null)
   })
 })

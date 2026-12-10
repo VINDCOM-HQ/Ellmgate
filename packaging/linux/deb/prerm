@@ -6,6 +6,8 @@ APPARMOR_PROFILE=/etc/apparmor.d/ellmgate
 
 @ELLMGATE_STOP_ENGINES@
 
+@ELLMGATE_MACHINE_SERVICES@
+
 unload_apparmor_profile() {
   [ -f "$APPARMOR_PROFILE" ] || return 0
   command -v aa-enabled >/dev/null 2>&1 || return 0
@@ -16,13 +18,17 @@ unload_apparmor_profile() {
 
 case "${1:-}" in
   remove)
+    disable_ellmgate_machine_services
     stop_ellmgate_engines
     if [ -x "$CLI" ]; then
       "$CLI" unenroll --machine --yes || printf 'ellmgate: machine unenrolment failed; revoke this device in the admin console\n' >&2
     fi
     unload_apparmor_profile
     ;;
-  upgrade | failed-upgrade | deconfigure) stop_ellmgate_engines ;;
+  upgrade | failed-upgrade | deconfigure)
+    stop_ellmgate_machine_services
+    stop_ellmgate_engines
+    ;;
   *)
     printf 'prerm called with unknown argument: %s\n' "${1:-}" >&2
     exit 1

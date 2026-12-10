@@ -2,7 +2,7 @@ import { nowMs } from "@vindcom/admin-console-core/clock"
 import { z } from "zod"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
 import { ApiError, handleError, parseInput } from "#lib/server/api-utils.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { resolveActorUserId } from "#lib/server/actor-user.ts"
 import { toTokenInfo } from "#lib/server/enrollment/token-service.ts"
 import { revokeEnrollmentToken, tokenDeviceCount } from "#lib/server/enrollment/token-lifecycle.ts"
@@ -24,10 +24,13 @@ export const POST: RequestHandler = async ({ request, params }) => {
     })
     if (outcome.kind === "not_found") throw new ApiError(404, "Enrollment token not found")
     if (outcome.kind === "revoked") {
-      await auditLog(auth, request, 200, {
+      await recordConsoleChange(auth, request, 200, {
         action: "enrollment_token_revoke",
         resource: "enrollment_token",
         resourceId: id,
+        before: { revoked: false, revokedAt: null, revokedBy: null },
+        after: { revoked: outcome.row.revoked, revokedAt: outcome.row.revokedAt, revokedBy: outcome.row.revokedBy },
+        fields: ["revoked"],
       })
     }
     const deviceCount = await tokenDeviceCount(auth.tenantId, id)

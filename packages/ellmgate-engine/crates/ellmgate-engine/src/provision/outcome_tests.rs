@@ -113,6 +113,11 @@ fn every_refusal_is_a_house_error_with_its_own_status_and_code() {
             "engine_update_required",
         ),
         (
+            "engine-update-required",
+            StatusCode::CONFLICT,
+            "engine_update_required",
+        ),
+        (
             "enrollment-revoked",
             StatusCode::FORBIDDEN,
             "enrollment_revoked",
@@ -455,4 +460,42 @@ fn a_local_edit_that_lowers_the_latest_time_seen_makes_the_cache_stale() {
     .expect("edit");
     assert!(cached_config_is_stale_in(&dir, hour / 2));
     std::fs::remove_dir_all(&dir).expect("cleanup");
+}
+
+#[test]
+fn config_requests_report_the_engine_config_contract_and_client() {
+    let request = crate::provision::with_config_contract(crate::house_headers::house(
+        reqwest::Client::new().get("http://127.0.0.1:9/api/v1/device/config"),
+    ))
+    .build()
+    .expect("request builds");
+    let contract = request
+        .headers()
+        .get(crate::provision::CONFIG_CONTRACT_HEADER)
+        .and_then(|value| value.to_str().ok());
+    assert_eq!(
+        contract,
+        Some(ellmgate_engine_config::ENGINE_CONTRACT.to_string().as_str())
+    );
+    let client = request
+        .headers()
+        .get(ellmgate_engine_api::version::CLIENT_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    assert!(client.contains(ellmgate_product_version::current()));
+    assert!(client.starts_with(&crate::heartbeat::reported_agent_type()));
+}
+
+#[test]
+fn a_config_that_needs_a_newer_engine_reports_engine_update_required() {
+    let failure = ProvisionFailure {
+        message: String::from(crate::provision::ENGINE_UPDATE_REQUIRED_MESSAGE),
+        reason: String::from("engine-update-required"),
+    };
+    assert_eq!(failure.code(), ErrorCode::EngineUpdateRequired);
+    assert!(
+        failure
+            .message
+            .contains("needs a newer version of Ellmgate")
+    );
 }

@@ -3,8 +3,8 @@
   "reason": "Legacy debt recorded when the rule was introduced; counts may only go down (ratchet). New code is checked line by line.",
   "counts": {
     ".github/workflows/admin-console-db-tests.yml": 1,
+    ".github/workflows/admin-console-enterprise-deny.yml": 2,
     ".github/workflows/enrollment-conformance.yml": 3,
-    ".github/workflows/hivemind-admin-wiki-deny.yml": 2,
-    ".github/workflows/mcp-governance-admin-console.yml": 2
+        ".github/workflows/mcp-governance-admin-console.yml": 2
   }
 }

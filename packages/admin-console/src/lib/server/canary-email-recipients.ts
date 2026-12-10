@@ -38,25 +38,50 @@ export async function visibleSecurityRecipients(auth: AuthContext): Promise<Secu
   return recipients.filter((recipient) => isVisibleInDirectory(scope, recipient.id))
 }
 
-async function assertRecipients(auth: AuthContext, userIds: readonly string[]): Promise<void> {
+export type SecurityEmailChoice = {
+  readonly enabled?: boolean
+  readonly recipientUserIds?: readonly string[]
+}
+
+export type SecurityEmailFeature = {
+  readonly label: string
+  readonly refusedCode: string
+}
+
+async function assertRecipients(
+  auth: AuthContext,
+  userIds: readonly string[],
+  feature: SecurityEmailFeature,
+): Promise<void> {
   if (userIds.length === 0) return
   const allowed = new Set((await visibleSecurityRecipients(auth)).map((recipient) => recipient.id))
   if (userIds.every((id) => allowed.has(id))) return
   throw new ApiError(
     400,
-    "Choose canary email recipients from the console users who hold the manage security permission.",
-    CANARY_EMAIL_RECIPIENT_REFUSED,
+    `Choose ${feature.label} recipients from the console users who hold the manage security permission.`,
+    feature.refusedCode,
   )
 }
 
-export async function assertCanaryEmailUpdate(auth: AuthContext, update: CanarySettings.Update): Promise<void> {
-  if (!update.email) return
-  if (update.email.recipientUserIds) await assertRecipients(auth, update.email.recipientUserIds)
-  if (update.email.enabled === true && !(await mailConfigured(auth.tenantId))) {
+export async function assertSecurityEmailChoice(
+  auth: AuthContext,
+  email: SecurityEmailChoice | undefined,
+  feature: SecurityEmailFeature,
+): Promise<void> {
+  if (!email) return
+  if (email.recipientUserIds) await assertRecipients(auth, email.recipientUserIds, feature)
+  if (email.enabled === true && !(await mailConfigured(auth.tenantId))) {
     throw new ApiError(
       409,
-      "Set up outgoing email on the Settings page, Email tab, before switching canary email alerts on.",
+      `Set up outgoing email on the Settings page, Email tab, before switching ${feature.label} alerts on.`,
       "mail_not_configured",
     )
   }
+}
+
+export async function assertCanaryEmailUpdate(auth: AuthContext, update: CanarySettings.Update): Promise<void> {
+  await assertSecurityEmailChoice(auth, update.email, {
+    label: "canary email",
+    refusedCode: CANARY_EMAIL_RECIPIENT_REFUSED,
+  })
 }

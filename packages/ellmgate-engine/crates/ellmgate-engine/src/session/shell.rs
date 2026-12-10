@@ -30,6 +30,7 @@ pub async fn session_shell(
     body: Bytes,
 ) -> Response {
     let directory = config::request_directory(&headers);
+    crate::project::warm_project_id(&directory).await;
     let lease = match crate::store::turn_lease::begin(
         &state.storage,
         &super::workspace(&directory),
@@ -38,14 +39,15 @@ pub async fn session_shell(
         Ok(lease) => lease,
         Err(error) => return error.into_response(),
     };
-    let worktree = crate::project::worktree(&directory);
+    let worktree = crate::project::worktree_off_runtime(&directory).await;
     let cwd = crate::prompt::resolve_session_cwd(&directory, &worktree, &session_id);
     let input = parse_body(&body);
-    let agent = crate::agent_controls::requested_or_default(
+    let agent = crate::agent_controls::requested_or_default_off_runtime(
         &directory,
         input.get("agent").and_then(Value::as_str),
         crate::agent_controls::request_client(&headers),
-    );
+    )
+    .await;
     let command = input
         .get("command")
         .and_then(Value::as_str)
@@ -163,20 +165,35 @@ struct RunSessionShellArgs {
     lease: Option<crate::store::turn_lease::TurnGuard>,
 }
 
+struct Passthrough<'a> {
+    shell: &'a str,
+    command: &'a str,
+    worktree: &'a str,
+    directory: &'a str,
+    cwd: &'a str,
+    session_id: &'a str,
+    token: &'a tokio_util::sync::CancellationToken,
+}
+
 async fn run_passthrough(
-    shell: &str,
-    command: &str,
-    worktree: &str,
-    directory: &str,
-    cwd: &str,
-    token: &tokio_util::sync::CancellationToken,
+    run: Passthrough<'_>,
 ) -> Result<crate::tools::governed_shell::ShellOutcome, crate::tools::governed_shell::RunError> {
+    let Passthrough {
+        shell,
+        command,
+        worktree,
+        directory,
+        cwd,
+        session_id,
+        token,
+    } = run;
     let shell = crate::tools::trusted_program::shell_program(shell)
         .map_err(|error| crate::tools::governed_shell::RunError::Refused(error.to_string()))?;
     let command = command.to_string();
     let workspace = crate::tools::governed_shell::project_root(worktree, directory);
     let cwd = cwd.to_string();
     let policy_directory = directory.to_string();
+    let session_id = session_id.to_string();
     let token = token.clone();
     crate::blocking::spawn_blocking(move || {
         let term = [(String::from("TERM"), String::from("dumb"))];
@@ -192,6 +209,11 @@ async fn run_passthrough(
             web_policy_directory: Some(&policy_directory),
             timeout: None,
             cancel: Some(&token),
+            stop_session: None,
+            background_owner: Some(crate::tools::governed_shell::BackgroundOwner {
+                session_id: &session_id,
+                description: &command,
+            }),
         })
     })
     .await
@@ -218,7 +240,16 @@ async fn run_session_shell_command(args: RunSessionShellArgs) -> String {
     set_status(&directory, &session_id, "busy");
 
     let roots = [worktree.clone(), directory.clone()];
-    let outcome = run_passthrough(&shell, &command, &worktree, &directory, &cwd, &token).await;
+    let outcome = run_passthrough(Passthrough {
+        shell: &shell,
+        command: &command,
+        worktree: &worktree,
+        directory: &directory,
+        cwd: &cwd,
+        session_id: &session_id,
+        token: &token,
+    })
+    .await;
 
     let mut output = String::new();
     let mut blocked_reason: Option<String> = None;
@@ -236,6 +267,7 @@ async fn run_session_shell_command(args: RunSessionShellArgs) -> String {
             output.push_str(&ran.stdout);
             output.push_str(&ran.stderr);
             output.push_str(&ran.egress_note);
+            output.push_str(&ran.background_note);
             exit_code = ran.exit_code;
             aborted = ran.cancelled;
             probed_cwd = ran.probed_cwd;
@@ -246,7 +278,8 @@ async fn run_session_shell_command(args: RunSessionShellArgs) -> String {
         }
         Err(
             crate::tools::governed_shell::RunError::Refused(reason)
-            | crate::tools::governed_shell::RunError::PolicyDenied(reason),
+            | crate::tools::governed_shell::RunError::PolicyDenied(reason)
+            | crate::tools::governed_shell::RunError::Elevated(reason),
         ) => {
             output.push_str(&reason);
             blocked_reason = Some(reason);

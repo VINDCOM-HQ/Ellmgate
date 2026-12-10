@@ -20,6 +20,17 @@ pub(crate) fn session_in_workspace(
         .ok_or_else(|| ApiError::not_found("session"))
 }
 
+pub(crate) fn not_on_policy_hold(
+    state: &crate::AppState,
+    workspace: &crate::api_v1::extract::Workspace,
+    session_id: &str,
+) -> ApiResult<()> {
+    if crate::policy_block::acknowledgement_pending(state, workspace.as_str(), session_id) {
+        return Err(ApiError::new(ErrorCode::PolicyHold));
+    }
+    Ok(())
+}
+
 pub(crate) fn known_id(
     value: Option<&str>,
     kind: crate::ids::IdKind,

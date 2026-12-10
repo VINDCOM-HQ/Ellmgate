@@ -8,6 +8,7 @@ import { VoiceControls } from "@/components/voice-controls"
 import { useLocale } from "@/context/locale/locale"
 import { ACCEPTED_FILE_TYPES } from "./attachment-rules"
 import { SEND_BLOCKED_STATUS_ID } from "./send-blocked-status"
+import { primaryAction } from "./composer-rules"
 
 type ComposerActionsProps = {
   mode: "normal" | "shell"
@@ -19,6 +20,7 @@ type ComposerActionsProps = {
   onAttach: (file: File) => void
   onOpenVoiceNote: () => void
   onOpenLiveVoice: () => void
+  onStop: () => void
 }
 
 const AttachButton: Component<{ onAttach: (file: File) => void }> = (props) => {
@@ -95,7 +97,13 @@ export const ComposerActions: Component<ComposerActionsProps> = (props) => {
       </div>
       <Tooltip placement="top" suppress={!props.dirty && !props.working} content={<SendHint working={props.working} />}>
         <GlyphButton
-          type="submit"
+          type={primaryAction({ working: props.working }).type}
+          data-action={`prompt-${primaryAction({ working: props.working }).kind}`}
+          onClick={(event: MouseEvent) => {
+            if (primaryAction({ working: props.working }).kind !== "stop") return
+            event.preventDefault()
+            props.onStop()
+          }}
           look="filled"
           class="size-6"
           glyph={props.working ? "stop" : "arrow-up"}

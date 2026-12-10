@@ -150,6 +150,22 @@ describe("TokenExchangeGrant.handle", () => {
     expect(state.issueCalls[0]?.auth).toMatchObject({ tenantId: TENANT, userId: "1048573629", clientId: "agent-app" })
   })
 
+  it("records the successful exchange with the user, client and grant type, never the tokens", async () => {
+    await exchange()
+    expect(state.audits).toEqual([
+      {
+        tenantId: TENANT,
+        userId: "1048573629",
+        subjectSpace: "idp",
+        clientId: "agent-app",
+        grantType: "token_exchange",
+      },
+    ])
+    const recorded = JSON.stringify(state.audits)
+    expect(recorded).not.toContain("google.id.token")
+    expect(recorded).not.toContain("console.at.jwt")
+  })
+
   it("never outlives the subject token", async () => {
     state.verified = googleClaims({ exp: now() + 120 })
     const { body } = await exchange()

@@ -22,6 +22,7 @@ const owners = new Map([
 ])
 const deletes: Array<{ tenantId: string; id: string }> = []
 const audits: number[] = []
+const auditOptions: Array<Record<string, unknown> | undefined> = []
 
 mock.module("#lib/server/auth.ts", () => ({
   ...actualAuth,
@@ -30,8 +31,9 @@ mock.module("#lib/server/auth.ts", () => ({
 }))
 mock.module("#lib/server/audit.ts", () => ({
   ...actualAudit,
-  auditLog: async (_auth: unknown, _request: unknown, status: number) => {
+  auditLog: async (_auth: unknown, _request: unknown, status: number, options?: Record<string, unknown>) => {
     audits.push(status)
+    auditOptions.push(options)
   },
 }))
 mock.module("#lib/server/department-auth.ts", () => ({
@@ -85,6 +87,7 @@ describe("DELETE /api/v1/gateway-budget-policies/:id", () => {
     access.signIn(adminPrincipal())
     deletes.length = 0
     audits.length = 0
+    auditOptions.length = 0
   })
 
   it("is CSRF-checked for cookie sessions", () => {
@@ -120,5 +123,14 @@ describe("DELETE /api/v1/gateway-budget-policies/:id", () => {
     expect(response.headers.get("cache-control")).toBe("no-store")
     expect(deletes).toEqual([{ tenantId: HOME_TENANT_ID, id: HOME_ID }])
     expect(audits).toEqual([204])
+    expect(auditOptions[0]).toEqual(
+      expect.objectContaining({
+        resourceId: HOME_ID,
+        forceLog: true,
+        details: expect.objectContaining({
+          change: { v: 1, fields: ["scopeType", "periodType", "requestLimit", "enabled"], masked: [] },
+        }),
+      }),
+    )
   })
 })

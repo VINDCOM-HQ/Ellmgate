@@ -103,7 +103,11 @@ export function applyAssistantEvent(
       if (state.hiddenMessageIds.has(event.messageId)) return state
       return withMessage(state, event.messageId, (message) => ({ ...message, text: message.text + event.delta }))
     case "message.completed":
-      return withMessage(state, event.messageId, (message) => ({ ...message, streaming: false }))
+      return withMessage(state, event.messageId, (message) => ({
+        ...message,
+        streaming: false,
+        ...(unansweredAssistant(message, event.finishReason) ? { error: AssistantApi.failureText("assistant_request_failed") } : {}),
+      }))
     case "session.turn.failed":
       return applyFailed(state, event)
     case "session.turn.finished":
@@ -123,9 +127,24 @@ export function hydrateChatState(messages: readonly AssistantApi.Message[]): Ass
       role: message.role,
       text: message.text,
       streaming: false,
-      ...(message.errorCode === null ? {} : { error: AssistantApi.failureText(message.errorCode) }),
+      ...assistantError(message),
     }))
   return { messages: visible, pendingUserClientId: null, hiddenMessageIds: new Set(hidden) }
+}
+
+function unansweredAssistant(message: AssistantChatMessage, finishReason: AssistantApi.FinishReason): boolean {
+  return message.text.trim().length === 0 && !message.error && finishReason !== "cancelled"
+}
+
+function assistantError(message: AssistantApi.Message): { error: string } | Record<string, never> {
+  if (message.errorCode !== null) return { error: AssistantApi.failureText(message.errorCode) }
+  const unanswered =
+    message.role === "assistant" &&
+    message.text.trim().length === 0 &&
+    message.finishReason !== null &&
+    message.finishReason !== "cancelled"
+  if (unanswered) return { error: AssistantApi.failureText("assistant_request_failed") }
+  return {}
 }
 
 export function latestPromptTokens(messages: readonly AssistantApi.Message[]): number {

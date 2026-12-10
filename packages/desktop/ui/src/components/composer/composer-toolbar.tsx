@@ -9,8 +9,8 @@ import { ModelChooserPopover } from "@/components/model-picker/model-chooser"
 import { useActions } from "@/context/actions/actions"
 import { useLocale } from "@/context/locale/locale"
 import { useTurnSetup } from "@/context/turn-setup/turn-setup"
-import { useConversations } from "@/context/conversation/conversation-store"
-import { workspaceLabel } from "./composer-rules"
+import { useComposerFolder } from "./composer-folder"
+import type { WorkspaceLabel } from "./composer-rules"
 import { AgentPickerOption } from "./agent-picker-option"
 
 type Kit = {
@@ -38,24 +38,31 @@ const ShellModeBadge: Component<{ kit: Kit }> = (props) => (
   </div>
 )
 
+const folderText = (kit: Kit, label: WorkspaceLabel) => {
+  if (label.resolving) return kit.t("compose.folder.resolving")
+  return label.chatOnly ? kit.t("compose.folder.none") : label.name
+}
+
+const folderHint = (kit: Kit, label: WorkspaceLabel) => {
+  if (label.resolving) return kit.t("compose.wait.folder")
+  return label.chatOnly ? kit.t("compose.folder.noneHint") : label.path
+}
+
 const WorkspaceButton: Component<{ kit: Kit }> = (props) => {
-  const chats = useConversations()
-  const label = () => workspaceLabel(chats.data.path.workspacePath, chats.data.path.homePath)
+  const folder = useComposerFolder()
   return (
-    <Tooltip
-      placement="top"
-      gutter={8}
-      content={label().chatOnly ? props.kit.t("compose.folder.noneHint") : label().path}
-    >
+    <Tooltip placement="top" gutter={8} content={folderHint(props.kit, folder.label())}>
       <Button
         data-action="prompt-directory"
+        data-state={folder.label().resolving ? "resolving" : "resolved"}
+        aria-busy={folder.label().resolving}
         look="quiet"
         class="max-w-[160px] min-w-0 shrink-0"
         onClick={() => props.kit.actionRegistry.trigger("project:browse")}
       >
         <Icon name="folder" size="sm" class="shrink-0 text-muted-foreground" />
-        <span class="type-body-sm truncate">
-          {label().chatOnly ? props.kit.t("compose.folder.none") : label().name}
+        <span class="type-body-sm truncate" classList={{ "text-muted-foreground": folder.label().resolving }}>
+          {folderText(props.kit, folder.label())}
         </span>
       </Button>
     </Tooltip>

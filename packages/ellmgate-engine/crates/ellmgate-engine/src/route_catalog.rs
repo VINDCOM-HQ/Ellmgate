@@ -257,6 +257,7 @@ const MEMORY: (&str, Param) = ("memoryId", Param::Id(IdKind::MemoryFact));
 const EXPORT: (&str, Param) = ("exportId", Param::Opaque("export"));
 const MCP_SERVER: (&str, Param) = ("serverName", Param::Opaque("mcp_server"));
 const FLOW: (&str, Param) = ("flowId", Param::Opaque("flow"));
+const BACKGROUND_PROCESS: (&str, Param) = ("processId", Param::Opaque("background_process"));
 const WORKTREE: (&str, Param) = ("worktreeName", Param::Id(IdKind::Worktree));
 
 #[path = "route_catalog/table.rs"]

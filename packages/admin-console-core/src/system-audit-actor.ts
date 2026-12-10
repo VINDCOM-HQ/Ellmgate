@@ -8,6 +8,8 @@ export const SystemAuditSubject = {
   AUTH_FAILURE_SAMPLING: "auth-failure-sampling",
   CANARY_ROTATION: "canary-rotation",
   CANARY_NOTIFICATIONS: "canary-notifications",
+  SHADOW_AI_ALERTS: "shadow-ai-alerts",
+  SHADOW_AI_DEVICE_AGENTS: "shadow-ai-device-agents",
 } as const
 
 export type SystemAuditSubject = (typeof SystemAuditSubject)[keyof typeof SystemAuditSubject]

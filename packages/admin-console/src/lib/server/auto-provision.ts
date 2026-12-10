@@ -16,6 +16,7 @@ import { logger } from "./server-logger"
 import { ApiError } from "@vindcom/platform-core/http/api-error"
 import { foreignDeploymentTenant } from "./foreign-deployment-tenant"
 import { BUILT_IN_ROLES, GLOBAL_ADMINISTRATOR } from "#lib/built-in-roles.ts"
+import { defaultPolicyRows } from "./default-policies"
 
 const knownTenants = new Set<string>()
 const tenantIdCache = new Map<string, string>()
@@ -312,41 +313,7 @@ async function createDefaultPolicies(tenantId: string): Promise<void> {
     .limit(1)
   if (existingPolicy) return
 
-  await db()
-    .insert(policyTable)
-    .values([
-      {
-        tenantId,
-        name: "Block destructive commands",
-        type: "tool_permission",
-        rules: [
-          { permission: "bash", pattern: "rm -rf *", action: "deny" },
-          { permission: "bash", pattern: "git push --force*", action: "deny" },
-        ],
-        priority: 100,
-        enabled: true,
-      },
-      {
-        tenantId,
-        name: "Protect environment files",
-        type: "tool_permission",
-        rules: [
-          { permission: "edit", pattern: "*.env", action: "deny" },
-          { permission: "edit", pattern: "*.env.*", action: "deny" },
-          { permission: "read", pattern: "*.env", action: "ask" },
-        ],
-        priority: 90,
-        enabled: true,
-      },
-      {
-        tenantId,
-        name: "Allow all standard tools",
-        type: "tool_permission",
-        rules: [{ permission: "*", pattern: "*", action: "allow" }],
-        priority: 0,
-        enabled: true,
-      },
-    ])
+  await db().insert(policyTable).values(defaultPolicyRows(tenantId))
 }
 
 async function createDefaultPersonas(tenantId: string): Promise<void> {

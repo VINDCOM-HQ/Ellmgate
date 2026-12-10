@@ -16,6 +16,13 @@ export const ENGINE_CLI = {
   windowsFile: "ellmgate-engine.exe",
 } as const
 
+export const RETIRED_POLICY_FIELDS: readonly string[] = ["allowUserUnenroll"]
+export const RETIRED_VALUE_PATTERN = /allow_?user_?unenroll/i
+
+export function withoutRetiredFields(policy: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(policy).filter(([field]) => !RETIRED_POLICY_FIELDS.includes(field)))
+}
+
 export type Encoding = "text" | "json" | "flag"
 
 export interface PolicyValueContract {

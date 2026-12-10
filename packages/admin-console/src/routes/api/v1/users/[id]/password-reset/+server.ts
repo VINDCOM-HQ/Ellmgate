@@ -1,7 +1,7 @@
 import { nowMs } from "@vindcom/admin-console-core/clock"
 import { z } from "zod"
 import { requireRole, type AuthContext } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, handleError, parseBody, parseInput } from "#lib/server/api-utils.ts"
 import { CredentialEpoch } from "#lib/server/credential-epoch.ts"
 import { trustedClientAddress } from "#lib/server/enrollment/rate-limits.ts"
@@ -25,10 +25,11 @@ function refusalOf(error: unknown): { readonly status: number; readonly code: st
 
 async function auditRefusal(auth: AuthContext, request: Request, resourceId: string, error: unknown): Promise<void> {
   const refusal = refusalOf(error)
-  await auditLog(auth, request, refusal.status, {
+  await recordConsoleChange(auth, request, refusal.status, {
     action: AUDIT_ACTION,
     resource: "user",
     resourceId,
+    fields: [],
     details: { outcome: "denied", status: refusal.status, code: refusal.code },
   })
 }
@@ -50,10 +51,11 @@ async function performReset(auth: AuthContext, request: Request, rawId: string |
     clientAddress: trustedClientAddress(request),
     now: new Date(nowMs()),
   })
-  await auditLog(auth, request, 200, {
+  await recordConsoleChange(auth, request, 200, {
     action: AUDIT_ACTION,
     resource: "user",
     resourceId: outcome.userId,
+    fields: ["password", "mustChangePassword"],
     details: {
       generated: true,
       mustChangePassword: true,

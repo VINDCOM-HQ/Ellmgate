@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test"
-import { MAIL_SEND_LIMIT, MAIL_TEST_LIMIT, createMailLimits, type DebounceRedis } from "./mail-limits"
+import {
+  MAIL_SEND_LIMIT,
+  MAIL_SHADOW_AI_LIMIT,
+  MAIL_TEST_LIMIT,
+  createMailLimits,
+  type DebounceRedis,
+} from "./mail-limits"
 
 const TENANT = "a0000000-0000-1000-8000-000000000001"
 const OTHER_TENANT = "b0000000-0000-1000-8000-000000000002"
@@ -14,6 +20,7 @@ function fakeRedis(now: () => number): DebounceRedis & { readonly keys: () => st
       entries.set(key, now() + ttlMs)
       return "OK"
     },
+    del: async (key) => (entries.delete(key) ? 1 : 0),
   }
 }
 
@@ -27,6 +34,28 @@ describe("mail send limits", () => {
     expect(refused.allowed).toBe(false)
     expect(refused.allowed ? 0 : refused.retryAfterSeconds).toBeGreaterThan(0)
     expect((await limits.consumeSend(OTHER_TENANT)).allowed).toBe(true)
+  })
+
+  it("keeps Shadow AI alerts on their own budget so they cannot starve canary email", async () => {
+    const limits = createMailLimits(null, () => 0)
+    for (let sent = 0; sent < MAIL_SHADOW_AI_LIMIT.maxTokens; sent += 1) {
+      expect((await limits.consumeSend(TENANT, "shadow_ai")).allowed).toBe(true)
+    }
+    expect((await limits.consumeSend(TENANT, "shadow_ai")).allowed).toBe(false)
+    expect((await limits.consumeSend(TENANT)).allowed).toBe(true)
+  })
+
+  it("releases a claim so a failed delivery can be tried again", async () => {
+    const redis = fakeRedis(() => 0)
+    const limits = createMailLimits(redis, () => 0)
+    expect(await limits.claim("shadow-ai-email:x", 60_000)).toBe(true)
+    expect(await limits.claim("shadow-ai-email:x", 60_000)).toBe(false)
+    await limits.release("shadow-ai-email:x")
+    expect(await limits.claim("shadow-ai-email:x", 60_000)).toBe(true)
+    const memory = createMailLimits(null, () => 0)
+    expect(await memory.claim("k", 60_000)).toBe(true)
+    await memory.release("k")
+    expect(await memory.claim("k", 60_000)).toBe(true)
   })
 
   it("holds test sends to a smaller budget per administrator", async () => {

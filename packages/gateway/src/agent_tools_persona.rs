@@ -16,6 +16,7 @@ pub(crate) struct PersonaCall<'a> {
     pub arguments: &'a str,
     pub server_name: &'a str,
     pub session_offer: bool,
+    pub decided_by: &'a str,
 }
 
 impl<'a> PersonaCall<'a> {
@@ -26,7 +27,13 @@ impl<'a> PersonaCall<'a> {
             arguments,
             server_name: MANAGED_TOOL_SERVER,
             session_offer: true,
+            decided_by: "",
         }
+    }
+
+    #[must_use]
+    pub(crate) const fn decided_by(self, decided_by: &'a str) -> Self {
+        Self { decided_by, ..self }
     }
 }
 
@@ -102,6 +109,7 @@ pub(crate) struct PersonaApproval {
 }
 
 impl PersonaApproval {
+    #[cfg(test)]
     pub(crate) async fn authorise(
         &self,
         call: PersonaCall<'_>,
@@ -127,6 +135,7 @@ impl PersonaApproval {
                 server_name: call.server_name,
                 arguments: call.arguments,
                 session_approval: session_approval && call.session_offer,
+                decided_by: call.decided_by,
             },
             channel,
         )
@@ -146,6 +155,7 @@ impl PersonaApproval {
                         outcome: AuditedOutcome::Unavailable,
                         tool_name: ask.wire_name.to_string(),
                         server_name: ask.server_name.to_string(),
+                        policy: None,
                     })
                     .await;
             }

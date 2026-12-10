@@ -143,6 +143,14 @@ describe("POST /api/v1/market-intelligence/refreshes", () => {
     expect(await response.json()).toEqual({ data: { dataset: body.dataset, fetchedAt: "2026-11-18T01:00:00.000Z" } })
     expect(state.refreshes).toEqual([{ tenantId: HOME_TENANT, request: body }])
     expect(state.audits).toHaveLength(1)
+    expect(state.audits[0]).toEqual(
+      expect.objectContaining({
+        resource: "market_intelligence",
+        action: "market_intelligence.refresh",
+        forceLog: true,
+        details: { dataset: body.dataset, change: { v: 1, fields: [], masked: [] } },
+      }),
+    )
   })
 
   it("answers the provider failure as an error, never a stale success", async () => {

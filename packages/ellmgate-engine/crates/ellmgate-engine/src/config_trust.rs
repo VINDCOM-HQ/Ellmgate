@@ -405,6 +405,14 @@ fn bound_trust_in(state: &TrustState, store: &SecureStore, console: &AdminConsol
         .unwrap_or_default()
 }
 
+pub(crate) fn stored_anchor(console: &AdminConsole) -> Option<TrustAnchor> {
+    let store = store().ok()?;
+    store
+        .with_exclusive_lock(|| load_stored_unlocked(&store, console))
+        .ok()
+        .flatten()
+}
+
 pub(crate) fn bound_trust(console: &AdminConsole) -> Bound {
     store()
         .map(|store| bound_trust_in(trust_state(), &store, console))

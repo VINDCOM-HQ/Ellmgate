@@ -12,7 +12,8 @@ export const PACKAGE_ROOT = fileURLToPath(new URL("../..", import.meta.url))
 export const BUILD_TIMEOUT_MS = 600_000
 export const BOOT_TIMEOUT_MS = 240_000
 const LOG_TAIL_CHARS = 6_000
-const STRIPPED_ENV_PREFIXES = ["SSO_", "ELLMGATE_SSO_", "HIVEMIND_", "GATEWAY_", "IOP_", "E2E_", "PLAYWRIGHT_"]
+const STRIPPED_ENV_PREFIXES = ["SSO_", "ELLMGATE_SSO_", "GATEWAY_", "IOP_", "E2E_", "PLAYWRIGHT_"]
+const STRIPPED_ENV_SUFFIXES = ["_DATABASE_URL", "_REDIS_URL", "_SERVICE_TOKEN"]
 const STRIPPED_ENV_KEYS = ["ORIGIN", "PORT", "HOST", "TLS_CERT", "TLS_KEY", "TLS_CA", "POSTGRES_PASSWORD"]
 
 export type CookieMode = "insecure" | "secure"
@@ -70,6 +71,7 @@ export function childEnvironment(overrides: Record<string, string>): Record<stri
     if (value === undefined) continue
     if (STRIPPED_ENV_KEYS.includes(key)) continue
     if (STRIPPED_ENV_PREFIXES.some((prefix) => key.startsWith(prefix))) continue
+    if (STRIPPED_ENV_SUFFIXES.some((suffix) => key.endsWith(suffix))) continue
     base[key] = value
   }
   return { ...base, ...overrides }
@@ -188,7 +190,7 @@ export async function startBuiltServer(input: {
   const environment = input.packageDotenv
     ? { ...packageDotenvEnvironment(childEnvironment(common)), ...input.extraEnv }
     : childEnvironment({ ...DOTENV_FREE_ENV, ...common, ...input.extraEnv })
-  const args = input.packageDotenv ? ["--no-install", join(appRoot, "server.js")] : ["server.js"]
+  const args = input.packageDotenv ? ["--no-install", join(appRoot, "server.js")] : ["--no-env-file", "server.js"]
   const child = spawn("bun", args, {
     cwd: input.cwd ?? appRoot,
     env: environment,

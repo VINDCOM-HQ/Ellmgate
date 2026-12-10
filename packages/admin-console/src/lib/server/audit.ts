@@ -43,6 +43,7 @@ interface AuditLogOptions {
   resourceId?: string
   action?: string
   route?: string | null
+  id?: string
 }
 
 const SERVICE_ACTOR_ID = "00000000-0000-0000-0000-000000000000"
@@ -173,19 +174,21 @@ export async function auditLogKeyRotationOverdue(params: {
   })
 }
 
-export async function auditLogHiveMindIdentitySourceBackfill(params: {
+export async function auditLogSystemMaintenance(params: {
+  label: string
   tenantId: string
-  examined: number
-  backfilled: number
-  unresolved: number
+  actorEmail: string
+  action: string
+  resource: string
+  details: Record<string, unknown>
 }): Promise<void> {
-  await writeAuditRowOrReport("hivemind_identity_source_backfill", {
+  await writeAuditRowOrReport(params.label, {
     tenantId: params.tenantId,
     actorId: SERVICE_ACTOR_ID,
-    actorEmail: "hivemind-maintenance",
-    action: "hivemind_identity_source_backfilled",
-    resource: "hivemind_subject_policy",
-    details: { examined: params.examined, backfilled: params.backfilled, unresolved: params.unresolved },
+    actorEmail: params.actorEmail,
+    action: params.action,
+    resource: params.resource,
+    details: params.details,
     ipAddress: "system",
   })
 }
@@ -316,6 +319,10 @@ export async function auditLogRlsBypass(params: {
   })
 }
 
+function presetAuditId(id: string | undefined): { id?: string } {
+  return isValidUuid(id) ? { id } : {}
+}
+
 const ACTION_BY_METHOD: ReadonlyMap<string, string> = new Map([
   ["POST", "create"],
   ["PUT", "update"],
@@ -342,6 +349,7 @@ export async function auditLog(
   const actor = await AuditAttribution.of(auth.tenantId, auth.userId, auth.subjectSpace)
 
   await writeAuditRow("request", {
+    ...presetAuditId(options?.id),
     tenantId: auth.tenantId,
     actorId: actor.actorId,
     actorEmail: auth.email || undefined,

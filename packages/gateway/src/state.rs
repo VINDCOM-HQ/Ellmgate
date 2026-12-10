@@ -45,6 +45,7 @@ pub struct AppState {
     pub stream_limit: StreamLimit,
     pub console_token: ConsoleToGatewayToken,
     pub deployment_tenant: DeploymentTenant,
+    pub audit_outbox: crate::audit_outbox::AuditOutboxHandle,
     pub title_model: Option<ModelInfo>,
     pub mcp_oauth: Arc<McpOauthBroker>,
     pub mcp_credentials: Arc<dyn McpPerUserCredentials>,
@@ -213,5 +214,11 @@ impl FromRef<AppState> for ConsoleToGatewayToken {
 impl FromRef<AppState> for DeploymentTenant {
     fn from_ref(state: &AppState) -> Self {
         state.deployment_tenant
+    }
+}
+
+impl FromRef<AppState> for crate::audit_outbox::AuditOutboxHandle {
+    fn from_ref(state: &AppState) -> Self {
+        state.audit_outbox.clone()
     }
 }

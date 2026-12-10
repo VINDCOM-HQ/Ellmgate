@@ -1,8 +1,8 @@
 {
-  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAq6siPf7dMiyM4Qnzkn9kGb/xeXCs/S5CgkYcb6ntpjk=\n-----END PUBLIC KEY-----\n",
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAbCy8D8ZjWfDIleCkzozguPlZ9HOkk7IgzLwKF4TYH7o=\n-----END PUBLIC KEY-----\n",
   "token": {
-    "payload": "eyJ2IjoxLCJ0ZW5hbnRJZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsImRlcGxveW1lbnRJZCI6ImRwbF9jb250cmFjdF92ZWN0b3IiLCJ0aWVyIjoiZW50ZXJwcmlzZSIsIm1vZHVsZXMiOlsiYWR2aXNvciIsImNvbGxlY3RpdmUtaW50ZWxsaWdlbmNlIiwiY29uc29sZS1hc3Npc3RhbnQiLCJkYXRhLXByb3RlY3Rpb24iLCJvYnNlcnZhYmlsaXR5Iiwic2hhZG93LWFpIl0sImZlYXR1cmVzIjp7ImNvbnNvbGVBc3Npc3RhbnQiOnRydWUsImJhc2ljU2VjcmV0U2Nhbm5pbmciOnRydWUsIm9pZGNTc28iOnRydWUsInNpZW1FeHBvcnQiOnRydWUsImF1ZGl0RXhwb3J0Ijp0cnVlLCJzZXNzaW9uT2JzZXJ2YWJpbGl0eSI6dHJ1ZSwib2JzZXJ2YWJpbGl0eUV4cGxvcmUiOnRydWUsIm9ic2VydmFiaWxpdHlMb2dzIjp0cnVlLCJvYnNlcnZhYmlsaXR5QWxlcnRzIjp0cnVlLCJhdWRpdFRyYWlsIjp0cnVlLCJhZHZpc29yIjp0cnVlLCJkYXRhUHJvdGVjdGlvbiI6dHJ1ZSwic2hhZG93QWkiOnRydWUsInByaW9yaXR5U3VwcG9ydCI6dHJ1ZSwiY3VzdG9tTW9kZWxzIjp0cnVlLCJoaXZlTWluZCI6dHJ1ZSwid2ViVGhyZWF0RmVlZHMiOnRydWUsImJvdEhvc3RzIjp0cnVlLCJldmFsdWF0aW9ucyI6dHJ1ZSwiZ2F0ZXdheVJlcXVlc3RMb2ciOnRydWV9LCJpc3N1ZWRBdCI6IjIwMjYtMDEtMDFUMDA6MDA6MDAuMDAwWiIsImV4cGlyZXNBdCI6IjIwOTktMDEtMDFUMDA6MDA6MDAuMDAwWiIsIm5vbmNlIjoiY29udHJhY3QtdmVjdG9yLW5vbmNlLTAwMDEifQ",
-    "signature": "tuVmC7o430AOIsDIDA9wMg1ST3gPRTTle1B2qxgUIObLM9oWyzXvQgl7IUBOIhoXKgtYpkh-Um-4CodZcKk8DA",
+    "payload": "eyJ2IjoxLCJ0ZW5hbnRJZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsImRlcGxveW1lbnRJZCI6ImRwbF9jb250cmFjdF92ZWN0b3IiLCJ0aWVyIjoiZW50ZXJwcmlzZSIsIm1vZHVsZXMiOlsiYWR2aXNvciIsImNvbGxlY3RpdmUtaW50ZWxsaWdlbmNlIiwiY29uc29sZS1hc3Npc3RhbnQiLCJkYXRhLXByb3RlY3Rpb24iLCJvYnNlcnZhYmlsaXR5Iiwic2hhZG93LWFpIl0sImZlYXR1cmVzIjp7ImNvbnNvbGVBc3Npc3RhbnQiOnRydWUsImJhc2ljU2VjcmV0U2Nhbm5pbmciOnRydWUsIm9pZGNTc28iOnRydWUsInNpZW1FeHBvcnQiOnRydWUsImF1ZGl0RXhwb3J0Ijp0cnVlLCJzZXNzaW9uT2JzZXJ2YWJpbGl0eSI6dHJ1ZSwib2JzZXJ2YWJpbGl0eUV4cGxvcmUiOnRydWUsIm9ic2VydmFiaWxpdHlMb2dzIjp0cnVlLCJvYnNlcnZhYmlsaXR5QWxlcnRzIjp0cnVlLCJhdWRpdFRyYWlsIjp0cnVlLCJhZHZpc29yIjp0cnVlLCJkYXRhUHJvdGVjdGlvbiI6dHJ1ZSwic2hhZG93QWkiOnRydWUsInByaW9yaXR5U3VwcG9ydCI6dHJ1ZSwiY3VzdG9tTW9kZWxzIjp0cnVlLCJoaXZlTWluZCI6dHJ1ZSwid2ViVGhyZWF0RmVlZHMiOnRydWUsImJvdEhvc3RzIjp0cnVlLCJldmFsdWF0aW9ucyI6dHJ1ZSwiZ2F0ZXdheVJlcXVlc3RMb2ciOnRydWUsImRvY3VtZW50UmVuZGVyaW5nIjp0cnVlfSwiaXNzdWVkQXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwLjAwMFoiLCJleHBpcmVzQXQiOiIyMDk5LTAxLTAxVDAwOjAwOjAwLjAwMFoiLCJub25jZSI6ImNvbnRyYWN0LXZlY3Rvci1ub25jZS0wMDAxIn0",
+    "signature": "baqj_uycqgZ33cER9-WNzpc23Cxx0DQlEmhDxFopIRUiVu9oCEohvAjpDe9XbyWp6YuogEy7tBV7Z2Q0rHuPAA",
     "kid": "dpl_contract_vector"
   },
   "claims": {
@@ -38,7 +38,8 @@
       "webThreatFeeds": true,
       "botHosts": true,
       "evaluations": true,
-      "gatewayRequestLog": true
+      "gatewayRequestLog": true,
+      "documentRendering": true
     },
     "issuedAt": "2026-01-01T00:00:00.000Z",
     "expiresAt": "2099-01-01T00:00:00.000Z",

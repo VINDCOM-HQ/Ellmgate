@@ -117,8 +117,8 @@ describe("TemporaryPassword.resetRefusal", () => {
       message: "This account is disabled. Enable it before resetting its password.",
     }
     expect(TemporaryPassword.resetRefusal({ ...base, target })).toEqual(expected)
-    expect(TemporaryPassword.resetRefusal({ ...base, actorIsOwner: true, target: { ...target, isAdmin: true } })).toEqual(
-      expected,
-    )
+    expect(
+      TemporaryPassword.resetRefusal({ ...base, actorIsOwner: true, target: { ...target, isAdmin: true } }),
+    ).toEqual(expected)
   })
 })

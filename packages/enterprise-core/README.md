@@ -62,7 +62,7 @@ Supported IdP types: `entra`, `oidc`, `okta`, `auth0`, `keycloak`, `google`
 | `security`     | 9000-9099 | secrets, injection, PCI, PII, canary       |
 | `advisor`      | 9100-9199 | advisor decisions                          |
 
-`bus-event-mapper` and `pattern-fingerprint` map and fingerprint events; `AgentAuditBatch.firstMismatchedEventId` finds an uploaded event whose id is not its catalogue id.
+`AgentAuditBatch.firstMismatchedEventId` finds an uploaded event whose id is not its catalogue id.
 
 ## Testing
 

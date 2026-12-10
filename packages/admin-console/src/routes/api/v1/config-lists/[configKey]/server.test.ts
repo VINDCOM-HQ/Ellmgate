@@ -23,6 +23,7 @@ const tables = {
 }
 const fake = createFakeDb(tables)
 const audits: number[] = []
+const auditDetails: Array<Record<string, unknown> | undefined> = []
 const published: string[] = []
 
 mock.module("#lib/server/auth.ts", () => ({
@@ -32,8 +33,14 @@ mock.module("#lib/server/auth.ts", () => ({
 }))
 mock.module("#lib/server/audit.ts", () => ({
   ...actualAudit,
-  auditLog: async (_auth: unknown, _request: unknown, status: number) => {
+  auditLog: async (
+    _auth: unknown,
+    _request: unknown,
+    status: number,
+    options?: { details?: Record<string, unknown> },
+  ) => {
     audits.push(status)
+    auditDetails.push(options?.details)
   },
 }))
 mock.module("#lib/server/config-publisher.ts", () => ({
@@ -65,6 +72,7 @@ describe("PUT /api/v1/config-lists/{configKey}", () => {
     access.signIn(adminPrincipal())
     fake.writes.length = 0
     audits.length = 0
+    auditDetails.length = 0
     published.length = 0
   })
 
@@ -121,6 +129,8 @@ describe("PUT /api/v1/config-lists/{configKey}", () => {
     expect((await response.json()).data).toEqual({ configKey: "instructions", entries: ["Rule 1", "Rule 2"] })
     expect(fake.writes).toEqual([expect.objectContaining({ op: "update", values: { entries: ["Rule 1", "Rule 2"] } })])
     expect(audits).toEqual([200])
+    expect(auditDetails[0]).toEqual({ change: { v: 1, fields: ["entries"], masked: [] } })
+    expect(JSON.stringify(auditDetails[0])).not.toContain("Rule 1")
     expect(published).toEqual([HOME_TENANT_ID])
   })
 

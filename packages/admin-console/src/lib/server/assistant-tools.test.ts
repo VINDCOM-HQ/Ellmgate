@@ -60,6 +60,8 @@ describe("assistant prompt overlay", () => {
     })
     expect(overlay).toContain("Page help (Personas):")
     expect(overlay).toContain("list_personas")
+    expect(overlay).toContain("search_official_docs")
+    expect(overlay).toContain("https://docs.ellmgate.ai")
     expect(overlay).toContain("get_usage_summary")
     expect(overlay).toContain("last 30 days")
   })
@@ -89,6 +91,7 @@ describe("assistant tools permissions", () => {
   function canUseTool(flags: Record<string, boolean>, toolName: string): boolean {
     switch (toolName) {
       case "get_page_help":
+      case "search_official_docs":
       case "list_models":
       case "list_personas":
       case "list_policies":
@@ -119,6 +122,7 @@ describe("assistant tools permissions", () => {
 
   it("allows page help without elevated permissions", () => {
     expect(canUseTool({}, "get_page_help")).toBe(true)
+    expect(canUseTool({}, "search_official_docs")).toBe(true)
   })
 
   it("denies audit trail without view_audit_trail", () => {

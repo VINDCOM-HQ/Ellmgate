@@ -1260,6 +1260,160 @@
       "owner": "@VINDCOM-HQ/vindcom_eng",
       "added": "2026-12-06",
       "expires": "2027-06-06"
+    },
+    {
+      "path": "packages/local-storage-rs/src/process_job.rs",
+      "match": {
+        "literal": "let raw = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };"
+      },
+      "lines": {
+        "from": 34,
+        "to": 34
+      },
+      "reason": "Win32 CreateJobObjectW FFI with null security attributes and no name; the returned handle is checked for null before ProcessJob takes ownership of it",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-09",
+      "expires": "2027-06-09"
+    },
+    {
+      "path": "packages/local-storage-rs/src/process_job.rs",
+      "match": {
+        "literal": "handle: unsafe { OwnedHandle::from_raw_handle(raw) },"
+      },
+      "lines": {
+        "from": 39,
+        "to": 39
+      },
+      "reason": "takes ownership of the job handle CreateJobObjectW just returned and that was checked for null; OwnedHandle closes it exactly once on drop",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-09",
+      "expires": "2027-06-09"
+    },
+    {
+      "path": "packages/local-storage-rs/src/process_job.rs",
+      "match": {
+        "literal": "if unsafe { AssignProcessToJobObject(job.raw(), process) } == 0 {"
+      },
+      "lines": {
+        "from": 43,
+        "to": 43
+      },
+      "reason": "Win32 AssignProcessToJobObject FFI on the job ProcessJob owns and the process handle the borrowed std Child still owns; failure is reported from GetLastError",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-09",
+      "expires": "2027-06-09"
+    },
+    {
+      "path": "packages/local-storage-rs/src/process_job.rs",
+      "match": {
+        "literal": "let applied = unsafe {"
+      },
+      "lines": {
+        "from": 57,
+        "to": 57
+      },
+      "reason": "Win32 SetInformationJobObject FFI on the owned job with a pointer to a live local JOBOBJECT_EXTENDED_LIMIT_INFORMATION and its exact size",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-09",
+      "expires": "2027-06-09"
+    },
+    {
+      "path": "packages/local-storage-rs/src/process_job.rs",
+      "match": {
+        "literal": "if unsafe { TerminateJobObject(self.raw(), TERMINATED_EXIT_CODE) } == 0 {"
+      },
+      "lines": {
+        "from": 72,
+        "to": 72
+      },
+      "reason": "Win32 TerminateJobObject FFI on the job handle ProcessJob owns; ends only processes this engine assigned to the job",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-09",
+      "expires": "2027-06-09"
+    },
+    {
+      "path": "packages/local-storage-rs/src/process_job.rs",
+      "match": {
+        "literal": "let queried = unsafe {"
+      },
+      "lines": {
+        "from": 95,
+        "to": 95
+      },
+      "reason": "Win32 QueryInformationJobObject FFI on the owned job reading JOBOBJECT_BASIC_ACCOUNTING_INFORMATION into a live local of its exact size, with no return-length pointer",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-09",
+      "expires": "2027-06-09"
+    },
+    {
+      "path": "packages/local-storage-rs/src/privilege_windows.rs",
+      "match": {
+        "literal": "unsafe { GetTokenInformation(token, class, null_mut(), 0, &mut size) };"
+      },
+      "lines": {
+        "from": 144,
+        "to": 144
+      },
+      "reason": "Win32 GetTokenInformation size query with a null buffer of length zero on the open process token; only the returned size is read",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-09",
+      "expires": "2027-06-09"
+    },
+    {
+      "path": "packages/local-storage-rs/src/privilege_windows.rs",
+      "match": {
+        "literal": "unsafe { GetTokenInformation(token, class, buffer.as_mut_ptr().cast(), size, &mut size) };"
+      },
+      "lines": {
+        "from": 150,
+        "to": 150
+      },
+      "reason": "Win32 GetTokenInformation into an owned buffer of exactly the size the previous call reported; the result is checked",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-09",
+      "expires": "2027-06-09"
+    },
+    {
+      "path": "packages/local-storage-rs/src/privilege_windows.rs",
+      "match": {
+        "literal": "let status = unsafe {"
+      },
+      "lines": {
+        "from": 205,
+        "to": 205
+      },
+      "reason": "Win32 RegGetValueW reading one REG_DWORD UAC policy value into a u32 with its size, from NUL-terminated wide strings that outlive the call",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-09",
+      "expires": "2027-06-09"
+    },
+    {
+      "path": "packages/local-storage-rs/src/privilege_windows.rs",
+      "match": {
+        "literal": "if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut raw) } == 0 {"
+      },
+      "lines": {
+        "from": 226,
+        "to": 226
+      },
+      "reason": "Win32 OpenProcessToken with TOKEN_QUERY on the current process pseudo handle; the handle is owned by Token and closed on drop",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-09",
+      "expires": "2027-06-09"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/tools/process_tree.rs",
+      "match": {
+        "literal": "unsafe { command.pre_exec(set) };"
+      },
+      "lines": {
+        "from": 35,
+        "to": 35
+      },
+      "reason": "pre_exec hook whose closure only calls rustix set_no_new_privs, a single prctl system call that is async-signal-safe, allocates nothing and touches no locks",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-10",
+      "expires": "2027-06-10"
     }
   ]
 }

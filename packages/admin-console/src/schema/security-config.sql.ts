@@ -54,6 +54,7 @@ export const securityConfigTable = pgTable("security_config", {
       scanIntervalMinutes: number
       sources?: Partial<Record<string, boolean>>
       sdkPackagePaths?: string[]
+      workEmailDomains?: string[]
     }>()
     .notNull()
     .default({ enabled: false, scanIntervalMinutes: 30 }),

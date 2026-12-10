@@ -9,6 +9,7 @@ import { Button } from "@ellmgate-ai/ui/controls/button"
 import { Icon } from "@ellmgate-ai/ui/display/icon"
 import { childMapByParent, filterSessionsByTitle, sortedRootSessions, sortSessions } from "./helpers"
 import { SessionItem } from "./session-item"
+import { newChatDirectory } from "./workspace-order"
 import type { AgentSession } from "@ellmgate-ai/sdk"
 
 export type SidebarChatsPanelProps = {
@@ -22,6 +23,7 @@ export type SidebarChatsPanelProps = {
   clearHoverProjectSoon: () => void
   prefetchSession: (session: AgentSession, priority?: "high" | "low") => void
   archiveSession: (session: AgentSession) => Promise<void>
+  deleteSession: (session: AgentSession) => void
 }
 
 export function SidebarChatsPanel(props: SidebarChatsPanelProps): JSX.Element {
@@ -32,28 +34,29 @@ export function SidebarChatsPanel(props: SidebarChatsPanelProps): JSX.Element {
   const { t } = useLocale()
   const connection = useEngineConnection()
   const projectStores = () =>
-    props.projects().map((project) => workspaceStore.child(project.worktree, { bootstrap: false })[0])
+    props.projects().map((project) => ({
+      directory: project.worktree,
+      store: workspaceStore.child(project.worktree, { bootstrap: false })[0],
+    }))
   const navigate = useNavigate()
 
   const allSessions = createMemo(() => {
     const now = Date.now()
-    const roots = projectStores().flatMap((store) => (store.session ? sortedRootSessions(store, now) : []))
+    const roots = projectStores().flatMap(({ directory, store }) =>
+      store.session ? sortedRootSessions(store.session, directory, now) : [],
+    )
     return roots.toSorted(sortSessions(now))
   })
 
-  const sessionTree = createMemo(() => childMapByParent(projectStores().flatMap((store) => store.session ?? [])))
+  const sessionTree = createMemo(() => childMapByParent(projectStores().flatMap(({ store }) => store.session ?? [])))
 
   const filteredSessions = createMemo(() => filterSessionsByTitle(allSessions(), searchQuery()))
 
   function handleNewChat() {
-    const lastDir = connection.projects.last()
-    const home = homedir()
-    const dir = lastDir || home
+    const dir = newChatDirectory(homedir(), connection.projects.last())
     if (!dir) return
-    if (!lastDir && home) {
-      bench.projects.open(home)
-      connection.projects.touch(home)
-    }
+    bench.projects.open(dir)
+    connection.projects.touch(dir)
     navigate(`/${toBase64Url(dir)}/session`)
   }
 
@@ -103,6 +106,7 @@ export function SidebarChatsPanel(props: SidebarChatsPanelProps): JSX.Element {
                   clearHoverProjectSoon={props.clearHoverProjectSoon}
                   prefetchSession={props.prefetchSession}
                   archiveSession={props.archiveSession}
+                  deleteSession={props.deleteSession}
                 />
               )}
             </For>

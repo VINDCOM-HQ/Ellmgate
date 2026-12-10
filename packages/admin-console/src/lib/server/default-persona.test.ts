@@ -107,9 +107,7 @@ describe("default persona resolution", () => {
       disabledNativeAgents: ["build"],
     })
     expect(chooseDefaultPersona(configured, rows, "webui")?.name).toBe("writer")
-    expect(chooseDefaultPersona(tenant({ defaultAgents: { webui: "helper" } }), rows, "webui")?.name).toBe(
-      "assistant",
-    )
+    expect(chooseDefaultPersona(tenant({ defaultAgents: { webui: "helper" } }), rows, "webui")?.name).toBe("assistant")
   })
 
   it("returns nothing only when the tenant has no usable primary persona at all", () => {

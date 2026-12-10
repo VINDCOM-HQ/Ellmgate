@@ -99,6 +99,7 @@ const FAMILY_LABELS: Readonly<Record<string, string>> = {
   "enrollment_token.enrollment_key": "Enrolment tokens",
   "session_export.title": "Session export titles",
   "session_export.content": "Session export content",
+  "audit_fingerprint_key.key": "Audit fingerprint keys",
   "canary_token.token": "Canary tokens",
   "canary_setting.webhook_secret": "Canary webhook secret",
 }

@@ -133,6 +133,12 @@ describe("DELETE /api/v1/enrollments/[id]", () => {
     expect(audits).toEqual([
       expect.objectContaining({ action: "enrollment_token_delete", resource: "enrollment_token", resourceId: MINE }),
     ])
+    expect(audits[0]?.details).toMatchObject({
+      tokenClass: expect.any(String),
+      revoked: true,
+      change: { v: 1, masked: expect.arrayContaining(["enrollmentKey"]) },
+    })
+    expect((audits[0]?.details as { change: { fields: string[] } }).change.fields).toContain("enrollmentKey")
     expect(JSON.stringify(audits)).not.toContain("ek2:")
   })
 

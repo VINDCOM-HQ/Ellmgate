@@ -127,6 +127,22 @@ describe("applyAssistantEvent", () => {
     expect(state.messages).toEqual([{ id: TURN, role: "assistant", text: "", error: "Assistant request failed" }])
   })
 
+  it("shows the request failure when a completed reply has no text", () => {
+    const state = apply([
+      created({}),
+      {
+        type: "message.completed",
+        sessionId: SESSION,
+        messageId: REPLY,
+        usage: { inputTokens: 1, outputTokens: 0, reasoningTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+        finishReason: "tool_calls",
+      },
+    ])
+    expect(state.messages).toEqual([
+      { id: REPLY, role: "assistant", text: "", streaming: false, error: "Assistant request failed" },
+    ])
+  })
+
   it("stops streaming when the turn is cancelled", () => {
     const state = apply([created({}), { type: "session.turn.cancelled", sessionId: SESSION, turnId: TURN }])
     expect(state.messages[0]?.streaming).toBe(false)

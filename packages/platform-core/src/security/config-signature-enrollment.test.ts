@@ -66,6 +66,7 @@ describe("ConfigSignature enrollment type", () => {
       "bot_policy",
       "bot_revocations",
       "sign_in_settings",
+      "agent_policy",
     ])
   })
 
@@ -73,6 +74,7 @@ describe("ConfigSignature enrollment type", () => {
     expect(ConfigSignature.isBoundType("user_key")).toBe(true)
     expect(ConfigSignature.isBoundType("bot_policy")).toBe(true)
     expect(ConfigSignature.isBoundType("bot_revocations")).toBe(true)
+    expect(ConfigSignature.isBoundType("agent_policy")).toBe(true)
     expect(ConfigSignature.isBoundType("device_cert")).toBe(false)
     expect(ConfigSignature.isBoundType("sign_in_settings")).toBe(false)
   })

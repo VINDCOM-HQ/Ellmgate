@@ -1,5 +1,6 @@
 import { env } from "#runtime-env"
 import { configuredAdditionalOrigins } from "#lib/server/configured-origins.ts"
+import { loopbackWebuiOrigins } from "#lib/server/loopback-webui-origins.ts"
 
 export function spaOAuthAllowedOrigins(): Set<string> {
   const origins = new Set<string>()
@@ -10,6 +11,11 @@ export function spaOAuthAllowedOrigins(): Set<string> {
     origins.add(o)
   }
   origins.add("tauri://localhost")
+  try {
+    for (const origin of loopbackWebuiOrigins(env().ADMIN_CONSOLE_URL)) {
+      origins.add(origin)
+    }
+  } catch {}
   if (process.env.NODE_ENV === "development") {
     for (const o of [
       "http://localhost:1420",

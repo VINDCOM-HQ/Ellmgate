@@ -48,7 +48,7 @@ for var in "${REQUIRED_VARS[@]}"; do
   fi
 done
 
-DOCKER_IMAGE="${DOCKER_IMAGE:-vindcomofficial/ellmgate-admin-console}:${DOCKER_TAG:-latest}"
+DOCKER_IMAGE="${DOCKER_IMAGE:-vindcomofficial/ellmgate-admin-console-community}:${DOCKER_TAG:-latest}"
 
 echo "Creating resource group: ${RESOURCE_GROUP} in ${REGION}"
 az group create \

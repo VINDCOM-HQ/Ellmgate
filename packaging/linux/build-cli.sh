@@ -47,3 +47,8 @@ cp "$ROOT/packages/sandbox-netproxy/target/$TARGET/release/ellmgate-netproxy" "$
 chmod 0755 "$OUT/ellmgate-engine" "$OUT/ellmgate-tui" "$OUT/ellmgate-netproxy" "$OUT/ellmgate-logdir"
 sh "$ROOT/packaging/linux/check-glibc.sh" "$GLIBC_FLOOR" "$OUT/ellmgate-engine" "$OUT/ellmgate-tui" "$OUT/ellmgate-netproxy"
 sh "$ROOT/packaging/linux/check-static.sh" "$OUT/ellmgate-logdir"
+
+for machine_service in "$ROOT"/ee/*/packaging/linux/build-machine-service.sh; do
+  [ -f "$machine_service" ] || continue
+  sh "$machine_service" "$TARGET" "$OUT"
+done

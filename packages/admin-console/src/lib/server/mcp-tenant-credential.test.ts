@@ -150,7 +150,7 @@ describe("structural: no source path can log or serialise the credential", () =>
       "src/routes/api/v1/mcp-servers/[id]/+server.ts",
     ]) {
       const text = sources.find((source) => source.name === relative)?.text ?? ""
-      const auditBlocks = text.split("auditLog(").slice(1)
+      const auditBlocks = text.split("recordConsoleChange(").slice(1)
       expect(auditBlocks.length).toBeGreaterThan(0)
       for (const block of auditBlocks) {
         const body = block.slice(0, block.indexOf("})"))

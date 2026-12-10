@@ -60,7 +60,7 @@ In a window connected to WSL, a container or another machine over SSH, the exten
 
 1. Click the Ellmgate icon in the activity bar, or press **Ctrl+Esc** (**Cmd+Esc** on macOS). The **Chat** view opens.
 2. Hover over the dot next to the Ellmgate logo in the chat header. It reads **Starting**, then **Connected** once the engine is running.
-3. If a message says `Ellmgate is not configured`, enrol the device: see [Enrolment and Sign-In](/vscode/enterprise-login#enrol-this-device).
+3. If a message says `Ellmgate is not configured`, ask your IT administrator to enrol the device: see [Enrolment and Sign-In](/vscode/enterprise-login#enrol-this-device).
 4. If the chat shows **Sign in to Ellmgate**, sign in. You are ready.
 
 ---
@@ -76,7 +76,7 @@ Keep the extension and the package on the same release. When they do not match, 
 
 ## Uninstall
 
-1. If you are leaving Ellmgate on this device altogether, run **Ellmgate: Unenrol Device** first, so the admin console knows. Your organisation may not allow this; then IT unenrols the device.
+1. If you are leaving Ellmgate on this device altogether, ask your IT administrator to unenrol the device, so the admin console knows. Unenrolling needs administrator rights.
 2. In the Extensions view, find **Ellmgate**, open its menu and choose **Uninstall**. From a terminal: `code --uninstall-extension vindcom.ellmgate`.
 
 Uninstalling the extension does not remove the Ellmgate package, the device's enrolment, or sessions stored by the engine. Desktop and the TUI keep working. IT removes the package.

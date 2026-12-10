@@ -37,8 +37,8 @@ function enterpriseOnlyMentions(): string[] {
   })
 }
 
-describe("the Community WebUI carries no HiveMind behaviour", () => {
-  it("names no HiveMind, memory consent or Wiki behaviour anywhere in its source", () => {
+describe("the Community WebUI carries no Enterprise-only behaviour", () => {
+  it("names no Enterprise-only, memory consent or Wiki behaviour anywhere in its source", () => {
     expect(enterpriseOnlyMentions()).toEqual([])
   })
 

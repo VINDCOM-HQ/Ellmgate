@@ -7,6 +7,8 @@ import { useDirectoryClient } from "./engine/directory-client"
 import { useConversations } from "./conversation/conversation-store"
 import { useLocale } from "./locale/locale"
 import { classifyTurnRefusal } from "./turn-refusal"
+import { locateById } from "./workspace/store/sorted-slot"
+import { policySignals } from "./policy/policy-signals"
 import {
   isForegroundSessionRefusal,
   refusalNotice,
@@ -69,9 +71,30 @@ export const { use: useModelNoticeCenter, Provider: ModelNoticeCenterProvider } 
       }),
     )
 
+    const refreshHold = (sessionId: string) =>
+      dirClient.client
+        .getSession({ sessionId })
+        .then((response) => {
+          const hold = response.data?.data.policyHold
+          const hit = locateById(chats.data.session, sessionId)
+          if (hold && hit.found) chats.set("session", hit.index, "policyHold", { ...hold })
+        })
+        .catch(() => undefined)
+
     const handleRefusal = (error: unknown, sessionId?: string): boolean => {
       const refusal = classifyTurnRefusal(error)
       if (!refusal) return false
+      if (refusal.code === "engine_update_required") {
+        policySignals.markUpdateRequired()
+        return true
+      }
+      if (refusal.code === "policy_hold") {
+        if (sessionId) {
+          policySignals.markHeldByRefusal(sessionId)
+          void refreshHold(sessionId)
+        }
+        return true
+      }
       if (refusal.code === "config_pending") turnSetup.model.markConfigPending()
       show(
         refusalNotice(refusal, { t: i18n.t, resolve: turnSetup.model.resolve }),

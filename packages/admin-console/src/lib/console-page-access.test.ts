@@ -3,6 +3,8 @@ import { readdirSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
 import { BUILT_IN_ROLES, builtInRole } from "./built-in-roles"
 import { consolePageAllowed, pageRequirement } from "./console-page-access"
+import { sidebarNav } from "./sidebar-nav"
+import { License } from "@vindcom/platform-core/schemas/license"
 
 const ROUTES = join(import.meta.dir, "..", "routes")
 
@@ -16,7 +18,19 @@ function pages(dir: string): string[] {
   })
 }
 
-const PAGES = pages(ROUTES).map((route) => route.replaceAll(/\[[^\]]+\]/g, "sample"))
+const DISK_PAGES = pages(ROUTES)
+  .filter((route) => !route.includes("[..."))
+  .map((route) => route.replaceAll(/\[[^\]]+\]/g, "sample"))
+
+const MOUNTED_PAGES = [
+  ...new Set(
+    sidebarNav
+      .map((item) => new URL(item.href, "http://localhost").pathname)
+      .filter((pathname) => License.enterpriseNavRouteFor(pathname) !== null && !DISK_PAGES.includes(pathname)),
+  ),
+]
+
+const PAGES = [...DISK_PAGES, ...MOUNTED_PAGES]
 
 function openable(name: string): string[] {
   const flags = { ...(builtInRole(name)?.permissions ?? {}) }
@@ -41,7 +55,7 @@ describe("console page access", () => {
     expect(openable("Global Administrator")).toEqual([...PAGES].sort())
   })
 
-  it("lets the Global Reader open every page except the HiveMind review and audit queues", () => {
+  it("lets the Global Reader open every page except the wiki review and audit queues", () => {
     expect(PAGES.filter((page) => !openable("Global Reader").includes(page)).sort()).toEqual([
       "/wiki/audit",
       "/wiki/review",

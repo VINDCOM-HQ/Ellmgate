@@ -107,6 +107,37 @@ describe("Public release workflow", () => {
     )
   })
 
+  it("refuses to publish a version without release notes that pass the checker", async () => {
+    const { parsed } = await load(WORKFLOW)
+    const steps = job(parsed, "resolve").steps ?? []
+    const notes = steps.find((step) => step.name === "The version has reviewed release notes")
+    expect(notes?.if).toBe("steps.absent.outputs.publish == 'true'")
+    expect(notes?.env).toEqual({ VERSION: "${{ steps.version.outputs.version }}" })
+    expect(notes?.run).toBe('bun run check:release-notes "${VERSION}"')
+    const toolchain = steps.findIndex((step) => step.uses === "./.github/actions/prepare-toolchain")
+    expect(steps.indexOf(notes ?? {})).toBeGreaterThan(toolchain)
+    const manifest = JSON.parse(await Bun.file(join(REPO_ROOT, "package.json")).text())
+    expect(manifest.scripts["check:release-notes"]).toBe("bun script/check-release-notes.ts")
+    expect(isExcluded("script/check-release-notes.ts", loadEditions(REPO_ROOT).excludePaths)).toBe(false)
+  })
+
+  it("puts the version's notes under What's changed, after the intro and before the files", async () => {
+    const { parsed } = await load(WORKFLOW)
+    const writer = job(parsed, "release").steps?.find((step) => step.name === "Write the release notes")?.run ?? ""
+    expect(writer).toContain('CHANGES="checks/release/notes/${VERSION}.md"')
+    expect(writer).toContain('if [ ! -s "${CHANGES}" ]; then')
+    expect(writer).toContain(`sed -e 's/\\r$//' -e 's/^### /#### /' "\${CHANGES}"`)
+    const intro = writer.indexOf("Ellmgate Community Edition ${VERSION}, built from ${GITHUB_SHA}.")
+    const changes = writer.indexOf('echo "### What\'s changed"')
+    const body = writer.indexOf('"${CHANGES}"', changes)
+    const files = writer.indexOf('echo "### OS packages and VS Code extension"')
+    expect(intro).toBeGreaterThan(-1)
+    expect([intro < changes, changes < body, body < files, files < writer.indexOf('echo "### Server images"')]).toEqual(
+      [true, true, true, true],
+    )
+    expect(writer.indexOf("::error::release/notes/${VERSION}.md is missing")).toBeLessThan(intro)
+  })
+
   it("refuses a version that is not greater than the highest v* tag, pre-releases below their release", async () => {
     const { parsed } = await load(WORKFLOW)
     const absent = job(parsed, "resolve").steps?.find((step) => step.id === "absent")
@@ -149,17 +180,29 @@ describe("Public release workflow", () => {
     expect(script).toContain('gh release create "${TAG}"')
     expect(text).not.toContain("--draft")
     expect(release.needs).toEqual(["resolve", "desktop", "vscode", "images"])
-    expect(release.environment).toBe("release")
+    expect(release.environment).toBe("release-publish")
     expect(release.steps?.find((step) => step.run?.includes("gh release create"))?.env?.GH_TOKEN).toBe(
-      "${{ github.token }}",
+      "${{ steps.release-app.outputs.token }}",
     )
+    const token = release.steps?.find((step) => step.id === "release-app")
+    expect(token?.uses).toMatch(/^actions\/create-github-app-token@[0-9a-f]{40}$/)
+    expect(token?.with).toEqual({
+      "client-id": "${{ vars.RELEASE_APP_CLIENT_ID }}",
+      "private-key": "${{ secrets.RELEASE_APP_PRIVATE_KEY }}",
+      owner: "VINDCOM-HQ",
+      repositories: "ellmgate",
+      "permission-contents": "write",
+    })
+    const names = (release.steps ?? []).map((step) => step.name ?? "")
+    expect(names.indexOf(token?.name ?? "")).toBe(names.indexOf("Publish the release") - 1)
   })
 
-  it("gives contents: write to the release job only; build calls cannot reach their own release jobs", async () => {
+  it("writes the tag and release only with the release App token; build calls cannot reach their own release jobs", async () => {
     const { parsed } = await load(WORKFLOW)
     expect(parsed.permissions).toEqual({ contents: "read" })
     const writers = Object.entries(parsed.jobs).filter(([, found]) => found.permissions?.contents === "write")
-    expect(writers.filter(([, found]) => found.steps).map(([id]) => id)).toEqual(["release"])
+    expect(writers.filter(([, found]) => found.steps).map(([id]) => id)).toEqual([])
+    expect(job(parsed, "release").permissions).toEqual({ contents: "read", "id-token": "write", attestations: "write" })
     const callers = writers.filter(([, found]) => found.uses)
     expect(callers.map(([id, found]) => [id, found.uses, found.with?.release])).toEqual([
       ["desktop", "./.github/workflows/desktop.yml", false],
@@ -189,7 +232,7 @@ describe("Public release workflow", () => {
     expect(images.with).toEqual({ image: "all", push: true, tag: "${{ needs.resolve.outputs.version }}", latest: true })
     expect(images.needs).toEqual(["resolve", "desktop", "vscode"])
     expect(images.secrets).toBeUndefined()
-    expect(text).not.toContain("secrets.")
+    expect(text.match(/secrets\.[A-Z_]+/g)).toEqual(["secrets.RELEASE_APP_PRIVATE_KEY"])
     expect(text).not.toContain("docker/login-action")
     const called = await load(IMAGES)
     const loginJobs = Object.entries(called.parsed.jobs).filter(([, found]) =>
@@ -235,7 +278,9 @@ describe("Public release workflow", () => {
     expect(script).toContain('sh checks/packaging/linux/check-release-assets.sh "${RUNNER_TEMP}/assets"')
     const checks = release.steps?.find((step) => step.name === "Fetch the release checks")
     expect(checks?.with?.["persist-credentials"]).toBe(false)
-    expect(checks?.with?.["sparse-checkout"]).toBe("packaging/linux/check-release-assets.sh")
+    expect(checks?.with?.["sparse-checkout"]).toBe(
+      "packaging/linux/check-release-assets.sh\nrelease/notes/${{ needs.resolve.outputs.version }}.md\n",
+    )
     expect(runText(job((await load(DESKTOP)).parsed, "supply-chain"))).toContain(
       'echo "name=ellmgate-desktop-release-$GITHUB_SHA"',
     )
@@ -260,8 +305,10 @@ describe("Public release workflow", () => {
 
   it("keeps each called workflow in its own concurrency group so it never cancels the caller", async () => {
     const expected: Record<string, string> = {
-      [DESKTOP]: "desktop-${{ github.ref }}-${{ inputs.version || github.event_name }}-${{ inputs.source-artifact || 'checkout' }}",
-      [VSCODE]: "vscode-extension-${{ github.ref }}-${{ inputs.version || github.event_name }}-${{ inputs.source-artifact || 'checkout' }}",
+      [DESKTOP]:
+        "desktop-${{ github.ref }}-${{ inputs.version || github.event_name }}-${{ inputs.source-artifact || 'checkout' }}",
+      [VSCODE]:
+        "vscode-extension-${{ github.ref }}-${{ inputs.version || github.event_name }}-${{ inputs.source-artifact || 'checkout' }}",
       [IMAGES]: "community-images-${{ github.ref }}-${{ inputs.latest && 'release' || 'manual' }}",
     }
     for (const [file, group] of Object.entries(expected)) {
@@ -312,7 +359,7 @@ describe("Public release workflow", () => {
     const PUBLIC = "github.event.repository.visibility == 'public'"
     const { text, parsed } = await load(WORKFLOW)
     const release = job(parsed, "release")
-    expect(release.permissions).toEqual({ contents: "write", "id-token": "write", attestations: "write" })
+    expect(release.permissions).toEqual({ contents: "read", "id-token": "write", attestations: "write" })
     const files = release.steps?.find((step) => step.uses?.startsWith("actions/attest-build-provenance@"))
     expect(files?.uses).toMatch(ATTEST)
     expect(files?.if).toBe(PUBLIC)

@@ -3,33 +3,22 @@ import { eq, and } from "drizzle-orm"
 import { db } from "#db"
 import { llmConfigTable } from "#schema"
 import { requireAuth, requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, parseInput, handleError, apiErrorResponse } from "#lib/server/api-utils.ts"
 import { UNSUPPORTED_PROVIDER_MESSAGE, validateProviderConfig } from "#lib/server/llm-config-validator.ts"
 import { isGatewaySupportedProvider } from "@vindcom/platform-core/security/gateway-providers"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
-import { LlmConfig, ModelTypeSchema, inferModelTypeFromModelId } from "@vindcom/platform-core/schemas/llm-config"
-import { ModelPricing } from "@vindcom/platform-core/schemas/model-pricing"
+import { LlmConfig } from "@vindcom/platform-core/schemas/llm-config"
 import { encryptTenantField, readTenantField } from "#lib/server/secret-fields.ts"
 import { getEffectiveLicenseContext } from "#lib/server/license-features.ts"
 import { assertModelWriteAllowed } from "#lib/server/license-models-guard.ts"
 import { modelOptionsToStore } from "#lib/server/license-guard-pure.ts"
 import { mergeProviderConfigUpdate } from "#lib/provider-auth.ts"
+import { ModelConfigUpdate } from "#lib/server/model-config-update.ts"
 import type { RequestHandler } from "./$types"
 import { validationError } from "@vindcom/platform-core/http/api-error"
 
-const updateModelSchema = z
-  .strictObject({
-    providerId: z.string().min(1).max(128),
-    modelId: z.string().min(1).max(255),
-    modelType: ModelTypeSchema,
-    enabled: z.boolean(),
-    providerConfig: LlmConfig.ProviderConfigInput,
-    allowedRoleIds: z.array(z.string().uuid()),
-    pricing: ModelPricing.OverrideInput.nullable().optional(),
-    modelOptions: LlmConfig.ModelOptionsInput,
-  })
-  .partial()
+const updateModelSchema = ModelConfigUpdate
 
 const ModelConfigId = z.string().uuid()
 
@@ -84,6 +73,12 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
     if (body.providerId !== undefined && !isGatewaySupportedProvider(body.providerId)) {
       throw validationError("providerId", UNSUPPORTED_PROVIDER_MESSAGE)
     }
+
+    const [previous] = await db()
+      .select()
+      .from(llmConfigTable)
+      .where(and(eq(llmConfigTable.id, configId), eq(llmConfigTable.tenantId, auth.tenantId)))
+      .limit(1)
 
     const { providerConfig: _providerConfig, ...columnUpdates } = body
     const updateData: Record<string, unknown> = { ...columnUpdates }
@@ -176,7 +171,7 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
       return apiErrorResponse({ status: 404, message: "Model config not found" })
     }
 
-    await auditLog(auth, request, 200)
+    await recordConsoleChange(auth, request, 200, { resourceId: updated.id, before: previous ?? null, after: updated })
     ConfigPublisher.publishConfigChanged(auth.tenantId, "models")
     const decrypted = await readTenantField<Record<string, unknown>>(
       updated.providerConfigEnc,
@@ -205,7 +200,7 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
       return apiErrorResponse({ status: 404, message: "Model config not found" })
     }
 
-    await auditLog(auth, request, 204)
+    await recordConsoleChange(auth, request, 204, { resourceId: deleted.id, before: deleted, after: null })
     ConfigPublisher.publishConfigChanged(auth.tenantId, "models")
     return new Response(null, { status: 204 })
   } catch (e) {

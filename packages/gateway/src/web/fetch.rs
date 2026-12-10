@@ -22,6 +22,20 @@ pub trait HostResolver: Send + Sync {
 pub struct SystemResolver;
 
 #[async_trait]
+pub trait HopGuard: Send + Sync {
+    async fn check(&self, url: &reqwest::Url) -> Result<(), WebError>;
+}
+
+pub struct OpenHops;
+
+#[async_trait]
+impl HopGuard for OpenHops {
+    async fn check(&self, _url: &reqwest::Url) -> Result<(), WebError> {
+        Ok(())
+    }
+}
+
+#[async_trait]
 impl HostResolver for SystemResolver {
     async fn resolve(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
         let lookup = tokio::time::timeout(RESOLVE_TIMEOUT, tokio::net::lookup_host((host, port)))
@@ -296,7 +310,19 @@ impl Fetcher {
         accept: &str,
         timeout: Duration,
     ) -> Result<FetchedPage, WebError> {
-        self.fetch_limited(policy, start, accept, timeout, MAX_BODY_BYTES)
+        self.fetch_guarded(policy, start, accept, timeout, &OpenHops)
+            .await
+    }
+
+    pub async fn fetch_guarded(
+        &self,
+        policy: &WebPolicy,
+        start: &reqwest::Url,
+        accept: &str,
+        timeout: Duration,
+        hops: &dyn HopGuard,
+    ) -> Result<FetchedPage, WebError> {
+        self.fetch_within(policy, start, accept, timeout, MAX_BODY_BYTES, hops)
             .await
     }
 
@@ -308,9 +334,22 @@ impl Fetcher {
         timeout: Duration,
         body_limit: usize,
     ) -> Result<FetchedPage, WebError> {
+        self.fetch_within(policy, start, accept, timeout, body_limit, &OpenHops)
+            .await
+    }
+
+    async fn fetch_within(
+        &self,
+        policy: &WebPolicy,
+        start: &reqwest::Url,
+        accept: &str,
+        timeout: Duration,
+        body_limit: usize,
+        hops: &dyn HopGuard,
+    ) -> Result<FetchedPage, WebError> {
         let label = host_label(start);
         let until = tokio::time::Instant::now() + timeout;
-        let followed = self.follow(policy, start, accept, until, body_limit);
+        let followed = self.follow(policy, start, accept, until, body_limit, hops);
         match tokio::time::timeout_at(until, followed).await {
             Ok(outcome) => outcome,
             Err(_) => Err(WebError::fetch_failed(FetchFailure::Timeout)
@@ -326,6 +365,7 @@ impl Fetcher {
         accept: &str,
         until: tokio::time::Instant,
         body_limit: usize,
+        hops: &dyn HopGuard,
     ) -> Result<FetchedPage, WebError> {
         let mut current = start.clone();
         current.set_fragment(None);
@@ -336,6 +376,7 @@ impl Fetcher {
             let status = response.status();
             if status.is_redirection() {
                 current = next_hop(&current, &response)?;
+                hops.check(&current).await?;
                 continue;
             }
             if !status.is_success() {

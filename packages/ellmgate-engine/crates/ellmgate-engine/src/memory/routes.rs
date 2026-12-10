@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::{
     digest, excluded_halls, forget, is_enabled, recall, strip_fact, suggested_halls, visible_facts,
-    workspace_key,
+    workspace_key_off_runtime,
 };
 use crate::AppState;
 use crate::api_errors::{ApiError, ApiResult, ErrorCode};
@@ -58,11 +58,14 @@ pub(crate) async fn list_memories(
     let excluded = is_enabled(&config)
         .then(|| excluded_halls(&config))
         .flatten();
-    let facts = excluded.map_or_else(Vec::new, |excluded| {
-        let key = workspace_key(workspace.as_str());
-        let hall = query.hall.filter(|hall| !hall.is_empty());
-        visible_facts(&state.storage, &key, hall.as_deref(), &excluded)
-    });
+    let facts = match excluded {
+        Some(excluded) => {
+            let key = workspace_key_off_runtime(workspace.as_str()).await;
+            let hall = query.hall.filter(|hall| !hall.is_empty());
+            visible_facts(&state.storage, &key, hall.as_deref(), &excluded)
+        }
+        None => Vec::new(),
+    };
     let (items, next_cursor) = crate::session::page(facts, cursor, limit);
     Ok(Json(Page {
         data: items
@@ -79,13 +82,13 @@ pub(crate) async fn get_memory_status(
 ) -> Body<MemoryStatus> {
     let config = crate::config_get::config_get_internal(workspace.as_str());
     let enabled = is_enabled(&config);
-    let total = enabled
-        .then(|| excluded_halls(&config))
-        .flatten()
-        .map_or(0, |excluded| {
-            let key = workspace_key(workspace.as_str());
+    let total = match enabled.then(|| excluded_halls(&config)).flatten() {
+        Some(excluded) => {
+            let key = workspace_key_off_runtime(workspace.as_str()).await;
             visible_facts(&state.storage, &key, None, &excluded).len()
-        });
+        }
+        None => 0,
+    };
     data_body(MemoryStatus {
         enabled,
         total_count: u64::try_from(total).unwrap_or(u64::MAX),
@@ -111,7 +114,7 @@ pub(crate) async fn get_memory_digest(
     let Some(excluded) = excluded else {
         return data_body(Vec::new());
     };
-    let key = workspace_key(workspace.as_str());
+    let key = workspace_key_off_runtime(workspace.as_str()).await;
     let entries = digest(
         &state.storage,
         &key,
@@ -149,7 +152,7 @@ pub(crate) async fn recall_memories(
     let Some(excluded) = excluded else {
         return data_body(Vec::new());
     };
-    let key = workspace_key(workspace.as_str());
+    let key = workspace_key_off_runtime(workspace.as_str()).await;
     let results = recall(
         &state.storage,
         &key,
@@ -178,7 +181,7 @@ pub(crate) async fn forget_memory(
     if !is_enabled(&config) {
         return Err(ApiError::new(ErrorCode::MemoryDisabled));
     }
-    let key = workspace_key(workspace.as_str());
+    let key = workspace_key_off_runtime(workspace.as_str()).await;
     if forget(&state.storage, &key, &id) {
         Ok(StatusCode::NO_CONTENT)
     } else {

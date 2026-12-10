@@ -3,7 +3,7 @@ import { eq, lt, and, ne, or, isNull } from "drizzle-orm"
 import { db } from "#db"
 import { agentRegistrationTable } from "#schema"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { handleError } from "#lib/server/api-utils.ts"
 import { INTEGRATION_AGENT_TYPE } from "#lib/server/integration-service-user.ts"
 import { AGENT_STALE_THRESHOLD_MS } from "#lib/utils/agent-fleet-status.ts"
@@ -27,9 +27,10 @@ export const POST: RequestHandler = async ({ request }) => {
       )
       .returning({ id: agentRegistrationTable.id })
 
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       action: "cleanup",
       resource: "agent_registration",
+      fields: [],
       details: {
         scope: "offline",
         cutoff: cutoff.toISOString(),

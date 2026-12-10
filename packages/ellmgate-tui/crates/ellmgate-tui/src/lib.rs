@@ -1,4 +1,5 @@
 mod attach_reuse;
+mod audit_outbox;
 mod auth_effects;
 mod cli;
 mod effects;
@@ -10,12 +11,14 @@ mod local_effects;
 mod local_sign_in_cli;
 mod local_sign_in_effects;
 mod managed_log_level;
+mod policy_effects;
 mod runtime;
 mod session_end;
 mod session_export_effects;
 mod shell_effects;
 mod sidecar;
 mod sidecar_wait;
+mod sign_in_audit;
 mod startup;
 mod startup_guidance;
 mod turn_refusal;
@@ -40,6 +43,8 @@ use ratatui::crossterm::event::EventStream;
 use tokio::sync::mpsc;
 
 use state::{AppEvent, AppState, ConnState};
+
+const AUDIT_FLUSH_AT_EXIT: std::time::Duration = std::time::Duration::from_secs(2);
 
 struct TerminalGuard;
 
@@ -237,6 +242,7 @@ async fn run_session(
         (client, Some(sidecar))
     };
     attach_reuse::ensure_compatible(&client).await?;
+    audit_outbox::start(&client);
 
     let _guard = TerminalGuard;
     let mut terminal = runtime::enter_terminal()?;
@@ -361,6 +367,7 @@ async fn run_session(
         }
     }
 
+    audit_outbox::flush(&client, AUDIT_FLUSH_AT_EXIT).await;
     Ok(app.fatal.take())
 }
 

@@ -57,18 +57,30 @@ export namespace AuditEvent {
 
   export const ToolCallEvent = Base.extend({
     category: z.literal("tool_call"),
-    action: z.enum(["allowed", "denied", "ask_approved", "ask_rejected", "executed"]),
+    action: z.enum([
+      "allowed",
+      "denied",
+      "ask_approved",
+      "ask_rejected",
+      "executed",
+      "repeated_block",
+      "elevated_refused",
+      "elevated_session",
+    ]),
     details: z.object({
       sessionId: z.string(),
       toolName: z.string(),
       pattern: z.string().optional(),
       ruleSource: z.enum(["admin", "user", "default"]).optional(),
       matchedRule: z.string().optional(),
-      outcome: z.enum(["success", "error"]).optional(),
+      outcome: z.enum(["success", "error", "cancelled"]).optional(),
       latencyMs: z.number().int().nonnegative().optional(),
       errorMessage: z.string().optional(),
       serverName: z.string().optional(),
       resourceUri: z.string().optional(),
+      class: z.string().optional(),
+      blocks: z.number().int().nonnegative().optional(),
+      limit: z.number().int().nonnegative().optional(),
     }),
   }).meta({ ref: "ToolCallAuditEvent" })
 

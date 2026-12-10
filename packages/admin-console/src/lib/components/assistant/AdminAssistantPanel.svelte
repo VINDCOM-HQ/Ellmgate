@@ -8,6 +8,7 @@
   import { buildTopBarBreadcrumbs } from "#lib/sidebar-nav.ts"
   import AssistantMarkdown from "./AssistantMarkdown.svelte"
   import AssistantComposerBar from "./AssistantComposerBar.svelte"
+  import AssistantSessionBar from "./AssistantSessionBar.svelte"
   import {
     modelSelectionKey,
     selectedModelFromKey,
@@ -27,7 +28,6 @@
     latestPromptTokens,
     registerPendingUserMessage,
     settleStreaming,
-    type AssistantChatMessage,
     type AssistantChatState,
   } from "./assistant-sse"
   import { buildConsoleAssistantSetupGuide } from "#lib/console-assistant-status-hints.ts"
@@ -56,6 +56,11 @@
   let status = $state<AssistantStatus | null>(null)
   let loadingStatus = $state(true)
   let sessionId = $state<string | null>(null)
+  let sessionList = $state<AssistantApi.Session[]>([])
+  let historyListVisible = $state(false)
+  let historyOpen = $state(false)
+  let loadingConversation = $state(false)
+  let sessionNotice = $state<string | null>(null)
   let chatEvents = $state<AssistantChatState>(createAssistantChatState())
   let messages = $derived(chatEvents.messages)
   let draft = $state("")
@@ -69,6 +74,7 @@
   let compactionNotice = $state<string | null>(null)
   let compacting = $state(false)
   let eventStream: AssistantEventStream | null = null
+  let restoreTask: Promise<void> | null = null
   let messagesEl = $state<HTMLElement | null>(null)
   let hasLoadedAssistantStatus = false
 
@@ -141,19 +147,9 @@
       ? buildConsoleAssistantSetupGuide(status.reason, isAdmin)
       : null,
   )
-  const pinnedUserMessage = $derived(
-    [...messages].reverse().find((message) => message.role === "user") ?? null,
-  )
-  const showPinnedUserMessage = $derived(
-    Boolean(pinnedUserMessage && !loadingStatus && !setupGuide),
-  )
   const headerInlineMessages = $derived(
     loadingStatus || setupGuide !== null || messages.length === 0,
   )
-
-  function isPinnedUserMessage(message: AssistantChatMessage): boolean {
-    return message.role === "user" && pinnedUserMessage?.id === message.id
-  }
 
   function failureMessage(error: unknown, fallback: string): string {
     const quota = quotaRefusalText(error, (iso) => new Date(iso).toLocaleString())
@@ -215,19 +211,120 @@
     await scrollToBottom()
   }
 
-  async function restorePersistedSession(): Promise<void> {
-    if (!tenantId) return
-    const storedSessionId = readConsoleAssistantSessionId(tenantId)
-    if (!storedSessionId) return
+  async function openStoredSession(activeSessionId: string): Promise<boolean> {
+    loadingConversation = true
     try {
-      await loadConversation(storedSessionId)
-      sessionId = storedSessionId
+      await loadConversation(activeSessionId)
+      sessionId = activeSessionId
+      return true
     } catch {
-      clearConsoleAssistantSessionId(tenantId)
+      sessionNotice = "Could not open that chat. Try again."
+      return false
+    } finally {
+      loadingConversation = false
     }
   }
 
+  async function refreshSessions(): Promise<AssistantApi.Session[]> {
+    try {
+      const rows = await assistantClient.sessions()
+      sessionList = rows
+      return rows
+    } catch {
+      sessionList = []
+      return []
+    }
+  }
+
+  function rememberSession(activeSessionId: string): void {
+    if (tenantId) writeConsoleAssistantSessionId(tenantId, activeSessionId)
+  }
+
+  function forgetOpenSession(): void {
+    sessionId = null
+    chatEvents = createAssistantChatState()
+    promptTokens = 0
+    if (tenantId) clearConsoleAssistantSessionId(tenantId)
+  }
+
+  async function restorePersistedSession(): Promise<void> {
+    if (!tenantId) return
+    const rows = await refreshSessions()
+    const storedSessionId = readConsoleAssistantSessionId(tenantId)
+    const stored = storedSessionId && rows.some((row) => row.id === storedSessionId) ? storedSessionId : null
+    if (stored && (await openStoredSession(stored))) return
+    if (storedSessionId) clearConsoleAssistantSessionId(tenantId)
+    const latest = rows[0]
+    if (latest && (await openStoredSession(latest.id))) rememberSession(latest.id)
+  }
+
+  async function startNewSession(): Promise<void> {
+    if (busy || sending || compacting) return
+    if (sessionId && messages.length === 0) return
+    try {
+      const session = await assistantClient.createSession({ title: "Console assistant", model: selectedModelRef() })
+      sessionId = session.id
+      chatEvents = createAssistantChatState()
+      promptTokens = 0
+      sessionNotice = "New chat."
+      rememberSession(session.id)
+      await refreshSessions()
+    } catch {
+      sessionNotice = "Could not start a new chat. Try again."
+    }
+  }
+
+  async function chooseSession(nextSessionId: string): Promise<void> {
+    if (busy || sending || compacting || nextSessionId === sessionId) return
+    if (await openStoredSession(nextSessionId)) rememberSession(nextSessionId)
+  }
+
+  async function clearOpenSession(): Promise<void> {
+    if (!sessionId || busy || sending || compacting) return
+    try {
+      await assistantClient.clearSession(sessionId)
+    } catch {
+      sessionNotice = "Could not clear this chat. Try again."
+      return
+    }
+    chatEvents = createAssistantChatState()
+    promptTokens = 0
+    sessionNotice = "Chat cleared. The chat is still in History."
+    await refreshSessions()
+  }
+
+  async function renameSession(targetId: string, title: string): Promise<void> {
+    try {
+      const updated = await assistantClient.renameSession(targetId, title)
+      sessionList = sessionList.map((row) => (row.id === updated.id ? { ...row, title: updated.title } : row))
+      sessionNotice = "Chat renamed."
+    } catch {
+      sessionNotice = "Could not rename this chat. Try again."
+    }
+  }
+
+  async function deleteSession(targetId: string): Promise<void> {
+    if (busy || sending || compacting) return
+    try {
+      await assistantClient.deleteSession(targetId)
+    } catch {
+      sessionNotice = "Could not delete this chat. Try again."
+      return
+    }
+    sessionNotice = "Chat deleted."
+    const rows = (await refreshSessions()).filter((row) => row.id !== targetId)
+    sessionList = rows
+    if (targetId !== sessionId) return
+    const next = rows[0]
+    if (next && (await openStoredSession(next.id))) {
+      rememberSession(next.id)
+      return
+    }
+    forgetOpenSession()
+  }
+
   async function ensureSession(): Promise<string> {
+    if (restoreTask) await restoreTask
     if (sessionId) return sessionId
     const session = await assistantClient.createSession({ title: "Console assistant", model: selectedModelRef() })
     sessionId = session.id
@@ -251,6 +348,7 @@
       compactionTurnId = null
       compacting = false
     }
+    void refreshSessions()
   }
 
   function trackTurnState(event: AssistantApi.Event): void {
@@ -366,7 +464,13 @@
       compactionTurnId = accepted.turnId
     } catch {
       compacting = false
+      sessionNotice = "Could not shorten this chat. Try again."
     }
+  }
+
+  function handlePanelKeydown(event: KeyboardEvent): void {
+    if (event.key !== "Escape" || !open || event.defaultPrevented) return
+    open = false
   }
 
   function handleWindowResize(): void {
@@ -375,11 +479,12 @@
 
   onMount(() => {
     void loadStatus()
-    void restorePersistedSession()
+    restoreTask = restorePersistedSession()
     connectEvents()
     if (typeof window !== "undefined") {
       window.addEventListener(CONSOLE_ASSISTANT_CHANGED_EVENT, refreshStatusIfOpen)
       window.addEventListener("resize", handleWindowResize)
+      window.addEventListener("keydown", handlePanelKeydown)
       if (tenantId) {
         const storedWidth = readConsoleAssistantWidth(tenantId)
         if (storedWidth !== null) panelWidth = clampPanelWidth(storedWidth)
@@ -393,6 +498,7 @@
     if (typeof window !== "undefined") {
       window.removeEventListener(CONSOLE_ASSISTANT_CHANGED_EVENT, refreshStatusIfOpen)
       window.removeEventListener("resize", handleWindowResize)
+      window.removeEventListener("keydown", handlePanelKeydown)
     }
   })
 
@@ -447,21 +553,47 @@
       <X class="h-4 w-4" />
     </button>
 
-    {#if showPinnedUserMessage && pinnedUserMessage}
-      <div class="console-assistant-user-pinned" aria-label="Current prompt">
-        <div class="console-assistant-user-pinned-inner">{pinnedUserMessage.text}</div>
-      </div>
+    {#if status?.ready && !loadingStatus && !setupGuide}
+      <AssistantSessionBar
+        sessions={sessionList}
+        activeId={sessionId}
+        busy={busy || sending || compacting}
+        canClear={messages.length > 0}
+        canStart={!sessionId || messages.length > 0}
+        bind:listVisible={historyListVisible}
+        bind:historyOpen
+        onNew={() => {
+          void startNewSession()
+        }}
+        onChoose={(nextSessionId) => {
+          void chooseSession(nextSessionId)
+        }}
+        onClear={() => {
+          void clearOpenSession()
+        }}
+        onDelete={(targetId) => {
+          void deleteSession(targetId)
+        }}
+        onRename={(targetId, title) => {
+          void renameSession(targetId, title)
+        }}
+      />
     {/if}
 
+    <div class="console-assistant-thread">
     <div
       class="console-assistant-messages"
-      class:console-assistant-messages--with-pinned={showPinnedUserMessage}
-      class:console-assistant-messages--header-inline={headerInlineMessages && !showPinnedUserMessage}
+      class:console-assistant-messages--under-bar={status?.ready === true && !loadingStatus && !setupGuide}
+      class:console-assistant-messages--header-inline={headerInlineMessages}
+      inert={historyListVisible}
       bind:this={messagesEl}
       role="log"
       aria-live="polite"
       aria-relevant="additions text"
     >
+      {#if sessionNotice}
+        <div class="console-assistant-compaction-notice" role="status">{sessionNotice}</div>
+      {/if}
       {#if loadingStatus}
         <div class="console-assistant-status">
           <Loader2 class="h-3.5 w-3.5 animate-spin" />
@@ -490,6 +622,11 @@
             {/if}
           </div>
         </div>
+      {:else if loadingConversation}
+        <div class="console-assistant-status">
+          <Loader2 class="h-3.5 w-3.5 animate-spin" />
+          Loading chat…
+        </div>
       {:else if messages.length === 0}
         <div class="console-assistant-empty">
           <h3 class="console-assistant-empty-title">Console Assistant</h3>
@@ -517,7 +654,7 @@
           <div class="console-assistant-compaction-notice" role="status">{compactionNotice}</div>
         {/if}
         {#each messages as message (message.id)}
-          {#if !isPinnedUserMessage(message)}
+          {#if message.role === "user" || message.streaming || message.error || message.text.trim()}
           <article
             class="console-assistant-message console-assistant-message--{message.role}"
             aria-label={message.role === "user" ? "User message" : "Assistant message"}
@@ -552,7 +689,7 @@
       {/if}
     </div>
 
-    <div class="console-assistant-composer">
+    <div class="console-assistant-composer" inert={historyListVisible}>
       <form
         onsubmit={(event) => {
           event.preventDefault()
@@ -577,6 +714,7 @@
                 disabled={!status.ready || sending || busy}
                 {showContextWarning}
                 {compacting}
+                summarizeDisabled={messages.length === 0}
                 onSummarize={summarizeContext}
               />
             {/if}
@@ -612,6 +750,17 @@
           </div>
         </div>
       </form>
+    </div>
+    {#if historyListVisible}
+      <button
+        type="button"
+        class="console-assistant-thread-scrim"
+        aria-label="Close history"
+        onclick={() => {
+          historyOpen = false
+        }}
+      ></button>
+    {/if}
     </div>
   {/if}
 </aside>

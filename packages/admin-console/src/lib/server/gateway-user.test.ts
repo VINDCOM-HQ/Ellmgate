@@ -49,9 +49,9 @@ describe("resolveGatewayUserId", () => {
 
   it("never falls back to the IdP subject columns, so an IdP subject equal to another user's console id cannot pick that user", async () => {
     await expect(resolveGatewayUserId(TENANT_ID, IDP_OID)).rejects.toMatchObject({ status: 404 })
-    expect(queries().every((query) => !query.sql.includes("idp_user_id") && !query.sql.includes("entra_object_id"))).toBe(
-      true,
-    )
+    expect(
+      queries().every((query) => !query.sql.includes("idp_user_id") && !query.sql.includes("entra_object_id")),
+    ).toBe(true)
   })
 
   it("answers 404 without querying for a principal that is not a console user id", async () => {

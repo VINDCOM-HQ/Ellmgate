@@ -47,7 +47,7 @@ fn an_mcp_call_the_persona_does_not_deny_goes_on_to_the_other_gates() {
 fn an_ask_rule_asks_and_says_whether_the_session_may_be_approved() {
     assert_eq!(
         persona_gate(
-            Some(&persona(&[("lookup_find", "ask")])),
+            Some(&persona(&[("lookup_find", "ask_every_time")])),
             "lookup_find",
             "{}"
         )
@@ -108,7 +108,10 @@ fn every_gateway_tool_dispatch_is_preceded_by_its_persona_check() {
     let branches: [&[&str]; 3] = [
         &["self.call_mcp_tool(registry, wire_name, arguments)"],
         &["registry.call_tool(wire_name, arguments, &executor)"],
-        &[".call_web_tool(wire_name, arguments)", ".call_agent_tool("],
+        &[
+            ".call_web_tool(wire_name, prepared, &gated.rule_key)",
+            ".call_agent_tool(",
+        ],
     ];
     let mut checked_from = 0;
     for branch in branches {

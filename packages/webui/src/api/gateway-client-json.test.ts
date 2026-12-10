@@ -111,6 +111,15 @@ describe("gateway refusals", () => {
     expect((failure as GatewayRequestError).message).toBe("This provider has no API key yet. Ask your administrator to set one up in the admin console.")
   })
 
+  it("says the organisation's policy blocked a Tool Access refusal, never the server text", async () => {
+    stubGateway(403, { error: { code: "policy_blocked", message: "matched rule deny-curl", status: 403 } })
+    const failure = await client()
+      .json("/api/v1/example")
+      .catch((error: unknown) => error)
+    expect((failure as GatewayRequestError).code).toBe("policy_blocked")
+    expect((failure as GatewayRequestError).message).toBe("Blocked by your organisation's policy.")
+  })
+
   it("never reads a flat error string as a code", async () => {
     stubGateway(400, { error: "invalid_request" })
     const failure = await client()

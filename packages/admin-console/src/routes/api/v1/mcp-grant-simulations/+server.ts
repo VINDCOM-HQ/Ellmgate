@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, handleError } from "#lib/server/api-utils.ts"
 import { resolveMcpAccess } from "#lib/server/mcp-access.ts"
 import {
@@ -36,7 +36,8 @@ export const POST: RequestHandler = async ({ request }) => {
       ? decision.deniedTools.filter((entry) => entry.mcpServerId === scoped)
       : decision.deniedTools
 
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
+      fields: [],
       details: {
         operation: "mcp.grant.simulate",
         principalTypes: decision.principals.map((entry) => entry.principalType),

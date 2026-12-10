@@ -1,5 +1,8 @@
 use ellmgate_engine_api::JsonObject;
-use ellmgate_engine_api::block::{MessageBlock, ToolCallBlock, ToolCallProgress, ToolFailure};
+use ellmgate_engine_api::block::{
+    FinishReason, MessageBlock, RefusalClass, RefusalSource, ToolCallBlock, ToolCallProgress,
+    ToolFailure,
+};
 use ellmgate_engine_api::message::{SessionMessage, TurnError, TurnErrorCode};
 use ellmgate_engine_api::tool_metadata::ToolMetadata;
 use serde_json::Value;
@@ -123,6 +126,32 @@ impl Entry {
         (error.code != TurnErrorCode::Cancelled).then(|| error.message.clone())
     }
 
+    pub fn finish_reason(&self) -> Option<FinishReason> {
+        self.reply()?.finish_reason.or_else(|| {
+            self.blocks.iter().rev().find_map(|block| match block {
+                MessageBlock::StepFinished(step) => Some(step.finish_reason),
+                _ => None,
+            })
+        })
+    }
+
+    pub fn policy_stop(&self) -> Option<(FinishReason, Option<RefusalClass>)> {
+        let reason = self.finish_reason().filter(|reason| {
+            matches!(
+                reason,
+                FinishReason::PolicyBlocked | FinishReason::PolicyBlockLimit
+            )
+        })?;
+        let class = self
+            .blocks
+            .iter()
+            .rev()
+            .filter_map(BlockView::tool)
+            .filter(|tool| tool.refusal_source() == Some(RefusalSource::Organisation))
+            .find_map(ToolView::refusal_class);
+        Some((reason, class))
+    }
+
     pub fn is_auth_error(&self) -> bool {
         self.error()
             .is_some_and(|error| error.code == TurnErrorCode::ProviderAuthFailed)
@@ -241,6 +270,8 @@ pub trait ToolView {
     fn output(&self) -> Option<&str>;
     fn error_message(&self) -> Option<&str>;
     fn failure(&self) -> Option<(ToolFailure, Option<&str>)>;
+    fn refusal_source(&self) -> Option<RefusalSource>;
+    fn refusal_class(&self) -> Option<RefusalClass>;
     fn finished_at(&self) -> Option<u64>;
     fn input_value(&self) -> Value;
     fn task_child_session(&self) -> Option<&str>;
@@ -306,6 +337,20 @@ impl ToolView for ToolCallBlock {
     fn error_message(&self) -> Option<&str> {
         match &self.progress {
             ToolCallProgress::Failed(state) => Some(state.error_message.as_str()),
+            _ => None,
+        }
+    }
+
+    fn refusal_source(&self) -> Option<RefusalSource> {
+        match &self.progress {
+            ToolCallProgress::Failed(state) => state.refusal_source,
+            _ => None,
+        }
+    }
+
+    fn refusal_class(&self) -> Option<RefusalClass> {
+        match &self.progress {
+            ToolCallProgress::Failed(state) => state.refusal_class,
             _ => None,
         }
     }

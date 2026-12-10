@@ -112,5 +112,6 @@ pub(super) fn task_tool_error_record(
         is_mcp: false,
         mcp_transport_failure: None,
         approval_required: false,
+        policy_block: None,
     }
 }

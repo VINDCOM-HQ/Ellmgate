@@ -348,3 +348,47 @@ async fn a_refused_ipv6_literal_names_the_bare_address() {
     assert_eq!(error.code(), "web_private_address");
     assert_eq!(error.host(), Some("::1"));
 }
+
+struct RefuseHost(&'static str);
+
+#[async_trait]
+impl HopGuard for RefuseHost {
+    async fn check(&self, url: &reqwest::Url) -> Result<(), WebError> {
+        if host_label(url) == self.0 {
+            return Err(WebError::tool_policy_blocked());
+        }
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn every_redirect_hop_is_put_to_the_hop_guard_before_it_is_requested() {
+    let port = serve().await;
+    let fetcher = test_fetcher(port);
+    let refused = fetcher
+        .fetch_guarded(
+            &policy(&[]),
+            &url(format!("http://127.0.0.1:{port}/redirect-allowed")),
+            "text/html",
+            WAIT,
+            &RefuseHost("allowed.test"),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+    assert_eq!(
+        refused.code(),
+        gateway_core::error::TOOL_POLICY_BLOCKED_CODE
+    );
+    let followed = fetcher
+        .fetch_guarded(
+            &policy(&[]),
+            &url(format!("http://127.0.0.1:{port}/redirect-allowed")),
+            "text/html",
+            WAIT,
+            &RefuseHost("blocked.test"),
+        )
+        .await
+        .unwrap();
+    assert!(String::from_utf8_lossy(&followed.bytes).contains("Landing page."));
+}

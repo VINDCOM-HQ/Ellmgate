@@ -193,6 +193,8 @@ fn primary_success_is_not_failed() {
         wire_model: "openai/gpt-4o".into(),
         finish_reason: "stop".into(),
         text_already_streamed: false,
+        refusal_class: None,
+        policy_hold: None,
     });
     assert!(!primary_attempt_failed(&ok));
     assert_eq!(classify_primary_failure(&ok), "unknown");
@@ -502,6 +504,8 @@ fn cancelled_and_unknown_failures_fail_closed() {
         wire_model: "openai/gpt-4o".into(),
         finish_reason: "cancelled".into(),
         text_already_streamed: false,
+        refusal_class: None,
+        policy_hold: None,
     });
     assert!(primary_attempt_failed(&cancelled));
     assert_eq!(classify_primary_failure(&cancelled), "unknown");

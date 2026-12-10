@@ -84,7 +84,6 @@ describe("machine-scope engine lane", () => {
       expectedDeploymentId: "3e7c1a10-0000-4000-8000-000000000101",
       pinnedKeys: [{ kid: `k1_${"A".repeat(16)}`, publicKey: "b".repeat(43) }],
       allowUserEnrollment: false,
-      allowUserUnenroll: false,
     })
     expect(() =>
       machinePolicy({ consoleUrl: "http://127.0.0.1:1", deploymentId: policy.expectedDeploymentId, pinnedKey: "x" }),

@@ -1,28 +1,25 @@
 import { describe, expect, it } from "bun:test"
 import { Glob } from "bun"
+import { readFileSync } from "node:fs"
 import path from "node:path"
 
 const ROOT = path.join(import.meta.dir, "..")
 const BINDINGS = path.join("src", "bindings.ts")
 const RAW_INVOKE = /["']@tauri-apps\/api\/core["']|__TAURI_INTERNALS__|__TAURI__\.core|["']plugin:[a-z-]+\|/
 
-async function sourcesOutsideBindings(): Promise<string[]> {
-  const found: string[] = []
-  for (const pattern of ["src/**/*.{ts,tsx}", "ui/src/**/*.{ts,tsx}"]) {
-    for await (const file of new Glob(pattern).scan({ cwd: ROOT })) {
-      if (path.normalize(file) !== BINDINGS && !file.includes("node_modules")) found.push(file)
-    }
-  }
-  return found
+function sourcesOutsideBindings(): string[] {
+  return ["src/**/*.{ts,tsx}", "ui/src/**/*.{ts,tsx}"].flatMap((pattern) =>
+    [...new Glob(pattern).scanSync({ cwd: ROOT })].filter(
+      (file) => path.normalize(file) !== BINDINGS && !file.includes("node_modules"),
+    ),
+  )
 }
 
 describe("Desktop IPC surface", () => {
-  it("calls Tauri only through the generated commands, never a raw invoke", async () => {
-    const offenders: string[] = []
-    for (const file of await sourcesOutsideBindings()) {
-      const text = await Bun.file(path.join(ROOT, file)).text()
-      if (RAW_INVOKE.test(text)) offenders.push(file)
-    }
+  it("calls Tauri only through the generated commands, never a raw invoke", () => {
+    const offenders = sourcesOutsideBindings().filter((file) =>
+      RAW_INVOKE.test(readFileSync(path.join(ROOT, file), "utf8")),
+    )
     expect(offenders).toEqual([])
   })
 

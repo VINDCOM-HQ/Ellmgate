@@ -35,6 +35,8 @@ export const strings = {
   "kit.tool.refusal.policy": "Blocked by policy",
   "kit.tool.refusal.rejected": "Rejected by you",
   "kit.tool.refusal.dismissed": "Dismissed",
+  "kit.tool.refusal.organisation": "Blocked by your organisation's policy",
+  "kit.tool.refusal.detailLabel": "Policy details",
   "kit.tool.refusal.reason": "Reason: {{reason}}",
   "kit.tool.refusal.yourReason": "Your reason: {{reason}}",
   "kit.count.file.one": "{{count}} file",

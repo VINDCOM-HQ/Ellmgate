@@ -9,6 +9,9 @@ DIRECTORY="${TARGET_VOLUME%/}/Library/Application Support/ellmgate"
 CLI="$DIRECTORY/bin/ellmgate-engine"
 LOGS="${TARGET_VOLUME%/}/Library/Logs/Ellmgate"
 LOGDIR_HELPER="$DIRECTORY/bin/ellmgate-logdir"
+DAEMONS="$DIRECTORY/bin/launchd"
+
+. "$SCRIPTS_DIRECTORY/machine-services.sh"
 
 /bin/sh "$SCRIPTS_DIRECTORY/ellmgate-log-folder.sh" "$LOGS" 0 0
 if [ ! -f "$LOGDIR_HELPER" ] || [ -L "$LOGDIR_HELPER" ]; then
@@ -29,5 +32,7 @@ fi
 if [ -n "${ELLMGATE_TOKEN_FILE:-}" ]; then
   /bin/sh "$HELPER" redeem "$CLI" "$ELLMGATE_TOKEN_FILE"
 fi
+
+start_ellmgate_machine_services "$DAEMONS"
 
 exit 0

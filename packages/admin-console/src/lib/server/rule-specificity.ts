@@ -1,8 +1,14 @@
 const STAR = "*"
 const QUESTION = "?"
 
-const ACTION_RANK: Readonly<Record<string, number>> = { allow: 0, ask_allow_session: 1, ask: 2, deny: 3 }
-const UNKNOWN_ACTION_RANK = 3
+const ACTION_RANK: Readonly<Record<string, number>> = {
+  allow: 0,
+  ask_allow_session: 1,
+  ask: 2,
+  ask_every_time: 3,
+  deny: 4,
+}
+const UNKNOWN_ACTION_RANK = 4
 
 type GlobCounts = {
   readonly literals: number

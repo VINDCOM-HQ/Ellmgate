@@ -45,7 +45,9 @@ const childEnv: Record<string, string> = {}
 for (const [key, value] of Object.entries(inherited)) {
   if (value !== undefined) childEnv[key] = value
 }
-delete childEnv.HIVEMIND_DATABASE_URL
+for (const key of Object.keys(childEnv)) {
+  if (key.endsWith("_DATABASE_URL") && key !== "GATEWAY_DATABASE_URL") delete childEnv[key]
+}
 
 const child = Bun.spawn(["bunx", "playwright", "test", "--config", "playwright.config.ts", ...Bun.argv.slice(2)], {
   cwd: APP_ROOT,

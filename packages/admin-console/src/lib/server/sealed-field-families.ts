@@ -21,6 +21,7 @@ export const CommunitySealedFieldFamily = z.enum([
   "enrollment_token.enrollment_key",
   "session_export.title",
   "session_export.content",
+  "audit_fingerprint_key.key",
 ])
 export type CommunitySealedFieldFamily = z.infer<typeof CommunitySealedFieldFamily>
 
@@ -50,6 +51,7 @@ const ENVELOPE_BY_FAMILY: Readonly<Record<SealedFieldFamily, SealedFieldFamilies
   "enrollment_token.enrollment_key": "ek2",
   "session_export.title": "ek2",
   "session_export.content": "ek2",
+  "audit_fingerprint_key.key": "ek2",
   "canary_token.token": "ek1",
   "canary_setting.webhook_secret": "ek1",
 }

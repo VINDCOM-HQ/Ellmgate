@@ -51,6 +51,7 @@ async fn client_for(
     });
     let client = HttpAdminClient {
         outbox: None,
+        audit_outbox: None,
         deployment_tenant: Some(TenantId::new(DEPLOYMENT_TENANT)),
         base_url: format!("http://{addr}"),
         service_token: SecretString::from("gateway-service-token"),

@@ -10,7 +10,7 @@ const SIGNED_IN_PAGES: Readonly<Record<string, string>> = {
   "/getting-started": "setup checklist, filtered per permission",
   "/account": "the signed-in person's own connected accounts",
   "/sessions": "session exports the person owns or was granted",
-  "/wiki": "HiveMind Wiki; Enterprise licence plus per-user ABAC",
+  "/wiki": "Enterprise wiki; Enterprise licence plus per-user ABAC",
   "/observability/sealed-content": "old link; redirects to session observability, which checks its own permissions",
   "/login": "sign-in flow",
   "/setup": "first-run setup",

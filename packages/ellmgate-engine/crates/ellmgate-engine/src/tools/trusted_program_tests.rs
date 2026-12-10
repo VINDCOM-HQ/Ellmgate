@@ -152,3 +152,81 @@ fn a_repository_post_checkout_hook_never_runs_for_engine_git_calls() {
     );
     let _ = std::fs::remove_dir_all(repo);
 }
+
+fn marked_posix(dir: &Path, library: &str) {
+    std::fs::write(dir.join(library), b"runtime").unwrap();
+}
+
+#[test]
+fn off_windows_git_is_the_first_absolute_path_entry() {
+    let first = fixture("git-off-windows-first");
+    let second = fixture("git-off-windows-second");
+    let expected = planted(&first, "git");
+    planted(&second, "git");
+    marked_posix(&first, "msys-2.0.dll");
+    let search = std::env::join_paths([first.clone(), second.clone()]).unwrap();
+    assert_eq!(
+        git_program_in(&search, false).map(|found| dunce::canonicalize(found).unwrap()),
+        Some(dunce::canonicalize(expected).unwrap())
+    );
+    let _ = std::fs::remove_dir_all(first);
+    let _ = std::fs::remove_dir_all(second);
+}
+
+#[test]
+fn on_windows_a_native_git_later_on_path_is_preferred_over_an_msys_or_cygwin_git() {
+    for library in ["msys-2.0.dll", "msys-1.0.dll", "cygwin1.dll"] {
+        let posix = fixture("git-posix");
+        let relative = fixture("git-relative");
+        let native = fixture("git-native");
+        planted(&posix, "git");
+        marked_posix(&posix, library);
+        planted(&relative, "git");
+        let expected = planted(&native, "git");
+        let search =
+            std::env::join_paths([posix.clone(), PathBuf::from("relative-bin"), native.clone()])
+                .unwrap();
+        assert_eq!(
+            git_program_in(&search, true).map(|found| dunce::canonicalize(found).unwrap()),
+            Some(dunce::canonicalize(&expected).unwrap()),
+            "{library}"
+        );
+        for dir in [posix, relative, native] {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+}
+
+#[test]
+fn on_windows_an_msys_git_is_still_used_when_it_is_the_only_git() {
+    let posix = fixture("git-only-posix");
+    let expected = planted(&posix, "git");
+    marked_posix(&posix, "msys-2.0.dll");
+    let search = std::env::join_paths([PathBuf::from("."), posix.clone()]).unwrap();
+    assert_eq!(
+        git_program_in(&search, true).map(|found| dunce::canonicalize(found).unwrap()),
+        Some(dunce::canonicalize(expected).unwrap())
+    );
+    let _ = std::fs::remove_dir_all(posix);
+}
+
+#[test]
+fn git_is_never_found_through_relative_path_entries() {
+    let relative = std::env::join_paths([PathBuf::from("."), PathBuf::from("bin")]).unwrap();
+    assert_eq!(git_program_in(&relative, true), None);
+    assert_eq!(git_program_in(&relative, false), None);
+}
+
+#[test]
+fn a_scoped_git_program_is_used_and_carried_into_blocking_work() {
+    let dir = fixture("git-scope");
+    let fake = planted(&dir, "ellmgate-scoped-git");
+    let _scope = GitProgramScope::enter(&fake);
+    let program = |git: std::process::Command| PathBuf::from(git.get_program());
+    assert_eq!(git_command().map(program).ok(), Some(fake.clone()));
+    let carried = std::thread::spawn(carried(move || git_command().map(program).ok()))
+        .join()
+        .unwrap();
+    assert_eq!(carried, Some(fake));
+    let _ = std::fs::remove_dir_all(dir);
+}

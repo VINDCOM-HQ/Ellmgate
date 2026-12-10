@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test"
-import { buildAuditRows } from "./agent-audit"
+import { buildAuditRows, hasWithheldDetail } from "./agent-audit"
 import { AuditEvent } from "@vindcom/enterprise-core/audit/event-schema"
 import type { AgentAuditBatchPayload } from "@vindcom/platform-core/enterprise-contracts/audit-upstream-batch"
 
@@ -128,5 +128,47 @@ describe("client sign-in and security events", () => {
       expect(serialised).not.toContain(withheld)
     }
     expect(row.details.machine).toEqual({ osVersion: "windows x86_64", agentVersion: "0.1.0", agentType: "desktop" })
+  })
+})
+
+describe("device record verification detail", () => {
+  it("stores the verification result beside the event and an empty machine when it was withheld", () => {
+    const evt = denialEvent()
+    const row = buildAuditRows(
+      { tenantId: AUTH_TENANT, actorId: ACTOR_ID },
+      {
+        deviceId: "d",
+        agentType: "tui",
+        events: [
+          {
+            sequence: 3,
+            event: { ...evt, machine: null },
+            deviceRecord: { verification: "verified", hash: "h", prev: "p", key: "k", link: "linked" },
+          },
+        ],
+      },
+    )[0]!
+    expect(row.details.deviceRecord).toEqual({
+      verification: "verified",
+      hash: "h",
+      prev: "p",
+      key: "k",
+      link: "linked",
+    })
+    expect(row.details.machine).toEqual({})
+  })
+
+  it("leaves deviceRecord out for callers that pass none", () => {
+    const row = buildAuditRows(
+      { tenantId: AUTH_TENANT, actorId: ACTOR_ID },
+      { deviceId: "d", agentType: "tui", events: [{ sequence: 0, event: denialEvent() }] },
+    )[0]!
+    expect(row.details).not.toHaveProperty("deviceRecord")
+  })
+
+  it("names details that carry a withheld field", () => {
+    expect(hasWithheldDetail({ reason: "x", email: "a@b.example" })).toBe(true)
+    expect(hasWithheldDetail({ reason: "x" })).toBe(false)
+    expect(hasWithheldDetail(null)).toBe(false)
   })
 })

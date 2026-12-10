@@ -116,7 +116,13 @@ describe("POST /api/v1/observability/siem-export", () => {
         until: "2026-10-13T01:01:00.000Z",
       },
     })
-    expect(audits[0]?.details).toMatchObject({ exportedLines: 1, batchId: "siem_0123456789abcdef0123456789abcdef" })
+    expect(audits[0]?.details).toMatchObject({
+      exportedLines: 1,
+      batchId: "siem_0123456789abcdef0123456789abcdef",
+      since: "2026-10-13T01:00:00.000Z",
+      until: "2026-10-13T01:01:00.000Z",
+      change: { v: 1, fields: [], masked: [] },
+    })
   })
   it("exports only the caller's own tenant and rejects tenant overrides", async () => {
     expect((await invoke({ tenantId: FOREIGN_TENANT_ID })).status).toBe(400)

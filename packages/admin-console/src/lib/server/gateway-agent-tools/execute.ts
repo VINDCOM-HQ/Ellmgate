@@ -1,5 +1,4 @@
 import { gatewayToolByName } from "./definitions"
-import { executeSubagentTask } from "./subagent-task"
 import { validationError } from "@vindcom/platform-core/http/api-error"
 
 export interface GatewayAgentToolContext {
@@ -17,11 +16,7 @@ export async function executeGatewayAgentTool(
   rawArguments: string,
   ctx: GatewayAgentToolContext,
 ): Promise<string> {
-  if (toolName === "task") {
-    return executeSubagentTask(ctx, rawArguments)
-  }
-
-  if (!gatewayToolByName(toolName)) {
+  if (toolName !== "task" && !gatewayToolByName(toolName)) {
     throw new Error(`Unknown gateway tool: ${toolName}`)
   }
 

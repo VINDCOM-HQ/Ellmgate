@@ -99,7 +99,7 @@ describe("console route permission map", () => {
   it("points every delegate at a module that really checks a permission", () => {
     const missing = DELEGATES.filter((delegate) => {
       const text = readFileSync(join(PACKAGE_ROOT, delegate.module), "utf8")
-      return !/requireRole\(|requireOperator|requireHiveMindOperator|requireSteppedUpOwner/.test(text)
+      return !/requireRole\(|requireAnyPermission\(|requireOperator|requireSteppedUpOwner/.test(text)
     }).map((delegate) => delegate.module)
     expect(missing).toEqual([])
   })

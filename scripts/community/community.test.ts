@@ -11,7 +11,9 @@ import {
   enterpriseMarkersIn,
   isUsableBinary,
   probePasses,
+  webuiEnterpriseFeatureKeys,
 } from "./smoke"
+import { License } from "../../packages/platform-core/src/schemas/license"
 import { rustSpecs } from "./steps"
 import { buildPatterns, dockerfileFindings, isScannable, scanText } from "./static-scan"
 import { communityFiles, enterpriseCopyLines, isDockerfile, stripManifest } from "./tree"
@@ -21,7 +23,7 @@ const editions: Editions = parseEditions({
   enterpriseRoot: "ee",
   communityExport: { excludePaths: ["ee", ".github/workflows/enterprise-test.yml"] },
   enterprise: [
-    { id: "hivemind", path: "ee/hivemind", npm: "@vindcom/hivemind", crate: null },
+    { id: "example-feature", path: "ee/example-feature", npm: "@vindcom/example-feature", crate: null },
     { id: "gateway-enterprise", path: "ee/gateway-enterprise", npm: null, crate: "gateway-enterprise" },
   ],
 })
@@ -72,7 +74,7 @@ describe("editions registry", () => {
   })
 
   it("excludes the Enterprise tree and listed files but not look-alike paths", () => {
-    expect(isExcluded("ee/hivemind/src/index.ts", editions.excludePaths)).toBe(true)
+    expect(isExcluded("ee/example-feature/src/index.ts", editions.excludePaths)).toBe(true)
     expect(isExcluded(".github/workflows/enterprise-test.yml", editions.excludePaths)).toBe(true)
     expect(isExcluded("eex/file.ts", editions.excludePaths)).toBe(false)
     expect(isExcluded("packages/ee/file.ts", editions.excludePaths)).toBe(false)
@@ -104,7 +106,7 @@ describe("Community transforms", () => {
       "COPY packages ./packages",
       "COPY ee ./ee",
       "COPY ee/bots/slack/package.json ./ee/bots/slack/",
-      "COPY --from=build /app/ee/hivemind/migrations ./hivemind-migrations",
+      "COPY --from=build /app/ee/example-feature/migrations ./example-feature-migrations",
       "COPY --from=build /app/packages/admin-console/build ./build",
       'RUN for m in ee/*/package.json; do [ -f "$m" ] || continue; done',
     ].join("\n")
@@ -112,7 +114,7 @@ describe("Community transforms", () => {
     expect(found).toEqual([
       "COPY ee ./ee",
       "COPY ee/bots/slack/package.json ./ee/bots/slack/",
-      "COPY --from=build /app/ee/hivemind/migrations ./hivemind-migrations",
+      "COPY --from=build /app/ee/example-feature/migrations ./example-feature-migrations",
     ])
     expect(isDockerfile("packages/admin-console/Dockerfile")).toBe(true)
     expect(isDockerfile("deploy/admin.Dockerfile")).toBe(true)
@@ -122,14 +124,14 @@ describe("Community transforms", () => {
     const manifest = {
       name: "root",
       workspaces: { packages: ["packages/*", "ee/*", "ee/bots/*"], catalog: { zod: "4" } },
-      dependencies: { "@vindcom/hivemind": "workspace:*", zod: "catalog:" },
+      dependencies: { "@vindcom/example-feature": "workspace:*", zod: "catalog:" },
       devDependencies: { prettier: "3" },
     }
-    const stripped = stripManifest(manifest, new Set(["@vindcom/hivemind"]), editions.excludePaths)
+    const stripped = stripManifest(manifest, new Set(["@vindcom/example-feature"]), editions.excludePaths)
     expect(stripped.workspaces).toEqual({ packages: ["packages/*"], catalog: { zod: "4" } })
     expect(stripped.dependencies).toEqual({ zod: "catalog:" })
     expect(stripped.devDependencies).toEqual({ prettier: "3" })
-    expect(manifest.dependencies["@vindcom/hivemind"]).toBe("workspace:*")
+    expect(manifest.dependencies["@vindcom/example-feature"]).toBe("workspace:*")
   })
 })
 
@@ -140,11 +142,11 @@ describe("static scan", () => {
     const findings = scanText(
       "packages/x/src/a.ts",
       [
-        'import { x } from "@vindcom/hivemind/server"',
-        'const dir = join(root, "../../ee/hivemind")',
+        'import { x } from "@vindcom/example-feature/server"',
+        'const dir = join(root, "../../ee/example-feature")',
         "use gateway_enterprise::scanner;",
         'gateway-enterprise = { path = "../../ee/gateway-enterprise" }',
-        'const safe = "@vindcom/hivemind-community"',
+        'const safe = "@vindcom/example-feature-community"',
         "const free = 'free/form'",
         'let canon = canonicalise_command_word("t\\ee");',
         '"edition_label_note": "edition:ce / edition:ee requested"',
@@ -212,12 +214,12 @@ describe("lockfile diff", () => {
   const before = parseBunLock(`{
     "lockfileVersion": 1,
     "workspaces": {
-      "": { "name": "root", "dependencies": { "@vindcom/hivemind": "workspace:*", "zod": "4", }, },
-      "ee/hivemind": { "name": "@vindcom/hivemind", "dependencies": { "pg-only": "1", "zod": "4" } },
+      "": { "name": "root", "dependencies": { "@vindcom/example-feature": "workspace:*", "zod": "4", }, },
+      "ee/example-feature": { "name": "@vindcom/example-feature", "dependencies": { "pg-only": "1", "zod": "4" } },
       "packages/app": { "name": "app", "dependencies": { "left": "1" } },
     },
     "packages": {
-      "@vindcom/hivemind": ["@vindcom/hivemind@workspace:ee/hivemind"],
+      "@vindcom/example-feature": ["@vindcom/example-feature@workspace:ee/example-feature"],
       "app": ["app@workspace:packages/app"],
       "zod": ["zod@4.0.0", "", {}, "sha"],
       "pg-only": ["pg-only@1.0.0", "", { "dependencies": { "deep": "1" } }, "sha"],
@@ -235,8 +237,8 @@ describe("lockfile diff", () => {
       "workspaces": { "": { "name": "root", "dependencies": { "zod": "4" } }, "packages/app": { "name": "app", "dependencies": { "left": "1" } } },
       "packages": { "app": ["app@workspace:packages/app"], "zod": ["zod@4.0.0", "", {}, "sha"], "left": ["left@1.0.0", "", {}, "sha"] }
     }`)
-    const diff = diffLockfiles(before, after, ["ee"], new Set(["@vindcom/hivemind"]))
-    expect([...diff.removedPackages].sort()).toEqual(["@vindcom/hivemind", "deep", "pg-only"])
+    const diff = diffLockfiles(before, after, ["ee"], new Set(["@vindcom/example-feature"]))
+    expect([...diff.removedPackages].sort()).toEqual(["@vindcom/example-feature", "deep", "pg-only"])
     expect(diff.unexpectedRemovals).toEqual([])
     expect(diff.unexpectedWorkspaceRemovals).toEqual([])
   })
@@ -268,7 +270,7 @@ describe("lockfile diff", () => {
       "workspaces": { "": { "name": "root", "dependencies": { "zod": "4" } } },
       "packages": { "zod": ["zod@4.0.0", "", {}, "sha"] }
     }`)
-    const diff = diffLockfiles(before, after, ["ee"], new Set(["@vindcom/hivemind"]))
+    const diff = diffLockfiles(before, after, ["ee"], new Set(["@vindcom/example-feature"]))
     expect([...diff.unexpectedRemovals].sort()).toEqual(["app", "left"])
     expect(diff.unexpectedWorkspaceRemovals).toEqual(["packages/app"])
   })
@@ -276,21 +278,21 @@ describe("lockfile diff", () => {
   it("lists every Enterprise workspace, dependency and package entry left in a lockfile", () => {
     const withNested: BunLock = {
       workspaces: {
-        "": { name: "root", dependencies: { "@vindcom/hivemind": "workspace:*" } },
-        "ee/hivemind": { name: "@vindcom/hivemind", dependencies: { ioredis: "5" } },
+        "": { name: "root", dependencies: { "@vindcom/example-feature": "workspace:*" } },
+        "ee/example-feature": { name: "@vindcom/example-feature", dependencies: { ioredis: "5" } },
       },
       packages: {
-        "@vindcom/hivemind": ["@vindcom/hivemind@workspace:ee/hivemind"],
-        "@vindcom/hivemind/ioredis": ["ioredis@5.11.1", "", {}, "sha"],
+        "@vindcom/example-feature": ["@vindcom/example-feature@workspace:ee/example-feature"],
+        "@vindcom/example-feature/ioredis": ["ioredis@5.11.1", "", {}, "sha"],
         renamed: ["renamed@workspace:ee/renamed"],
         zod: ["zod@4.0.0", "", {}, "sha"],
       },
     }
-    expect(enterpriseLockEntries(withNested, ["ee"], new Set(["@vindcom/hivemind"]))).toEqual([
-      "workspace (root) depends on @vindcom/hivemind",
-      "workspace ee/hivemind",
-      "package @vindcom/hivemind",
-      "package @vindcom/hivemind/ioredis",
+    expect(enterpriseLockEntries(withNested, ["ee"], new Set(["@vindcom/example-feature"]))).toEqual([
+      "workspace (root) depends on @vindcom/example-feature",
+      "workspace ee/example-feature",
+      "package @vindcom/example-feature",
+      "package @vindcom/example-feature/ioredis",
       "package renamed",
     ])
   })
@@ -300,7 +302,7 @@ describe("lockfile diff", () => {
       workspaces: { "": { name: "root", dependencies: { zod: "4" } }, "packages/app": { name: "app" } },
       packages: { app: ["app@workspace:packages/app"], zod: ["zod@4.0.0", "", {}, "sha"] },
     }
-    expect(enterpriseLockEntries(community, ["ee"], new Set(["@vindcom/hivemind"]))).toEqual([])
+    expect(enterpriseLockEntries(community, ["ee"], new Set(["@vindcom/example-feature"]))).toEqual([])
   })
 })
 
@@ -319,6 +321,10 @@ describe("smoke expectations", () => {
     )
     expect(probePasses({ kind: "licence-refusal" }, edition)).toBe(false)
     expect(probePasses({ kind: "status", status: 200 }, { status: 200, code: null, requirement: null })).toBe(true)
+    expect(probePasses({ kind: "not-served" }, { status: 404, code: null, requirement: null })).toBe(true)
+    expect(probePasses({ kind: "not-served" }, { status: 401, code: null, requirement: null })).toBe(true)
+    expect(probePasses({ kind: "not-served" }, { status: 200, code: null, requirement: null })).toBe(false)
+    expect(probePasses({ kind: "not-served" }, { status: 500, code: null, requirement: null })).toBe(false)
   })
 })
 
@@ -399,7 +405,7 @@ describe("rust targets", () => {
   })
 })
 
-describe("smoke HiveMind absence", () => {
+describe("smoke Enterprise absence", () => {
   const npmNames = enterpriseNpmNames(editions)
 
   it("flags only the bundle files that carry Enterprise code markers", () => {
@@ -408,7 +414,7 @@ describe("smoke HiveMind absence", () => {
       { path: "assets/wiki.js", content: "fetch('/api/v1/wiki/sections?scope=team')" },
       { path: "assets/consent.js", content: "post('/api/v1/sessions/' + id + '/memory-consent')" },
       { path: "assets/routes.js", content: "route('/wiki/:pageSlug')" },
-      { path: "assets/package.js", content: "import('@vindcom/hivemind')" },
+      { path: "assets/package.js", content: "import('@vindcom/example-feature')" },
     ]
     expect(enterpriseMarkersIn(files, npmNames)).toEqual([
       "assets/wiki.js",
@@ -419,34 +425,47 @@ describe("smoke HiveMind absence", () => {
     expect(enterpriseMarkersIn(files.slice(0, 1), npmNames)).toEqual([])
   })
 
-  it.each([
-    ["the console nav route", '{href:"/wiki",feature:"hiveMind"}'],
-    ["the licence feature catalogue entry", '{key:"hiveMind",label:"HiveMind Wiki",minTier:"enterprise"}'],
-    ["a licence feature list", "features:['hiveMind']"],
-    ["a wiki route path", "'/wiki/' + slug"],
-    ["a wiki route template literal", "navigate(`/wiki?page=${slug}`)"],
-    ["a wiki route with a fragment", 'href="/wiki#top"'],
-  ])("flags %s", (_label, content) => {
-    expect(enterpriseMarkersIn([{ path: "assets/index.js", content }], npmNames)).toEqual(["assets/index.js"])
+  const featureKeys = webuiEnterpriseFeatureKeys()
+  const featureKey = featureKeys[0] ?? ""
+  const featureLabel = License.FEATURE_CATALOG.find((entry) => entry.key === featureKey)?.label ?? ""
+
+  it("derives one Enterprise feature key for the WebUI Enterprise routes from the licence catalogue", () => {
+    expect(featureKeys.length).toBe(1)
+    expect(featureLabel.length).toBeGreaterThan(0)
   })
 
   it.each([
-    ["the managed-config schema key", "extensions:{hiveMind:z.object({enabled:z.boolean()})}"],
-    ["the product name", "label:'HiveMind'"],
-    ["the Shiki wikitext language chunk", 'aliases:["mediawiki","wiki"],import:(()=>import("./wikitext-BaRWL9sq.js"))'],
-    ["the Mermaid parser help link", "see: https://en.wikipedia.org/wiki/LL_parser#Left_factoring."],
-    ["a quoted Wikipedia URL", '"https://en.wikipedia.org/wiki/Markdown"'],
-    ["a path that only starts with wiki", '"/wikipedia"'],
-    ["a camel-case word that contains the feature name", '"hiveMindful"'],
+    ["the console nav route", () => `{href:"/wiki",feature:"${featureKey}"}`],
+    ["the licence feature catalogue entry", () => `{key:"${featureKey}",label:"${featureLabel}",minTier:"enterprise"}`],
+    ["a licence feature list", () => `features:['${featureKey}']`],
+    ["a wiki route path", () => "'/wiki/' + slug"],
+    ["a wiki route template literal", () => "navigate(`/wiki?page=${slug}`)"],
+    ["a wiki route with a fragment", () => 'href="/wiki#top"'],
+  ])("flags %s", (_label, content) => {
+    expect(enterpriseMarkersIn([{ path: "assets/index.js", content: content() }], npmNames)).toEqual([
+      "assets/index.js",
+    ])
+  })
+
+  it.each([
+    ["an unquoted schema key", () => `extensions:{${featureKey}:z.object({enabled:z.boolean()})}`],
+    [
+      "the Shiki wikitext language chunk",
+      () => 'aliases:["mediawiki","wiki"],import:(()=>import("./wikitext-BaRWL9sq.js"))',
+    ],
+    ["the Mermaid parser help link", () => "see: https://en.wikipedia.org/wiki/LL_parser#Left_factoring."],
+    ["a quoted Wikipedia URL", () => '"https://en.wikipedia.org/wiki/Markdown"'],
+    ["a path that only starts with wiki", () => '"/wikipedia"'],
+    ["a camel-case word that contains the feature key", () => `"${featureKey}ful"`],
   ])("does not flag %s", (_label, content) => {
-    expect(enterpriseMarkersIn([{ path: "assets/index.js", content }], npmNames)).toEqual([])
+    expect(enterpriseMarkersIn([{ path: "assets/index.js", content: content() }], npmNames)).toEqual([])
   })
 
   it("reads the section keys from the last line of the probe output", () => {
     expect(agentConfigSectionKeys("warn: enterprise module load failed\n[]\n")).toEqual([])
-    expect(agentConfigSectionKeys('["hiveMind"]')).toEqual(["hiveMind"])
+    expect(agentConfigSectionKeys('["exampleExtension"]')).toEqual(["exampleExtension"])
     expect(agentConfigSectionKeys("not json")).toBeNull()
-    expect(agentConfigSectionKeys('{"hiveMind":true}')).toBeNull()
+    expect(agentConfigSectionKeys('{"exampleExtension":true}')).toBeNull()
     expect(agentConfigSectionKeys("[1]")).toBeNull()
   })
 })

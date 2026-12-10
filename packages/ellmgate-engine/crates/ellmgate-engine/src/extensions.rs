@@ -4,6 +4,7 @@ use crate::audit_sink_seam::{self, AuditSinkHooks, CommunityAuditSinkHooks};
 use crate::bot_seam::{self, BotWorkerHooks, CommunityBotHooks};
 use crate::device_report_seam::{self, CommunityDeviceReportHooks, DeviceReportHooks};
 use crate::log_export_seam::{self, CommunityLogExportHooks, LogExportHooks};
+use crate::office_render_seam::{self, CommunityOfficeRenderHooks, OfficeRenderHooks};
 use crate::section_seam::{self, CommunityExtensionSections, ExtensionSectionHooks};
 use crate::security_seam::{self, CommunitySecurityHooks, SecurityHooks};
 use crate::tool_seam::{self, CommunityToolHooks, ExtensionToolHooks};
@@ -21,6 +22,7 @@ pub struct EngineExtensions {
     pub tools: &'static dyn ExtensionToolHooks,
     pub device_reports: &'static dyn DeviceReportHooks,
     pub audit_sink: &'static dyn AuditSinkHooks,
+    pub office_render: &'static dyn OfficeRenderHooks,
     pub edition: &'static str,
 }
 
@@ -35,6 +37,7 @@ impl EngineExtensions {
             tools: &CommunityToolHooks,
             device_reports: &CommunityDeviceReportHooks,
             audit_sink: &CommunityAuditSinkHooks,
+            office_render: &CommunityOfficeRenderHooks,
             edition: COMMUNITY_EDITION,
         }
     }
@@ -78,6 +81,14 @@ impl EngineExtensions {
     }
 
     #[must_use]
+    pub const fn with_office_render(self, office_render: &'static dyn OfficeRenderHooks) -> Self {
+        Self {
+            office_render,
+            ..self
+        }
+    }
+
+    #[must_use]
     pub const fn with_edition(self, edition: &'static str) -> Self {
         Self { edition, ..self }
     }
@@ -90,6 +101,7 @@ impl EngineExtensions {
         tool_seam::install(self.tools);
         device_report_seam::install(self.device_reports);
         audit_sink_seam::install(self.audit_sink);
+        office_render_seam::install(self.office_render);
         let _ = EDITION.set(self.edition);
     }
 }

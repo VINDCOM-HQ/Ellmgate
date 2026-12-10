@@ -72,7 +72,7 @@ fn perm_asked(id: &str, session: &str) -> AppEvent {
     AppEvent::Server(engine_event(
         "approval.requested",
         serde_json::json!({
-            "approval": {"id":id,"sessionId":session,"permission":"bash","patterns":["rm -rf /tmp/x"],"metadata":{"mcp":false,"severity":"normal","sessionApproval":false},"alwaysPatterns":[]}
+            "approval": {"id":id,"sessionId":session,"permission":"bash","patterns":["rm -rf /tmp/x"],"metadata":{"mcp":false,"severity":"normal","sessionApproval":true},"alwaysPatterns":["rm -rf /tmp/x"],"allowForSession":true}
         }),
     ))
 }

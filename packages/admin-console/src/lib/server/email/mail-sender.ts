@@ -8,7 +8,7 @@ import { loadMailTransport, type MailTransportConfig } from "./mail-settings-sto
 import { MailHeaderRefused, buildMessage } from "./smtp-message"
 import { SmtpFailure, sendSmtp, type SmtpDelivery, type SmtpEnvelope, type SmtpTarget } from "./smtp-client"
 
-export type MailPurpose = "test" | "canary"
+export type MailPurpose = "test" | "canary" | "shadow_ai"
 
 export type MailLog = {
   readonly info: (message: string, fields: Record<string, unknown>) => void
@@ -75,12 +75,13 @@ function recipientCount(message: unknown): number {
 
 async function attempt(
   tenantId: string,
+  purpose: MailPurpose,
   message: MailSettings.Message,
   deps: MailSenderDeps,
 ): Promise<MailSettings.SendOutcome> {
   const transport = await deps.transport(tenantId)
   if (!transport) return { status: "not_configured" }
-  const limit = await (await deps.limits()).consumeSend(tenantId)
+  const limit = await (await deps.limits()).consumeSend(tenantId, purpose === "shadow_ai" ? "shadow_ai" : "shared")
   if (!limit.allowed) return { status: "rate_limited", retryAfterSeconds: limit.retryAfterSeconds }
   try {
     const data = buildMessage(
@@ -112,5 +113,5 @@ export async function sendMail(
 ): Promise<MailSettings.SendOutcome> {
   const parsed = MailSettings.Message.safeParse(message)
   if (!parsed.success) return report(deps, purpose, recipientCount(message), { status: "invalid" })
-  return report(deps, purpose, parsed.data.to.length, await attempt(tenantId, parsed.data, deps))
+  return report(deps, purpose, parsed.data.to.length, await attempt(tenantId, purpose, parsed.data, deps))
 }

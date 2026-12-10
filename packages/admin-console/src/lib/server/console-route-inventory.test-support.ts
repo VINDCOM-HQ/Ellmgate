@@ -31,6 +31,8 @@ const CONSTANTS: Readonly<Record<string, readonly string[]>> = {
   ROLE_WRITE_PERMISSIONS: AccessPermissions.ROLE_WRITE_PERMISSIONS,
   FLEET_VIEW_PERMISSIONS: AccessPermissions.FLEET_VIEW_PERMISSIONS,
   AUDIT_TRAIL_VIEW_PERMISSIONS: AccessPermissions.AUDIT_TRAIL_VIEW_PERMISSIONS,
+  AUDIT_DESTINATION_VIEW_PERMISSIONS: AccessPermissions.AUDIT_DESTINATION_VIEW_PERMISSIONS,
+  POLICY_VIEW_PERMISSIONS: AccessPermissions.POLICY_VIEW_PERMISSIONS,
   GATEWAY_BUDGET_READ_PERMISSIONS: AccessPermissions.GATEWAY_BUDGET_READ_PERMISSIONS,
   RESERVATION_HEALTH_PERMISSIONS: AccessPermissions.RESERVATION_HEALTH_PERMISSIONS,
   GATEWAY_OPS_USAGE_PERMISSIONS,
@@ -67,6 +69,16 @@ export const DELEGATES: readonly Delegate[] = [
   },
   { call: /\bdecideMcpTools\(/, module: "src/lib/server/mcp-tool-decisions-http.ts", requirement: () => ["manage_ai"] },
   {
+    call: /\brequireHistoryAccess\(/,
+    module: "src/lib/server/console-change-history-http.ts",
+    requirement: () => ["view_audit_trail"],
+  },
+  {
+    call: /\brestoreVersion\(/,
+    module: "src/lib/server/enterprise/hosts/console-change-restore-host.ts",
+    requirement: () => [...AccessPermissions.CONSOLE_CHANGE_RESTORE_PERMISSIONS],
+  },
+  {
     call: /\b(setSessionAssurancePin|confirmSessionAssuranceDowngrade)\(/,
     module: "src/lib/server/session-assurance-http.ts",
     requirement: () => ["manage_platform"],
@@ -80,16 +92,6 @@ export const DELEGATES: readonly Delegate[] = [
     call: /\b(generateRecoveryKey|rotateRecoveryKeyRoute)\(/,
     module: "src/lib/server/disaster-recovery/recovery-key-http.ts",
     requirement: () => [OWNER_STEP_UP],
-  },
-  {
-    call: /\babacPolicyCaller\(/,
-    module: "src/lib/server/hivemind-abac-policies.ts",
-    requirement: () => ["manage_knowledge"],
-  },
-  {
-    call: /\bhiveMindJobCaller\(/,
-    module: "src/lib/server/hivemind-jobs.ts",
-    requirement: () => ["manage_knowledge"],
   },
 ]
 
@@ -123,7 +125,16 @@ export const EXEMPT_PREFIXES: readonly {
     audience: "client",
   },
   { prefix: "api/v1/session-export", category: "session exports; owner, grant or manage_platform", audience: "client" },
-  { prefix: "wiki/", category: "HiveMind Wiki; Enterprise licence and per-user ABAC", audience: "client" },
+  {
+    prefix: "[...enterprisePath]/",
+    category: "Enterprise extension pages; Enterprise licence, then the extension's own checks",
+    audience: "client",
+  },
+  {
+    prefix: "api/v1/[...enterpriseApi]/",
+    category: "Enterprise extension APIs; the extension checks its own permission",
+    audience: "client",
+  },
   {
     prefix: "observability/sealed-content/",
     category: "page shell; its API requires view_observability_content",
@@ -132,6 +143,9 @@ export const EXEMPT_PREFIXES: readonly {
 ]
 
 export const CLIENT_ROUTE_ADMIN_HANDLERS: Readonly<Record<string, string>> = {
+  "api/v1/assistant/doc-sources/+server.ts GET": "documentation sources are console configuration",
+  "api/v1/assistant/doc-sources/+server.ts POST": "documentation sources are console configuration",
+  "api/v1/assistant/doc-sources/[sourceId]/+server.ts DELETE": "documentation sources are console configuration",
   "api/v1/session-export-policy/+server.ts PATCH": "changing the session export policy is a console action",
 }
 

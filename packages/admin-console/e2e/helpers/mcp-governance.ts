@@ -75,6 +75,11 @@ function csrfTokenFrom(setCookies: readonly string[]): string | null {
   return null
 }
 
+function consoleOrigin(): string {
+  const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT ?? "5000"}`
+  return new URL(baseURL).origin
+}
+
 export async function mintAdminSession(request: APIRequestContext): Promise<AdminSession> {
   const sessionId = process.env.E2E_ADMIN_SESSION?.trim()
   if (!sessionId) throw new Error("E2E_ADMIN_SESSION is not set; the global setup signs in the local administrator")
@@ -94,6 +99,7 @@ export async function mintAdminSession(request: APIRequestContext): Promise<Admi
       cookie: cookieHeader,
       "x-csrf-token": csrfToken,
       "content-type": "application/json",
+      origin: consoleOrigin(),
     },
   }
 }

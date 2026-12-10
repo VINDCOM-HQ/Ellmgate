@@ -241,3 +241,34 @@ reads or writes `user_credentials` any more. The table stays because
 `0020_rls_break_glass_core_tables.sql`, which is pinned byte for byte, adds a
 policy to it and can still run after later migrations on a database migrated
 before 0020 moved to the core band.
+
+### Durable audit delivery (1011)
+
+`1011_gateway_audit_outbox.sql` creates `gateway_audit_outbox`, the durable
+queue for the audit events the console must receive: `gateway.chat.*`
+outcomes, tool approval decisions, chat deletes and retention purges. It only
+adds an empty table and index, so it needs no backfill, and it is idempotent
+(`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `DROP POLICY IF
+EXISTS` before `CREATE POLICY`).
+
+- Rows carry the event kind, its idempotency key, the user id (nil for the
+  system retention event) and the console body sealed with the per-user key
+  hierarchy, bound to the kind and key as associated data. Bodies hold ids and
+  counts only; no prompt, content or title is stored.
+- Forced RLS binds every row to the `gateway_deployment_binding` anchor and the
+  request tenant, and permits reads and writes only with the transaction
+  setting `app.audit_outbox_worker`. User scopes cannot see or forge rows.
+- A row is deleted only after the console answers `2xx`. The table is capped at
+  200,000 rows by the gateway; at the cap new events are refused and counted,
+  never old ones evicted.
+
+**Rollback.** `rollback/1011_gateway_audit_outbox.down.sql` drops the table and
+deletes version 1011 from `_sqlx_migrations`. Dropping it discards undelivered
+audit events, so first let every gateway drain the outbox: stop traffic, wait
+until `gateway_audit_pending` reads 0 on every replica (or `SELECT count(*)
+FROM gateway_audit_outbox` returns 0 under the worker setting), then roll back.
+A gateway built before 1011 ignores the table, so it can also stay in place.
+
+Tests: `src/audit_outbox_tests.rs` checks the migration and rollback text;
+`tests/audit_outbox_db_proof.rs` runs against a non-superuser, non-BYPASSRLS
+owner with the migrations applied.

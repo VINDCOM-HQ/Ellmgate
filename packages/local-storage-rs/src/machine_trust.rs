@@ -244,6 +244,9 @@ pub use admin::{
     take_token_file, write_protected_file,
 };
 
+#[cfg(target_os = "windows")]
+pub use admin::create_administrators_only_file;
+
 #[cfg(target_os = "macos")]
 #[path = "machine_trust_macos.rs"]
 mod forced;

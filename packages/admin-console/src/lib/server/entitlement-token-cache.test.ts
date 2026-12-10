@@ -2,7 +2,7 @@ import { afterAll, afterEach, describe, expect, it, mock, setSystemTime, spyOn }
 import { activationFixtureData } from "./activation-contract-fixtures/read-fixture"
 
 const ACTIVATION_URL = "https://activation.example.com"
-const START = new Date("2026-11-12T14:00:00.000Z")
+const START = new Date("2026-12-07T12:06:00.000Z")
 const R1 = "revision-1"
 const R2 = "revision-2"
 
@@ -76,15 +76,15 @@ describe("getEntitlementTokenForGateway", () => {
     statuses.push(403)
     expect(await getEntitlementTokenForGateway("tenant-a", R1)).toBeNull()
     const token = await getEntitlementTokenForGateway("tenant-b", R1)
-    expect(token?.kid).toBe("dpl_c5fa08668923559358bb7aec6a0e14be")
+    expect(token?.kid).toBe("dpl_6c29bb07959841afdf5c15a129c49df0")
     expect(upstreamCalls).toBe(2)
   })
 
   it("drops a cached token once the activation server refuses the tenant", async () => {
     const tenantId = "tenant-revoked"
-    setSystemTime(new Date("2026-11-12T13:00:00.000Z"))
+    setSystemTime(new Date("2026-12-07T11:06:00.000Z"))
     expect(await getEntitlementTokenForGateway(tenantId, R1)).not.toBeNull()
-    setSystemTime(new Date("2026-11-12T14:54:00.000Z"))
+    setSystemTime(new Date("2026-12-07T13:00:00.000Z"))
     statuses.push(403)
     expect(await getEntitlementTokenForGateway(tenantId, R1)).toBeNull()
   })
@@ -100,18 +100,18 @@ describe("getEntitlementTokenForGateway", () => {
 
   it("never serves a cached token past its expiry when a refresh fails", async () => {
     const tenantId = "tenant-expired-cache"
-    setSystemTime(new Date("2026-11-12T13:00:00.000Z"))
+    setSystemTime(new Date("2026-12-07T11:06:00.000Z"))
     expect(await getEntitlementTokenForGateway(tenantId, R1)).not.toBeNull()
-    setSystemTime(new Date("2026-11-12T14:54:00.000Z"))
+    setSystemTime(new Date("2026-12-07T13:00:00.000Z"))
     statuses.push(503)
     expect(await getEntitlementTokenForGateway(tenantId, R1)).not.toBeNull()
-    setSystemTime(new Date("2026-11-12T14:56:00.000Z"))
+    setSystemTime(new Date("2026-12-07T13:02:00.000Z"))
     statuses.push(503)
     expect(await getEntitlementTokenForGateway(tenantId, R1)).toBeNull()
   })
 
   it("never serves a token that is already expired when it arrives", async () => {
-    setSystemTime(new Date("2026-11-12T15:00:00.000Z"))
+    setSystemTime(new Date("2026-12-07T13:06:00.000Z"))
     expect(await getEntitlementTokenForGateway("tenant-stale-answer", R1)).toBeNull()
   })
 

@@ -2,6 +2,8 @@ LOGS=/var/log/ellmgate
 MARKER="$LOGS/.ellmgate-machine-logs"
 MODULE=ellmgate_logdir
 
+@ELLMGATE_MACHINE_SERVICES@
+
 relabel_log_folders() {
   restorecon "$LOGS" "$MARKER" || printf 'ellmgate: restorecon could not label %s and %s\n' "$LOGS" "$MARKER" >&2
   for entry in "$LOGS"/*; do
@@ -20,4 +22,7 @@ if [ "${1:-0}" -eq 0 ] && [ -d /etc/selinux ] && command -v semodule >/dev/null 
   if command -v restorecon >/dev/null 2>&1 && [ -d "$LOGS" ]; then
     relabel_log_folders
   fi
+fi
+if [ "${1:-0}" -eq 0 ]; then
+  reload_ellmgate_machine_services
 fi

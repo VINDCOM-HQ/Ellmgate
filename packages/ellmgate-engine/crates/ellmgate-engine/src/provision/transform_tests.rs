@@ -67,10 +67,9 @@ fn the_fixture_transforms_into_the_runtime_config() {
         .cloned()
         .unwrap_or_default();
     assert!(ordered.iter().all(|rule| rule.get("intent").is_none()));
-    assert!(
-        ordered
-            .contains(&json!({ "permission": "bash", "pattern": "git status", "action": "allow" }))
-    );
+    assert!(ordered.contains(
+        &json!({ "position": 3, "permission": "bash", "pattern": "git status", "action": "allow", "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1b04" })
+    ));
     assert_eq!(
         config["permission_intents"].as_array().map(Vec::len),
         Some(2)
@@ -102,7 +101,7 @@ fn the_fixture_transforms_into_the_runtime_config() {
         config["extensions"],
         fixture_section("extensions", json!({}))
     );
-    assert!(config.get("hiveMind").is_none());
+    assert!(config.get("exampleExtension").is_none());
 }
 
 #[test]
@@ -260,7 +259,7 @@ fn extensions_stay_in_their_own_typed_section() {
         "extensions": fixture_section("extensions", json!({}))
     }));
     let config = transform_value(&data);
-    assert!(config.get("hiveMind").is_none());
+    assert!(config.get("exampleExtension").is_none());
     assert_eq!(
         config["extensions"],
         fixture_section("extensions", json!({}))

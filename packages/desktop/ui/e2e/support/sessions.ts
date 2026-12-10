@@ -60,6 +60,11 @@ export async function sessionReplyText(engine: EngineClient, sessionId: string):
   return assistantText(messages)
 }
 
+export async function sessionHasSummary(engine: EngineClient, sessionId: string): Promise<boolean> {
+  const messages = (await engine.listMessages({ sessionId, limit: 500 })).data?.data ?? []
+  return messages.some((message) => message.role === "assistant" && message.isSummary === true)
+}
+
 export async function sessionSnapshot(engine: EngineClient, sessionId: string) {
   return engine
     .getSession({ sessionId })

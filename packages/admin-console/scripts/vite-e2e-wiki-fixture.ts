@@ -12,20 +12,27 @@ const MAX_BODY_BYTES = 1024
 const Role = z.enum(["community", "enterprise"])
 export type WikiFixtureRole = z.infer<typeof Role>
 
-const MintRequest = z.strictObject({ role: Role })
+const MAX_WORKER = 63
+
+const MintRequest = z.strictObject({
+  role: Role,
+  worker: z.number().int().min(0).max(MAX_WORKER).optional(),
+  withAiAdministrator: z.boolean().optional(),
+})
+export type WikiFixtureMintRequest = z.infer<typeof MintRequest>
 
 const MintedSession = z.strictObject({
   sessionId: z.string(),
   csrfToken: z.string(),
   tenantId: z.string(),
   role: Role,
-  hiveMind: z.boolean(),
+  enterprise: z.boolean(),
 })
 type MintedSession = z.infer<typeof MintedSession>
 
 export interface WikiFixtureDeps {
   readonly enabled: () => Promise<boolean>
-  readonly mint: (role: WikiFixtureRole) => Promise<MintedSession>
+  readonly mint: (request: WikiFixtureMintRequest) => Promise<MintedSession>
 }
 
 export interface WikiFixtureRequest {
@@ -53,8 +60,14 @@ function parseJson(text: string): unknown {
 
 async function mint(request: WikiFixtureRequest, deps: WikiFixtureDeps): Promise<WikiFixtureReply> {
   const parsed = MintRequest.safeParse(parseJson(await request.readBody()))
-  if (!parsed.success) return refusal(400, "validation_failed", 'The body must be {"role": "community" | "enterprise"}')
-  return { status: 201, body: { data: MintedSession.parse(await deps.mint(parsed.data.role)) } }
+  if (!parsed.success) {
+    return refusal(
+      400,
+      "validation_failed",
+      `The body must be {"role": "community" | "enterprise", "worker"?: 0 to ${MAX_WORKER}, "withAiAdministrator"?: boolean}`,
+    )
+  }
+  return { status: 201, body: { data: MintedSession.parse(await deps.mint(parsed.data)) } }
 }
 
 export async function answerWikiFixture(
@@ -101,9 +114,9 @@ function devServerDeps(server: ViteDevServer): WikiFixtureDeps {
   const enabled = async () => (await fixtureExport(server, "isE2eWikiFixtureEnabled"))() === true
   return {
     enabled,
-    mint: async (role) => {
+    mint: async (request) => {
       if (!(await enabled())) throw new Error("The wiki fixture is not enabled")
-      return MintedSession.parse(await (await fixtureExport(server, "mintE2eWikiFixtureSession"))(role))
+      return MintedSession.parse(await (await fixtureExport(server, "mintE2eWikiFixtureSession"))(request))
     },
   }
 }

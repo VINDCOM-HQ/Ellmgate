@@ -2,7 +2,7 @@ import { eq, and } from "drizzle-orm"
 import { db } from "#db"
 import { mcpServerTable } from "#schema"
 import { requireAuth, requireRole, validateCsrf } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, handleError, ApiError } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { encryptTenantField, readTenantField } from "#lib/server/secret-fields.ts"
@@ -31,7 +31,6 @@ import {
 } from "#lib/server/mcp-credential-purge.ts"
 import type { RequestHandler } from "./$types"
 import { validationError } from "@vindcom/platform-core/http/api-error"
-import { changedMcpCallSettings } from "#lib/server/mcp-call-settings.ts"
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const NO_STORE = { "Cache-Control": "no-store" }
@@ -138,9 +137,7 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
       body.tenantCredential === undefined
 
     const credentialTouched = body.tenantCredential !== undefined || leavesTenantShared
-    const credentialActorId = credentialTouched
-      ? await resolveObserverUserId(auth)
-      : null
+    const credentialActorId = credentialTouched ? await resolveObserverUserId(auth) : null
 
     Object.assign(
       updateData,
@@ -227,11 +224,12 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
       return null
     })
 
-    const callSettingsChanged = changedMcpCallSettings(existing, body)
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
+      resourceId: serverId,
+      before: existing,
+      after: updated,
       details: {
         operation: "mcp.server.update",
-        ...(callSettingsChanged ? { callSettingsChanged } : {}),
         ...(credentialModeChanged
           ? { credentialModeFrom: existing.credentialMode, credentialModeTo: credentialMode }
           : {}),
@@ -309,7 +307,12 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
     if (!deleted) throw new ApiError(404, "MCP server not found")
 
     const purgeDetails = credentialPurgeDetails(purge)
-    await auditLog(auth, request, 200, { details: { operation: "mcp.server.delete", ...purgeDetails } })
+    await recordConsoleChange(auth, request, 200, {
+      resourceId: serverId,
+      before: deleted,
+      after: null,
+      details: { operation: "mcp.server.delete", ...purgeDetails },
+    })
     ConfigPublisher.publishConfigChanged(auth.tenantId, "mcp-servers")
     return Response.json({ data: purgeDetails }, { headers: NO_STORE })
   } catch (e) {

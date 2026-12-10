@@ -134,10 +134,11 @@ describe("POST /api/v1/security/tenant-key/rotations", () => {
     expect(audits).toEqual([
       {
         status: 202,
+        forceLog: true,
         action: "data_key_rotation_started",
         resource: "tenant_data_key",
         resourceId: ROTATION_ID,
-        details: { fromVersion: 1, toVersion: 2 },
+        details: { fromVersion: 1, toVersion: 2, change: { v: 1, fields: ["dataKey"], masked: ["dataKey"] } },
       },
     ])
   })

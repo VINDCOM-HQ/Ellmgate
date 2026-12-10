@@ -1,8 +1,9 @@
+import { and, eq } from "drizzle-orm"
 import { License } from "@vindcom/platform-core/schemas/license"
 import { buildFeatureAccessMap } from "@vindcom/platform-core/schemas/license-access"
 import type { EffectiveLicenseContext } from "#lib/server/license-features.ts"
 import { db } from "#db"
-import { roleTable, tenantTable } from "#schema"
+import { roleTable, tenantTable, userTable } from "#schema"
 import { builtInRole } from "#lib/built-in-roles.ts"
 import { SessionStore } from "#lib/server/session-store.ts"
 import { generateAuditSigningKey } from "#lib/server/signing-secret.ts"
@@ -15,8 +16,18 @@ export const E2E_WIKI_ENTERPRISE_TENANT_ID = "eeeeeeee-0000-4000-8000-e2e0000000
 export type E2eWikiFixtureRole = "community" | "enterprise"
 
 export const E2E_WIKI_FIXTURE_GROUP = "e2e-wiki-knowledge-administrators"
+export const E2E_WIKI_AI_FIXTURE_GROUP = "e2e-wiki-ai-administrators"
 
-const FIXTURE_ROLE = "Knowledge Administrator"
+const FIXTURE_ROLES = [
+  { name: "Knowledge Administrator", group: E2E_WIKI_FIXTURE_GROUP },
+  { name: "AI Administrator", group: E2E_WIKI_AI_FIXTURE_GROUP },
+] as const
+
+export type E2eWikiFixtureRequest = {
+  role: E2eWikiFixtureRole
+  worker?: number
+  withAiAdministrator?: boolean
+}
 
 const FIXTURE_NODE_ENVS: ReadonlySet<string> = new Set(["development", "test"])
 
@@ -70,9 +81,29 @@ export function resolveE2eWikiFixtureLicense(tenantId: string): EffectiveLicense
   return null
 }
 
-async function ensureFixtureConsoleRole(tenantId: string): Promise<void> {
-  const definition = builtInRole(FIXTURE_ROLE)
-  if (!definition) throw new Error(`built-in role ${FIXTURE_ROLE} is not defined`)
+async function ensureFixtureUser(tenantId: string, subject: string, email: string, displayName: string): Promise<number> {
+  await db()
+    .insert(userTable)
+    .values({
+      tenantId,
+      entraObjectId: subject,
+      idpUserId: subject,
+      email,
+      displayName,
+      authSource: "local",
+      enabled: true,
+    })
+    .onConflictDoNothing()
+  const [user] = await db()
+    .select({ credentialVersion: userTable.credentialVersion })
+    .from(userTable)
+    .where(and(eq(userTable.tenantId, tenantId), eq(userTable.idpUserId, subject)))
+    .limit(1)
+  if (!user) throw new Error("the wiki e2e fixture user could not be provisioned")
+  return user.credentialVersion
+}
+
+async function ensureFixtureConsoleRoles(tenantId: string): Promise<void> {
   const { encrypted: auditSigningKeyEnc } = await generateAuditSigningKey()
   await db()
     .insert(tenantTable)
@@ -86,42 +117,75 @@ async function ensureFixtureConsoleRole(tenantId: string): Promise<void> {
       auditSigningKeyEnc,
     })
     .onConflictDoNothing()
-  await db()
-    .insert(roleTable)
-    .values({
-      tenantId,
-      name: definition.name,
-      applicability: "explicit_groups",
-      idpGroupIds: [E2E_WIKI_FIXTURE_GROUP],
-      entraGroupIds: [E2E_WIKI_FIXTURE_GROUP],
-      permissions: { ...definition.permissions },
-      isSystem: true,
-    })
-    .onConflictDoNothing()
+  for (const fixtureRole of FIXTURE_ROLES) {
+    const definition = builtInRole(fixtureRole.name)
+    if (!definition) throw new Error(`built-in role ${fixtureRole.name} is not defined`)
+    await db()
+      .insert(roleTable)
+      .values({
+        tenantId,
+        name: definition.name,
+        applicability: "explicit_groups",
+        idpGroupIds: [fixtureRole.group],
+        entraGroupIds: [fixtureRole.group],
+        permissions: { ...definition.permissions },
+        isSystem: true,
+      })
+      .onConflictDoNothing()
+  }
 }
 
-export async function mintE2eWikiFixtureSession(role: E2eWikiFixtureRole): Promise<{
+export function e2eWikiFixtureGroups(request: E2eWikiFixtureRequest): string[] {
+  return request.withAiAdministrator ? [E2E_WIKI_FIXTURE_GROUP, E2E_WIKI_AI_FIXTURE_GROUP] : [E2E_WIKI_FIXTURE_GROUP]
+}
+
+export type E2eWikiFixtureIdentity = {
+  subject: string
+  email: string
+  displayName: string
+}
+
+function identitySuffix(request: E2eWikiFixtureRequest): string {
+  const ai = request.withAiAdministrator ? "-ai" : ""
+  const worker = request.worker === undefined ? "" : `-w${request.worker}`
+  return `${ai}${worker}`
+}
+
+export function e2eWikiFixtureIdentity(request: E2eWikiFixtureRequest): E2eWikiFixtureIdentity {
+  const suffix = identitySuffix(request)
+  return {
+    subject: `e2e-wiki-${request.role}-user${suffix}`,
+    email: `e2e-wiki-${request.role}${suffix}@example.test`,
+    displayName: `E2E Wiki ${request.role}${suffix.replaceAll("-", " ")}`,
+  }
+}
+
+export async function mintE2eWikiFixtureSession(request: E2eWikiFixtureRequest): Promise<{
   sessionId: string
   csrfToken: string
   tenantId: string
   role: E2eWikiFixtureRole
-  hiveMind: boolean
+  enterprise: boolean
 }> {
   if (!isE2eWikiFixtureEnabled()) {
     throw new Error(
       `${E2E_WIKI_FIXTURE_ENV}=1 and a development or test NODE_ENV are required to mint wiki e2e fixture sessions`,
     )
   }
+  const { role } = request
   const tenantId = role === "community" ? E2E_WIKI_COMMUNITY_TENANT_ID : E2E_WIKI_ENTERPRISE_TENANT_ID
-  await ensureFixtureConsoleRole(tenantId)
+  await ensureFixtureConsoleRoles(tenantId)
+  const { subject, email, displayName } = e2eWikiFixtureIdentity(request)
+  const credentialVersion = await ensureFixtureUser(tenantId, subject, email, displayName)
   const session = await SessionStore.create({
     tenantId,
-    userId: `e2e-wiki-${role}-user`,
-    email: `e2e-wiki-${role}@example.test`,
-    displayName: `E2E Wiki ${role}`,
-    groups: [E2E_WIKI_FIXTURE_GROUP],
+    userId: subject,
+    email,
+    displayName,
+    credentialVersion,
+    groups: e2eWikiFixtureGroups(request),
     directoryId: tenantId,
-    idpType: "oidc",
+    idpType: "local",
     idpToken: "e2e-wiki-fixture-token",
     idpTokenExp: Math.floor(Date.now() / 1000) + 3600,
     refreshToken: null,
@@ -133,6 +197,6 @@ export async function mintE2eWikiFixtureSession(role: E2eWikiFixtureRole): Promi
     csrfToken: session.csrfToken,
     tenantId,
     role,
-    hiveMind: license?.features.hiveMind === true,
+    enterprise: license?.tier === "enterprise",
   }
 }

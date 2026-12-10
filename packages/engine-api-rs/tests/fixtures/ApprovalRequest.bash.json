@@ -13,6 +13,7 @@
   "alwaysPatterns": [
     "rm *"
   ],
+  "allowForSession": true,
   "forced": false,
   "toolCall": {
     "messageId": "mg_02",

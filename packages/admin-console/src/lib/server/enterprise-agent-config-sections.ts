@@ -3,9 +3,12 @@ import { ManagedConfigSections } from "@vindcom/platform-core/config/managed-con
 import type {
   AgentConfigSectionContribution,
   AgentConfigSectionProvider,
+  AgentConfigSectionSource,
 } from "@vindcom/platform-core/enterprise-contracts/agent-config-sections"
 import type { License } from "@vindcom/platform-core/schemas/license"
-import { isEnterpriseEditionRequired, loadHiveMindConsole } from "#lib/server/enterprise-loader.ts"
+import { isEnterpriseEditionRequired } from "#lib/server/enterprise-loader.ts"
+import { loadOptionalAgentConfigExtensions } from "#lib/server/enterprise/loaders/agent-config-extensions.ts"
+import { loadShadowAi } from "#lib/server/enterprise/loaders/shadow-ai.ts"
 import {
   getEffectiveLicenseContext,
   hasLicenseFeature,
@@ -13,10 +16,7 @@ import {
 } from "#lib/server/license-features.ts"
 import { logger } from "#lib/server/server-logger.ts"
 
-export type AgentConfigSectionSource = {
-  readonly feature: License.FeatureFlagKey
-  load(): Promise<AgentConfigSectionProvider>
-}
+export type { AgentConfigSectionSource }
 
 export type FeatureLicensed = (feature: License.FeatureFlagKey) => boolean
 
@@ -25,13 +25,19 @@ export type EnterpriseAgentConfigSections = {
   readonly etagParts: readonly string[]
 }
 
-export const ENTERPRISE_AGENT_CONFIG_SOURCES: readonly AgentConfigSectionSource[] = [
-  { feature: "hiveMind", load: async () => (await loadHiveMindConsole()).agentConfig },
+export const SEAM_AGENT_CONFIG_SOURCES: readonly AgentConfigSectionSource[] = [
+  { feature: "shadowAi", load: async () => (await loadShadowAi()).agentConfig },
 ]
+
+export async function enterpriseAgentConfigSources(): Promise<readonly AgentConfigSectionSource[]> {
+  const extensions = await loadOptionalAgentConfigExtensions()
+  return [...SEAM_AGENT_CONFIG_SOURCES, ...(extensions?.sectionSources ?? [])]
+}
 
 export const AGENT_CONFIG_ROUTE_KEYS = [
   "formatVersion",
   "version",
+  "requiredEngineContract",
   "licenseBlockedReason",
   "toolPermissions",
   "approvedModels",
@@ -61,6 +67,12 @@ export const AGENT_CONFIG_ROUTE_KEYS = [
   "configTtlHours",
   "sessionTimeouts",
   "logging",
+  "documents",
+  "auditFingerprint",
+  "auditRecording",
+  "controls",
+  "policyBlock",
+  "elevatedExecution",
   "extensions",
 ] as const satisfies readonly (keyof ManagedConfigV2.Body)[]
 
@@ -125,9 +137,10 @@ function etagPartsOf(contributions: readonly { readonly key: string; readonly et
 export async function collectEnterpriseAgentConfigSections(
   tenantId: string,
   isLicensed: FeatureLicensed,
-  sources: readonly AgentConfigSectionSource[] = ENTERPRISE_AGENT_CONFIG_SOURCES,
+  sources?: readonly AgentConfigSectionSource[],
 ): Promise<EnterpriseAgentConfigSections> {
-  const contributions = await contributionsOf(tenantId, await resolveProviders(isLicensed, sources))
+  const admitted = await resolveProviders(isLicensed, sources ?? (await enterpriseAgentConfigSources()))
+  const contributions = await contributionsOf(tenantId, admitted)
   const delivered = Object.fromEntries(
     contributions
       .filter((contribution) => contribution.section !== undefined)
@@ -143,9 +156,10 @@ export async function collectEnterpriseAgentConfigSections(
 export async function collectEnterpriseAgentConfigEtagParts(
   tenantId: string,
   isLicensed: FeatureLicensed,
-  sources: readonly AgentConfigSectionSource[] = ENTERPRISE_AGENT_CONFIG_SOURCES,
+  sources?: readonly AgentConfigSectionSource[],
 ): Promise<string[]> {
-  return etagPartsOf(await contributionsOf(tenantId, await resolveProviders(isLicensed, sources)))
+  const admitted = await resolveProviders(isLicensed, sources ?? (await enterpriseAgentConfigSources()))
+  return etagPartsOf(await contributionsOf(tenantId, admitted))
 }
 
 export function featureLicensedBy(licenseCtx: EffectiveLicenseContext): FeatureLicensed {

@@ -125,7 +125,7 @@
       "expectedAction": "deny"
     },
     {
-      "description": "an explicit intent-scoped allow overrides the default protected-path deny, but only fully unblocks the command once a literal allow covers it too (both channels must clear -- an intent allow alone still leaves the literal channel's default ask standing)",
+      "description": "a built-in protected path stays denied even when an intent-scoped allow and a literal allow both cover the command (built-in protections are fixed)",
       "shell": "bash",
       "command": "rm .env.example",
       "permission": "bash",
@@ -134,10 +134,10 @@
         { "permission": "bash", "pattern": "*", "action": "allow" },
         { "permission": "bash", "intent": "delete", "pathPattern": ".env.example", "pattern": "*", "action": "allow" }
       ],
-      "expectedAction": "allow"
+      "expectedAction": "deny"
     },
     {
-      "description": "an intent-scoped allow by itself (no literal allow) still leaves the aggregate at ask, since the literal channel's unmatched default-ask outranks allow",
+      "description": "an intent-scoped allow by itself cannot lift the built-in protected-path deny",
       "shell": "bash",
       "command": "rm .env.example",
       "permission": "bash",
@@ -145,7 +145,7 @@
       "ruleset": [
         { "permission": "bash", "intent": "delete", "pathPattern": ".env.example", "pattern": "*", "action": "allow" }
       ],
-      "expectedAction": "ask"
+      "expectedAction": "deny"
     },
     {
       "description": "a recursive-scoped delete deny rule hits rm -rf",

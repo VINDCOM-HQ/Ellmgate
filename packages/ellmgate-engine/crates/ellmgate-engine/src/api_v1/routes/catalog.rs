@@ -67,7 +67,10 @@ fn slash_command(value: &Value) -> SlashCommand {
 }
 
 pub(crate) async fn list_slash_commands(workspace: Workspace) -> Body<Vec<SlashCommand>> {
-    let commands = crate::command::commands(workspace.as_str());
+    let commands =
+        crate::blocking::spawn_blocking(move || crate::command::commands(workspace.as_str()))
+            .await
+            .unwrap_or_default();
     data_body(commands.iter().map(slash_command).collect())
 }
 
@@ -156,7 +159,10 @@ pub(crate) async fn list_agent_profiles(
 }
 
 pub(crate) async fn list_skills(workspace: Workspace) -> Body<Vec<Skill>> {
-    let skills = crate::skills::scan_skills(workspace.as_str());
+    let skills =
+        crate::blocking::spawn_blocking(move || crate::skills::scan_skills(workspace.as_str()))
+            .await
+            .unwrap_or_default();
     data_body(
         skills
             .into_iter()
@@ -169,3 +175,7 @@ pub(crate) async fn list_skills(workspace: Workspace) -> Body<Vec<Skill>> {
             .collect(),
     )
 }
+
+#[cfg(test)]
+#[path = "catalog_tests.rs"]
+mod tests;

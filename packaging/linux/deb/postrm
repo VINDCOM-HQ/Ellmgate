@@ -4,13 +4,19 @@ set -eu
 DIRECTORY=/etc/ellmgate
 APPARMOR_PROFILE=/etc/apparmor.d/ellmgate
 
+@ELLMGATE_MACHINE_SERVICES@
+
 case "${1:-}" in
   purge)
     rm -f "$DIRECTORY/enrollment.json" "$DIRECTORY/enrollment-record.json"
     rmdir "$DIRECTORY" 2>/dev/null || true
     rm -f "$APPARMOR_PROFILE"
+    reload_ellmgate_machine_services
     ;;
-  remove) rm -f "$APPARMOR_PROFILE" ;;
+  remove)
+    rm -f "$APPARMOR_PROFILE"
+    reload_ellmgate_machine_services
+    ;;
   upgrade | failed-upgrade | abort-install | abort-upgrade | disappear) ;;
   *)
     printf 'postrm called with unknown argument: %s\n' "${1:-}" >&2

@@ -291,6 +291,7 @@ describe("POST /api/v1/mcp-grant-simulations — access control", () => {
     await post({ userId: USER_ID })
     expect(auditCalls.length).toBe(1)
     expect(auditCalls[0]?.details?.operation).toBe("mcp.grant.simulate")
+    expect(auditCalls[0]?.details?.change).toEqual({ v: 1, fields: [], masked: [] })
   })
 })
 

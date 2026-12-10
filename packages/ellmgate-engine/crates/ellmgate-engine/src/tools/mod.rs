@@ -18,6 +18,7 @@ pub mod memory_tool;
 mod memory_tool_tests;
 pub mod office_write;
 pub mod output_cap;
+pub(crate) mod process_tree;
 pub mod question_tool;
 pub mod read;
 pub mod session_search;
@@ -69,14 +70,11 @@ pub fn tool_ids_list(directory: &str) -> Vec<String> {
         ids.push(String::from("remember"));
         ids.push(String::from("recall"));
     }
-    if config
-        .get("hiveMind")
-        .and_then(|hive| hive.get("enabled"))
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
-    {
-        ids.push(String::from("hive_mind_search"));
-    }
+    ids.extend(
+        crate::tool_seam::definitions(&config)
+            .iter()
+            .map(|definition| definition.name.to_string()),
+    );
     ids.push(String::from("skill"));
     ids.push(String::from("apply_patch"));
     for name in [
@@ -209,10 +207,6 @@ pub fn permission_request(
         }
         "bash" => {
             let command = args.get("command").and_then(Value::as_str)?;
-            let capabilities = crate::command_safety::classify(command);
-            if let Some(category) = capabilities.categories.iter().next() {
-                return Some((category.to_permission(), vec![command.to_string()], vec![]));
-            }
             Some((
                 String::from("bash"),
                 vec![command.to_string()],
@@ -277,7 +271,8 @@ pub fn definitions() -> Vec<Value> {
                     "properties": {
                         "filePath": { "type": "string", "description": "Path of the file to open" },
                         "offset": { "type": "number", "description": "Zero-based line to begin at" },
-                        "limit": { "type": "number", "description": "How many lines to return; 800 when omitted" }
+                        "limit": { "type": "number", "description": "How many lines to return; 800 when omitted" },
+                        "range": { "type": "string", "description": "For Excel, PDF and PowerPoint files only: the part to show, such as Sheet1!A1:H200, Sheet1, 3-5 (pages or slides)" }
                     },
                     "required": ["filePath"]
                 }

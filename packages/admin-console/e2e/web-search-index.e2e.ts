@@ -25,7 +25,7 @@ async function mockWebSearchApi(page: Page, initial: PolicyBody): Promise<Policy
   const etag = () => `"policy-v${version}"`
   await page.route("**/api/v1/web-search", async (route: Route) => {
     const request = route.request()
-    if (request.method() === "PUT") {
+    if (request.method() === "PATCH") {
       const body = request.postDataJSON() as PolicyBody
       const ifMatch = (await request.headerValue("if-match")) ?? null
       puts.push({ body, ifMatch })
@@ -91,7 +91,7 @@ test.describe("web access search index", () => {
       await openWebAccessPage(page)
 
       const saved = page.waitForRequest(
-        (request) => request.url().endsWith("/api/v1/web-search") && request.method() === "PUT",
+        (request) => request.url().endsWith("/api/v1/web-search") && request.method() === "PATCH",
       )
       await page.getByRole("button", { name: "Save Policy" }).click()
       await saved

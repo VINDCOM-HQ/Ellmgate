@@ -149,6 +149,7 @@ pub(crate) async fn create_checkpoint(
         "messageId",
     )?;
     session_exists(&state, workspace.as_str(), &session_id)?;
+    crate::snapshot_queue::settle_directory(&state, workspace.as_str()).await;
     let directory = workspace.0;
     let owner = session_id.clone();
     let checkpoint = crate::blocking::spawn_blocking(move || {
@@ -177,6 +178,7 @@ pub(crate) async fn restore_checkpoint(
     Path((session_id, checkpoint_id)): Path<(String, String)>,
 ) -> ApiResult<StatusCode> {
     session_exists(&state, workspace.as_str(), &session_id)?;
+    crate::snapshot_queue::settle_directory(&state, workspace.as_str()).await;
     let directory = workspace.0;
     let restored = crate::blocking::spawn_blocking(move || {
         restore(&state, &directory, &session_id, &checkpoint_id)

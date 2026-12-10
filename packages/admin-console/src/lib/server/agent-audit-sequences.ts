@@ -1,10 +1,21 @@
-import type { AgentAuditBatchPayload } from "@vindcom/platform-core/enterprise-contracts/audit-upstream-batch"
 import type { AuditActorContext, AuditTrailRow } from "./agent-audit"
 
 export interface StoredSequence {
   sequence: number
   eventId: number
   occurredAt: string
+  hash?: string | null
+}
+
+export interface SequenceEntry {
+  readonly sequence: number
+  readonly event: { readonly eventId: number; readonly timestamp: string } | null
+}
+
+export interface SequenceBatch {
+  readonly deviceId: string
+  readonly agentType: string
+  readonly events: readonly SequenceEntry[]
 }
 
 export interface SequenceHistory {
@@ -28,13 +39,14 @@ export const SEQUENCE_REUSED_ACTION = "agent.audit.sequence_reused"
 export const SEQUENCE_REGRESSED_ACTION = "agent.audit.sequence_regressed"
 export const SEQUENCE_RESOURCE = "agent_audit"
 
-export function sequenceFindings(history: SequenceHistory, batch: AgentAuditBatchPayload): SequenceFindings {
+export function sequenceFindings(history: SequenceHistory, batch: SequenceBatch): SequenceFindings {
   const stored = new Map(history.stored.map((row) => [row.sequence, row]))
   const reused = batch.events
     .filter((entry) => {
       const earlier = stored.get(entry.sequence)
       return (
         earlier !== undefined &&
+        entry.event !== null &&
         (earlier.eventId !== entry.event.eventId || earlier.occurredAt !== entry.event.timestamp)
       )
     })
@@ -57,7 +69,7 @@ export function sequenceFindings(history: SequenceHistory, batch: AgentAuditBatc
 
 export function buildSequenceRows(
   actor: AuditActorContext,
-  batch: AgentAuditBatchPayload,
+  batch: Pick<SequenceBatch, "deviceId" | "agentType">,
   findings: SequenceFindings,
   now: Date = new Date(),
 ): AuditTrailRow[] {

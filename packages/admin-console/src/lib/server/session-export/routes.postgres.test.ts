@@ -7,6 +7,7 @@ import { join } from "node:path"
 import postgres from "postgres"
 import { SessionExport } from "@vindcom/platform-core/schemas/session-export"
 import { SessionExportApi } from "@vindcom/platform-core/schemas/session-export-api"
+import { ManagedConfigSections } from "@vindcom/platform-core/config/managed-config-v2-sections"
 import { ApiError } from "@vindcom/platform-core/http/api-error"
 import { runMigrations } from "../../../../scripts/run-migrations"
 import * as actualEnv from "#runtime-env"
@@ -211,6 +212,7 @@ async function loadRoutes() {
     gwRoot: await import(`${internal}/session-exports/+server`),
     gwById: await import(`${internal}/session-exports/[id]/+server`),
     gwAccessCheck: await import(`${internal}/session-exports/[id]/access-checks/+server`),
+    gwAudience: await import(`${internal}/session-exports/[id]/audience/+server`),
     purge: await import("./purge"),
     limits: await import("./limits"),
   }
@@ -737,6 +739,24 @@ describe.skipIf(!available)("session exports API on real PostgreSQL", () => {
       })
     expect((await remove(ids.alice)).status).toBe(404)
     expect((await remove("owner")).status).toBe(404)
+    const ownerDeletePolicy = (ownerCanDelete: boolean) =>
+      call(routes.policy.PATCH, "PATCH", "/x", {
+        body: JSON.stringify({ ...SessionExport.DEFAULT_POLICY, ownerCanDelete }),
+        type: "application/json",
+      })
+    await sql`UPDATE session_export SET legal_hold = true WHERE id = ${exportId}`
+    expect((await remove(ids.owner)).status).toBe(409)
+    expect((await remove(ids.alice)).status).toBe(404)
+    as(people.admin)
+    expect((await ownerDeletePolicy(false)).status).toBe(200)
+    const heldForOwner = await remove(ids.owner)
+    expect(heldForOwner.status).toBe(409)
+    expect(heldForOwner.json.error.code).toBe("legal_hold")
+    expect((await remove(ids.mallory)).status).toBe(404)
+    await sql`UPDATE session_export SET legal_hold = false WHERE id = ${exportId}`
+    expect((await remove(ids.owner)).status).toBe(404)
+    expect((await ownerDeletePolicy(true)).status).toBe(200)
+    expect(await sql`SELECT id FROM session_export WHERE id = ${exportId}`).toHaveLength(1)
     const removed = await remove(ids.owner)
     expect(removed.status).toBe(204)
     expect(removed.json).toBeNull()
@@ -756,6 +776,125 @@ describe.skipIf(!available)("session exports API on real PostgreSQL", () => {
         "session_export.gateway_delete",
         "session_export.denied",
       ]),
+    )
+  })
+
+  test("the gateway reads and changes only its owner's audience, and audits each change", async () => {
+    as(null)
+    const bearer = { Authorization: `Bearer ${SERVICE_TOKEN}` }
+    const register = await call(routes.gwRoot.POST, "POST", "/x", {
+      body: JSON.stringify({
+        ownerSubject: ids.owner,
+        ownerEmail: people.owner.email,
+        groups: [],
+        title: "Audience under change",
+        audience: { users: [ids.alice] },
+      }),
+      type: "application/json",
+      headers: { ...bearer, "Idempotency-Key": randomUUID() },
+    })
+    expect(register.status).toBe(201)
+    const exportId = register.json.data.exportId as string
+    const headersFor = (subject: string | null, token: string | null = SERVICE_TOKEN) => ({
+      ...(token === null ? {} : { Authorization: `Bearer ${token}` }),
+      ...(subject === null ? {} : { "x-user-subject": subject, "x-user-groups": "" }),
+    })
+    const read = (subject: string | null, id = exportId, token: string | null = SERVICE_TOKEN) =>
+      call(routes.gwAudience.GET, "GET", "/x", { headers: headersFor(subject, token), params: { id } })
+    const change = (subject: string | null, body: unknown, id = exportId) =>
+      call(routes.gwAudience.PATCH, "PATCH", "/x", {
+        body: JSON.stringify(body),
+        type: "application/json",
+        headers: headersFor(subject),
+        params: { id },
+      })
+    const grantRows = async () =>
+      (
+        await sql`SELECT subject_type, subject_id, include_sub_departments FROM session_export_grant WHERE export_id = ${exportId} ORDER BY subject_type, subject_id`
+      ).map((row) => `${row.subject_type}:${row.subject_id}:${row.include_sub_departments}`)
+
+    const owned = await read(ids.owner)
+    expect(owned.status).toBe(200)
+    expect(owned.headers.get("cache-control")).toBe("no-store")
+    expect(owned.json.data).toMatchObject({ exportId, purpose: "colleague", status: "live", legalHold: false })
+    expect(owned.json.data.audience).toEqual([
+      { kind: "user", id: ids.alice, name: "alice", email: people.alice.email, includeSubDepartments: false },
+    ])
+
+    expect((await read(ids.owner, exportId, null)).status).toBe(401)
+    expect((await read(null)).status).toBe(400)
+    for (const outsider of [ids.alice, ids.mallory, ids.admin, ids.foreign, "owner"]) {
+      expect({ outsider, status: (await read(outsider)).status }).toEqual({ outsider, status: 404 })
+    }
+    expect((await read(ids.owner, randomUUID())).status).toBe(404)
+    expect((await read(ids.owner, "not-an-id")).status).toBe(404)
+    expect((await read(ids.owner, shared.primary)).status).toBe(404)
+
+    const before = await grantRows()
+    const widened = {
+      audience: {
+        users: [ids.bob],
+        roles: [ids.roleEng],
+        departments: [{ id: ids.deptRoot, includeSubDepartments: true }],
+      },
+    }
+    for (const outsider of [ids.alice, ids.admin, ids.foreign]) {
+      expect({ outsider, status: (await change(outsider, widened)).status }).toEqual({ outsider, status: 404 })
+    }
+    expect(await grantRows()).toEqual(before)
+
+    for (const invalid of [
+      { audience: { users: [], roles: [], departments: [] } },
+      { audience: { users: [ids.owner] } },
+      { audience: { users: [randomUUID()] } },
+      { audience: { users: ["not-a-uuid"] } },
+      { audience: { users: [ids.bob] }, expiresAt: "2030-01-01T00:00:00.000Z" },
+      { audience: { users: [ids.bob], everyone: true } },
+      {},
+    ]) {
+      expect({ invalid, status: (await change(ids.owner, invalid)).status }).toEqual({ invalid, status: 400 })
+    }
+    expect(await grantRows()).toEqual(before)
+
+    const changed = await change(ids.owner, widened)
+    expect(changed.status).toBe(200)
+    expect(changed.json.data.audience.map((entry: { kind: string; name: string | null }) => entry.kind)).toEqual([
+      "user",
+      "role",
+      "department",
+    ])
+    expect(changed.json.data.audience[0]).toMatchObject({ id: ids.bob, name: "bob", email: people.bob.email })
+    expect(changed.json.data.audience[2]).toMatchObject({ id: ids.deptRoot, name: "Root", includeSubDepartments: true })
+    expect(await grantRows()).toHaveLength(3)
+
+    const check = (subject: string) =>
+      call(routes.gwAccessCheck.POST, "POST", "/x", {
+        body: JSON.stringify({ subject, email: "", groups: [] }),
+        type: "application/json",
+        headers: bearer,
+        params: { id: exportId },
+      })
+    expect((await check(ids.alice)).status).toBe(404)
+    expect((await check(ids.bob)).status).toBe(200)
+
+    await sql`UPDATE session_export SET legal_hold = true WHERE id = ${exportId}`
+    const held = await change(ids.owner, { audience: { users: [ids.carol] } })
+    expect(held.status).toBe(409)
+    expect(held.json.error.code).toBe("legal_hold")
+    expect((await read(ids.owner)).json.data.legalHold).toBe(true)
+    await sql`UPDATE session_export SET legal_hold = false, revoked_at = now() WHERE id = ${exportId}`
+    const ended = await change(ids.owner, { audience: { users: [ids.carol] } })
+    expect(ended.status).toBe(409)
+    expect(ended.json.error.code).toBe("export_inactive")
+    expect((await read(ids.owner)).json.data.status).toBe("revoked")
+    expect(await grantRows()).toHaveLength(3)
+
+    const audits =
+      await sql`SELECT action, details FROM audit_trail WHERE resource = 'session_export' AND resource_id = ${exportId} AND action = 'session_export.gateway_update'`
+    expect(audits).toHaveLength(1)
+    expect(audits[0]?.details).toMatchObject({ origin: "gateway", via: "owner", changed: ["audience"], grantCount: 3 })
+    expect(await auditActions(exportId)).toEqual(
+      expect.arrayContaining(["session_export.gateway_view", "session_export.gateway_update", "session_export.denied"]),
     )
   })
 
@@ -786,6 +925,32 @@ describe.skipIf(!available)("session exports API on real PostgreSQL", () => {
     const archived = await upload(full, share({}, { purpose: "archive", ttlDays: 3000 }))
     expect(archived.status).toBe(201)
     expect((await upload(full, share({}, { ttlDays: 91 }))).status).toBe(400)
+  })
+
+  test("policy: chat downloads default to allowed, survive an older body and stay out of the engine block", async () => {
+    as(people.admin)
+    const current = (await call(routes.policy.GET, "GET", "/x")).json.data.policy as SessionExport.Policy
+    expect(current.ownerCanDownload).toBe(true)
+    const patchPolicy = (policy: object) =>
+      call(routes.policy.PATCH, "PATCH", "/x", { body: JSON.stringify(policy), type: "application/json" })
+    expect((await patchPolicy({ ...current, ownerCanDownload: false })).status).toBe(200)
+    const [stored] = await sql`SELECT owner_can_download FROM session_export_policy WHERE tenant_id = ${TENANT_A}`
+    expect(stored?.owner_can_download).toBe(false)
+    const { ownerCanDownload: _omitted, ...older } = current
+    const kept = await patchPolicy(older)
+    expect(kept.status).toBe(200)
+    expect(kept.json.data.policy.ownerCanDownload).toBe(false)
+    as(people.mallory)
+    expect((await call(routes.policy.GET, "GET", "/x")).json.data.policy.ownerCanDownload).toBe(false)
+    const { loadAgentSessionExportsBlock } = await import("./policy")
+    const { getEffectiveLicenseContext } = await import("#lib/server/license-features.ts")
+    const block = await loadAgentSessionExportsBlock(TENANT_A, await getEffectiveLicenseContext(TENANT_A))
+    expect("ownerCanDownload" in block).toBe(false)
+    expect(ManagedConfigSections.SessionExports.safeParse(block).success).toBe(true)
+    as(people.admin)
+    expect((await patchPolicy(current)).status).toBe(200)
+    const [restored] = await sql`SELECT owner_can_download FROM session_export_policy WHERE tenant_id = ${TENANT_A}`
+    expect(restored?.owner_can_download).toBe(true)
   })
 
   test("Enterprise ingest applies PII DLP on top of secret scanning", async () => {

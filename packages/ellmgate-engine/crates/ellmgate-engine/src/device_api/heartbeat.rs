@@ -38,6 +38,7 @@ impl AgentType {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ConfigStatus {
     ConfigFormatUnsupported,
+    EngineUpdateRequired,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,10 +60,21 @@ pub(crate) struct HeartbeatRequest {
     pub engine_version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub config_status: Option<ConfigStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config_contract: Option<u32>,
     pub session_count: u64,
     pub uptime_seconds: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device: Option<PresentedDevice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution: Option<ExecutionReport>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct ExecutionReport {
+    pub elevated: bool,
+    pub kinds: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

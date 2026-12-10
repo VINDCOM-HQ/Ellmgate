@@ -3,6 +3,8 @@
 import { client } from "./client.gen.js"
 import { buildClientParams, type Client, type Options as Options2, type TDataShape } from "./client/index.js"
 import type {
+  AcknowledgePolicyHoldErrors,
+  AcknowledgePolicyHoldResponses,
   AnswerQuestionErrors,
   AnswerQuestionResponses,
   ApplyProvisioningErrors,
@@ -102,6 +104,8 @@ import type {
   ListAgentProfilesResponses,
   ListApprovalRequestsErrors,
   ListApprovalRequestsResponses,
+  ListBackgroundProcessesErrors,
+  ListBackgroundProcessesResponses,
   ListCheckpointsErrors,
   ListCheckpointsResponses,
   ListChildSessionsErrors,
@@ -204,6 +208,8 @@ import type {
   SteerTurnErrors,
   SteerTurnRequest,
   SteerTurnResponses,
+  StopBackgroundProcessErrors,
+  StopBackgroundProcessResponses,
   StreamAllEventsErrors,
   StreamAllEventsResponse,
   StreamAllEventsResponses,
@@ -1003,6 +1009,80 @@ export class EngineApi extends HeyApiClient {
     )
     return (options?.client ?? this.client).get<ListSessionChangesResponses, ListSessionChangesErrors, ThrowOnError>({
       url: "/api/v1/sessions/{sessionId}/changes",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Acknowledge the session's policy hold so it can take turns again
+   */
+  public acknowledgePolicyHold<ThrowOnError extends boolean = false>(
+    parameters: {
+      sessionId: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "sessionId" }] }])
+    return (options?.client ?? this.client).post<
+      AcknowledgePolicyHoldResponses,
+      AcknowledgePolicyHoldErrors,
+      ThrowOnError
+    >({
+      url: "/api/v1/sessions/{sessionId}/policy-hold/acknowledgement",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * The session's running background processes
+   */
+  public listBackgroundProcesses<ThrowOnError extends boolean = false>(
+    parameters: {
+      sessionId: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "sessionId" }] }])
+    return (options?.client ?? this.client).get<
+      ListBackgroundProcessesResponses,
+      ListBackgroundProcessesErrors,
+      ThrowOnError
+    >({
+      url: "/api/v1/sessions/{sessionId}/background-processes",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Stop a background process of the session
+   */
+  public stopBackgroundProcess<ThrowOnError extends boolean = false>(
+    parameters: {
+      sessionId: string
+      processId: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "sessionId" },
+            { in: "path", key: "processId" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).delete<
+      StopBackgroundProcessResponses,
+      StopBackgroundProcessErrors,
+      ThrowOnError
+    >({
+      url: "/api/v1/sessions/{sessionId}/background-processes/{processId}",
       ...options,
       ...params,
     })

@@ -3,7 +3,6 @@ export type EndpointEnv = Readonly<Record<string, string | undefined>>
 export type Endpoints = {
   readonly engineUrl: string
   readonly browserEngineUrl: string
-  readonly browserEngineLabel: string
 }
 
 export function resolveEndpoints(env: EndpointEnv): Endpoints {
@@ -14,9 +13,8 @@ export function resolveEndpoints(env: EndpointEnv): Endpoints {
 
   const engineUrl = `http://${engineHost}:${enginePort}`
   const browserEngineUrl = proxyPrefix ? `http://127.0.0.1:${webPort}${proxyPrefix}` : engineUrl
-  const browserEngineLabel = browserEngineUrl.slice(browserEngineUrl.indexOf("//") + 2)
 
-  return { engineUrl, browserEngineUrl, browserEngineLabel }
+  return { engineUrl, browserEngineUrl }
 }
 
 export function primaryModifier(platform: string): "Meta" | "Control" {

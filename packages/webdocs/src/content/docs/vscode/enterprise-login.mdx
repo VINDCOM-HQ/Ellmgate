@@ -1,6 +1,6 @@
 ---
 title: "Enrolment and Sign-In"
-description: "Enrol a device from VS Code, sign in with an Ellmgate account or single sign-on, check your status, sign out and unenrol."
+description: "Check the device enrolment from VS Code, sign in with an Ellmgate account or single sign-on, check your status and sign out."
 ---
 
 The extension needs two things before the chat works: an enrolled device and a signed-in account. Enrolment binds Ellmgate on this computer to your organisation's admin console, so the engine accepts only configuration signed by that deployment. Sign-in tells the gateway who you are. [Enrolment and Sign-In](/getting-started/enrol-and-sign-in) explains both for every client; this page shows how they look in VS Code.
@@ -11,28 +11,9 @@ There is no setting for the admin console address. A release build takes it only
 
 ## Enrol This Device
 
-Skip this if IT enrolled the device for you, or if Desktop or the TUI is already enrolled on this machine: the enrolment belongs to the engine, so every client shares it.
+Only an administrator of the device can enrol or unenrol it. Your IT team enrols the device through device management or from an administrator shell; see [Enrolment and Sign-In](/getting-started/enrol-and-sign-in#who-enrols-the-device). The enrolment belongs to the engine, so every client on the machine shares it.
 
-You need the enrolment link or token from IT, and the 32-character deployment fingerprint to compare against.
-
-### Start enrolment
-
-Do one of these:
-
-- **Open the link IT sent for VS Code.** It looks like `vscode://vindcom.ellmgate/enroll?console=...#token=...`. VS Code opens and starts enrolment.
-- **Run Ellmgate: Enrol Device** from the Command Palette (**Ctrl+Shift+P** / **Cmd+Shift+P**). A box titled **Enrol this device** asks you to paste the enrolment link from IT (`ellmgate://enroll?...`) or the admin console address (`https://...`). If you pasted an address, a second box asks for the enrolment token. What you type in both boxes is hidden.
-
-### Confirm the console, then the fingerprint
-
-1. **Enrol this device with this admin console?** Before anything is contacted, a dialog shows the console's address in plain ASCII form. It warns you if the address uses international characters, and more strongly if it mixes letters from different alphabets. Choose **Continue** only for your organisation's console.
-2. **Confirm the deployment fingerprint.** The extension contacts the console and shows its fingerprint in groups of four. Compare it with the one your administrator gave you (**Admin Console → Device enrolment → This deployment**). Choose **Fingerprints match, enrol** only if every group matches. Nothing is saved before this; closing the dialog cancels the enrolment.
-3. A notification says `This device is enrolled. Reload the window to sign in with your organisation.` Choose **Reload Window**.
-
-The dialogs are modal, so only one appears at a time. If you start a second enrolment while one is waiting, you see `Another enrolment is already waiting for your answer.`
-
-:::caution
-Only enrol with a link or token that came from your own IT team, and only confirm a fingerprint your administrator gave you through a channel you trust.
-:::
+The extension has no command that enrols or unenrols the device. If the device is not enrolled, the chat and the terminal say `Ellmgate is not configured on this device. Enrolment needs administrator rights. Ask your IT administrator to enrol this device.` Opening a `vscode://vindcom.ellmgate/enroll` link shows `Enrolment needs administrator rights. Ask your IT administrator to enrol this device.`; the link never reaches the engine, and nothing is enrolled.
 
 ### Check the enrolment
 
@@ -42,7 +23,7 @@ Only enrol with a link or token that came from your own IT team, and only confir
 | ---------------------- | --------------------------------------------------------------------------------------------------- |
 | Status                 | Enrolled, Not enrolled, Enrolled to a different deployment, Revoked, or Waiting for confirmation    |
 | Admin console          | The console this device trusts                                                                      |
-| Deployment fingerprint | The fingerprint you confirmed                                                                       |
+| Deployment fingerprint | The fingerprint confirmed at enrolment                                                              |
 | Enrolled by            | You, or Your organisation (managed)                                                                 |
 | Enrolled at            | When it was enrolled                                                                                |
 | Device key             | Whether your account's key on this device is registered, and how strongly it is bound to the device |
@@ -155,9 +136,7 @@ Closing VS Code also ends your sign-in, because the next start asks you to sign 
 
 ## Unenrol
 
-**Ellmgate: Unenrol Device** asks **Unenrol this device?** and explains that it removes the device's enrolment, cached configuration and your sign-in. Choose **Unenrol**, then **Reload Window** when the notification says `This device is unenrolled. Reload the window to finish.`
-
-Unenrolling affects every Ellmgate client on the device, not only VS Code. On a device your organisation enrolled, or one whose policy forbids it, you see `Your organisation does not allow users to unenrol this device. Ask IT.`
+The extension cannot unenrol the device. Unenrolling affects every Ellmgate client on the device and needs administrator rights; the engine refuses it for anyone else with `Unenrolling this device needs administrator rights. Ask your IT administrator.` Ask your IT administrator.
 
 ---
 

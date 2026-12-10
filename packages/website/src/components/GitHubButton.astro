@@ -37,8 +37,9 @@ const accessibleName = stars ? `${label}, ${stars} stars` : label
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    height: 2.25rem;
-    padding: 0 0.75rem;
+    min-height: 2.625rem;
+    padding: 0.625rem 0.75rem;
+    line-height: 1.25rem;
     border: 1px solid var(--border);
     border-radius: 0.5rem;
     font-size: 0.875rem;
@@ -56,7 +57,7 @@ const accessibleName = stars ? `${label}, ${stars} stars` : label
   }
 
   .github-button-compact {
-    padding: 0 0.625rem;
+    padding-inline: 0.625rem;
   }
 
   .github-stars {

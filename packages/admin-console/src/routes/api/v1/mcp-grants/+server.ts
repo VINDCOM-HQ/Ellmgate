@@ -17,7 +17,7 @@ import {
 } from "#schema"
 import type { McpPrincipalType } from "#schema"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, parseInput, handleError, ApiError } from "#lib/server/api-utils.ts"
 import { paginate, pageResponse } from "#lib/server/paginate.ts"
 import { Page } from "@vindcom/platform-core/http/page"
@@ -29,6 +29,17 @@ const NO_STORE = { "Cache-Control": "no-store" }
 const UNPINNED_CATALOGUE_HASH = "0".repeat(64)
 const CATALOGUE_HASH_PATTERN = /^[a-f0-9]{64}$/
 const MAX_TOOL_GRANTS = 512
+
+type ServerGrantView = { readonly effect: string; readonly pinnedCatalogueVersion: number } | null | undefined
+type ToolGrantView = { readonly mcpToolId: string; readonly effect: string }
+
+function grantSetView(serverGrant: ServerGrantView, toolGrants: readonly ToolGrantView[]) {
+  return {
+    serverEffect: serverGrant?.effect ?? "inherit",
+    pinnedCatalogueVersion: serverGrant?.pinnedCatalogueVersion ?? null,
+    toolGrants: toolGrants.map((grant) => `${grant.mcpToolId}:${grant.effect}`).sort(),
+  }
+}
 
 const principalRefSchema = z.discriminatedUnion("principalType", [
   z.strictObject({ principalType: z.literal("tenant_default") }),
@@ -257,8 +268,8 @@ export const PATCH: RequestHandler = async ({ request }) => {
       createdByEmail: auth.email || null,
     }
 
-    const written = await db().transaction(async (tx) => {
-      await tx
+    const { written, previous } = await db().transaction(async (tx) => {
+      const [previousServerGrant] = await tx
         .delete(mcpServerGrantTable)
         .where(
           and(
@@ -267,18 +278,21 @@ export const PATCH: RequestHandler = async ({ request }) => {
             samePrincipal(mcpServerGrantTable, principal),
           ),
         )
+        .returning()
 
-      if (serverToolIds.length > 0) {
-        await tx
-          .delete(mcpToolGrantTable)
-          .where(
-            and(
-              eq(mcpToolGrantTable.tenantId, auth.tenantId),
-              samePrincipal(mcpToolGrantTable, principal),
-              inArray(mcpToolGrantTable.mcpToolId, serverToolIds),
-            ),
-          )
-      }
+      const previousToolGrants =
+        serverToolIds.length > 0
+          ? await tx
+              .delete(mcpToolGrantTable)
+              .where(
+                and(
+                  eq(mcpToolGrantTable.tenantId, auth.tenantId),
+                  samePrincipal(mcpToolGrantTable, principal),
+                  inArray(mcpToolGrantTable.mcpToolId, serverToolIds),
+                ),
+              )
+              .returning()
+          : []
 
       const serverGrant =
         body.serverEffect === "inherit"
@@ -312,7 +326,10 @@ export const PATCH: RequestHandler = async ({ request }) => {
               )
               .returning()
 
-      return { serverGrant: serverGrant ?? null, toolGrants }
+      return {
+        written: { serverGrant: serverGrant ?? null, toolGrants },
+        previous: grantSetView(previousServerGrant, previousToolGrants),
+      }
     })
 
     const allowCount =
@@ -320,7 +337,10 @@ export const PATCH: RequestHandler = async ({ request }) => {
     const denyCount =
       (body.serverEffect === "deny" ? 1 : 0) + body.toolGrants.filter((entry) => entry.effect === "deny").length
 
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
+      resourceKey: `${body.mcpServerId}:${body.principal.principalType}:${principalId ?? ""}`,
+      before: previous,
+      after: grantSetView(written.serverGrant, written.toolGrants),
       details: {
         operation: "mcp.grant.set",
         principalType: body.principal.principalType,

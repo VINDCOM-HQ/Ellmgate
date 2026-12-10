@@ -73,16 +73,9 @@ export async function activate(context: vscode.ExtensionContext) {
 
 function registerSurfaces(context: vscode.ExtensionContext, build: ReleasePolicy.Build, showLog: () => void): Boot {
   const panelHandle = latch<PanelController>()
-  const bootHandle = latch<Boot>()
   ClientAudit.outbox.bind(async () => (await panelHandle.ready).engineConnection())
   registerEnrollment(context, {
     connection: async () => (await panelHandle.ready).engineConnection(),
-    restartEngine: async () => (await panelHandle.ready).restartEngine(),
-    endSession: async () => {
-      await (await panelHandle.ready).signOutEngine().catch(() => undefined)
-      await gate.endSession()
-    },
-    enrolled: () => void bootHandle.ready.then((started) => started.retry()),
   })
 
   const enterprise = () => runtime.enterprise
@@ -146,7 +139,6 @@ function registerSurfaces(context: vscode.ExtensionContext, build: ReleasePolicy
     },
     settled: signedIn,
   })
-  bootHandle.settle(boot)
   return boot
 }
 

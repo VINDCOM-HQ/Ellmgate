@@ -148,17 +148,6 @@ impl AdminClient for MockAdmin {
     ) -> Result<String> {
         unimplemented!()
     }
-    async fn call_agent_tool_task_stream(
-        &self,
-        _a: &AuthContext,
-        _args: &str,
-        _p: &str,
-        _provider_id: Option<&str>,
-        _model_id: Option<&str>,
-        _delta_tx: mpsc::UnboundedSender<String>,
-    ) -> Result<String> {
-        unimplemented!()
-    }
     async fn open_provisional_usage(
         &self,
         _usage: &crate::provisional_usage::ProvisionalUsage,

@@ -4,7 +4,7 @@ import { db } from "#db"
 import { userTable } from "#schema"
 import { Department } from "@vindcom/platform-core/schemas/department"
 import { requireAnyPermission } from "#lib/server/department-auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { z } from "zod"
 import { parseBody, parseInput, handleError, ApiError } from "#lib/server/api-utils.ts"
 import { assignPrimaryDepartment, listUserMemberships } from "#lib/server/department-utils.ts"
@@ -42,8 +42,9 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
       effectiveFrom: body.effectiveFrom ? new Date(body.effectiveFrom) : new Date(nowMs()),
       source: body.source,
     })
-    await auditLog(auth, request, 200, {
-      forceLog: true,
+    await recordConsoleChange(auth, request, 200, {
+      before: null,
+      after: membership,
       details: {
         resource: "department_membership",
         action: "assign_primary",

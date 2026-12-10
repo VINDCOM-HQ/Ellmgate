@@ -32,6 +32,7 @@ import { providerCanCallModel } from "#lib/provider-auth.ts"
 import { runAssistantReply, type AssistantReplyInput } from "#lib/server/assistant-turn-run.ts"
 import { startInBackground } from "#lib/server/assistant-turn-lifecycle.ts"
 import { toAssistantMessage } from "#lib/server/assistant-wire.ts"
+import { describeChat } from "#lib/server/assistant-session-title.ts"
 
 export type StartAssistantTurnInput = {
   readonly auth: AuthContext
@@ -132,7 +133,12 @@ async function preflight(input: StartAssistantTurnInput): Promise<Preflight> {
   }
 }
 
-async function storeUserMessage(ready: Preflight, text: string): Promise<AssistantApi.Message> {
+function sessionTitle(current: string, text: string): string | undefined {
+  if (current !== "Console assistant" && current !== "New chat") return undefined
+  return describeChat(text)
+}
+
+async function storeUserMessage(ready: Preflight, text: string, currentTitle: string): Promise<AssistantApi.Message> {
   const [userMessage] = await db()
     .insert(chatMessageTable)
     .values({
@@ -154,16 +160,27 @@ async function storeUserMessage(ready: Preflight, text: string): Promise<Assista
     content: text,
     sortKey: generateSortKey(),
   })
+  const title = sessionTitle(currentTitle, text)
   await db()
     .update(chatSessionTable)
-    .set({ modelProvider: ready.model.providerId, modelId: ready.model.modelId, persona: ready.personaName })
+    .set({
+      modelProvider: ready.model.providerId,
+      modelId: ready.model.modelId,
+      persona: ready.personaName,
+      ...(title ? { title } : {}),
+    })
     .where(eq(chatSessionTable.id, ready.sessionId))
   return toAssistantMessage(userMessage!, parts)
 }
 
-async function storeUnderTurn(ready: Preflight, turn: AssistantTurn, text: string): Promise<AssistantApi.Message> {
+async function storeUnderTurn(
+  ready: Preflight,
+  turn: AssistantTurn,
+  text: string,
+  currentTitle: string,
+): Promise<AssistantApi.Message> {
   try {
-    return await storeUserMessage(ready, text)
+    return await storeUserMessage(ready, text, currentTitle)
   } catch (error) {
     await turn.release()
     throw error
@@ -177,7 +194,7 @@ export async function startAssistantTurn(input: StartAssistantTurnInput): Promis
     userId: input.userId,
     sessionId: input.session.id,
   })
-  const userMessage = await storeUnderTurn(ready, turn, input.body.text)
+  const userMessage = await storeUnderTurn(ready, turn, input.body.text, input.session.title)
   startInBackground(() => runAssistantReply({ ...ready, turn, userMessage }))
   return { sessionId: input.session.id, turnId: turn.turnId, userMessageId: userMessage.id }
 }

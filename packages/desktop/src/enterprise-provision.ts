@@ -1,11 +1,19 @@
 import z from "zod"
 import type { Reauthentication } from "@vindcom/platform-core/auth/reauthentication"
 import { clientHeaderValue } from "@ellmgate-ai/sdk"
+import { engineErrorOf } from "@ellmgate-ai/sdk/engine-http"
 import type { EngineProvision } from "@vindcom/platform-core/enrollment/engine-provision"
 import type { SessionEndCode, SignInFailure, SignInPrompt } from "./bindings"
 
 export function provisionMessageKey(reason: EngineProvision.BlockReason) {
   return `desktop.provision.error.${reason}` as const
+}
+
+const POLICY_UPDATE_REQUIRED = "engine_update_required"
+
+export function provisionFailureKey(reason: EngineProvision.BlockReason, answer: EngineProvision.Answer | null) {
+  const refusal = answer ? engineErrorOf(answer.status, answer.body) : undefined
+  return refusal?.code === POLICY_UPDATE_REQUIRED ? ("update.required.body" as const) : provisionMessageKey(reason)
 }
 
 export type EngineEndpoint = { readonly url: string; readonly password: string | null }

@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm"
 import { db } from "#db"
 import { managedConfigListTable } from "#schema"
 import { requireAuth, requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { apiErrorResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { validationError } from "@vindcom/platform-core/http/api-error"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
@@ -45,18 +45,27 @@ export const PUT: RequestHandler = async ({ request, params }) => {
       eq(managedConfigListTable.tenantId, auth.tenantId),
       eq(managedConfigListTable.configKey, configKey),
     )
-    const created = await db().transaction(async (tx) => {
-      const [existing] = await tx.select({ id: managedConfigListTable.id }).from(managedConfigListTable).where(target)
+    const saved = await db().transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ id: managedConfigListTable.id, entries: managedConfigListTable.entries })
+        .from(managedConfigListTable)
+        .where(target)
       if (existing) {
         await tx.update(managedConfigListTable).set({ entries }).where(eq(managedConfigListTable.id, existing.id))
-        return false
+        return { created: false, before: { entries: existing.entries } }
       }
       await tx.insert(managedConfigListTable).values({ tenantId: auth.tenantId, configKey, entries })
-      return true
+      return { created: true, before: null }
     })
 
+    const created = saved.created
     const status = created ? 201 : 200
-    await auditLog(auth, request, status)
+    await recordConsoleChange(auth, request, status, {
+      resource: "config-lists",
+      resourceKey: configKey,
+      before: saved.before,
+      after: { entries },
+    })
     ConfigPublisher.publishConfigChanged(auth.tenantId, "config-lists")
     const body: { data: ConfigLists.Entry } = { data: { configKey, entries } }
     return Response.json(body, {

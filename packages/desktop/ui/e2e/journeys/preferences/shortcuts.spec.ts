@@ -68,16 +68,16 @@ test.describe("keyboard shortcut settings", () => {
     const dialog = await rebindShortcut(page, {
       id: "layout:sidebar",
       initially: "B",
-      keys: `${shortcutModifier}+Shift+KeyH`,
-      shows: "H",
-      stored: "mod+shift+h",
+      keys: `${shortcutModifier}+Shift+KeyY`,
+      shows: "Y",
+      stored: "mod+shift+y",
     })
     await dismissDialog(page, dialog)
 
     const startedCollapsed = await isSidebarCollapsed(page)
-    await page.keyboard.press(`${shortcutModifier}+Shift+H`)
+    await page.keyboard.press(`${shortcutModifier}+Shift+Y`)
     await expect.poll(() => isSidebarCollapsed(page)).toBe(!startedCollapsed)
-    await page.keyboard.press(`${shortcutModifier}+Shift+H`)
+    await page.keyboard.press(`${shortcutModifier}+Shift+Y`)
     await expect.poll(() => isSidebarCollapsed(page)).toBe(startedCollapsed)
   })
 
@@ -98,17 +98,23 @@ test.describe("keyboard shortcut settings", () => {
     await dismissDialog(page, dialog)
   })
 
-  test("a shortcut saved under a retired command id still applies", async ({ page, openSession }) => {
-    await seedBeforeLoad(page, STORAGE_KEYS.settings, { keybinds: { "sidebar.toggle": "mod+shift+j" } })
+  test("a shortcut saved under an unknown command id is kept as its own row", async ({ page, openSession }) => {
+    const unknownId = "sidebar.toggle"
+    await seedBeforeLoad(page, STORAGE_KEYS.settings, { keybinds: { [unknownId]: "mod+shift+j" } })
     await openSession()
 
     const dialog = await openShortcuts(page)
-    await expect(shortcutButton(dialog, "layout:sidebar")).toContainText("J")
+    await expect(dialog.getByText(unknownId, { exact: true })).toBeVisible()
+    await expect(shortcutButton(dialog, unknownId)).toContainText("J")
+    await expect(shortcutButton(dialog, "layout:sidebar")).toContainText("B")
+    await expectStoredSetting(page, ["keybinds", unknownId], "mod+shift+j")
     await dismissDialog(page, dialog)
 
     const startedCollapsed = await isSidebarCollapsed(page)
     await page.keyboard.press(`${shortcutModifier}+Shift+J`)
+    await page.keyboard.press(`${shortcutModifier}+B`)
     await expect.poll(() => isSidebarCollapsed(page)).toBe(!startedCollapsed)
+    await expectStoredSetting(page, ["keybinds", unknownId], "mod+shift+j")
   })
 
   test("Delete clears the sidebar shortcut", async ({ page, openSession }) => {
@@ -118,7 +124,7 @@ test.describe("keyboard shortcut settings", () => {
     await expect(sidebarShortcut).toContainText("B")
 
     await recordShortcut(page, sidebarShortcut, "Delete")
-    await expect(sidebarShortcut).toHaveText(/unassigned|press/i)
+    await expect(sidebarShortcut).toHaveText(en["preferences.keys.none"])
     await expectStoredSetting(page, ["keybinds", "layout:sidebar"], "none")
     await dismissDialog(page, dialog)
 

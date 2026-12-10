@@ -11,12 +11,24 @@ import {
 installRouteMocks()
 
 const applied: Array<{ tenantId: string; sections: string[]; strategy: string }> = []
+const memoryBefore = { compactionModel: "model-a", sessionRetentionDays: 30 }
+const memoryAfter = { compactionModel: "model-b", sessionRetentionDays: 30 }
 
 mock.module("#lib/server/config-pack.ts", () => ({
   ...actualConfigPack,
   applyPackWithAudit: async (tenantId: string, _yaml: string, sections: string[], strategy: string) => {
     applied.push({ tenantId, sections, strategy })
-    return { results: [{ section: sections[0], status: "applied" }], memoryAudit: null }
+    const results = Object.fromEntries(
+      sections.map((section) => [
+        section,
+        { created: section === "personas" ? 2 : 0, updated: 0, skipped: 0, errors: [] },
+      ]),
+    )
+    if (!sections.includes("memoryConfig")) return { results, memoryAudit: null }
+    return {
+      results: { ...results, memoryConfig: { created: 0, updated: 1, skipped: 0, errors: [] } },
+      memoryAudit: { section: "memory", before: memoryBefore, after: memoryAfter, changed: ["compactionModel"] },
+    }
   },
 }))
 
@@ -71,5 +83,21 @@ describe("POST /api/v1/config-packs/imports", () => {
     expect(applied).toEqual([{ tenantId: TENANT, sections: ["personas"], strategy: "overwrite" }])
     expect(harness.published).toEqual([{ tenantId: TENANT, source: "config-pack" }])
     expect(harness.audits).toHaveLength(1)
+    expect(harness.audits[0]?.details).toEqual({
+      sections: ["personas"],
+      strategy: "overwrite",
+      change: { v: 1, fields: ["personas"], masked: [] },
+    })
+  })
+
+  it("names the changed sections and memory settings without their values", async () => {
+    const response = await post({ ...VALID, sections: ["personas", "skills", "memoryConfig"] })
+    expect(response.status).toBe(200)
+    expect(harness.audits[0]?.details?.change).toEqual({
+      v: 1,
+      fields: ["memoryConfig.compactionModel", "personas", "memoryConfig"],
+      masked: [],
+    })
+    expect(JSON.stringify(harness.audits[0]?.details)).not.toContain("model-b")
   })
 })

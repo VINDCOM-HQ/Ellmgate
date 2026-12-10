@@ -57,16 +57,34 @@ export const Override = z.object({
 })
 export type Override = z.infer<typeof Override>
 
+const VendoredId = z.string().regex(/^[a-z0-9-]+$/)
+
 export const NoticesConfig = z.object({
   repository: z.object({ output: RelativePath, vendored: z.array(z.string().min(1)) }),
-  vendored: z.record(z.string().regex(/^[a-z0-9-]+$/), VendoredEntry),
+  vendored: z.record(VendoredId, VendoredEntry),
   overrides: z.record(z.string(), Override).default({}),
   artefacts: z.array(Artefact).min(1),
 })
 export type NoticesConfig = z.infer<typeof NoticesConfig>
 
-export const EnterpriseNoticesConfig = z.object({ licence: RelativePath, artefacts: z.array(Artefact).min(1) }).strict()
+export const EnterpriseNoticesConfig = z
+  .object({
+    licence: RelativePath,
+    vendored: z.record(VendoredId, VendoredEntry).default({}),
+    artefacts: z.array(Artefact).min(1),
+  })
+  .strict()
 export type EnterpriseNoticesConfig = z.infer<typeof EnterpriseNoticesConfig>
+
+export type VendoredCatalogue = Readonly<Record<string, { readonly entry: VendoredEntry; readonly dir: string }>>
+
+function catalogue(vendored: Readonly<Record<string, VendoredEntry>>, dir: string): VendoredCatalogue {
+  return Object.fromEntries(Object.entries(vendored).map(([id, entry]) => [id, { entry, dir }]))
+}
+
+export function communityCatalogue(config: NoticesConfig): VendoredCatalogue {
+  return catalogue(config.vendored, VENDORED_DIR)
+}
 
 const Editions = z.object({ enterpriseRoot: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/) })
 
@@ -83,7 +101,12 @@ export async function readEnterpriseRoot(root: string): Promise<string | undefin
   return parsed.data.enterpriseRoot
 }
 
-function enterpriseProblems(artefact: Artefact, enterpriseRoot: string, community: NoticesConfig): string[] {
+function enterpriseProblems(
+  artefact: Artefact,
+  enterpriseRoot: string,
+  community: NoticesConfig,
+  enterpriseVendored: Readonly<Record<string, VendoredEntry>>,
+): string[] {
   const outside = artefact.output.startsWith(`${enterpriseRoot}/`)
     ? []
     : [`${artefact.id} writes ${artefact.output}, outside ${enterpriseRoot}/`]
@@ -91,14 +114,31 @@ function enterpriseProblems(artefact: Artefact, enterpriseRoot: string, communit
     ? [`${artefact.id} is already a Community artefact id`]
     : []
   const unknown = artefact.vendored
-    .filter((id) => !(id in community.vendored))
+    .filter((id) => !(id in community.vendored) && !(id in enterpriseVendored))
     .map((id) => `${artefact.id} names unknown vendored entry ${id}`)
   return [...outside, ...taken, ...unknown]
 }
 
+function enterpriseVendoredProblems(
+  vendored: Readonly<Record<string, VendoredEntry>>,
+  enterpriseRoot: string,
+  community: NoticesConfig,
+): string[] {
+  return Object.entries(vendored).flatMap(([id, entry]) => [
+    ...(id in community.vendored ? [`${id} is already a Community vendored entry`] : []),
+    ...entry.paths
+      .filter((relative) => !relative.startsWith(`${enterpriseRoot}/`))
+      .map((relative) => `vendored entry ${id} names ${relative}, outside ${enterpriseRoot}/`),
+  ])
+}
+
 export const COMMUNITY_LICENCE = "licence.md"
 
-export type EnterpriseArtefacts = { readonly licence: string; readonly artefacts: readonly Artefact[] }
+export type EnterpriseArtefacts = {
+  readonly licence: string
+  readonly artefacts: readonly Artefact[]
+  readonly vendored: VendoredCatalogue
+}
 
 async function licenceProblems(root: string, licence: string, enterpriseRoot: string): Promise<string[]> {
   if (!licence.startsWith(`${enterpriseRoot}/`)) return [`licence ${licence} is outside ${enterpriseRoot}/`]
@@ -118,10 +158,17 @@ export async function readEnterpriseArtefacts(
   if (!parsed.success) throw describeIssues(relative, parsed.error.issues)
   const problems = [
     ...(await licenceProblems(root, parsed.data.licence, enterpriseRoot)),
-    ...parsed.data.artefacts.flatMap((artefact) => enterpriseProblems(artefact, enterpriseRoot, community)),
+    ...enterpriseVendoredProblems(parsed.data.vendored, enterpriseRoot, community),
+    ...parsed.data.artefacts.flatMap((artefact) =>
+      enterpriseProblems(artefact, enterpriseRoot, community, parsed.data.vendored),
+    ),
   ]
   if (problems.length > 0) throw new Error(`${relative} is invalid: ${problems.join("; ")}`)
-  return { licence: parsed.data.licence, artefacts: parsed.data.artefacts }
+  return {
+    licence: parsed.data.licence,
+    artefacts: parsed.data.artefacts,
+    vendored: catalogue(parsed.data.vendored, `${enterpriseRoot}/${VENDORED_DIR}`),
+  }
 }
 
 export async function readNoticesConfig(root: string): Promise<NoticesConfig> {

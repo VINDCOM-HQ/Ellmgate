@@ -76,13 +76,99 @@ pub fn shell_program(shell: &str) -> anyhow::Result<String> {
         })
 }
 
+fn not_found(name: &str) -> std::io::Error {
+    std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        format!("{name} was not found in an absolute PATH entry"),
+    )
+}
+
 pub fn command(name: &str) -> std::io::Result<std::process::Command> {
-    find(name).map(std::process::Command::new).ok_or_else(|| {
-        std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            format!("{name} was not found in an absolute PATH entry"),
-        )
+    find(name)
+        .map(std::process::Command::new)
+        .ok_or_else(|| not_found(name))
+}
+
+const POSIX_RUNTIME_LIBRARIES: [&str; 3] = ["msys-2.0.dll", "msys-1.0.dll", "cygwin1.dll"];
+
+fn posix_flavoured(program: &Path) -> bool {
+    program.parent().is_some_and(|directory| {
+        POSIX_RUNTIME_LIBRARIES
+            .iter()
+            .any(|library| directory.join(library).is_file())
     })
+}
+
+pub(crate) fn git_program_in(search_path: &OsString, windows: bool) -> Option<PathBuf> {
+    if !windows {
+        return find_in("git", search_path);
+    }
+    let candidates: Vec<PathBuf> = absolute_entries(search_path)
+        .into_iter()
+        .filter_map(|entry| find_in("git", &entry.into_os_string()))
+        .collect();
+    candidates
+        .iter()
+        .find(|candidate| !posix_flavoured(candidate))
+        .or_else(|| candidates.first())
+        .cloned()
+}
+
+#[cfg(test)]
+mod git_scope {
+    use std::cell::RefCell;
+    use std::path::{Path, PathBuf};
+
+    thread_local! {
+        static SCOPED_GIT: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    }
+
+    pub(crate) struct GitProgramScope {
+        previous: Option<PathBuf>,
+    }
+
+    impl GitProgramScope {
+        pub(crate) fn enter(program: &Path) -> Self {
+            let previous = SCOPED_GIT.with(|cell| cell.replace(Some(program.to_path_buf())));
+            Self { previous }
+        }
+    }
+
+    impl Drop for GitProgramScope {
+        fn drop(&mut self) {
+            let previous = self.previous.take();
+            SCOPED_GIT.with(|cell| cell.replace(previous));
+        }
+    }
+
+    pub(super) fn current() -> Option<PathBuf> {
+        SCOPED_GIT.with(|cell| cell.borrow().clone())
+    }
+
+    pub(crate) fn carried<F, T>(work: F) -> impl FnOnce() -> T + Send + 'static
+    where
+        F: FnOnce() -> T + Send + 'static,
+    {
+        let scoped = current();
+        move || {
+            let _scope = scoped.as_deref().map(GitProgramScope::enter);
+            work()
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) use git_scope::{GitProgramScope, carried};
+
+fn git_program() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(program) = git_scope::current() {
+        return Some(program);
+    }
+    git_program_in(
+        &std::env::var_os("PATH").unwrap_or_default(),
+        cfg!(target_os = "windows"),
+    )
 }
 
 fn disabled_hooks_path() -> &'static str {
@@ -94,7 +180,9 @@ fn disabled_hooks_path() -> &'static str {
 }
 
 pub fn git_command() -> std::io::Result<std::process::Command> {
-    let mut git = command("git")?;
+    let mut git = git_program()
+        .map(std::process::Command::new)
+        .ok_or_else(|| not_found("git"))?;
     git.args([
         "-c",
         "core.fsmonitor=false",

@@ -5,6 +5,7 @@ pub mod dialog;
 pub mod login_form;
 pub mod mcp;
 pub mod message_view;
+pub mod policy_text;
 pub mod prefs;
 pub mod question;
 pub mod render;

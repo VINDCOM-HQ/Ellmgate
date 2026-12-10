@@ -26,6 +26,7 @@ const policy: ShareAudienceResponse["policy"] = {
   allowedPurposes: ["colleague", "support"],
   audience: { users: true, roles: true, departments: true, includeSubDepartments: true },
   supportRoleIds: [],
+  ownerCanDownload: true,
 }
 
 const user: AudienceEntry = { kind: "users", id: USER, label: "Bea", includeSubDepartments: false }

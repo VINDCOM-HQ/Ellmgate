@@ -7,7 +7,7 @@ import Screenshot from "../../../components/Screenshot.astro"
 import adminConsolePoliciesLight from "../../../assets/screenshots/admin-console/policies-light.webp"
 import adminConsolePoliciesDark from "../../../assets/screenshots/admin-console/policies-dark.webp"
 
-Policies decide what AI agents may do. Each policy holds rules that allow a tool or command, ask the person first, or deny it. Policies can also be content filters, which stop a chat prompt that matches a pattern before it reaches a model. Admin policies are added after anything a person or project configures locally, so they always take precedence. Policies are part of Community Edition.
+Policies decide what AI agents may do. A tool access policy holds **organisation controls**, named and versioned controls that Ellmgate maintains, and **custom rules** you write that allow a tool or command, ask the person first, or deny it. Policies can also be content filters, which stop a chat prompt that matches a pattern before it reaches a model. Nothing a person or project configures locally can loosen an admin policy, so admin policies always take precedence (see [Organisation Policy Always Wins Over the Person](#organisation-policy-always-wins-over-the-person)). Policies are part of Community Edition.
 
 Open **Configuration → Security → Policies** in the Admin Console (`/policies`). The page heading reads **Policy Builder**.
 
@@ -27,24 +27,33 @@ Policies govern what an agent may attempt. To limit what a shell command can tou
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | Open the Policies page                           | **Manage security** (`manage_security`) or **View configuration** (`view_configuration`) |
 | Create, edit, enable, disable or delete a policy | **Manage security** (`manage_security`)                                                  |
+| Open **Policy settings**                         | **Manage security** or **View configuration**                                            |
+| Change **Policy settings**                       | **Manage security**                                                                      |
 
-Every create, update and delete is recorded in the audit trail with the action `create`, `update` or `delete` on the resource `policies`. When the targets change, the record includes how many roles and users the policy names.
+Every create, update and delete is recorded in the audit trail with the action `create`, `update` or `delete` on the resource `policies`, who made it and when. Each record lists the names of the fields that changed (for example `controls`, `onBlock`, `rules`); with an Enterprise licence the values before and after are kept as well; when the targets change, the record also includes how many roles and users the policy names. A change to **Policy settings** is recorded as `policy_block_settings.updated` with the changed setting names.
 
 ---
 
 ## The Policy Table
 
-| Column         | What it shows                                                                                               |
-| -------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Name**       | The policy name                                                                                             |
-| **Type**       | `tool`, `file`, `directory`, `model`, `custom`, `content_filter` or `attachment`                            |
-| **Rules**      | A summary, for example "3 rules (1 allow, 2 deny)", or the number of blocking patterns for a content filter |
-| **Applies to** | The role names and the number of specific users, or **All users**                                           |
-| **Priority**   | The policy's priority number                                                                                |
-| **Status**     | **Enabled** or **Disabled**. Click it to switch the policy on or off straight away                          |
-| **Actions**    | **Delete**, then **Confirm** or **Cancel**                                                                  |
+| Column                 | What it shows                                                                                                                                                                                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (order)                | A drag handle and **Move up** / **Move down** buttons for every policy ordered by priority (see [Reordering Policies](#reordering-policies))                                                                                                                   |
+| **Name**               | The policy name                                                                                                                                                                                                                                                |
+| **Type**               | `tool`, `file`, `directory`, `model`, `custom`, `content_filter` or `attachment`                                                                                                                                                                               |
+| **Controls and rules** | For tool access policies, a chip for each organisation control and a **Custom rules** chip when the policy also has custom rules (hover it for the summary). For other types, a summary such as "3 rules (1 allow, 2 deny)" or the number of blocking patterns |
+| **Applies to**         | The role names and the number of specific users, or **All users**                                                                                                                                                                                              |
+| **Priority**           | The policy's priority number                                                                                                                                                                                                                                   |
+| **Status**             | **Enabled** or **Disabled**. Click it to switch the policy on or off straight away                                                                                                                                                                             |
+| **Actions**            | **Delete**, then **Confirm** or **Cancel**                                                                                                                                                                                                                     |
 
-Click a row to open the policy in the side panel and edit it.
+Policies ordered by priority come first, **the winning policy at the top**: policies are checked from the top and the first one that matches decides. Content filters and attachment policies follow by name, because their order does not matter. Click a row to open the policy in the side panel and edit it.
+
+### Reordering Policies
+
+Drag a policy to a new place in the list, or use **Move up** and **Move down**. From the keyboard, tab to a policy's drag handle and press the up or down arrow key. The console saves the whole order in one step: the policies keep the same set of priority numbers, reassigned in the new order, so only the policies that moved get a new number. Agents get the change within about a minute.
+
+If someone else changed the policies after your page loaded, the reorder is refused ("The policy list changed since this page loaded") and the list reloads, so a stale page cannot overwrite their change. Reordering needs **Manage security** and is recorded in the audit trail as `policy.reordered` with the policies that moved and their old and new priority.
 
 ---
 
@@ -54,22 +63,24 @@ Click a row to open the policy in the side panel and edit it.
 2. Enter a **Policy Name** and choose the **Policy Type**.
 3. Set the **Priority** and leave **Enabled** ticked.
 4. Under **Apply to Roles**, select the roles the policy is for. Add people under **Specific users** only for exceptions. Leave both empty to apply the policy to everyone.
-5. Add rules: click **+ Add Rule**, or use the quick controls for tool policies (see [Shell Capability Controls](#shell-capability-controls) and [File Edit Controls](#file-edit-controls)). For a content filter, click **+ Add Pattern**. For an attachment policy, set the limits instead (see [Attachment Policies](#attachment-policies)).
+5. For a tool access policy, add [organisation controls](#organisation-controls) with **Add control**, then any [custom rules](#custom-rules) with **+ Add Rule**. For a content filter, click **+ Add Pattern**. For an attachment policy, set the limits instead (see [Attachment Policies](#attachment-policies)).
 6. Click **Create Policy**.
 
 To change a policy, click its row, make the change and click **Update Policy**.
 
 ### Policy Fields
 
-| Field              | Default     | Rules                                                                                                                                                             |
-| ------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Policy Name**    | (none)      | Required, 1 to 255 characters. The save button stays disabled until you enter one                                                                                 |
-| **Policy Type**    | Tool Access | See [Policy Types](#policy-types). A policy with rules cannot switch between **Content Filter**, **Attachments** and the other types: create a new policy instead |
-| **Priority**       | `0`         | A whole number, 0 or more. Higher numbers are applied later and win on conflict                                                                                   |
-| **Enabled**        | On          | A disabled policy is kept but has no effect                                                                                                                       |
-| **Apply to Roles** | None        | Any roles defined on the Roles page                                                                                                                               |
-| **Specific users** | None        | Up to 200 people. Search for them by name or email                                                                                                                |
-| **Rules**          | None        | Up to 500 rules in one policy                                                                                                                                     |
+| Field                                 | Default              | Rules                                                                                                                                                                                                                                                                             |
+| ------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Policy Name**                       | (none)               | Required, 1 to 255 characters. The save button stays disabled until you enter one                                                                                                                                                                                                 |
+| **Policy Type**                       | Tool Access          | See [Policy Types](#policy-types). A policy with rules cannot switch between **Content Filter**, **Attachments** and the other types: create a new policy instead                                                                                                                 |
+| **Priority**                          | The next free number | A whole number, 0 or more, unique among the policies ordered by priority. A higher number puts the policy higher in the list, and policies are checked from the top. A taken priority is refused ("Another policy already has priority _n_"), with the next free number suggested |
+| **Enabled**                           | On                   | A disabled policy is kept but has no effect                                                                                                                                                                                                                                       |
+| **Apply to Roles**                    | None                 | Any roles defined on the Roles page                                                                                                                                                                                                                                               |
+| **Specific users**                    | None                 | Up to 200 people. Search for them by name or email                                                                                                                                                                                                                                |
+| **Organisation controls**             | None                 | Tool access policies only. Each control at most once                                                                                                                                                                                                                              |
+| **Rules**                             | None                 | Up to 500 rules in one policy                                                                                                                                                                                                                                                     |
+| **When this policy blocks an action** | Use the default      | Shown only when **Let individual policies choose** is on under [Policy settings](#when-a-policy-blocks-an-action)                                                                                                                                                                 |
 
 ### Policy Types
 
@@ -78,7 +89,7 @@ To change a policy, click its row, make the change and click **Update Policy**.
 | **Tool Access**      | `tool`           | Agent tools: shell commands (`bash`), file edits (`edit`), reads (`read`), `webfetch`, `websearch` and others. Only this type shows the intent matchers and quick controls |
 | **File Access**      | `file`           | File reads and writes by path pattern, with the `edit` or `read` permission                                                                                                |
 | **Directory Access** | `directory`      | Directory listing and access outside the project, with the `list` or `external_directory` permission                                                                       |
-| **Model Usage**      | `model`          | Not enforced yet. Rules are stored but never evaluated. Restrict model access on the [Models](/admin-console/models) page instead                                     |
+| **Model Usage**      | `model`          | Not enforced yet. Rules are stored but never evaluated. Restrict model access on the [Models](/admin-console/models) page instead                                          |
 | **Custom**           | `custom`         | Any other permission name                                                                                                                                                  |
 | **Content Filter**   | `content_filter` | Patterns the gateway checks against every chat prompt (see [Content Filters](#content-filters))                                                                            |
 | **Attachments**      | `attachment`     | Whether chats may carry files, and their size, count and type limits (see [Attachment Policies](#attachment-policies))                                                     |
@@ -87,28 +98,101 @@ The type groups policies and decides which editor the page shows. Agents apply e
 
 ---
 
-## Rules
+## Organisation Controls
+
+A tool access policy opens with **Organisation controls**. A control blocks a kind of action, not a spelling of it: each one covers the agent's own tools and every shell (bash, zsh, sh, PowerShell, cmd and WSL, including a shell started inside another one, scripts and interpreters), on Windows, macOS and Linux. Controls are part of Community Edition.
+
+- **Add control** lists the controls grouped as **Execution**, **Files**, **Network** and **System**. A control already on the policy is not offered again.
+- Each control is a card with its name, its version (for example **v2**), whether it denies or asks, its parameters, a remove button and a collapsed **What this covers** list, written from the same contract the engine enforces.
+- When one control already covers another on the same policy (for example **Maximum restriction** and **No file deletion**), the panel says so and you can remove the redundant one.
+- When several policies apply to a person, the **strictest** control wins across all of them, whatever their priority: a deny beats an ask, which beats an allow. Sensitive file groups add up; trusted programs and read-only tools are kept only where every policy that has the control lists them.
+
+| Control                        | Group     | What it enforces                                                                                                                                                                                        |
+| ------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **No command line**            | Execution | The shell tool is not offered and a shell call that still arrives is refused. File tools remain                                                                                                         |
+| **Read-Only** (v2)             | Execution | An allow-list: only reading tools and allow-listed read-only commands run (see [Read-Only](#read-only))                                                                                                 |
+| **No package installs**        | Execution | Package installs and package runners, including `npx`, `bunx`, `uvx`, `pnpm dlx`                                                                                                                        |
+| **No interpreters or scripts** | Execution | Interpreters in every mode, every script (committed or not), build and test runners, containers, unknown and unanalysable programs                                                                      |
+| **No containers**              | Execution | `docker` and `podman` run, exec, build and compose up; `kubectl exec`, run, debug and attach                                                                                                            |
+| **Maximum restriction**        | Execution | Every deny control at once: No file deletion, Block destructive, No network, No package installs, No interpreters or scripts, No system admin and No containers. It does **not** turn the OS sandbox on |
+| **No file deletion**           | Files     | Deleting files by any tool, shell, language or script                                                                                                                                                   |
+| **Block destructive**          | Files     | File deletion, destructive disk operations, bulk disk writes and destructive git operations                                                                                                             |
+| **Approval for every edit**    | Files     | Every file change or deletion asks the person, and the approval is never remembered                                                                                                                     |
+| **Protect sensitive files**    | Files     | Writes and deletes to the chosen file groups: `*.env`, `*.key`, `*.pem`, `*.sql`, `*.lock`, `*.github/*`, `*Dockerfile*`, `*.config.*`. Reading is not affected                                         |
+| **No network**                 | Network   | Network access and listening, including the web search and web fetch tools                                                                                                                              |
+| **No system admin**            | System    | System administration, raised privileges (`sudo`, `runas`) and stopping processes                                                                                                                       |
+
+### Where Each Control Applies
+
+Each control card and each custom rule says where it applies. Controls for commands, files, scripts, interpreters, packages, containers and system administration apply in the apps that run the Ellmgate engine: **Applies to: Desktop, TUI, VS Code**. **Read-Only**, **No network** and **Maximum restriction** say **Applies to: all apps**: in the WebUI and integrations, **No network** blocks web search and web fetch, and **Read-Only** blocks MCP and plugin tools you have not listed as read-only. A custom rule takes its scope from its permission: rules for `webfetch`, `websearch`, `task`, MCP and plugin tools, `*` and `capability:network_outbound` apply in all apps; rules for the shell, files and other capabilities apply in Desktop, TUI and VS Code.
+
+### The Closure Rule
+
+A command-pattern rule can always be spelt another way, so every control that denies a set of capabilities also denies anything that could exercise them and cannot be shown not to. Under any deny control these are **denied, never asked**: inline code in any interpreter (`python -c`, `node -e`, code read from stdin or a heredoc), a script written or changed in the session, scripts outside Git, package runners, unknown programs, programs named by path or found outside the trusted system folders, code-loading environment assignments (`LD_PRELOAD`, `NODE_OPTIONS`, `GIT_PAGER` and others), and commands the engine cannot check. Still allowed: known programs whose effect falls outside the denied set, scripts committed to Git before the session started and unchanged, and build and test runners only while the session has written nothing and the working tree is clean. **Approval for every edit** asks for the same set instead, every time.
+
+**Trusted programs** (a parameter on the capability controls) let named programs through the closure rule: a program name and the glob its resolved path must match, such as `rm` and `/usr/bin/rm`. They are the administrator's responsibility.
+
+### Read-Only
+
+**Read-Only** is an allow-list. Policies saved with the earlier Read-Only Mode template or the Read-Only Agent file control were moved to Read-Only v2 when the console was upgraded.
+
+- Tools: read, glob, grep, list, todo, session search and recall, question, mode switches, skills, and subagents and teammates (which inherit the controls); web search and web fetch unless **No network** is also on. `write`, `edit`, `apply_patch` and `office_write` are refused. MCP and plugin tools are refused unless you list them under **Read-only MCP and plugin tools** on the control; a server's own read-only hint is not trusted.
+- Commands run only when every program in them is on the read-only list with its argument limits, and the command has no write redirection (`/dev/null`, `$null` and `nul` are allowed), no background launch, no function or alias definition, no code-loading environment assignment and nothing the engine cannot check.
+- The list covers, for example, `ls`, `cat`, `head`, `grep`, `rg` (without `--pre`), `find` (without `-exec` or `-delete`), `sed` (without `-i`), `sort` (without `-o`), `jq`, read-only `git` subcommands (`status`, `log`, `diff`, `show`, `blame` and list forms), PowerShell `Get-ChildItem`, `Get-Content`, `Select-String` and `ConvertTo-Json`, and cmd `dir`, `type`, `findstr` and `where`. `awk`, `less`, editors, interpreters, scripts, build and test runners, package managers, compilers and containers are refused in every form. Git is refused while repository config sets a pager, a `!` alias, a hooks path, fsmonitor, textconv or an external diff.
+
+### Apps That Cannot Apply a Control
+
+An app never runs a policy it cannot enforce:
+
+- When the policy needs a newer engine than the one on the device, the app stops and tells the person "Your organisation's policy needs a newer version of Ellmgate. Ask your IT team to update it." The [Agent Fleet](/admin-console/agents-monitoring#client-versions) page shows it as **Update required**.
+- When a policy holds a control, or a control version, the engine does not know, the engine refuses the shell and every tool outside the Read-Only tool set and shows the person the same message.
+- Apps from before 1.1.0 cannot accept a 1.1.0 console's policy at all. Update them together with the console ([Upgrade Notes](/admin-console/upgrade-notes#upgrading-to-110)).
+
+The console also sends each control's capability rules alongside it (for example **Block destructive** as `capability:file_delete`, `capability:destructive_io`, `capability:git_destructive` and `capability:disk_write_bulk` denied; **No command line** as `bash` denied), each with a stable rule ID.
+
+### Upgrading From Templates
+
+When the console is upgraded, a tool access policy whose rules contain the exact rules of a former template is converted: the template's rules are removed and the control is added. The largest template is tried first; a policy that holds only some of a template's rules keeps them as custom rules.
+
+| Former template or quick control                   | Becomes                                       |
+| -------------------------------------------------- | --------------------------------------------- |
+| **Sandbox Mode**                                   | **Maximum restriction**                       |
+| **Read-Only Mode**, **Read-Only Agent**            | **Read-Only** v2                              |
+| **Block Destructive**                              | **Block destructive**                         |
+| **Block Network**                                  | **No network**                                |
+| **Require Approval for All Edits**                 | **Approval for every edit**                   |
+| **Protect Sensitive Files** groups set to **Deny** | **Protect sensitive files** with those groups |
+
+The seeded **Block destructive commands** and **Protect environment files** policies are converted only while they are still exactly as seeded; new deployments start with the controls. Rolling the console back turns each control into its capability rules again.
+
+---
+
+## Custom Rules
+
+Below the controls, **Custom rules** holds your own rules. They are checked after the organisation controls and can only tighten what the controls allow; a rule that a control on the same policy overrides is marked **Overridden by** the control. A hand-written rule matches exactly what it names, so keeping custom rules complete is the administrator's responsibility. Other policy types call this section **Permission rules**.
 
 Each rule has a permission, a pattern and an action.
 
-| Part           | Rules                                                                                                                      | Examples                                               |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| **Permission** | The tool or capability the rule covers. Required, up to 256 characters. Rules with no permission are dropped when you save | `bash`, `edit`, `read`, `webfetch`, `bash:file_delete` |
-| **Pattern**    | What the rule matches: a command, a file path or a URL. `*` matches anything. Up to 1,024 characters. Default `*`          | `*`, `git push *`, `*.env`, `src/**/*.ts`              |
-| **Action**     | What happens when the rule matches                                                                                         | See below                                              |
+| Part           | Rules                                                                                                                      | Examples                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| **Permission** | The tool or capability the rule covers. Required, up to 256 characters. Rules with no permission are dropped when you save | `bash`, `edit`, `read`, `webfetch`, `capability:file_delete` |
+| **Pattern**    | What the rule matches: a command, a file path or a URL. `*` matches anything. Up to 1,024 characters. Default `*`          | `*`, `git push *`, `*.env`, `src/**/*.ts`                    |
+| **Action**     | What happens when the rule matches                                                                                         | See below                                                    |
 
-| Action                     | What the person experiences                                 |
-| -------------------------- | ----------------------------------------------------------- |
-| **Allow**                  | Runs without asking                                         |
-| **Ask, allow for session** | Asks; the person may approve it for the rest of the session |
-| **Ask every time**         | Asks on every use; nothing is remembered                    |
-| **Deny**                   | Never runs. The agent is told the action is not permitted   |
+| Action             | What the person experiences                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Allow**          | Runs without asking                                                                                                                                    |
+| **Ask**            | Asks; the person may choose **Allow for this session**, which covers only this exact call (the same tool with the same arguments, under the same rule) |
+| **Ask every time** | Asks on every call; nothing is remembered                                                                                                              |
+| **Block**          | Never runs. The agent is told the kind of action that is blocked, never the rule                                                                       |
+
+Rules saved before this change with **Ask, allow for session** show and save as **Ask**, which behaves the same way.
 
 Tool permission names include `bash` (shell commands), `edit` (every tool that changes a file: edit, write, patch and multi-edit), `read`, `glob`, `grep`, `list`, `webfetch`, `websearch`, `task` (subagents), `skill`, `todoread`, `todowrite` and `external_directory`.
 
 ### Shell Intent Matchers
 
-In a **Tool Access** policy each rule has a matcher under it. Leave it on **Literal pattern** to match the pattern text. Choose an intent to match what a shell command does, whichever shell the agent uses (bash, PowerShell, cmd or WSL). When an intent is set, the pattern field is not used.
+In a **Tool Access** policy each rule has a matcher under it. Leave it on **Literal pattern** to match the pattern text. Choose an intent to match what the agent does, whichever shell it uses (bash, zsh, sh, PowerShell, cmd or WSL, including a shell started inside another one) and whether it uses a shell or one of its own tools: a **write** or **delete** intent also covers the file tools (write, edit, apply patch and Office documents), a **read** intent the read tool and a **network** intent web fetches. When an intent is set, the pattern field is not used. A path glob is compared with the paths in the command even when the command itself uses a wildcard (`rm .en?` meets a `*.env` rule), and a path held in a variable (`rm $f`) needs a person's approval under a rule that denies or asks. A **delete** or **write** intent rule with no path glob also covers a shell command the engine cannot see into (one built from a variable, piped into a shell or written to a script and run in the same command), because it could delete or write anything: when the rule denies, the command is refused, and when it asks, the person is asked every time. Intent rules for `bash` cover shell commands only; give an intent rule the permission `*` to cover the file tools as well.
 
 | Intent      | Matches                                                                                                                                                      | Example glob             |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
@@ -118,46 +202,68 @@ In a **Tool Access** policy each rule has a matcher under it. Leave it on **Lite
 | **network** | Commands that reach a URL, by URL glob                                                                                                                       | `https://api.internal/*` |
 | **env**     | Commands that use environment variables, by name glob                                                                                                        | `AWS_*`, `*_TOKEN`       |
 
-### Shell Capability Controls
+### Capability Rules
 
-**Tool Access** policies show a list of shell categories. Each one covers a class of operation across bash, PowerShell and cmd.exe, so an agent cannot get round it by switching shells or using a different command.
+**Add capability rules** (collapsed under the custom rules) adds custom rules with the permission `capability:<name>` and the pattern `*` for the capabilities you tick, with the action you choose. A capability rule covers the agent's own tools and every shell, but unlike a control it matches only that capability. Prefer a control.
 
-1. Tick the categories, or click a template to select a set.
-2. Choose the **Action**.
-3. Click **Add _n_ Category Rules**. Each category becomes a rule with the permission `bash:<category>` and the pattern `*`. Categories that already have a rule are skipped.
+| Capability           | Permission                        | Covers, for example                                                                                |
+| -------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| File Deletion        | `capability:file_delete`          | `rm`, `Remove-Item` and its aliases, `del`, `rd /s`, `find -delete`, `git rm`, deleting in a patch |
+| File Changes         | `capability:file_write`           | `>` redirection, `cp`, `mv`, `sed -i`, `Set-Content`, `Out-File`, `copy`, `move`, the file tools   |
+| File Permissions     | `capability:file_permission`      | `chmod`, `chown`, `chflags`, `Set-Acl`, `icacls`, `attrib`                                         |
+| Network Access       | `capability:network_outbound`     | `curl`, `wget`, `ssh`, `git push`, `Invoke-WebRequest`, web fetches                                |
+| Network Listen       | `capability:network_listen`       | `nc -l`, `python -m http.server`, `HttpListener`                                                   |
+| Process Control      | `capability:process_control`      | `kill`, `pkill`, `Stop-Process`, `taskkill`                                                        |
+| Package Install      | `capability:package_install`      | `npm`, `pip`, `apt` or `brew` install, `Install-Module`, `winget`                                  |
+| System Admin         | `capability:system_admin`         | `systemctl`, `launchctl`, `Start-Service`, `sc`, `schtasks`, `reg add`                             |
+| Privilege Escalation | `capability:privilege_escalation` | `sudo`, `su`, `doas`, `runas`, `Start-Process -Verb RunAs`                                         |
+| Arbitrary Code       | `capability:arbitrary_code`       | `python -c`, `node -e`, `bash -c`, `cmd /c`, `Invoke-Expression`                                   |
+| Container Exec       | `capability:container_exec`       | `docker exec`, `docker run`, `kubectl exec`                                                        |
+| Git Destructive      | `capability:git_destructive`      | `push --force`, `reset --hard`, `clean -f`, `branch -D`                                            |
+| Destructive I/O      | `capability:destructive_io`       | `dd`, `mkfs`, `diskutil eraseDisk`, `Format-Volume`, `diskpart`                                    |
+| Bulk Disk Write      | `capability:disk_write_bulk`      | `tee` overwrite, `truncate`, `fsutil file createnew`                                               |
 
-| Category             | Permission                  | Covers, for example                                       |
-| -------------------- | --------------------------- | --------------------------------------------------------- |
-| File Deletion        | `bash:file_delete`          | `rm`, `Remove-Item`, `del`, `find -delete`                |
-| File Permissions     | `bash:file_permission`      | `chmod`, `chown`, `Set-Acl`, `icacls`                     |
-| Network Access       | `bash:network_outbound`     | `curl`, `wget`, `ssh`, `Invoke-WebRequest`                |
-| Network Listen       | `bash:network_listen`       | `nc -l`, `http.server`, `New-NetTCPIPListener`            |
-| Process Control      | `bash:process_control`      | `kill`, `pkill`, `Stop-Process`, `taskkill`               |
-| Package Install      | `bash:package_install`      | `npm`, `pip` or `apt` install, `Install-Module`           |
-| System Admin         | `bash:system_admin`         | `systemctl`, `service`, `Start-Service`, `sc`, `schtasks` |
-| Privilege Escalation | `bash:privilege_escalation` | `sudo`, `su`, `doas`, `runas`                             |
-| Arbitrary Code       | `bash:arbitrary_code`       | `python -c`, `Invoke-Expression`, `perl -e`               |
-| Container Exec       | `bash:container_exec`       | `docker exec`, `docker run`, `kubectl exec`               |
-| Git Destructive      | `bash:git_destructive`      | `push --force`, `reset --hard`, `clean`                   |
-| Destructive I/O      | `bash:destructive_io`       | `dd`, `mkfs`, `wipefs`, `Format-Volume`, `diskpart`       |
-| Bulk Disk Write      | `bash:disk_write_bulk`      | `tee` overwrite, `truncate`                               |
+Rules saved before capabilities use `bash:<name>` (for example `bash:file_delete`). They mean the same thing and were rewritten to `capability:<name>` on an earlier upgrade. A rule you write by hand for one shell, such as `bash` `rm -rf *`, is kept exactly as written and matches only that command text.
 
-| Template              | Selects                                                                                                                                             |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Read-Only Mode**    | File Deletion, File Permissions, Destructive I/O, Bulk Disk Write, Package Install                                                                  |
-| **Block Destructive** | File Deletion, Destructive I/O, Git Destructive, Bulk Disk Write                                                                                    |
-| **Block Network**     | Network Access, Network Listen                                                                                                                      |
-| **Sandbox Mode**      | File Deletion, Network Access, Network Listen, System Admin, Privilege Escalation, Arbitrary Code, Container Exec, Destructive I/O, Bulk Disk Write |
+Command analysis is static. Once an allowed program, a trusted program or a background process is running, what it does internally is contained only by the operating system sandbox: use a [sandbox policy](/admin-console/sandbox-policies) to stop file and network access a program could reach.
 
-### File Edit Controls
+---
 
-**Tool Access** policies also show quick controls for the `edit` permission:
+## When a Policy Blocks an Action
 
-- **Require Approval for All Edits** adds `edit` `*` **Ask every time**.
-- **Read-Only Agent** adds `edit` `*` **Deny**.
-- **Protect Sensitive Files**: tick patterns, choose **Ask, allow for session**, **Ask every time** or **Deny**, and click **Add _n_ Pattern Rules**. The patterns are `*.env`, `*.key`, `*.pem`, `*.sql`, `*.lock`, `.github/*`, `Dockerfile*` and `*.config.*`.
+Click **Policy settings** on the Policies page (`/policies/settings`) to choose what happens when an organisation policy blocks an agent. The agent is told the kind of action that was blocked ("Deleting files is blocked by your organisation…"), never the rule.
 
-A rule that already exists is not added twice.
+| Setting                            | Default          | What it does                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **When a policy blocks an action** | **End the turn** | **End the turn**: the rest of the agent's planned actions are not run, the turn finishes and the person reviews what was blocked, then retries or continues without it. Nothing already running is cancelled. **Let it continue**: the agent is told what was blocked and carries on                                                    |
+| **Let individual policies choose** | Off              | When on, each tool access policy shows **When this policy blocks an action**: **Use the default**, **End the turn** or **Let it continue**. When several policies block the same action, ending the turn wins                                                                                                                           |
+| **Blocks per turn**                | 2                | 1 to 10. With **Let it continue**, the turn ends once this many organisation blocks happen in it, whatever the kind of action                                                                                                                                                                                                           |
+| **Blocks per session**             | 5                | 1 to 10. In either mode, at this many blocks the session is put on hold until the person acknowledges it, and a repeated block audit event is recorded (`agent.tool_call.repeated_block` from Desktop, the TUI and VS Code, `gateway.tool_approval.repeated_block` from the WebUI). A forced approval the person rejects does not count |
+
+New and upgraded deployments start on **End the turn**. Background processes are never stopped by a block.
+
+---
+
+## Tools in the WebUI and Integrations
+
+Web search and web fetch are available in every app and always go through Ellmgate's web search and your [web search policy](/admin-console/web-search-policy); there is no separate policy switch for them (people can still turn web search off for their own chats in the WebUI). Each call the gateway makes for a person is checked against the same organisation controls and custom rules as the apps: controls first (the strictest wins), then the top matching custom rule, then the default for the kind of tool:
+
+| Tool                                | When no custom rule matches                                          |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| Web search, web fetch               | Runs                                                                 |
+| Sub-agent (`task`)                  | Runs                                                                 |
+| MCP tool you classed as read-only   | Runs                                                                 |
+| Other MCP tool                      | Asks; the person may allow this exact call for the session           |
+| MCP tool you classed as destructive | Asks every time                                                      |
+| Plugin tool                         | Asks every time, unless you list it as read-only under **Read-Only** |
+
+A blocked call is recorded in the audit trail and the agent is told only the kind of action. A web address your web search policy refuses counts as a block of network access in the same way, whether the agent searched, fetched a page or passed the address to an MCP or plugin tool. The **When a policy blocks an action** setting applies to the WebUI and to integrations too, exactly as in Desktop, the TUI and VS Code: with **End the turn** the reply stops and the person sees "Your organisation's policy blocked network access. The agent stopped so you can review." with **Retry** and **Continue without it**; with **Let it continue** the agent goes on until the per-turn or per-session limit ends the turn. In either mode, at the per-session limit the WebUI chat is paused until the person chooses one of those buttons, and the audit trail records the repeated block and the person resuming the chat. Where nobody can be asked, such as an integration using an access key, a call that would ask is refused. If the gateway cannot load your policies, the reply runs without tools and the WebUI says so.
+
+## Effective Result
+
+A tool access policy's panel ends with **Effective result**: pick a **Role** and, optionally, a **Person** to see, for every capability, kind of program or script, and agent tool, whether the agent is allowed, asked or denied, and which layer decided it (the control and its policy, a custom rule and its policy, or the engine default). It includes the unsaved changes in the form and every other enabled policy that applies. Switch between **Desktop, TUI, VS Code** and **WebUI and integrations** to see each app's result. **Clean tree only** means build and test runners run only while the session has written nothing and the working tree is clean. A person also gets the policies of their roles; pick the role they hold to see both.
+
+In the **Desktop, TUI, VS Code** view the result ends with **Elevated execution**: pick a **Person** and a **Device** (an enrolled device) to see whether the agent may run commands and use files while Ellmgate runs with administrator or root rights there (**Refuse**, **Allow with approval** or **Allow**) and which entry decided it. That value comes from the [Elevated execution](/admin-console/elevated-execution) page, not from the policy you are editing, and it is shown to people with **Manage security** or **View configuration**.
 
 ---
 
@@ -210,18 +316,35 @@ If the gateway cannot reach the console to read the policy, a chat with attachme
 
 ## How Policies Are Evaluated
 
-For each person the console builds one ordered list of rules from every enabled policy that applies to them:
+**Policies are checked from the top; the first one that matches decides.** The Policies list reads like a firewall: the policy at the top wins when its rules and a lower policy's rules match the same action, whether it allows or blocks. Drag a policy to change which one wins.
 
-1. Policies are sorted by **priority**, lowest number first.
-2. At the same priority, policies for **all users** come first, then **role** policies, then policies that name the person under **Specific users**.
-3. The rules of each policy follow in the order they appear in the policy.
-4. When policies share both the priority and the scope, a stricter rule in one of them always beats a looser rule in another that could match the same command, whatever order they were saved in, even when the patterns only overlap (`curl *` asks although another policy allows `*`). Each policy's own rules keep their order, so an exception inside one policy, such as asking for every `bash` command but allowing `echo ok`, still holds next to a policy at the same priority that only denies `rm -rf *`.
+1. **Organisation controls come first.** Every control from every enabled policy that applies to the person is sent to the agent and the strictest wins, whatever the policy's position. Controls are the organisation's floor: a control that blocks something stays blocked even when a custom rule at the top of the list allows it, and custom rules can only tighten controls.
+2. **Custom rules follow the list.** The console sends the custom rules of every enabled policy that applies to the person in priority order, lowest first, and the agent's last matching rule wins, so the policy at the top of the list (the highest priority) decides. Inside one policy, more specific rules come after broader ones, so an exception such as asking for every `bash` command but allowing `echo ok` still holds.
+3. **One ordered list for every kind of rule.** A tool rule (`bash` with a pattern), a capability rule (`capability:<name>`) and an intent rule (write, delete, read, network or env) are all checked in the same list order: the matching rule nearest the top of the list decides. `*` write `*.env` **Allow** at the top lets `echo x > .env` through even when a lower policy denies writes to `*.env`, and `bash` `git push *` **Allow** at the top lets `git push --force` through even when a lower `capability:git_destructive` **Deny** exists. Each effect of a command is decided on its own (a tool rule that matches the whole command covers all its effects; a capability rule covers that capability, including the matching write, delete or network intents), and the command runs only if every effect is allowed, so `echo x > .env && rm -rf build` is still refused by a delete deny that the `*.env` write allow does not cover.
+4. When no rule matches, the agent's built-in default applies; for tools that need approval, it asks. The agent's built-in protections (for example protected folders such as `.git` and `.ssh`, enrolment checks and elevated-execution limits) sit outside this list.
 
-The agent adds this list after the person's own and the project's settings. When a tool runs, the **last matching rule wins**. So a policy with a higher priority number overrides a lower one, a user exception overrides a role policy at the same priority, and an admin rule always overrides local configuration. When no rule matches, the agent's built-in default applies; for tools that need approval, it asks.
+Before the upgrade that made priorities unique, two policies could share a priority. They were then ordered by scope (all users, then roles, then specific users) and a stricter rule beat a looser one that could match the same command. The upgrade renumbered such policies in exactly that order, so nothing changed for existing deployments, and ties cannot happen any more.
 
-Rules a [persona](/admin-console/personas) sets can only make things stricter: when a persona and a policy both set the same permission and pattern, the more restrictive action is used.
+### Organisation Policy Always Wins Over the Person
 
-The gateway applies the same rules to tools it runs on a person's behalf, for example MCP servers and plugins used from the WebUI. For its own web search, web fetch and sub-agent tools it checks each call, as the apps do: a policy that allows `webfetch` only for `https://docs.example.com/*` lets the WebUI and integrations fetch those pages and refuses any other address with "Blocked by your organisation's policy". Web search is matched on the query and sub-agents on their name. A rule that asks shows the person an approval prompt in the WebUI, as a persona rule that asks does. Where nobody can be asked, such as an integration using an access key, the call is refused. A tool your policies deny for every call is not offered at all.
+Nothing a person does on their device can allow what your policies do not:
+
+- **A deny is final.** A deny from any of your policies or personas stops the call, whatever any other layer says. The person's approvals, an agent's settings and local configuration cannot allow it.
+- **An ask stays an ask.** A rule that asks every time is asked every time. A person's **Allow for this session** answer only counts where your rule offered it (**Ask**), covers only that exact call, and never skips a different rule that asks or asks every time.
+- **A person can only narrow.** Release builds read no local permission settings at all. In a development build, local rules that allow something are dropped, and local deny and ask rules are applied after your policies, so they can only add restrictions.
+- **A command the agent cannot analyse** is refused when a capability your policies deny could be hidden in it, or when a **delete** or **write** intent rule with no path glob denies, and asked about only when the strictest such rule asks. A person can never approve it past one of your denies. See [The Closure Rule](#the-closure-rule), [Capability Rules](#capability-rules) and [Intent Matchers](#shell-intent-matchers).
+
+Rules a [persona](/admin-console/personas) sets can only make things stricter: when a persona and a policy both set the same permission and pattern the more restrictive action is used, and a persona rule cannot loosen what your policies ask for or deny for that call.
+
+The gateway applies the same policies to the tools it runs for the WebUI, the console assistant and integrations: web search, web fetch, MCP tools, plugin tools and the sub-agent `task` helper. Nothing runs code on the gateway. See [Tools in the WebUI and Integrations](#tools-in-the-webui-and-integrations).
+
+### Unique Priorities
+
+Every policy except content filters and attachment policies needs its own priority: Tool Access, File Access, Directory Access, Model Usage and Custom policies share one numbering, because their rules are applied in one list. Content filters block on any match and attachment policies combine to the strictest setting, so their priority decides nothing and may repeat.
+
+When the console was upgraded, policies that shared a priority were renumbered in the order they were already applied (priority, then organisation-wide before role before person, then the stricter policy later so it still wins, then the older policy first). Only the policies that had to move changed, and the upgrade is recorded in the audit trail as `policy.priorities_renumbered` with each policy's old and new priority. Rolling the console back restores the old numbers.
+
+With unique priorities two policies no longer tie; see [How Policies Are Evaluated](#how-policies-are-evaluated) for how ties were ordered before.
 
 ### Who a Policy Applies To
 
@@ -261,14 +384,14 @@ When you save, the console announces the change and running agents fetch their c
 | Priority | 50               |
 | Roles    | None (all users) |
 
-| Permission             | Pattern       | Action |
-| ---------------------- | ------------- | ------ |
-| `bash`                 | `git status*` | Allow  |
-| `bash`                 | `git diff*`   | Allow  |
-| `bash`                 | `git log*`    | Allow  |
-| `bash:git_destructive` | `*`           | Deny   |
+| Permission                   | Pattern       | Action |
+| ---------------------------- | ------------- | ------ |
+| `bash`                       | `git status*` | Allow  |
+| `bash`                       | `git diff*`   | Allow  |
+| `bash`                       | `git log*`    | Allow  |
+| `capability:git_destructive` | `*`           | Deny   |
 
-The `bash:git_destructive` category catches force-push, hard reset and clean however they are written.
+The `capability:git_destructive` capability catches force-push, hard reset and clean however they are written, in any shell.
 
 ### Protect Secrets
 
@@ -279,13 +402,13 @@ The `bash:git_destructive` category catches force-push, hard reset and clean how
 | Priority | 10               |
 | Roles    | None (all users) |
 
-| Permission | Pattern    | Matcher               | Action |
-| ---------- | ---------- | --------------------- | ------ |
-| `edit`     | `*.env`    | Literal pattern       | Deny   |
-| `read`     | `*.key`    | Literal pattern       | Deny   |
-| `bash`     | (not used) | Intent: read, `*.env` | Deny   |
+| Permission | Pattern    | Matcher                | Action |
+| ---------- | ---------- | ---------------------- | ------ |
+| `*`        | (not used) | Intent: write, `*.env` | Deny   |
+| `read`     | `*.key`    | Literal pattern        | Deny   |
+| `*`        | (not used) | Intent: read, `*.env`  | Deny   |
 
-The intent rule stops a shell command such as `cat .env` or `Get-Content .env` from reading the file the `edit` rule protects.
+The write intent rule stops the file tools and every shell (`echo x > .env`, `Set-Content .env`, `copy x .env`) from changing environment files. The read intent rule stops both the read tool and shell commands such as `cat .env`, `Get-Content .env` or `type .env`.
 
 ### Block a Confidential Project Name
 
@@ -299,23 +422,29 @@ The intent rule stops a shell command such as `cat .env` or `Get-Content .env` f
 
 ## Troubleshooting
 
-| Symptom                                                                              | Cause and fix                                                                                                                             |
-| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| A rule does not block                                                                | A later rule wins. Check for a policy with a higher priority number, or a user exception at the same priority, that allows the same thing |
-| The agent gets round a command rule                                                  | Use a shell category or an intent matcher instead of a literal pattern; they work across shells                                           |
-| A Model Usage policy has no effect                                                   | Model Usage rules are not enforced yet. Use the role allow-list on [Models](/admin-console/models)                                   |
-| "Priority must be a non-negative integer."                                           | Enter a whole number of 0 or more                                                                                                         |
-| "Not valid. Actions are allow, ask_allow_session, ask or deny."                      | A rule has an unknown action or an empty field. Check each rule                                                                           |
-| "A policy can hold at most 500 rules"                                                | Split the rules across two policies                                                                                                       |
-| A content filter pattern is refused                                                  | Remove lookahead, lookbehind and backreferences, or fix the regular expression                                                            |
-| "Changing between a content filter and a permission policy would discard its rules." | Create a new policy of the other type                                                                                                     |
-| A change has not reached a person                                                    | Check the policy is **Enabled** and targets them, then wait up to a minute                                                                |
+| Symptom                                                                              | Cause and fix                                                                                                                           |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| A rule does not block                                                                | A policy higher in the list allows the same thing. Move the blocking policy above it                                                    |
+| The agent gets round a command rule                                                  | Use an organisation control. A capability or intent rule works across shells and tools, but only a control refuses what it cannot check |
+| A custom rule shows **Overridden by**                                                | A control on the same policy is stricter for that action. Remove the rule or the control                                                |
+| "Choose at least one file group."                                                    | **Protect sensitive files** needs at least one group                                                                                    |
+| "A policy can hold each control once"                                                | Remove the repeated control                                                                                                             |
+| **When this policy blocks an action** is missing                                     | Turn on **Let individual policies choose** under **Policy settings**                                                                    |
+| A Model Usage policy has no effect                                                   | Model Usage rules are not enforced yet. Use the role allow-list on [Models](/admin-console/models)                                      |
+| "Priority must be a non-negative integer."                                           | Enter a whole number of 0 or more                                                                                                       |
+| "Another policy already has priority _n_"                                            | Use the suggested free number, or reorder the policies in the list instead                                                              |
+| "The policy list changed since this page loaded"                                     | Someone else changed the policies; the list has reloaded, so drag again                                                                 |
+| "Not valid. Actions are allow, ask, ask_every_time or deny."                         | A rule has an unknown action or an empty field. Check each rule                                                                         |
+| "A policy can hold at most 500 rules"                                                | Split the rules across two policies                                                                                                     |
+| A content filter pattern is refused                                                  | Remove lookahead, lookbehind and backreferences, or fix the regular expression                                                          |
+| "Changing between a content filter and a permission policy would discard its rules." | Create a new policy of the other type                                                                                                   |
+| A change has not reached a person                                                    | Check the policy is **Enabled** and targets them, then wait up to a minute                                                              |
 
 ---
 
 ## See Also
 
-- [Sandbox Policies](/admin-console/sandbox-policies) -- Operating system isolation for shell commands
+- [Sandbox Policies](/admin-console/sandbox-policies) -- Operating system isolation for shell commands; no control turns it on
 - [Users and Roles](/admin-console/users-and-roles) -- Roles that policies target
 - [Personas](/admin-console/personas) -- Persona permissions, which can only tighten policies
 - [Models](/admin-console/models) -- Model access by role

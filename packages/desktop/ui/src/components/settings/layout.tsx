@@ -5,6 +5,8 @@ import { TextField } from "@ellmgate-ai/ui/controls/text-field"
 
 const PANEL_WIDTH = "max-w-[720px]"
 const ROW_DIVIDER = "border-b border-border last:border-none"
+const SCROLL_AREA =
+  "flex flex-col h-full overflow-y-auto px-6 pb-8 sm:px-8 [scrollbar-width:thin] [scrollbar-color:var(--border)_transparent]"
 
 export type SettingsPanelProps = ParentProps<{
   heading: string
@@ -18,18 +20,18 @@ export type SettingsPanelProps = ParentProps<{
 export function SettingsPanel(props: SettingsPanelProps) {
   const width = () => (props.wide ? "w-full" : PANEL_WIDTH)
   return (
-    <section class="flex flex-col h-full overflow-y-auto no-scrollbar px-4 pb-10 sm:px-10">
+    <section class={SCROLL_AREA}>
       <header
         classList={{
-          "z-10 pt-6 pb-6": true,
-          "sticky top-0 bg-[linear-gradient(to_bottom,var(--card)_calc(100%-24px),transparent)]":
+          "z-10 -mx-6 px-6 pt-6 pb-5 sm:-mx-8 sm:px-8": true,
+          "sticky top-0 bg-[linear-gradient(to_bottom,var(--popover)_calc(100%-16px),transparent)]":
             props.sticky !== false,
         }}
       >
         <div class={`flex flex-col gap-4 ${width()}`}>
-          <div class="flex items-start justify-between gap-4">
+          <div class="flex items-start justify-between gap-4 pr-10">
             <div class="flex flex-col gap-1 min-w-0">
-              <h2 class="type-title text-foreground">{props.heading}</h2>
+              <h2 class="type-heading text-foreground">{props.heading}</h2>
               <Show when={props.intro}>
                 <p class="type-body text-muted-foreground">{props.intro}</p>
               </Show>

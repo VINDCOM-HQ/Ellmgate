@@ -37,6 +37,8 @@ export const strings = {
   "kit.tool.refusal.policy": "حظرته السياسة",
   "kit.tool.refusal.rejected": "رفضته أنت",
   "kit.tool.refusal.dismissed": "تم التجاهل",
+  "kit.tool.refusal.organisation": "حظرته سياسة مؤسستك",
+  "kit.tool.refusal.detailLabel": "تفاصيل السياسة",
   "kit.tool.refusal.reason": "السبب: {{reason}}",
   "kit.tool.refusal.yourReason": "سببك: {{reason}}",
   "kit.count.file.one": "{{count}} ملف",

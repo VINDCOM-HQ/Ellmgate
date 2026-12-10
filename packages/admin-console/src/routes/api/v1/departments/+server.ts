@@ -1,7 +1,7 @@
 import { Department } from "@vindcom/platform-core/schemas/department"
 import { requireAnyPermission } from "#lib/server/department-auth.ts"
 import { ROLE_WRITE_PERMISSIONS } from "#lib/access-permissions.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { createDepartment, listDepartments } from "#lib/server/department-utils.ts"
 import type { RequestHandler } from "./$types"
@@ -29,8 +29,10 @@ export const POST: RequestHandler = async ({ request }) => {
     const body = await parseBody(request, Department.Create.strict())
     return await createdOnce("departments", request, auth, body, async () => {
       const department = await createDepartment(auth.tenantId, body)
-      await auditLog(auth, request, 201, {
-        forceLog: true,
+      await recordConsoleChange(auth, request, 201, {
+        resourceId: department.id,
+        before: null,
+        after: department,
         details: { resource: "department", action: "create", departmentId: department.id },
       })
       return createdResponse(request, department.id, { data: department })

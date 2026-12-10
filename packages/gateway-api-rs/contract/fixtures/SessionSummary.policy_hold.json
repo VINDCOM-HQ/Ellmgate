@@ -1,0 +1,18 @@
+{
+  "id": "0192f1c2-7a4e-7b1d-9c3a-5e6f7a8b9c1e",
+  "title": "Vendor research",
+  "tags": [],
+  "modelId": "gpt-5",
+  "providerId": "openai",
+  "activeLeafId": null,
+  "archivedAt": null,
+  "folderId": null,
+  "createdAt": "2026-10-30T08:00:00Z",
+  "updatedAt": "2026-11-01T09:30:00Z",
+  "policyHold": {
+    "class": "network_outbound",
+    "heldAt": "2026-12-09T10:15:00Z",
+    "reason": "session_limit",
+    "acknowledgementRequired": true
+  }
+}

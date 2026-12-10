@@ -1,6 +1,6 @@
-declare module "@vindcom/admin-console-ui-enterprise/views/wiki" {
-  export const wikiViews: import("@vindcom/platform-core/enterprise-contracts/console-views").ConsoleViewRegistry<
-    import("@vindcom/platform-core/enterprise-contracts/hivemind-console").WikiViewPropsMap
+declare module "@vindcom/admin-console-ui-enterprise/views/extensions" {
+  export const extensionViews: import("@vindcom/platform-core/enterprise-contracts/console-views").ConsoleViewRegistry<
+    import("@vindcom/platform-core/enterprise-contracts/console-views").ConsoleViewPropsMap
   >
 }
 
@@ -31,5 +31,11 @@ declare module "@vindcom/admin-console-ui-enterprise/views/bot-hosts" {
 declare module "@vindcom/admin-console-ui-enterprise/views/shadow-ai" {
   export const shadowAiViews: import("@vindcom/platform-core/enterprise-contracts/console-views").ConsoleViewRegistry<
     import("@vindcom/platform-core/enterprise-contracts/shadow-ai-views").ShadowAiViewPropsMap
+  >
+}
+
+declare module "@vindcom/admin-console-ui-enterprise/views/console-changes" {
+  export const consoleChangeViews: import("@vindcom/platform-core/enterprise-contracts/console-views").ConsoleViewRegistry<
+    import("@vindcom/platform-core/enterprise-contracts/console-change-views").ConsoleChangeViewPropsMap
   >
 }

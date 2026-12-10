@@ -10,7 +10,7 @@ import {
 import { LocalAdmin } from "#lib/server/local-admin.ts"
 import { CredentialCheck } from "#lib/server/credential-epoch.ts"
 import { CredentialStateStore } from "#lib/server/credential-state-store.ts"
-import { auditAuthEvent } from "#lib/server/auth.ts"
+import { auditAuthEvent, type TokenGrantType } from "#lib/server/auth.ts"
 import { allowsCommunityGrant, isCommunityClient } from "#lib/server/community-client-policy.ts"
 import { TokenEndpoint } from "#lib/server/oidc-token-response.ts"
 import { recordInteractiveSignIn } from "#lib/server/interactive-sign-in.ts"
@@ -49,8 +49,24 @@ async function credentialsCurrent(
   return false
 }
 
+async function auditGrant(grant: TokenEndpoint.Grant, grantType: TokenGrantType): Promise<void> {
+  await auditAuthEvent("oidc.token_grant", {
+    tenantId: grant.tid,
+    userId: grant.sub,
+    subjectSpace: CONSOLE_SUBJECT_SPACE,
+    clientId: grant.clientId,
+    grantType,
+  })
+}
+
+async function issuedGrant(grant: TokenEndpoint.Grant, grantType: TokenGrantType): Promise<Response> {
+  const response = await TokenEndpoint.issue(grant)
+  if (response.ok) await auditGrant(grant, grantType)
+  return response
+}
+
 async function signedIn(grant: TokenEndpoint.Grant): Promise<Response> {
-  const issued = await TokenEndpoint.issue(grant)
+  const issued = await issuedGrant(grant, "authorization_code")
   if (issued.ok) {
     await recordInteractiveSignIn({
       tenantId: grant.tid,
@@ -118,7 +134,7 @@ async function refreshTokenGrant(form: FormData, clientId: string): Promise<Resp
   if (!(await credentialsCurrent(data, "refresh_credentials_revoked", issuedAt))) {
     return TokenEndpoint.error("invalid_grant")
   }
-  return TokenEndpoint.issue(data)
+  return issuedGrant(data, "refresh_token")
 }
 
 export const POST: RequestHandler = async ({ request }) => {

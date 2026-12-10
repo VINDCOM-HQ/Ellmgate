@@ -25,6 +25,7 @@ async fn a_bot_turn_never_loads_managed_server_side_tools() {
     assert!(
         managed_tools(&admin, &bot_context(), "build")
             .await
+            .tools
             .is_empty()
     );
 }

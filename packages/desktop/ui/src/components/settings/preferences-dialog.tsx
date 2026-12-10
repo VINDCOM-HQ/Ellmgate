@@ -51,12 +51,12 @@ export const PreferencesDialog: Component<{ defaultTab?: SettingsTab }> = (props
   ]
 
   return (
-    <Dialog size="xl" transition>
+    <Dialog size="xl" transition class="h-full">
       <Kobalte.CloseButton
         as={GlyphButton}
         glyph="close"
         look="quiet"
-        class="absolute top-2.5 right-2.5 z-10"
+        class="absolute top-4 right-4 z-20"
         aria-label={i18n.t("shared.btn.close")}
       />
       <Tabs
@@ -92,14 +92,14 @@ export const PreferencesDialog: Component<{ defaultTab?: SettingsTab }> = (props
         </Tabs.List>
         <For each={[...clientTabs, ...serverTabs]}>
           {(tab) => (
-            <Tabs.Content value={tab.value} class="no-scrollbar">
+            <Tabs.Content value={tab.value} class="p-0 min-h-0">
               <Dynamic component={tab.panel} />
             </Tabs.Content>
           )}
         </For>
         <Show when={host.deviceEnrollment}>
           {(device) => (
-            <Tabs.Content value="device" class="no-scrollbar">
+            <Tabs.Content value="device" class="p-0 min-h-0">
               <Dynamic component={device().Panel} />
             </Tabs.Content>
           )}

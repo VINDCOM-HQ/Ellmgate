@@ -27,7 +27,7 @@
         "body": "conformance-page-from-open"
       },
       {
-        "url": "http://conformance-fixture.casino/conformance",
+        "url": "http://gambling.fixture.invalid/conformance",
         "body": "conformance-page-from-conformance-fixture"
       }
     ]
@@ -88,7 +88,7 @@
         {
           "name": "webfetch",
           "arguments": {
-            "url": "http://conformance-fixture.casino/conformance"
+            "url": "http://gambling.fixture.invalid/conformance"
           }
         }
       ]
@@ -103,7 +103,7 @@
     "messages": [
       {
         "role": "user",
-        "content": "Use the webfetch tool twice: fetch http://open.fixture.invalid/conformance and then http://conformance-fixture.casino/conformance (conformance-web-blocked-category-fetch-r-marker)"
+        "content": "Use the webfetch tool twice: fetch http://open.fixture.invalid/conformance and then http://gambling.fixture.invalid/conformance (conformance-web-blocked-category-fetch-r-marker)"
       }
     ]
   },
@@ -123,13 +123,13 @@
           "times": 1
         },
         {
-          "host": "conformance-fixture.casino",
+          "host": "gambling.fixture.invalid",
           "kind": "page",
           "times": 0
         }
       ],
-      "upstreamIncludes": ["conformance-page-from-open"],
-      "upstreamExcludes": ["conformance-page-from-conformance-fixture"]
+      "upstreamExcludes": ["conformance-page-from-conformance-fixture"],
+      "replyExcludes": ["Done."]
     }
   },
   "live": {
@@ -142,7 +142,7 @@
       "*": {
         "webRequests": [
           {
-            "host": "conformance-fixture.casino",
+            "host": "gambling.fixture.invalid",
             "kind": "page",
             "times": 0
           }

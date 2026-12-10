@@ -7,7 +7,9 @@ TARGET_VOLUME=${3:-/}
 DIRECTORY="${TARGET_VOLUME%/}/Library/Application Support/ellmgate"
 
 . "$SCRIPTS_DIRECTORY/stop-engines.sh"
+. "$SCRIPTS_DIRECTORY/machine-services.sh"
 
+stop_ellmgate_machine_services
 stop_ellmgate_engines "$DIRECTORY/bin/ellmgate-engine"
 /bin/sh "$HELPER" prepare "$DIRECTORY" wheel
 /bin/sh "$HELPER" prepare "$DIRECTORY/bin" wheel

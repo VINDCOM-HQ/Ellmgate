@@ -11,6 +11,10 @@ const GATED: &[(&str, &[&str])] = &[
         ],
     ),
     ("auth.rs", &["ELLMGATE_ALLOW_NONLOOPBACK"]),
+    (
+        "enrollment/elevation.rs",
+        &["ELLMGATE_TEST_ASSUME_ADMINISTRATOR"],
+    ),
     ("config_get.rs", &["ELLMGATE_PERMISSION", "XDG_CACHE_HOME"]),
     (
         "config.rs",
@@ -55,6 +59,7 @@ const GATED: &[(&str, &[&str])] = &[
         ],
     ),
     ("retention.rs", &["ELLMGATE_LOCAL_SESSION_RETENTION_DAYS"]),
+    ("managed_overlay.rs", &["ELLMGATE_DEV_PROVIDERS"]),
     ("session_export/sanitise.rs", &["HOME", "USERPROFILE"]),
     ("session_cwd.rs", &["HOME"]),
 ];

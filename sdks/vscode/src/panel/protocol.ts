@@ -1,5 +1,13 @@
 import { z } from "zod"
-import { zDeviceReport, zEngineEventName, zEventFrame, zListMessagesResponse } from "@ellmgate-ai/sdk/engine-zod"
+import {
+  zBackgroundProcess,
+  zDeviceReport,
+  zEngineEventName,
+  zEventFrame,
+  zExecutionStatus,
+  zListMessagesResponse,
+  zPolicyHold,
+} from "@ellmgate-ai/sdk/engine-zod"
 import { ATTACHMENT_LIMITS, PromptAttachment } from "./attachment-rules"
 
 export { PromptAttachment }
@@ -7,6 +15,8 @@ export { PromptAttachment }
 const MAX_DROPPED_URIS = 20
 
 export const MAX_DEVICE_REPORTS = 8
+
+export const MAX_BACKGROUND_PROCESSES = 32
 
 export const AgentMode = z.enum(["community", "enterprise"])
 export type AgentMode = z.infer<typeof AgentMode>
@@ -17,6 +27,9 @@ export const ContextRef = z.object({
   endLine: z.number().int().positive().optional(),
 })
 export type ContextRef = z.infer<typeof ContextRef>
+
+export const PolicyChoice = z.enum(["retry", "continue"])
+export type PolicyChoice = z.infer<typeof PolicyChoice>
 
 export const PermissionReply = z.enum(["allow_once", "allow_always", "deny"])
 export type PermissionReply = z.infer<typeof PermissionReply>
@@ -32,7 +45,7 @@ export type SignInMethod = z.infer<typeof SignInMethod>
 export const SignInStep = z.enum(["credentials", "password_change"])
 export type SignInStep = z.infer<typeof SignInStep>
 
-export const BootAction = z.enum(["retry", "enrol", "enrolmentStatus", "unenrol", "showLog"])
+export const BootAction = z.enum(["retry", "enrolmentStatus", "showLog"])
 export type BootAction = z.infer<typeof BootAction>
 
 export const BootStage = z.enum(["starting_engine", "reading_settings"])
@@ -100,6 +113,13 @@ export const WebviewToHostMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("signIn.password"), email: SignInEmail, password: SignInSecret }),
   z.object({ type: z.literal("signIn.newPassword"), password: SignInSecret }),
   z.object({ type: z.literal("boot.action"), action: BootAction }),
+  z.object({
+    type: z.literal("policy.choose"),
+    choice: PolicyChoice,
+    acknowledgeHold: z.boolean(),
+    agent: z.string().min(1).optional(),
+  }),
+  z.object({ type: z.literal("backgroundProcess.stop"), processId: z.string().min(1).max(64) }),
 ])
 export type WebviewToHostMessage = z.infer<typeof WebviewToHostMessage>
 
@@ -130,6 +150,7 @@ export const PanelFailureCode = z.enum([
   "session_load_failed",
   "agent_start_failed",
   "request_failed",
+  "policy_hold_acknowledge_failed",
 ])
 export type PanelFailureCode = z.infer<typeof PanelFailureCode>
 
@@ -203,6 +224,14 @@ export const HostToWebviewMessage = z.discriminatedUnion("type", [
     code: PanelFailureCode,
     sessionId: z.string().min(1).optional(),
   }),
+  z.object({ type: z.literal("policy.hold.changed"), sessionId: z.string().min(1), hold: zPolicyHold.nullable() }),
+  z.object({
+    type: z.literal("background_processes.changed"),
+    sessionId: z.string().min(1),
+    processes: z.array(zBackgroundProcess).max(MAX_BACKGROUND_PROCESSES),
+  }),
+  z.object({ type: z.literal("engine.update_required") }),
+  z.object({ type: z.literal("execution.changed"), execution: zExecutionStatus.nullable() }),
 ])
 export type HostToWebviewMessage = z.infer<typeof HostToWebviewMessage>
 

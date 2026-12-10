@@ -259,5 +259,14 @@ export function createFakeDb(tables: Record<string, Record<string, unknown>[]>) 
     transaction: async <T>(run: (tx: ReturnType<typeof executor>) => Promise<T>): Promise<T> => run(executor()),
   })
 
-  return { db, writes }
+  const tenantScopes: string[] = []
+  const withTenantDbTransaction = async <T>(
+    tenantId: string,
+    run: (tx: ReturnType<typeof executor>) => Promise<T>,
+  ): Promise<T> => {
+    tenantScopes.push(tenantId)
+    return run(executor())
+  }
+
+  return { db, writes, withTenantDbTransaction, tenantScopes }
 }

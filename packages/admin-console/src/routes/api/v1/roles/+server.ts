@@ -7,7 +7,7 @@ import { requireRole, type AuthContext } from "#lib/server/auth.ts"
 import { requireAnyPermission } from "#lib/server/department-auth.ts"
 import { ROLE_DIRECTORY_PERMISSIONS, ROLE_WRITE_PERMISSIONS } from "#lib/access-permissions.ts"
 import { RoleChangeAuthority } from "#lib/server/role-change-authority.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { validateRoleApplicability } from "#lib/server/role-applicability-validation.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
@@ -136,13 +136,15 @@ export const POST: RequestHandler = async ({ request }) => {
         throw error
       })
 
-      await auditLog(auth, request, 201, {
+      await recordConsoleChange(auth, request, 201, {
         resourceId: role.id,
+        before: null,
+        after: role,
+        fields: subjects.length > 0 ? ["assignedUserIds"] : [],
         details: {
           applicability: role.applicability,
           permissionFlags: Object.keys(body.permissions).filter((flag) => body.permissions[flag] === true),
           departmentScopeId: body.departmentScopeId ?? null,
-          advisorPolicy: body.advisorPolicy ?? null,
           assignedUserIds: subjects.map((subject) => subject.userId),
         },
       })

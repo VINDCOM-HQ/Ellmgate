@@ -1,5 +1,6 @@
 import type { PgColumn } from "drizzle-orm/pg-core"
 import {
+  auditFingerprintKeyTable,
   configSigningKeyTable,
   consoleAssertionKeyTable,
   declarativePluginTable,
@@ -14,6 +15,7 @@ import {
   sessionExportTable,
   tenantTable,
 } from "#schema"
+import { auditFingerprintKeyAad } from "#lib/server/audit-fingerprint-keys.ts"
 import { privateKeyAad } from "#lib/server/config-signing-keys.ts"
 import { ConsoleAssertionKeys } from "#lib/server/console-assertion-keys.ts"
 import { sealAad } from "#lib/server/session-export/crypto.ts"
@@ -211,4 +213,15 @@ export const COMMUNITY_SEALED_FIELD_FAMILIES: readonly SealedFieldFamilyDescript
   ),
   sessionExport("session_export.title", "title", sessionExportTable.titleEnc),
   sessionExport("session_export.content", "content", sessionExportTable.contentEnc),
+  describeFamily(
+    "audit_fingerprint_key.key",
+    {
+      table: auditFingerprintKeyTable,
+      id: auditFingerprintKeyTable.id,
+      tenant: auditFingerprintKeyTable.tenantId,
+      sealed: auditFingerprintKeyTable.keyEnc,
+      context: [auditFingerprintKeyTable.version],
+    },
+    (row) => auditFingerprintKeyAad(requiredContext(row, "tenant_id"), requiredContext(row, "version")),
+  ),
 ]

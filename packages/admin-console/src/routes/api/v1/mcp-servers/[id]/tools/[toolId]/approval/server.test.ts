@@ -259,6 +259,12 @@ describe("POST /api/v1/mcp-servers/[id]/tools/[toolId]/approval", () => {
     expect(auditCalls[0]?.status).toBe(200)
     expect(auditCalls[0]?.details?.toolName).toBe("create_issue")
     expect(auditCalls[0]?.details?.definitionHash).toBe(CURRENT_HASH)
+    expect(auditCalls[0]?.details).not.toHaveProperty("previousApprovalState")
+    expect(auditCalls[0]?.details?.change).toEqual({
+      v: 1,
+      fields: ["approvalState", "approvedDefinitionHash"],
+      masked: [],
+    })
   })
 
   test("responses are not cacheable", async () => {

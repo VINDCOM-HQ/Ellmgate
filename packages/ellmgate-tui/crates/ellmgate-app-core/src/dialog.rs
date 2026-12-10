@@ -110,6 +110,10 @@ pub enum ConfirmAction {
     RevokeMcpCredential {
         name: String,
     },
+    StopBackgroundProcess {
+        session_id: String,
+        process_id: String,
+    },
 }
 
 pub struct LoginState {

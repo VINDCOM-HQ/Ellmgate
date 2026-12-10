@@ -49,6 +49,7 @@ export function rowToPolicy(row: PolicyRow): SessionExport.Policy {
     secretHandling: row.secretHandling,
     ownerCanDelete: row.ownerCanDelete,
     adminContentAccess: row.adminContentAccess,
+    ownerCanDownload: row.ownerCanDownload,
   }
   const parsed = SessionExport.Policy.safeParse(candidate)
   return parsed.success ? parsed.data : SessionExport.DEFAULT_POLICY
@@ -71,6 +72,7 @@ function policyColumns(policy: SessionExport.Policy) {
     secretHandling: policy.secretHandling,
     ownerCanDelete: policy.ownerCanDelete,
     adminContentAccess: policy.adminContentAccess,
+    ownerCanDownload: SessionExport.chatDownloadAllowed(policy),
   }
 }
 
@@ -114,8 +116,16 @@ export async function resolveEdition(tenantId: string): Promise<Edition> {
 export async function loadAgentSessionExportsBlock(
   tenantId: string,
   license: EffectiveLicenseContext,
-): Promise<SessionExport.Policy> {
-  return (await loadEffectivePolicy(tenantId, editionFromLicense(license))).policy
+): Promise<SessionExport.EnginePolicy> {
+  return SessionExport.enginePolicy((await loadEffectivePolicy(tenantId, editionFromLicense(license))).policy)
+}
+
+export function withStoredDownloadSetting(
+  policy: SessionExport.Policy,
+  stored: SessionExport.Policy,
+): SessionExport.Policy {
+  if (policy.ownerCanDownload !== undefined) return policy
+  return { ...policy, ownerCanDownload: SessionExport.chatDownloadAllowed(stored) }
 }
 
 async function selectRow(tx: TenantExecutor, tenantId: string): Promise<PolicyRow | undefined> {
@@ -155,7 +165,7 @@ export async function saveSessionExportPolicy(
   return withTenantDbTransaction(tenantId, async (tx) => {
     const existing = await selectRow(tx, tenantId)
     const before = existing ? rowToPolicy(existing) : SessionExport.DEFAULT_POLICY
-    const values = policyColumns(policy)
+    const values = policyColumns(withStoredDownloadSetting(policy, before))
     await tx
       .insert(sessionExportPolicyTable)
       .values({ tenantId, ...values, updatedBy })

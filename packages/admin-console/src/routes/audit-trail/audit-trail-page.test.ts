@@ -102,3 +102,34 @@ describe("audit trail gap detection", () => {
     expect(gaps ? gapSummaryText(gaps) : "").toContain("Only the first devices and gap ranges are listed below.")
   })
 })
+
+describe("audit trail device reporting and destinations", () => {
+  function pageWith(data: Record<string, unknown>): string {
+    appPage.data = data
+    return render(AuditTrailPage).body
+  }
+
+  it("shows the device reporting card to every audit reader", () => {
+    const body = pageWith({ permissionFlags: { view_audit_trail: true } })
+    expect(body).toContain("Device reporting")
+    expect(body).toContain("Loading device reporting...")
+  })
+
+  it("shows the licence note on the destinations card without the audit export licence", () => {
+    const body = pageWith({
+      permissionFlags: { view_audit_trail: true, manage_security: true },
+      licenseFeatureAccess: { auditTrail: "available", auditExport: "needs_enterprise" },
+    })
+    expect(body).toContain("Audit destinations")
+    expect(body).toContain("Audit export to the OS log")
+    expect(body).not.toContain("Loading audit destinations...")
+  })
+
+  it("loads the destinations when the audit export licence is active", () => {
+    const body = pageWith({
+      permissionFlags: { view_audit_trail: true },
+      licenseFeatureAccess: { auditTrail: "available", auditExport: "available" },
+    })
+    expect(body).toContain("Loading audit destinations...")
+  })
+})

@@ -1,9 +1,11 @@
-import { mock } from "bun:test"
+import { describe, it, mock } from "bun:test"
 import {
   FOREIGN_TENANT_ID,
   HOME_TENANT_ID,
   createAccessSimulator,
+  adminPrincipal,
   createFakeDb,
+  routeEvent,
 } from "#lib/server/route-access.test-fixture.ts"
 import { describeItemRouteSemantics } from "#lib/server/item-route-semantics.test-support.ts"
 import { describeItemReadSemantics } from "#lib/server/item-read-semantics.test-support.ts"
@@ -35,7 +37,18 @@ mock.module("#lib/server/auth.ts", () => ({
   requireAuth: access.requireAuth,
   requireRole: access.requireRole,
 }))
-mock.module("#lib/server/audit.ts", () => ({ ...actualAudit, auditLog: async () => undefined }))
+const auditDetails: Array<Record<string, unknown> | undefined> = []
+mock.module("#lib/server/audit.ts", () => ({
+  ...actualAudit,
+  auditLog: async (
+    _auth: unknown,
+    _request: Request,
+    _status: number,
+    options?: { details?: Record<string, unknown> },
+  ) => {
+    auditDetails.push(options?.details)
+  },
+}))
 mock.module("#lib/server/config-publisher.ts", () => ({
   ...actualPublisher,
   ConfigPublisher: { ...actualPublisher.ConfigPublisher, publishConfigChanged: () => undefined },
@@ -50,6 +63,7 @@ mock.module("#lib/server/secret-fields.ts", () => ({
   ...actualSecretFields,
   readTenantField: async (encrypted: string | null, _tenantId: string, fallback: unknown) =>
     encrypted ? JSON.parse(encrypted) : fallback,
+  encryptTenantField: async (value: unknown) => JSON.stringify(value),
 }))
 mock.module("#db", () => ({
   db: fake.db,
@@ -58,6 +72,27 @@ mock.module("#db", () => ({
 }))
 
 const route = await import("./+server")
+
+describe("PATCH /api/v1/declarative-plugins/[id] change record", () => {
+  it("names the changed fields and masks the secrets", async () => {
+    access.signIn(adminPrincipal())
+    auditDetails.length = 0
+    const response = await route.PATCH(
+      routeEvent(
+        `http://localhost/api/v1/declarative-plugins/${HOME_ID}`,
+        {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ description: "Changed", secrets: { apiKey: "rotated-secret" } }),
+        },
+        { id: HOME_ID },
+      ) as never,
+    )
+    expect(response.status).toBe(200)
+    expect(auditDetails[0]).toEqual({ change: { v: 1, fields: ["secrets", "description"], masked: ["secrets"] } })
+    expect(JSON.stringify(auditDetails[0])).not.toContain("rotated-secret")
+  })
+})
 
 describeItemRouteSemantics({
   route,

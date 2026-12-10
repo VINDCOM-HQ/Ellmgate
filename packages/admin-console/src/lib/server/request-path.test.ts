@@ -77,7 +77,7 @@ describe("service-to-service paths", () => {
     expect(isInternalPath("/internals/v1")).toBe(false)
     expect(isInternalPath("/api/v1/internal/gateway/license")).toBe(false)
     expect(isGuardedPath("/internal/v1/gateway/license")).toBe(true)
-    expect(isGuardedPath("/internal/v1/hivemind/entitlement")).toBe(true)
+    expect(isGuardedPath("/internal/v1/extension-service/status")).toBe(true)
     expect(requiresCsrfCheck("/internal/v1/gateway/audit-events", "POST")).toBe(true)
     expect(requiresCsrfCheck("/internal/v1/gateway/session-exports/x", "DELETE")).toBe(true)
     expect(requiresCsrfCheck("/internal/v1/gateway/license", "GET")).toBe(false)

@@ -1,0 +1,16 @@
+{
+  "id": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "workspaceId": "4f1c9a7e2b6d8c0e3a5f7b9d1c3e5a7b9d1f3c5e",
+  "workspacePath": "/home/dev/projects/atlas",
+  "slug": "brave-otter",
+  "title": "Clean the build",
+  "engineVersion": "0.1.0",
+  "createdAt": "2024-11-14T02:06:40.000Z",
+  "updatedAt": "2024-11-14T02:07:40.000Z",
+  "policyHold": {
+    "class": "file_delete",
+    "heldAt": "2024-11-14T02:07:40.000Z",
+    "reason": "session_limit",
+    "acknowledgementRequired": true
+  }
+}

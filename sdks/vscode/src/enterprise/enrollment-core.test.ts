@@ -3,16 +3,15 @@ import { EngineSignInSettings } from "@vindcom/platform-core/auth/engine-sign-in
 import { describe, expect, it } from "bun:test"
 import type { AgentConnection } from "../panel/agent-server"
 import {
+  ENROLMENT_NEEDS_ADMINISTRATOR,
   connectionTransport,
   createVsCodeEnrollment,
   describeStatus,
-  inputFromUri,
+  isEnrolmentUri,
   signInSettingsTransport,
   type EngineFetch,
 } from "./enrollment-core"
 
-const TOKEN = "egt_3b7d2f64-0c1e-4a8b-9d5f-6e2a1c4b8f90.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
-const CONSOLE = "https://console.example.com"
 const FINGERPRINT = "0123456789abcdef0123456789abcdef"
 const PENDING_ID = "fedcba9876543210fedcba9876543210"
 const connection: AgentConnection = { baseUrl: "http://127.0.0.1:4096", authHeader: "Basic abc", directory: "/w" }
@@ -33,19 +32,7 @@ function engine(replies: Record<string, { status: number; body: unknown }>) {
 }
 
 const STATUS = "/api/v1/device-enrollment"
-const AUTHORIZATIONS = `${STATUS}/authorizations`
 const CREDENTIAL = `${STATUS}/credential`
-
-const prepared = {
-  status: 201,
-  body: {
-    data: {
-      flowId: PENDING_ID,
-      expiresInSeconds: 600,
-      enrollment: { state: "pending", consoleHost: "console.example.com", deploymentFingerprint: FINGERPRINT },
-    },
-  },
-}
 
 describe("connectionTransport", () => {
   it("calls the engine enrolment endpoint over the authenticated local connection without a browser origin", async () => {
@@ -134,93 +121,22 @@ describe("signInSettingsTransport", () => {
 })
 
 describe("VS Code enrolment", () => {
-  it("previews the host, confirms the fingerprint, remembers the console and restarts the engine", async () => {
+  it("only reads the enrolment status and offers no way to enrol or unenrol", async () => {
     const { calls, request } = engine({
-      [`POST ${AUTHORIZATIONS}`]: prepared,
-      [`POST ${AUTHORIZATIONS}/${PENDING_ID}/completion`]: {
-        status: 200,
-        body: { data: { enrollment: { state: "enrolled" }, restartRequired: true } },
-      },
+      [`GET ${STATUS}`]: { status: 200, body: { data: { state: "unenrolled" } } },
     })
-    const steps: string[] = []
-    const enrollment = createVsCodeEnrollment({
-      connection: async () => connection,
-      request,
-      prompts: {
-        confirmHost: async (preview) => {
-          steps.push(`host:${preview.host}:${calls.length}`)
-          return true
-        },
-        confirmFingerprint: async (prompt) => {
-          steps.push(`fingerprint:${prompt.formatted}`)
-          return true
-        },
-      },
-      restart: async () => {
-        steps.push("restart")
-      },
-      endSession: async () => {
-        steps.push("end-session")
-      },
-    })
-    const outcome = await enrollment.enrol({ kind: "console", consoleUrl: CONSOLE, token: TOKEN })
-    expect(outcome.kind).toBe("enrolled")
-    expect(steps).toEqual([
-      "host:console.example.com:0",
-      "fingerprint:0123 4567 89ab cdef 0123 4567 89ab cdef",
-      "restart",
-    ])
+    const enrollment = createVsCodeEnrollment({ connection: async () => connection, request })
+    expect(Object.keys(enrollment)).toEqual(["status"])
+    expect(await enrollment.status()).toEqual({ ok: true, value: { state: "unenrolled" } })
+    expect(calls.map((call) => call.method)).toEqual(["GET"])
   })
 
   it("caps the engine reply while reading it", async () => {
     const enrollment = createVsCodeEnrollment({
       connection: async () => connection,
       request: async () => ({ status: 200, body: new Response("x".repeat(70 * 1024)).body }),
-      prompts: { confirmHost: async () => true, confirmFingerprint: async () => true },
-      restart: async () => undefined,
-      endSession: async () => undefined,
     })
     expect(await enrollment.status()).toEqual({ ok: false, code: "engine_unreachable" })
-  })
-
-  it("ends the signed-in session after a successful user unenrolment", async () => {
-    const allowed = engine({
-      [`DELETE ${CREDENTIAL}`]: {
-        status: 200,
-        body: { data: { enrollment: { state: "unenrolled" }, consoleNotified: true } },
-      },
-    })
-    const steps: string[] = []
-    const enrollment = createVsCodeEnrollment({
-      connection: async () => connection,
-      request: allowed.request,
-      prompts: { confirmHost: async () => true, confirmFingerprint: async () => true },
-      restart: async () => undefined,
-      endSession: async () => {
-        steps.push("end-session")
-      },
-    })
-    expect((await enrollment.unenroll()).ok).toBe(true)
-    expect(steps).toEqual(["end-session"])
-  })
-
-  it("does not end the session when the engine refuses the unenrolment", async () => {
-    const refused = engine({
-      [`DELETE ${CREDENTIAL}`]: {
-        status: 403,
-        body: { error: { code: "unenroll_forbidden", message: "x", status: 403 } },
-      },
-    })
-    const steps: string[] = []
-    const blocked = createVsCodeEnrollment({
-      connection: async () => connection,
-      request: refused.request,
-      prompts: { confirmHost: async () => true, confirmFingerprint: async () => true },
-      restart: async () => undefined,
-      endSession: async () => void steps.push("end-session"),
-    })
-    expect(await blocked.unenroll()).toEqual({ ok: false, code: "unenroll_forbidden" })
-    expect(steps).toEqual([])
   })
 
   it("reports an engine that cannot be started as unreachable", async () => {
@@ -229,11 +145,23 @@ describe("VS Code enrolment", () => {
         throw new Error("no engine")
       },
       request: engine({}).request,
-      prompts: { confirmHost: async () => true, confirmFingerprint: async () => true },
-      restart: async () => undefined,
-      endSession: async () => undefined,
     })
     expect(await enrollment.status()).toEqual({ ok: false, code: "engine_unreachable" })
+  })
+})
+
+describe("enrolment links", () => {
+  it("recognises the enrolment link path and nothing else", () => {
+    expect(isEnrolmentUri("/enroll")).toBe(true)
+    expect(isEnrolmentUri("/open")).toBe(false)
+    expect(isEnrolmentUri("/enroll/extra")).toBe(false)
+    expect(isEnrolmentUri("")).toBe(false)
+  })
+
+  it("refuses with guidance to ask an IT administrator", () => {
+    expect(ENROLMENT_NEEDS_ADMINISTRATOR).toBe(
+      "Enrolment needs administrator rights. Ask your IT administrator to enrol this device.",
+    )
   })
 })
 
@@ -249,39 +177,10 @@ describe("engine status shape", () => {
       createVsCodeEnrollment({
         connection: async () => connection,
         request: engine({ [`GET ${STATUS}`]: { status: 200, body: { data: body } } }).request,
-        prompts: { confirmHost: async () => true, confirmFingerprint: async () => true },
-        restart: async () => undefined,
-        endSession: async () => undefined,
       })
     const plain = { state: "enrolled", consoleHost: "console.example.com", source: "mdm" } as const
     expect(await make(plain).status()).toEqual({ ok: true, value: plain })
     expect((await make(status).status()).ok).toBe(false)
-  })
-})
-
-describe("inputFromUri", () => {
-  it("turns a VS Code enrolment URI into a console and token without contacting anything", () => {
-    expect(
-      inputFromUri({ path: "/enroll", query: `console=${encodeURIComponent(CONSOLE)}`, fragment: `token=${TOKEN}` }),
-    ).toEqual({
-      kind: "console",
-      consoleUrl: CONSOLE,
-      token: TOKEN,
-    })
-    expect(inputFromUri({ path: "/enroll", query: `console=${CONSOLE}`, fragment: `token=${TOKEN}` })).toEqual({
-      kind: "console",
-      consoleUrl: CONSOLE,
-      token: TOKEN,
-    })
-  })
-
-  it.each([
-    ["another path", { path: "/open", query: `console=${CONSOLE}`, fragment: `token=${TOKEN}` }],
-    ["a token in the query", { path: "/enroll", query: `console=${CONSOLE}&token=${TOKEN}`, fragment: "" }],
-    ["no console", { path: "/enroll", query: "", fragment: `token=${TOKEN}` }],
-    ["two consoles", { path: "/enroll", query: `console=${CONSOLE}&console=${CONSOLE}`, fragment: `token=${TOKEN}` }],
-  ])("ignores a URI with %s", (_name, uri) => {
-    expect(inputFromUri(uri)).toBeNull()
   })
 })
 

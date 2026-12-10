@@ -50,6 +50,7 @@ impl AppState {
                 self.open_kill_agents_picker();
                 None
             }
+            CommandId::Processes => self.open_background_processes(),
             CommandId::Share => self.open_share_dialog(),
             CommandId::Exports => self.open_exports_panel(),
             CommandId::Interrupt => self.interrupt_turn(),
@@ -161,7 +162,7 @@ impl AppState {
                 None
             }
             CommandId::Mode => {
-                self.cycle_mode();
+                self.cycle_mode(1);
                 None
             }
             CommandId::Plan => {
@@ -484,12 +485,12 @@ impl AppState {
         self.reverse_search = Some(ReverseSearch::default());
     }
 
-    pub(crate) fn cycle_mode(&mut self) {
-        if self.mode_agents().is_empty() {
+    pub(crate) fn cycle_mode(&mut self, direction: i32) {
+        if self.mode_agents().len() < 2 {
             self.toast("no other modes are available");
             return;
         }
-        self.cycle_agent(1);
+        self.cycle_agent(direction);
     }
 
     pub(crate) fn is_default_agent(&self, name: &str) -> bool {

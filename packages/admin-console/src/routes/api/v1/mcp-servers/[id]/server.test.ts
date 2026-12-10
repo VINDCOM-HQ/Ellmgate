@@ -581,7 +581,7 @@ describe("PATCH /api/v1/mcp-servers/[id] — call settings from the server form"
     expect(updates[0]).toMatchObject(SETTINGS)
   })
 
-  test("audits each changed call setting with its old and new value, and nothing for an unchanged one", async () => {
+  test("audits each changed call setting by name without its values, and nothing for an unchanged one", async () => {
     setRows("mcp_server", [
       storedServer({
         connectTimeoutMs: 45_000,
@@ -591,17 +591,20 @@ describe("PATCH /api/v1/mcp-servers/[id] — call settings from the server form"
       }),
     ])
     await put(SETTINGS)
-    expect(auditCalls.at(-1)?.details?.callSettingsChanged).toEqual({
-      toolCallTimeoutMs: { from: 30_000, to: 120_000 },
-      annotationTrust: { from: "untrusted", to: "trusted" },
-      capturePayloads: { from: false, to: true },
-    })
+    const details = auditCalls.at(-1)?.details
+    expect(details).not.toHaveProperty("callSettingsChanged")
+    const change = details?.change as { fields: string[]; masked: string[] } | undefined
+    expect(change?.fields).toEqual(expect.arrayContaining(["toolCallTimeoutMs", "annotationTrust", "capturePayloads"]))
+    expect(change?.fields).not.toContain("connectTimeoutMs")
+    expect(JSON.stringify(details)).not.toContain("120000")
   })
 
   test("records no call settings change when the form sends the stored values back", async () => {
     setRows("mcp_server", [storedServer(SETTINGS)])
     await put(SETTINGS)
-    expect(auditCalls.at(-1)?.details).not.toHaveProperty("callSettingsChanged")
+    const change = auditCalls.at(-1)?.details?.change as { fields: string[] } | undefined
+    expect(change?.fields).not.toEqual(expect.arrayContaining(["toolCallTimeoutMs"]))
+    expect(change?.fields).not.toContain("capturePayloads")
   })
 
   test("400 for a timeout outside 1 to 300 seconds, a fraction, or an unknown trust level", async () => {

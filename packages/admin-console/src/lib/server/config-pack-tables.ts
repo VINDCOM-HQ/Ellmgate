@@ -26,6 +26,7 @@ import { savableContentFilterProblem } from "#lib/server/content-filter-rules.ts
 import { PolicyType } from "#lib/policy-type.ts"
 import { isAttachmentType } from "#lib/attachment-policy.ts"
 import { attachmentRulesProblem, savableAttachmentRules } from "#lib/server/attachment-policy-rules.ts"
+import { freshRuleIds } from "#lib/server/policy-rule-ids.ts"
 
 function str(v: unknown, fallback = ""): string {
   return typeof v === "string" ? v : fallback
@@ -154,7 +155,7 @@ function buildPolicyValues(item: Record<string, unknown>) {
   return {
     name: str(item.name),
     type,
-    rules: jsonb(isAttachmentType(type) ? savableAttachmentRules(rules) : rules),
+    rules: jsonb(isAttachmentType(type) ? savableAttachmentRules(rules) : freshRuleIds(type, rules)),
     roleIds: jsonb([]),
     userIds: jsonb([]),
     priority: int(item.priority, 0),

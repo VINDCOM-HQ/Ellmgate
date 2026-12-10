@@ -332,9 +332,14 @@ describe("gateway agent tools follow the console policies", () => {
       priority: 2,
       roleIds: [],
       rules: [
-        { permission: "webfetch", pattern: "*", action: "deny" },
-        { permission: "webfetch", pattern: "https://docs.example.com/*", action: "allow" },
-        { permission: "bash", pattern: "*", action: "deny" },
+        { ruleId: "019b0a52-7c00-7a3e-9d41-5b2f8c6e3a01", permission: "webfetch", pattern: "*", action: "deny" },
+        {
+          ruleId: "019b0a52-7c00-7a3e-9d41-5b2f8c6e3a02",
+          permission: "webfetch",
+          pattern: "https://docs.example.com/*",
+          action: "allow",
+        },
+        { ruleId: "019b0a52-7c00-7a3e-9d41-5b2f8c6e3a03", permission: "bash", pattern: "*", action: "deny" },
       ],
     })
     try {
@@ -343,9 +348,15 @@ describe("gateway agent tools follow the console policies", () => {
       }
       const webfetch = body.data.find((tool) => tool.function.name === "webfetch")
       expect(webfetch?.policyRules).toEqual([
-        { permission: "webfetch", pattern: "*", action: "deny" },
-        { permission: "webfetch", pattern: "https://docs.example.com/*", action: "allow" },
+        { ruleId: "019b0a52-7c00-7a3e-9d41-5b2f8c6e3a01", permission: "webfetch", pattern: "*", action: "deny" },
+        {
+          ruleId: "019b0a52-7c00-7a3e-9d41-5b2f8c6e3a02",
+          permission: "webfetch",
+          pattern: "https://docs.example.com/*",
+          action: "allow",
+        },
       ])
+      expect(body.data.every((tool) => tool.policyRules.every((rule) => "ruleId" in rule))).toBe(true)
       matchedRoles = [OTHER_ROLE]
       expect(await toolNames(await listTools())).toEqual(["webfetch", "websearch"])
     } finally {

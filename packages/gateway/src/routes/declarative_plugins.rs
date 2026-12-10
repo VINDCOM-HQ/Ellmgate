@@ -9,8 +9,12 @@ use ellmgate_gateway_api::common::Data;
 
 use crate::admin::AdminClient;
 use crate::auth::AuthedUser;
-use crate::error::{GatewayError, Result};
+use crate::auth_context::AuthContext;
+use crate::error::{ForbiddenReason, GatewayError, Result};
 use crate::routes::house_reply::data;
+use crate::tool_approval::audit::{
+    AdminApprovalAudit, ApprovalAuditSink, AuditEntry, AuditedOutcome,
+};
 
 pub async fn list_declarative_plugins(
     authed: AuthedUser,
@@ -21,7 +25,7 @@ pub async fn list_declarative_plugins(
 }
 
 pub async fn execute_declarative_tool(
-    authed: AuthedUser,
+    authed: AuthContext,
     State(admin): State<Arc<dyn AdminClient>>,
     Path(plugin_name): Path<String>,
     Json(body): Json<DeclarativeToolCallRequest>,
@@ -44,6 +48,21 @@ pub async fn execute_declarative_tool(
         ));
     }
 
+    refuse_unattended_caller(&admin, &authed, &body.tool, &plugin_name).await?;
+
+    crate::tool_policy_gate::authorise_direct_call(
+        &admin,
+        &authed,
+        &crate::tool_policy::GatewayTool {
+            name: &body.tool,
+            kind: crate::tool_policy::GatewayToolKind::Plugin,
+            effect: crate::tool_policy::ToolEffect::Unknown,
+        },
+        &plugin_name,
+        &body.arguments,
+    )
+    .await?;
+
     crate::web::tool_args::guard_tool_arguments(
         &admin,
         authed.tenant(),
@@ -60,3 +79,38 @@ pub async fn execute_declarative_tool(
 
     Ok(data(DeclarativeToolCallResult { result }))
 }
+
+pub(crate) async fn refuse_unattended_caller(
+    admin: &Arc<dyn AdminClient>,
+    authed: &AuthContext,
+    tool: &str,
+    plugin_name: &str,
+) -> Result<()> {
+    if !authed.is_integration() && !authed.is_service() {
+        return Ok(());
+    }
+    tracing::warn!(
+        tool = %tool,
+        plugin = %plugin_name,
+        "declarative plugin call refused: integration keys and service callers cannot call plugin tools directly"
+    );
+    AdminApprovalAudit::new(
+        admin.clone(),
+        authed.clone(),
+        crate::tool_policy_gate::request_id(),
+        None,
+    )
+    .record(AuditEntry {
+        approval_id: uuid::Uuid::new_v4(),
+        outcome: AuditedOutcome::Unavailable,
+        tool_name: tool.to_string(),
+        server_name: plugin_name.to_string(),
+        policy: None,
+    })
+    .await;
+    Err(GatewayError::Forbidden(ForbiddenReason::ToolNotAllowed))
+}
+
+#[cfg(test)]
+#[path = "declarative_plugins_tests.rs"]
+mod tests;

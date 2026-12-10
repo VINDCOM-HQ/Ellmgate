@@ -12,12 +12,6 @@ const PAGE_SHELLS: Readonly<Record<string, Shell>> = {
   },
   "personas/+page.server.ts": { reason: "page shell; persona data comes from gated APIs" },
   "pricing/+page.server.ts": { reason: "page shell; pricing data comes from gated APIs" },
-  "wiki/review/+page.server.ts": {
-    reason: "HiveMind review queue; ABAC decides per reviewer and the queue reports allowed=false otherwise",
-  },
-  "wiki/audit/+page.server.ts": {
-    reason: "loadWikiAudit requires manage_knowledge",
-  },
 }
 
 const SERVER_LOAD = /(?:^|\/)\+(?:page|layout)\.server\.ts$/

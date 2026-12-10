@@ -23,7 +23,8 @@
       "webThreatFeeds": false,
       "botHosts": false,
       "evaluations": false,
-      "gatewayRequestLog": false
+      "gatewayRequestLog": false,
+      "documentRendering": false
     },
     "expiresAt": null,
     "status": "active",

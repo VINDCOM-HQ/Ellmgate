@@ -1,4 +1,4 @@
-import type { SendBlock } from "@/context/send-gate"
+import type { ComposerSendBlock } from "./composer-folder"
 
 export const SEND_BLOCKED_STATUS_ID = "prompt-send-blocked"
 
@@ -18,10 +18,18 @@ export function SendBlockedStatus(props: { message: string | undefined }) {
   )
 }
 
+type SendBlockedKey = "compose.wait.loading" | "compose.wait.pending" | "compose.wait.folder"
+
+const SEND_BLOCKED_KEYS: Record<ComposerSendBlock, SendBlockedKey> = {
+  config_loading: "compose.wait.loading",
+  config_pending: "compose.wait.pending",
+  folder_resolving: "compose.wait.folder",
+}
+
 export function sendBlockedText(
-  reason: SendBlock | undefined,
-  t: (key: "compose.wait.loading" | "compose.wait.pending") => string,
+  reason: ComposerSendBlock | undefined,
+  t: (key: SendBlockedKey) => string,
 ): string | undefined {
   if (!reason) return undefined
-  return t(reason === "config_loading" ? "compose.wait.loading" : "compose.wait.pending")
+  return t(SEND_BLOCKED_KEYS[reason])
 }

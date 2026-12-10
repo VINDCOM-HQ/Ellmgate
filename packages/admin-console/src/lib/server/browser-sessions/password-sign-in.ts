@@ -37,7 +37,7 @@ async function auditSignInFailure(attempt: SignInAttempt, reason: string): Promi
   await auditAuthEvent("auth_failure", {
     reason,
     ip: attempt.clientIp,
-    usernameHash: attemptedUsernameHash(attempt.username),
+    usernameHash: await attemptedUsernameHash(attempt.username),
     path: BrowserSessionPaths.COLLECTION,
   })
 }

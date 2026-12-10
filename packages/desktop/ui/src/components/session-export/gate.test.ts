@@ -8,6 +8,7 @@ const SETTINGS = {
   sessionExports: POLICY,
   effortPolicy: null,
   logging: null,
+  execution: { elevated: false, kinds: [], effective: "refuse" as const },
 }
 
 describe("sessionExportsEnabled", () => {

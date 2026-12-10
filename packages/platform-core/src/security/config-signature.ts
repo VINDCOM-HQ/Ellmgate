@@ -62,6 +62,7 @@ export namespace ConfigSignature {
     "bot_policy",
     "bot_revocations",
     "sign_in_settings",
+    "agent_policy",
   ])
   export type Typ = z.infer<typeof Typ>
 
@@ -71,6 +72,7 @@ export namespace ConfigSignature {
     "user_key",
     "bot_policy",
     "bot_revocations",
+    "agent_policy",
   ])
   const FIRST_USE_TYPES: ReadonlySet<Typ> = new Set<Typ>(["bootstrap", "enrollment"])
 

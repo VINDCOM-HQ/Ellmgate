@@ -6,6 +6,9 @@ import { mockAuditSigningKey } from "#lib/server/audit-signing.test-support.ts"
 mockAuditSigningKey()
 
 let gatewayCaller: "service" | "missing" | "wrong" = "service"
+const detail = { full: true }
+
+mock.module("#lib/server/audit-detail-edition.ts", () => ({ recordsFullAuditDetail: async () => detail.full }))
 const inserted: Array<Record<string, unknown>> = []
 
 mock.module("#lib/server/gateway-auth.ts", () => ({
@@ -30,6 +33,8 @@ mock.module("#db", () => ({
 }))
 
 const { POST } = await import("./+server")
+const Receipts = await import("#lib/server/audit-ingest-receipt.ts")
+Receipts.useAuditReceiptStore(Receipts.createMemoryAuditReceiptStore())
 
 const TENANT = "a1111111-1111-4111-8111-111111111111"
 const USER = "b2222222-2222-4222-8222-222222222222"
@@ -100,6 +105,7 @@ function expectedRow(event: ApprovalEvent) {
 
 beforeEach(() => {
   gatewayCaller = "service"
+  detail.full = true
   inserted.length = 0
 })
 
@@ -141,6 +147,59 @@ describe("POST /internal/v1/gateway/tool-approval-audit-events", () => {
     expect(Object.keys(details).sort()).toEqual(
       ["authMethod", "integrationKeyId", "occurredAt", "requestId", "serverName", "sessionId", "toolName"].sort(),
     )
+  })
+
+  it("stores the refusal class and block counts of a repeated block in every edition", async () => {
+    detail.full = false
+    const event = {
+      ...baseEvent,
+      action: "gateway.tool_approval.repeated_block",
+      refusalClass: "file_delete",
+      blocks: 5,
+      blockLimit: 5,
+    }
+    const response = await post(event)
+    expect(response.status).toBe(202)
+    const details = (inserted[0]?.details ?? {}) as Record<string, unknown>
+    expect(details.refusalClass).toBe("file_delete")
+    expect(details.blocks).toBe(5)
+    expect(details.blockLimit).toBe(5)
+    expect(details.serverName).toBeUndefined()
+  })
+
+  it("records an unavailable session block counter with no tool or server", async () => {
+    const event = {
+      ...baseEvent,
+      action: "gateway.tool_approval.block_count_unavailable",
+      toolName: null,
+      serverName: null,
+    }
+    const response = await post(event)
+    expect(response.status).toBe(202)
+    expect(inserted).toHaveLength(1)
+    expect(inserted[0]?.action).toBe("gateway.tool_approval.block_count_unavailable")
+    const details = (inserted[0]?.details ?? {}) as Record<string, unknown>
+    expect(details.toolName).toBeNull()
+    expect(details.serverName ?? null).toBeNull()
+    expect(details.sessionId).toBe(baseEvent.sessionId)
+    expect(details.refusalClass).toBeUndefined()
+  })
+
+  it("rejects an unavailable block counter that names a tool", async () => {
+    const response = await post({ ...baseEvent, action: "gateway.tool_approval.block_count_unavailable" })
+    expect(response.status).toBe(400)
+    expect(inserted).toEqual([])
+  })
+
+  it("leaves the MCP server name out without the auditTrail licence", async () => {
+    detail.full = false
+    const response = await post(baseEvent)
+    expect(response.status).toBe(202)
+    const details = (inserted[0]?.details ?? {}) as Record<string, unknown>
+    expect(Object.keys(details).sort()).toEqual(
+      ["authMethod", "integrationKeyId", "occurredAt", "requestId", "sessionId", "toolName"].sort(),
+    )
+    expect(inserted[0]?.action).toBe(baseEvent.action)
   })
 
   it("refuses a request with no service bearer", async () => {

@@ -69,6 +69,14 @@ impl Presenter<'_> {
     };
 }
 
+pub(in crate::enrollment) fn live_key(
+    store: &SecureStore,
+    console: &AdminConsole,
+) -> Option<(String, String)> {
+    let key = load(store, console).ok()??;
+    Some((key.enrollment_id, key.key.public_key()))
+}
+
 pub(in crate::enrollment) fn plan_with(
     store: &SecureStore,
     console: &AdminConsole,
@@ -243,10 +251,58 @@ const REREGISTRATION_IDLE: Reregistration = Reregistration {
     last_attempt: None,
 };
 
+#[cfg(not(test))]
 fn reregistration_slot() -> &'static Mutex<Reregistration> {
     static SLOT: Mutex<Reregistration> = Mutex::new(REREGISTRATION_IDLE);
     &SLOT
 }
+
+#[cfg(test)]
+mod reregistration_scope {
+    use std::cell::Cell;
+    use std::sync::Mutex;
+
+    use super::{REREGISTRATION_IDLE, Reregistration};
+
+    thread_local! {
+        static SCOPED: Cell<Option<&'static Mutex<Reregistration>>> = const { Cell::new(None) };
+    }
+
+    pub(super) fn reregistration_slot() -> &'static Mutex<Reregistration> {
+        SCOPED.with(|cell| {
+            cell.get().unwrap_or_else(|| {
+                let fresh: &'static Mutex<Reregistration> =
+                    Box::leak(Box::new(Mutex::new(REREGISTRATION_IDLE)));
+                cell.set(Some(fresh));
+                fresh
+            })
+        })
+    }
+
+    struct Entered(Option<&'static Mutex<Reregistration>>);
+
+    impl Drop for Entered {
+        fn drop(&mut self) {
+            SCOPED.with(|cell| cell.set(self.0));
+        }
+    }
+
+    pub(crate) fn carried<F, T>(work: F) -> impl FnOnce() -> T + Send + 'static
+    where
+        F: FnOnce() -> T + Send + 'static,
+    {
+        let scoped = reregistration_slot();
+        move || {
+            let _entered = Entered(SCOPED.with(|cell| cell.replace(Some(scoped))));
+            work()
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) use reregistration_scope::carried;
+#[cfg(test)]
+use reregistration_scope::reregistration_slot;
 
 fn within_window(last: Option<u64>, now_seconds: u64) -> bool {
     last.is_some_and(|last| now_seconds < last.saturating_add(REREGISTER_INTERVAL_SECONDS))

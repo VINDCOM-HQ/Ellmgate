@@ -46,7 +46,17 @@ mock.module("#lib/server/auth.ts", () => ({
   requireAuth: access.requireAuth,
   requireRole: access.requireRole,
 }))
-mock.module("#lib/server/audit.ts", () => ({ auditLog: async () => {} }))
+const auditDetails: Array<Record<string, unknown> | undefined> = []
+mock.module("#lib/server/audit.ts", () => ({
+  auditLog: async (
+    _auth: unknown,
+    _request: Request,
+    _status: number,
+    options?: { details?: Record<string, unknown> },
+  ) => {
+    auditDetails.push(options?.details)
+  },
+}))
 mock.module("#lib/server/config-publisher.ts", () => ({ ConfigPublisher: { publishConfigChanged: () => {} } }))
 mock.module("#lib/server/assistant-persona.ts", () => ({ clearConsoleAssistantPersonaIfMatches: async () => {} }))
 mock.module("#lib/server/persona-default-guard.ts", () => ({
@@ -72,8 +82,7 @@ const call = (method: "PATCH" | "DELETE", id: string, body?: unknown) => {
 
 const personaWrites = () => fake.writes.filter((write) => write.table === "agent_persona")
 
-const message = async (response: Response) =>
-  ((await response.json()) as { error: { message: string } }).error.message
+const message = async (response: Response) => ((await response.json()) as { error: { message: string } }).error.message
 
 describe("built-in personas on the persona routes", () => {
   beforeEach(() => {
@@ -81,6 +90,7 @@ describe("built-in personas on the persona routes", () => {
     fake.writes.length = 0
     guardCalls.length = 0
     guardRefusals.clear()
+    auditDetails.length = 0
   })
 
   it("refuses to delete a built-in persona and points at the Built-in agents switch", async () => {
@@ -108,6 +118,11 @@ describe("built-in personas on the persona routes", () => {
       { tenantId: HOME_TENANT_ID, change: { kind: "delete", id: CODER } },
       { tenantId: HOME_TENANT_ID, change: { kind: "update", id: CODER, fields: { enabled: false } } },
     ])
+  })
+
+  it("records which persona fields an edit changed and masks the prompt", async () => {
+    expect((await call("PATCH", CODER, { description: "Writes code.", prompt: "Write tidy code." })).status).toBe(200)
+    expect(auditDetails).toEqual([{ change: { v: 1, fields: ["prompt", "description"], masked: ["prompt"] } }])
   })
 
   it("deletes a custom persona the guard allows", async () => {

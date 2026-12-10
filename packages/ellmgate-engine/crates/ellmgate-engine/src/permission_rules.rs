@@ -74,7 +74,19 @@ fn ordered_rule(entry: &Value) -> Option<Value> {
         .get("pattern")
         .and_then(Value::as_str)
         .unwrap_or(EVERY_TARGET);
-    Some(scoped_rule(permission, pattern, action))
+    let mut rule = scoped_rule(permission, pattern, action);
+    if let Some(fields) = rule.as_object_mut() {
+        if let Some(position) = entry.get("position").and_then(Value::as_u64) {
+            fields.insert(String::from("position"), Value::from(position));
+        }
+        if let Some(id) = entry.get("ruleId").and_then(Value::as_str) {
+            fields.insert(String::from("ruleId"), Value::from(id));
+        }
+        if let Some(on_block) = entry.get("onBlock").and_then(Value::as_str) {
+            fields.insert(String::from("onBlock"), Value::from(on_block));
+        }
+    }
+    Some(rule)
 }
 
 pub fn from_ordered_rules(rules: &Value) -> Vec<Value> {
@@ -88,7 +100,7 @@ pub fn by_specificity(rules: Vec<Value>) -> Vec<Value> {
     let mut ranked = rules;
     ranked.sort_by_key(|rule| {
         ellmgate_engine_config::rule_resolution::rule_rank(
-            field(rule, "permission"),
+            &rule_permission(rule),
             field(rule, "pattern"),
             RuleAction::parse(field(rule, "action")),
         )
@@ -120,6 +132,7 @@ pub fn wildcard_match(text: &str, pattern: &str) -> bool {
 pub enum TargetKind {
     Text,
     ArgumentKey,
+    Url,
 }
 
 impl TargetKind {
@@ -135,6 +148,11 @@ impl TargetKind {
     fn matches(self, target: &str, pattern: &str, action: &str) -> bool {
         match self {
             Self::Text => wildcard_match(target, pattern),
+            Self::Url => ellmgate_engine_config::url_rule::url_rule_matches(
+                target,
+                pattern,
+                RuleAction::parse(action),
+            ),
             Self::ArgumentKey => ellmgate_engine_config::tool_argument_key::argument_rule_matches(
                 target,
                 pattern,
@@ -146,6 +164,10 @@ impl TargetKind {
 
 fn field<'a>(rule: &'a Value, key: &str) -> &'a str {
     rule.get(key).and_then(Value::as_str).unwrap_or("")
+}
+
+pub(crate) fn rule_permission(rule: &Value) -> std::borrow::Cow<'_, str> {
+    crate::capability::canonical_permission(field(rule, "permission"))
 }
 
 fn is_intent_rule(rule: &Value) -> bool {
@@ -188,6 +210,16 @@ pub(crate) fn governing_rule<'a>(
         )
 }
 
+fn url_kind(kind: TargetKind, permission: &str, target: &str) -> TargetKind {
+    let network = permission == crate::capability::Capability::NetworkOutbound.permission();
+    let url_tool = ellmgate_engine_config::tool_argument_key::is_url_target(permission);
+    if kind == TargetKind::Text && (url_tool || (network && target.contains("://"))) {
+        TargetKind::Url
+    } else {
+        kind
+    }
+}
+
 pub fn evaluate_rule<'a>(
     permission: &str,
     pattern: &str,
@@ -203,11 +235,14 @@ pub fn evaluate_rule_for<'a>(
     rulesets: &[&'a [Value]],
 ) -> Option<&'a Value> {
     let target = pattern.replace('\\', "/");
+    let permission = crate::capability::canonical_permission(permission);
+    let permission = permission.as_ref();
+    let kind = url_kind(kind, permission, &target);
     governing_rule(rulesets, |rule| {
         !is_intent_rule(rule)
             && !is_authority_only(rule)
             && !traversal_blocks_allow(permission, &target, rule)
-            && wildcard_match(permission, field(rule, "permission"))
+            && wildcard_match(permission, &rule_permission(rule))
             && kind.matches(&target, field(rule, "pattern"), field(rule, "action"))
     })
 }
@@ -222,3 +257,7 @@ pub fn evaluate(permission: &str, pattern: &str, rulesets: &[&[Value]]) -> Strin
 #[cfg(test)]
 #[path = "permission_rules_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "url_rule_parity_tests.rs"]
+mod url_rule_parity_tests;

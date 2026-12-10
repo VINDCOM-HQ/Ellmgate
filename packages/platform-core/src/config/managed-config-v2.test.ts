@@ -45,7 +45,7 @@ describe("ManagedConfigV2", () => {
     expect(result.data.formatVersion).toBe(2)
     expect(result.data.personas).toHaveLength(3)
     expect(result.data.toolPermissions).toHaveLength(7)
-    expect(Object.keys(result.data.extensions)).toEqual(["hiveMind"])
+    expect(Object.keys(result.data.extensions)).toEqual(["exampleExtension"])
   })
 
   it("types every managed section", async () => {
@@ -61,6 +61,21 @@ describe("ManagedConfigV2", () => {
     expect(config.sessionExports?.adminContentAccess).toBe("full")
     expect(config.declarativePlugins[0]?.manifest.tools).toHaveLength(2)
     expect(config.approvedModels.map((model) => model.reasoning)).toEqual([true, false])
+  })
+
+  it("accepts the engine contract the schema allows and asks for an update above it", async () => {
+    const base = await validConfig()
+    const schema = z
+      .object({ properties: z.object({ requiredEngineContract: z.object({ maximum: z.number() }) }) })
+      .parse(JSON.parse(await Bun.file(new URL("../config.v2.schema.json", FIXTURES)).text()))
+    expect(schema.properties.requiredEngineContract.maximum).toBe(ManagedConfigV2.ENGINE_CONTRACT)
+    expect(ManagedConfigV2.parse({ ...base, requiredEngineContract: ManagedConfigV2.ENGINE_CONTRACT }).success).toBe(true)
+    const newer = ManagedConfigV2.parse({ ...base, requiredEngineContract: ManagedConfigV2.ENGINE_CONTRACT + 1, extra: 1 })
+    expect(newer.success).toBe(false)
+    if (newer.success) return
+    expect(newer.issues).toEqual([
+      expect.objectContaining({ code: "engine_update_required", path: "/requiredEngineContract" }),
+    ])
   })
 
   it("keeps the shared fixture unchanged", async () => {
@@ -109,10 +124,12 @@ describe("ManagedConfigV2", () => {
     expect(result.issues[0]).toMatchObject({ code: "not_an_object", path: "/config" })
   })
 
-  it("expresses deny, ask every time and ask with the session remembered", () => {
+  it("lets ask take a session answer and ask every time never", () => {
+    expect(ManagedConfigV2.acceptsSessionReply("ask")).toBe(true)
     expect(ManagedConfigV2.acceptsSessionReply("ask_allow_session")).toBe(true)
-    expect(ManagedConfigV2.acceptsSessionReply("ask")).toBe(false)
+    expect(ManagedConfigV2.acceptsSessionReply("ask_every_time")).toBe(false)
     expect(ManagedConfigV2.acceptsSessionReply("deny")).toBe(false)
+    expect(ManagedConfigV2.PermissionAction.safeParse("ask_every_time").success).toBe(true)
     expect(ManagedConfigV2.PermissionAction.safeParse("always").success).toBe(false)
   })
 
@@ -144,6 +161,43 @@ describe("ManagedConfigV2", () => {
   it("keeps retired keys out of the body", () => {
     const keys = new Set(Object.keys(ManagedConfigV2.Body.shape))
     expect(ManagedConfigV2.RETIRED_KEYS.filter((key) => keys.has(key))).toEqual([])
+  })
+})
+
+describe("ManagedConfigV2 rule identity", () => {
+  const rule = { permission: "bash", pattern: "*", action: "ask" } as const
+
+  it("carries the console's rule id on every delivered rule", async () => {
+    const result = ManagedConfigV2.parse(await validConfig())
+    if (!result.success) throw new Error("fixture must parse")
+    const ids = result.data.toolPermissions.map((entry) => entry.ruleId)
+    expect(ids.every((id) => ManagedConfigV2.RuleId.safeParse(id).success)).toBe(true)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it("requires a rule id on organisation rules and leaves persona rules without one", async () => {
+    const base = await validConfig()
+    const missing = ManagedConfigV2.parse({ ...base, toolPermissions: [rule] })
+    expect(missing.success).toBe(false)
+    if (!missing.success) expect(missing.issues[0]).toMatchObject({ code: "invalid_shape", path: "/toolPermissions/0/ruleId" })
+    expect(ManagedConfigV2.Persona.shape.permissions.element.safeParse(rule).success).toBe(true)
+  })
+
+  it("accepts opaque ids and refuses ones a key could not carry", () => {
+    for (const ruleId of ["019b0a52-7c00-7a3e-9d41-5b2f8c6e1a01", "a", "policy:1.rule_2-x", "r".repeat(128)]) {
+      expect({ ruleId, ok: ManagedConfigV2.ToolPermissionRule.safeParse({ ...rule, ruleId }).success }).toEqual({ ruleId, ok: true })
+    }
+    for (const ruleId of ["", " a", "a b", "-a", "r".repeat(129), "a/b", "a\u0000b"]) {
+      expect({ ruleId, ok: ManagedConfigV2.ToolPermissionRule.safeParse({ ...rule, ruleId }).success }).toEqual({ ruleId, ok: false })
+    }
+  })
+
+  it("refuses the same rule id twice", async () => {
+    const base = await validConfig()
+    const ruleId = "019b0a52-7c00-7a3e-9d41-5b2f8c6e1a01"
+    const result = ManagedConfigV2.parse({ ...base, toolPermissions: [{ ...rule, ruleId }, { ...rule, action: "deny", ruleId }] })
+    expect(result.success).toBe(false)
+    if (!result.success) expect(result.issues).toEqual([expect.objectContaining({ code: "duplicate_name", path: "/toolPermissions/1/ruleId" })])
   })
 })
 
@@ -185,26 +239,31 @@ describe("ManagedConfigV2 licence block", () => {
   })
 })
 
-describe("ManagedConfigV2 HiveMind participation", () => {
-  const section = { enabled: true, collections: [], projects: [], teams: [] }
-
-  it("accepts the enabled and mandatory participation modes", async () => {
+describe("ManagedConfigV2 extension sections", () => {
+  it("accepts and keeps any named extension section object", async () => {
     const base = await validConfig()
-    for (const participationMode of ["enabled", "mandatory"]) {
-      const body = { ...base, extensions: { hiveMind: { ...section, participationMode } } }
+    for (const key of ["exampleExtension", "a", "anotherSection2"]) {
+      const body = { ...base, extensions: { [key]: { enabled: true } } }
       const result = ManagedConfigV2.parse(body)
-      expect({ participationMode, success: result.success }).toEqual({ participationMode, success: true })
+      expect({ key, success: result.success }).toEqual({ key, success: true })
+      if (result.success) expect(result.data.extensions[key]).toEqual({ enabled: true })
     }
   })
 
-  it("rejects any other participation mode", async () => {
+  it("refuses an extension section with a bad name or a body that is not an object", async () => {
     const base = await validConfig()
-    for (const participationMode of ["disabled", "shadow", "MANDATORY", ""]) {
-      const body = { ...base, extensions: { hiveMind: { ...section, participationMode } } }
-      expect({ participationMode, success: ManagedConfigV2.parse(body).success }).toEqual({
-        participationMode,
-        success: false,
-      })
+    const cases: readonly (readonly [string, unknown])[] = [
+      ["Example", {}],
+      ["example-extension", {}],
+      ["1example", {}],
+      [`a${"b".repeat(64)}`, {}],
+      ["exampleExtension", true],
+      ["exampleExtension", ["enabled"]],
+    ]
+    for (const [key, section] of cases) {
+      const result = ManagedConfigV2.parse({ ...base, extensions: { [key]: section } })
+      expect({ key, success: result.success }).toEqual({ key, success: false })
+      if (!result.success) expect(result.issues[0]?.code).toBe("invalid_shape")
     }
   })
 })

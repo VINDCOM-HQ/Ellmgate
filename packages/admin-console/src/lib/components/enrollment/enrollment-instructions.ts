@@ -78,7 +78,7 @@ export namespace EnrollmentInstructions {
       : "The token is not shown. Confirm the deployment fingerprint when the TUI asks."
     return {
       title: "Terminal (TUI)",
-      text: `Run the command for the device's system, then paste the token and press Enter. ${check}`,
+      text: `From an elevated administrator shell for the account that uses Ellmgate, run the command for the device's system, then paste the token and press Enter. ${check}`,
       commands: installedTuiCommands(input.consoleUrl, fingerprint),
       note: "ellmgate-tui is on the PATH only on Linux; the Windows and macOS commands give its full installed path.",
     }
@@ -89,19 +89,13 @@ export namespace EnrollmentInstructions {
       title: "Development checkout",
       text: "From the repository root, run the TUI this way instead.",
       commands: [{ label: null, line: tuiCommand(DEVELOPMENT_TUI, input.consoleUrl, fingerprint) }],
-      note: "Development Desktop builds do not register ellmgate:// links; paste the link under Settings, Device enrolment.",
+      note: "Run it from an elevated administrator shell; the engine refuses enrolment without administrator rights.",
     }
   }
 
-  const DESKTOP_STEP: Step = {
-    title: "Desktop app",
-    text: "Open the enrolment link on the device, or paste it under Settings, Device enrolment. Every Ellmgate installer includes the Desktop app, which opens ellmgate:// links.",
-    commands: [],
-  }
-
-  const VSCODE_STEP: Step = {
-    title: "VS Code",
-    text: "Run Ellmgate: Enrol Device from the Command Palette and paste the enrolment link.",
+  const ADMINISTRATOR_STEP: Step = {
+    title: "Administrator rights",
+    text: "Enrolling or unenrolling a device needs administrator rights on it. The Desktop app and VS Code only show the enrolment status and refuse enrolment links; an administrator enrols the device with the command below.",
     commands: [],
   }
 
@@ -138,7 +132,7 @@ export namespace EnrollmentInstructions {
 
   const SINGLE_DEVICE_STEP: Step = {
     title: "One person's device",
-    text: "A bulk token is only for MDM machine enrolment; do not give it to device owners. To enrol one person's device in the Desktop app, VS Code or the TUI, create a Single device token instead.",
+    text: "A bulk token is only for MDM machine enrolment; do not give it to device owners. To enrol one person's device with the TUI from an administrator shell, create a Single device token instead.",
     commands: [],
   }
 
@@ -149,7 +143,7 @@ export namespace EnrollmentInstructions {
 
   function singleDeviceSteps(input: Input, expected: string | null): readonly Step[] {
     const development = input.development ? [developmentStep(input, expected)] : []
-    return [DESKTOP_STEP, VSCODE_STEP, terminalStep(input, expected), ...development, SHARED_STEP, BROWSER_STEP]
+    return [ADMINISTRATOR_STEP, terminalStep(input, expected), ...development, SHARED_STEP, BROWSER_STEP]
   }
 
   export function build(input: Input): Instructions {

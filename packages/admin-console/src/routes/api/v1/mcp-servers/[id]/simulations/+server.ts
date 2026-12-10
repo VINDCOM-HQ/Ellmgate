@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm"
 import { db } from "#db"
 import { mcpServerTable } from "#schema"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, handleError, ApiError } from "#lib/server/api-utils.ts"
 import { resolveMcpAccess } from "#lib/server/mcp-access.ts"
 import {
@@ -43,7 +43,8 @@ export const POST: RequestHandler = async ({ request, params }) => {
     const allowedTools = decision.allowedTools.filter((entry) => entry.mcpServerId === serverId)
     const deniedTools = decision.deniedTools.filter((entry) => entry.mcpServerId === serverId)
 
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
+      fields: [],
       details: {
         operation: "mcp.grant.simulate",
         mcpServerId: serverId,

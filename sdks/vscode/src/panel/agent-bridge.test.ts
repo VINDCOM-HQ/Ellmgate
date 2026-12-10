@@ -449,3 +449,86 @@ describe("mainAgentsFrom", () => {
     expect(mainAgentsFrom([{ name: "build", mode: "primary" }])).toEqual([])
   })
 })
+
+describe("organisation policy requests", () => {
+  const heldSession = () =>
+    new Response(
+      JSON.stringify({
+        data: {
+          ...(recordedExchange("getSession", "basic").response.body as { data: Record<string, unknown> }).data,
+          policyHold: {
+            class: "file_delete",
+            heldAt: "2024-11-14T02:07:40.000Z",
+            reason: "session_limit",
+            acknowledgementRequired: true,
+          },
+        },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )
+
+  it("reads the session's hold and acknowledges it", async () => {
+    const client = bridge(
+      routed({
+        getSession: heldSession,
+        acknowledgePolicyHold: () => replay(recordedExchange("acknowledgePolicyHold", "basic")),
+      }),
+    )
+    expect((await client.policyHold(SESSION_ID))?.reason).toBe("session_limit")
+    await client.acknowledgePolicyHold(SESSION_ID)
+    expect(operations()).toEqual(["getSession", "acknowledgePolicyHold"])
+  })
+
+  it("lists and stops background processes, treating an already ended process as stopped", async () => {
+    const client = bridge(
+      routed({
+        listBackgroundProcesses: () => replay(recordedExchange("listBackgroundProcesses", "one")),
+        stopBackgroundProcess: () => replay(recordedExchange("stopBackgroundProcess", "not-found")),
+      }),
+    )
+    const processes = await client.listBackgroundProcesses(SESSION_ID)
+    expect(processes.map((process) => process.id)).toEqual(["bp_3f9a1c2d4e5b6a70"])
+    await client.stopBackgroundProcess(SESSION_ID, "bp_3f9a1c2d4e5b6a70")
+    expect(operations()).toEqual(["listBackgroundProcesses", "stopBackgroundProcess"])
+  })
+
+  it("reads the engine's execution status from the effective settings, without the workspace header", async () => {
+    const client = bridge(
+      routed({ getEffectiveSettings: () => replay(recordedExchange("getEffectiveSettings", "managed")) }),
+    )
+    expect(await client.executionStatus()).toEqual({
+      elevated: true,
+      kinds: ["administrators", "full_token", "high_integrity"],
+      effective: "refuse",
+    })
+    expect(operations()).toEqual(["getEffectiveSettings"])
+    expect(recorded[0]?.headers["x-ellmgate-workspace"]).toBeUndefined()
+  })
+
+  it("has no execution status when the engine refuses or answers outside the contract", async () => {
+    const refused = bridge(routed({ getEffectiveSettings: () => new Response("no", { status: 503 }) }))
+    expect(await refused.executionStatus()).toBeNull()
+    const malformed = bridge(
+      routed({
+        getEffectiveSettings: () =>
+          new Response(JSON.stringify({ data: { execution: { elevated: "yes" } } }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+      }),
+    )
+    expect(await malformed.executionStatus()).toBeNull()
+  })
+
+  it("keeps the code of a policy_hold refusal so the panel can show the hold", async () => {
+    const client = bridge(
+      routed({
+        createSession: created,
+        startTurn: () => replay(recordedExchange("startTurn", "policy-hold")),
+      }),
+    )
+    const failure = await client.submitPrompt("carry on", []).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(EngineRefusalError)
+    expect((failure as EngineRefusalError).code).toBe("policy_hold")
+  })
+})

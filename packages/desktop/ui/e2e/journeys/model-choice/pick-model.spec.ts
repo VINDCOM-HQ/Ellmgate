@@ -4,8 +4,10 @@ import { searchBox } from "../../pages/dialogs"
 import { describeModelRow, openModelPicker } from "../../pages/models"
 import { choosePickerRow } from "../../pages/pickers"
 import { dom } from "../../support/dom-hooks"
+import { offerTestModels } from "../../support/offered-models"
 
 test("choosing a model in the picker shows it in the composer footer", async ({ page, openSession }) => {
+  await offerTestModels(page)
   await openSession()
 
   const picker = await openModelPicker(page)

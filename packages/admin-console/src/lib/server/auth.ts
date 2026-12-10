@@ -406,7 +406,17 @@ export async function requireRoleForAction(
 export const APP_SIGN_IN_EVENT = "local.app_sign_in"
 export const APP_SIGN_IN_SUCCESS = "success"
 
-export type AuthEvent = "login" | "logout" | "refresh" | "auth_failure" | typeof APP_SIGN_IN_EVENT
+export const TOKEN_GRANT_EVENT = "oidc.token_grant"
+
+export type TokenGrantType = "authorization_code" | "refresh_token" | "token_exchange"
+
+export type AuthEvent =
+  | "login"
+  | "logout"
+  | "refresh"
+  | "auth_failure"
+  | typeof APP_SIGN_IN_EVENT
+  | typeof TOKEN_GRANT_EVENT
 
 export interface AuthEventDetails {
   readonly tenantId?: string
@@ -417,6 +427,8 @@ export interface AuthEventDetails {
   readonly usernameHash?: string
   readonly path?: string
   readonly subjectSpace?: SubjectSpace
+  readonly clientId?: string
+  readonly grantType?: TokenGrantType
 }
 
 export const ALWAYS_RECORDED_AUTH_FAILURES: ReadonlySet<string> = new Set(["account_locked"])
@@ -452,6 +464,8 @@ function authEventDetails(details: AuthEventDetails, at: Date): Record<string, u
     ...(details.usernameHash ? { usernameHash: details.usernameHash } : {}),
     ...(details.path ? { path: details.path } : {}),
     ...(details.userId && !isValidUuid(details.userId) ? { subject: details.userId } : {}),
+    ...(details.clientId ? { clientId: details.clientId } : {}),
+    ...(details.grantType ? { grantType: details.grantType } : {}),
   }
 }
 

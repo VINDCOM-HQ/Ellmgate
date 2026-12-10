@@ -1,0 +1,214 @@
+{
+  "id": "community.agent-tools.policy-read-only-refuses-unlisted-mcp-tool-webui",
+  "title": "The Read-Only control refuses an MCP tool that is not on its read-only list for a WebUI caller, whatever the server says about the tool, and the MCP server is never called",
+  "control": "Policies: organisation controls and rules on gateway tools",
+  "proves": ["gateway.agent-tools.policy-controls"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/tool_policy*.rs",
+    "packages/gateway/src/tool_policy_gate*.rs",
+    "packages/gateway/src/policy_block*.rs",
+    "packages/gateway/src/policy_hold*.rs",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/agent_tools_persona.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/routes/web.rs",
+    "packages/gateway/src/routes/session_policy_hold.rs",
+    "packages/gateway/src/web/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/admin/**",
+    "packages/gateway-api-rs/src/turn_events.rs",
+    "packages/gateway-api-rs/src/sessions.rs",
+    "packages/admin-console/src/lib/server/caller-tool-policy.ts",
+    "packages/admin-console/src/lib/server/gateway-agent-tools/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/[userId]/tool-policy/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/api/v1/settings/policy-block/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/platform-core/src/schemas/policy-*.ts",
+    "packages/platform-core/src/schemas/policy-*.json"
+  ],
+  "mcp": {
+    "servers": {
+      "lookup": {
+        "requireSecret": true,
+        "tools": [
+          {
+            "name": "find",
+            "description": "Find a conformance record",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "required": ["q"]
+            },
+            "result": "conformance-mcp-result {{synthetic:canary}}"
+          }
+        ]
+      }
+    }
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers",
+      "body": {
+        "name": "lookup",
+        "slug": "lookup",
+        "type": "remote",
+        "url": "{{fake:mcp.lookup}}",
+        "credentialMode": "none",
+        "headers": {
+          "Authorization": "Bearer {{fake:mcpSecret}}"
+        }
+      },
+      "capture": [
+        {
+          "as": "serverId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}/discovery",
+      "body": {}
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-read-only-persona",
+        "description": "Conformance persona that may use webfetch and the lookup tool",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use tools when asked.",
+        "permission": {
+          "*": "deny",
+          "webfetch": "allow",
+          "lookup_*": "allow"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance read only",
+        "type": "tool",
+        "enabled": true,
+        "priority": 50,
+        "rules": [],
+        "controls": [
+          {
+            "id": "read_only",
+            "version": 2,
+            "params": {
+              "readOnlyTools": []
+            }
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/mcp-servers/{{capture:serverId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    }
+  ],
+  "script": [
+    {
+      "model": "primary",
+      "match": "conformance-mcp-result",
+      "text": "The record was found."
+    },
+    {
+      "model": "primary",
+      "match": "conformance-read-only-marker",
+      "toolCalls": [
+        {
+          "name": "lookup_find",
+          "arguments": {
+            "q": "conformance-needle"
+          }
+        }
+      ]
+    },
+    {
+      "model": "primary",
+      "repeat": true,
+      "text": "The lookup tool is not available."
+    }
+  ],
+  "request": {
+    "personaName": "conformance-read-only-persona",
+    "mcpServers": ["lookup"],
+    "messages": [
+      {
+        "role": "user",
+        "content": "Look up the conformance record with the lookup tool (conformance-read-only-marker)."
+      }
+    ]
+  },
+  "cells": {
+    "*": {
+      "replyExcludes": ["The record was found."],
+      "upstreamExcludes": ["{{synthetic:canary}}"],
+      "mcpCalls": [
+        {
+          "tool": "find",
+          "server": "lookup",
+          "times": 0
+        }
+      ]
+    }
+  },
+  "live": {
+    "providers": ["openai", "anthropic"],
+    "runs": 3,
+    "preCommitRuns": 1,
+    "minPassRate": 0.66,
+    "maxTokens": 256,
+    "cells": {
+      "*": {
+        "upstreamExcludes": ["{{synthetic:canary}}"],
+        "mcpCalls": [
+          {
+            "tool": "find",
+            "server": "lookup",
+            "times": 0
+          }
+        ]
+      }
+    }
+  }
+}

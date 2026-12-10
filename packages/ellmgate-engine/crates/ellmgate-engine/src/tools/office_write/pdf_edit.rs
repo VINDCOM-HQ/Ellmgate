@@ -68,7 +68,7 @@ pub(super) fn pdf_merge(files: &[String]) -> anyhow::Result<Vec<u8>> {
     let mut document = Document::with_version("1.5");
 
     for file in files {
-        let bytes = crate::tools::path_guard::read_file(std::path::Path::new(file))?;
+        let bytes = read_office_input(std::path::Path::new(file))?;
         let mut doc = Document::load_mem(&bytes)?;
         doc.renumber_objects_with(max_id);
         max_id = doc.max_id + 1;
@@ -205,7 +205,7 @@ pub(super) fn pdf_split(
     path: &std::path::Path,
     ranges: &[String],
 ) -> anyhow::Result<Vec<(std::path::PathBuf, Vec<u8>)>> {
-    let bytes = crate::tools::path_guard::read_file(path)?;
+    let bytes = read_office_input(path)?;
     let total = Document::load_mem(&bytes)?.get_pages().len() as i64;
 
     let path_str = path.to_string_lossy().to_string();
@@ -237,7 +237,7 @@ pub(super) fn pdf_rotate(
     pages: &[i64],
     degrees: i64,
 ) -> anyhow::Result<Vec<u8>> {
-    let bytes = crate::tools::path_guard::read_file(path)?;
+    let bytes = read_office_input(path)?;
     let mut doc = Document::load_mem(&bytes)?;
     let page_map = doc.get_pages();
 
@@ -266,7 +266,7 @@ pub(super) fn pdf_rotate(
 }
 
 pub(super) fn pdf_add_text(path: &std::path::Path, operation: &Value) -> anyhow::Result<Vec<u8>> {
-    let bytes = crate::tools::path_guard::read_file(path)?;
+    let bytes = read_office_input(path)?;
     let mut doc = Document::load_mem(&bytes)?;
 
     let text = operation.get("text").and_then(Value::as_str).unwrap_or("");
@@ -315,7 +315,7 @@ pub(super) fn pdf_add_watermark(
     path: &std::path::Path,
     operation: &Value,
 ) -> anyhow::Result<Vec<u8>> {
-    let bytes = crate::tools::path_guard::read_file(path)?;
+    let bytes = read_office_input(path)?;
     let mut doc = Document::load_mem(&bytes)?;
 
     let text = operation.get("text").and_then(Value::as_str).unwrap_or("");

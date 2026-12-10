@@ -78,7 +78,6 @@ fn policy(expected: Option<&str>, keys: Vec<PublicKey>, allow_user: bool) -> Mac
         expected_deployment_id: expected.map(str::to_string),
         pinned_keys: keys,
         allow_user_enrollment: allow_user,
-        allow_user_unenroll: true,
         proxy_url: None,
         proxy_bypass: Vec::new(),
         trusted_ca_certificates: Vec::new(),

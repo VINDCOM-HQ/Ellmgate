@@ -503,6 +503,9 @@ describe("POST /api/v1/mcp-servers — the new columns", () => {
     expect(auditCalls[0]?.status).toBe(201)
     expect(auditCalls[0]?.details?.operation).toBe("mcp.server.create")
     expect(auditCalls[0]?.details?.approvalState).toBe("approved")
+    const change = auditCalls[0]?.details?.change as { fields: string[]; masked: string[] } | undefined
+    expect(change?.fields).toEqual(expect.arrayContaining(["name", "url", "credentialMode", "approvalState"]))
+    expect(change?.masked).toEqual(["env", "approvedByEmail"])
   })
 })
 

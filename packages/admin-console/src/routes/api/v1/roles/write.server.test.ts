@@ -67,9 +67,16 @@ mock.module("#lib/server/department-auth.ts", () => ({
   getMergedPermissionFlags: access.getMergedPermissionFlags,
 }))
 
+const auditDetails: Array<Record<string, unknown> | undefined> = []
 mock.module("#lib/server/audit.ts", () => ({
-  auditLog: async () => {
+  auditLog: async (
+    _auth: unknown,
+    _request: Request,
+    _status: number,
+    options?: { details?: Record<string, unknown> },
+  ) => {
     state.audited += 1
+    auditDetails.push(options?.details)
   },
 }))
 mock.module("#lib/server/config-publisher.ts", () => ({
@@ -223,6 +230,7 @@ beforeEach(() => {
   state.updated = []
   state.published = []
   state.audited = 0
+  auditDetails.length = 0
   state.insertError = null
 })
 
@@ -345,11 +353,21 @@ describe("PATCH /api/v1/roles/[id]", () => {
     const response = await detail.PATCH(updateEvent(ROLE_ID, { assignedUserIds: [USER_B] }))
     expect(response.status).toBe(200)
     expect(state.applied[0]!.plan).toMatchObject({ insert: ["oidc-sub-b"], revoke: ["a1"] })
+    expect(auditDetails).toEqual([
+      {
+        applicability: "explicit_subjects",
+        assignments: { assignedUserIds: [USER_B], added: 1, revoked: 1 },
+        change: { v: 1, fields: ["assignedUserIds"], masked: [] },
+      },
+    ])
   })
 
   it("keeps the stored effort policy when only flags change and clears it on null", async () => {
     await detail.PATCH(updateEvent(ROLE_ID, { permissions: { view_audit_trail: true } }))
     expect(state.updated[0]!.permissions).toEqual({ view_audit_trail: true, effortPolicy: POLICY })
+    expect(auditDetails[0]).toMatchObject({
+      change: { v: 1, fields: ["permissions.view_fleet", "permissions.view_audit_trail"], masked: [] },
+    })
     await detail.PATCH(updateEvent(ROLE_ID, { effortPolicy: null }))
     expect(state.updated[1]!.permissions).toEqual({ view_fleet: true })
   })

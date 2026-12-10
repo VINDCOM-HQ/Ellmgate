@@ -9,7 +9,7 @@ import { useWorkspaceStore } from "@/context/workspace/workspace-store"
 import { useWorkbench } from "@/context/workbench/workbench"
 import { useAlerts } from "@/context/alerts/alerts"
 import { agentAccent } from "@/utils/agent-accent"
-import { ArchiveAction, SessionPreview, StatusGlyph } from "./session-item-parts"
+import { SessionRowActions, SessionPreview, StatusGlyph } from "./session-item-parts"
 import { awaitsPermission, isBusyStatus, lastUserAgent, promptText, sessionIndicator } from "./session-status"
 
 export const HOVER_PREFETCH_DELAY_MS = 200
@@ -29,6 +29,7 @@ export type SessionItemProps = {
   clearHoverProjectSoon: () => void
   prefetchSession: (session: AgentSession, priority?: "high" | "low") => void
   archiveSession: (session: AgentSession) => Promise<void>
+  deleteSession: (session: AgentSession) => void
 }
 
 const ROW_STYLE = [
@@ -100,6 +101,7 @@ function sessionRowModel(props: SessionItemProps) {
 
   return {
     id,
+    busy: () => isBusyStatus(workspace.session_status[id()]?.status),
     indicator,
     accent,
     prompts,
@@ -192,10 +194,12 @@ export function SessionItem(props: SessionItemProps): JSX.Element {
           />
         </PeekCard>
       </Show>
-      <ArchiveAction
+      <SessionRowActions
         dense={props.dense}
         mobile={props.mobile}
+        busy={model.busy()}
         onArchive={() => void props.archiveSession(props.session)}
+        onDelete={() => props.deleteSession(props.session)}
       />
     </div>
   )

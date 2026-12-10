@@ -122,6 +122,33 @@ export namespace GatewayUsageApi {
     }),
   })
 
+  export const SESSION_EXPORT_LEGAL_HOLD = "legal_hold"
+  export const SESSION_EXPORT_INACTIVE = "export_inactive"
+  const MAX_AUDIENCE_ENTRIES =
+    SessionExport.LIMITS.maxAudienceUsers +
+    SessionExport.LIMITS.maxAudienceRoles +
+    SessionExport.LIMITS.maxAudienceDepartments
+
+  export const SessionExportAudienceEntry = z.strictObject({
+    kind: z.enum(["user", "role", "department"]),
+    id: z.string().uuid(),
+    name: z.string().max(320).nullable(),
+    email: z.string().max(320).nullable(),
+    includeSubDepartments: z.boolean(),
+  })
+  export type SessionExportAudienceEntry = z.infer<typeof SessionExportAudienceEntry>
+  export const SessionExportAudienceView = z.strictObject({
+    exportId: z.string().uuid(),
+    purpose: SessionExport.Purpose,
+    status: z.enum(["live", "expired", "revoked"]),
+    expiresAt: HouseTimestamp.Schema,
+    legalHold: z.boolean(),
+    audience: z.array(SessionExportAudienceEntry).max(MAX_AUDIENCE_ENTRIES),
+  })
+  export type SessionExportAudienceView = z.infer<typeof SessionExportAudienceView>
+  export const SessionExportAudienceReply = z.strictObject({ data: SessionExportAudienceView })
+  export const SessionExportAudienceUpdate = z.strictObject({ audience: SessionExport.Audience })
+
   const gateway = (id: string, rest: Omit<InternalRoute.DefinitionInput, "id" | "caller" | "callee">) =>
     InternalRoute.define({ id: `gateway.${id}`, caller: "gateway", callee: "console", ...rest })
 
@@ -196,6 +223,20 @@ export namespace GatewayUsageApi {
       method: "DELETE",
       path: "/internal/v1/gateway/session-exports/{exportId}",
       responseKind: "empty",
+    }),
+    gateway("sessionExports.audience.get", {
+      method: "GET",
+      path: "/internal/v1/gateway/session-exports/{exportId}/audience",
+      response: SessionExportAudienceReply,
+      responseKind: "json",
+    }),
+    gateway("sessionExports.audience.update", {
+      method: "PATCH",
+      path: "/internal/v1/gateway/session-exports/{exportId}/audience",
+      request: SessionExportAudienceUpdate,
+      response: SessionExportAudienceReply,
+      responseKind: "json",
+      refusals: [SESSION_EXPORT_LEGAL_HOLD, SESSION_EXPORT_INACTIVE],
     }),
     gateway("evals.claim", {
       method: "POST",

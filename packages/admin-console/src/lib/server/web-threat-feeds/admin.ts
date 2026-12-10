@@ -1,6 +1,6 @@
 import { requireRole, type AuthContext } from "#lib/server/auth.ts"
 import { areaRequirement } from "#lib/access-permissions.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordAuditEntryChange } from "#lib/server/console-change.ts"
 import { requireLicenseFeature } from "#lib/server/license-features.ts"
 import type { ConsoleAuditSink } from "@vindcom/platform-core/enterprise-contracts/console-host"
 
@@ -11,5 +11,5 @@ export async function requireThreatFeedAdmin(request: Request): Promise<AuthCont
 }
 
 export function threatFeedAudit(auth: AuthContext, request: Request): ConsoleAuditSink {
-  return (status, details) => auditLog(auth, request, status, { details })
+  return (status, details) => recordAuditEntryChange(auth, request, status, { details })
 }

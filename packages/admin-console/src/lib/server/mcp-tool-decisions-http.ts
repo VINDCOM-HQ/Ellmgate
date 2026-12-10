@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { handleError, parseBody } from "#lib/server/api-utils.ts"
 import {
   applyMcpToolDecisions,
@@ -15,6 +15,8 @@ import { validationError } from "@vindcom/platform-core/http/api-error"
 const NO_STORE = { "Cache-Control": "no-store" }
 
 const MAX_BULK_TOOLS = 512
+
+const DECISION_FIELDS = ["state", "definitionHash", "approvedBy"] as const
 
 const definitionHashSchema = z.string().regex(/^[a-f0-9]{64}$/, "definitionHash must be 64 lower-case hex characters")
 
@@ -96,7 +98,8 @@ export async function decideMcpTools(request: Request, serverIdParam: string | u
           })
         : []
 
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
+      fields: applied.length > 0 ? DECISION_FIELDS : [],
       details: {
         operation: "mcp.tools.bulk",
         mcpServerId: serverId,

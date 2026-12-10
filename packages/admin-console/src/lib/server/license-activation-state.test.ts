@@ -114,4 +114,3 @@ describe("licence check stamps follow the console clock", () => {
     }
   })
 })
-

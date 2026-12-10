@@ -93,6 +93,7 @@ describe("the gateway client follows pages and updates sessions in one PATCH", (
     folderId: null,
     createdAt: "2026-11-01T00:00:00Z",
     updatedAt: "2026-11-01T00:00:00Z",
+    policyHold: null,
   })
 
   it("reads every session page until the cursor runs out", async () => {
@@ -112,7 +113,7 @@ describe("the gateway client follows pages and updates sessions in one PATCH", (
     expect(urls).toEqual(["/api/v1/sessions", "/api/v1/sessions?cursor=c2"])
   })
 
-  it("archives, moves and retags through PATCH on the session itself", async () => {
+  it("archives and moves through PATCH on the session itself", async () => {
     const seen: Array<{ url: string; method: string; body: unknown }> = []
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       seen.push({

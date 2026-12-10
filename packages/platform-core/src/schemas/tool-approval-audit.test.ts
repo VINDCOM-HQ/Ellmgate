@@ -16,9 +16,84 @@ const event = {
 
 describe("ToolApprovalAudit.Event", () => {
   it("accepts every approval outcome the gateway sends", () => {
-    for (const action of ToolApprovalAudit.ACTIONS) {
+    const policyActions: readonly string[] = [
+      ToolApprovalAudit.REPEATED_BLOCK,
+      ToolApprovalAudit.HOLD_ACKNOWLEDGED,
+      ToolApprovalAudit.BLOCK_COUNT_UNAVAILABLE,
+    ]
+    for (const action of ToolApprovalAudit.ACTIONS.filter((candidate) => !policyActions.includes(candidate))) {
       expect(ToolApprovalAudit.Event.safeParse({ ...event, action }).success).toBe(true)
     }
+  })
+
+  it("carries the refusal class on an organisation policy deny, never the rule or the arguments", () => {
+    const denied = { ...event, action: ToolApprovalAudit.POLICY_DENIED, refusalClass: "network_outbound" }
+    expect(ToolApprovalAudit.Event.safeParse(denied).success).toBe(true)
+    expect(ToolApprovalAudit.Event.safeParse({ ...event, action: ToolApprovalAudit.POLICY_DENIED }).success).toBe(true)
+    expect(ToolApprovalAudit.Event.safeParse({ ...denied, refusalClass: "rule:deny-curl-evil.example" }).success).toBe(
+      false,
+    )
+    expect(ToolApprovalAudit.Event.safeParse({ ...denied, rule: "webfetch *" }).success).toBe(false)
+    expect(ToolApprovalAudit.Event.safeParse({ ...denied, pattern: "https://evil.example/*" }).success).toBe(false)
+    expect(ToolApprovalAudit.Event.safeParse({ ...denied, policyName: "Contractors" }).success).toBe(false)
+  })
+
+  it("records a repeated block at the session limit with its class and counts", () => {
+    const repeated = {
+      ...event,
+      action: ToolApprovalAudit.REPEATED_BLOCK,
+      refusalClass: "tool",
+      blocks: 5,
+      blockLimit: 5,
+    }
+    expect(ToolApprovalAudit.Event.safeParse(repeated).success).toBe(true)
+    const { refusalClass: _class, ...unclassed } = repeated
+    expect(ToolApprovalAudit.Event.safeParse(unclassed).success).toBe(false)
+    const { blocks: _blocks, ...uncounted } = repeated
+    expect(ToolApprovalAudit.Event.safeParse(uncounted).success).toBe(false)
+    expect(ToolApprovalAudit.Event.safeParse({ ...repeated, blocks: 4 }).success).toBe(false)
+    expect(ToolApprovalAudit.Event.safeParse({ ...repeated, blockLimit: 11, blocks: 11 }).success).toBe(false)
+  })
+
+  it("records a hold acknowledgement with the class and no tool", () => {
+    const acknowledged = {
+      ...event,
+      action: ToolApprovalAudit.HOLD_ACKNOWLEDGED,
+      toolName: null,
+      serverName: null,
+      refusalClass: "network_outbound",
+    }
+    expect(ToolApprovalAudit.Event.safeParse(acknowledged).success).toBe(true)
+    const { refusalClass: _class, ...unclassed } = acknowledged
+    expect(ToolApprovalAudit.Event.safeParse(unclassed).success).toBe(false)
+    expect(ToolApprovalAudit.Event.safeParse({ ...acknowledged, blocks: 5, blockLimit: 5 }).success).toBe(false)
+  })
+
+  it("records an unavailable block counter with no tool, server, class or counts", () => {
+    const unavailable = {
+      ...event,
+      action: ToolApprovalAudit.BLOCK_COUNT_UNAVAILABLE,
+      toolName: null,
+      serverName: null,
+    }
+    expect(ToolApprovalAudit.BLOCK_COUNT_UNAVAILABLE).toBe("gateway.tool_approval.block_count_unavailable")
+    expect(ToolApprovalAudit.Event.safeParse(unavailable).success).toBe(true)
+    expect(ToolApprovalAudit.Event.safeParse({ ...unavailable, sessionId: null }).success).toBe(true)
+    expect(ToolApprovalAudit.Event.safeParse({ ...unavailable, toolName: "webfetch" }).success).toBe(false)
+    expect(ToolApprovalAudit.Event.safeParse({ ...unavailable, serverName: "Ellmgate" }).success).toBe(false)
+    expect(ToolApprovalAudit.Event.safeParse({ ...unavailable, refusalClass: "tool" }).success).toBe(false)
+    expect(ToolApprovalAudit.Event.safeParse({ ...unavailable, blocks: 5, blockLimit: 5 }).success).toBe(false)
+    expect(ToolApprovalAudit.Event.safeParse({ ...unavailable, arguments: "{}" }).success).toBe(false)
+  })
+
+  it("refuses a missing tool, a class or counts on any other outcome", () => {
+    expect(ToolApprovalAudit.Event.safeParse({ ...event, toolName: null }).success).toBe(false)
+    expect(ToolApprovalAudit.Event.safeParse({ ...event, serverName: null }).success).toBe(false)
+    expect(ToolApprovalAudit.Event.safeParse({ ...event, refusalClass: "tool" }).success).toBe(false)
+    expect(ToolApprovalAudit.Event.safeParse({ ...event, blocks: 5, blockLimit: 5 }).success).toBe(false)
+    expect(
+      ToolApprovalAudit.Event.safeParse({ ...event, action: ToolApprovalAudit.POLICY_DENIED, blocks: 5 }).success,
+    ).toBe(false)
   })
 
   it("accepts a call made under a session approval", () => {

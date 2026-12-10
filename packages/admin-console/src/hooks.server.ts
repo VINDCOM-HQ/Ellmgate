@@ -32,6 +32,7 @@ import { runBootMigrations, runStartupTasks, startBackgroundJobs } from "#lib/se
 import { REQUEST_ID_HEADER, isRequestId, uuidV7 } from "@vindcom/platform-core/http/request-id"
 import { assertE2eWikiFixtureBootSafe } from "#lib/server/e2e-wiki-fixture.ts"
 import { configuredAdditionalOrigins } from "#lib/server/configured-origins.ts"
+import { loopbackWebuiOrigins } from "#lib/server/loopback-webui-origins.ts"
 import { apiErrorResponse } from "#lib/server/api-utils.ts"
 import { testDeviceOutage } from "#lib/server/test-device-outage.ts"
 import { houseErrorResponse } from "#lib/server/error-envelope-http.ts"
@@ -39,8 +40,8 @@ import {
   decideRequestPath,
   isGuardedPath,
   isInternalPath,
-  isSafeMethod,
   requiresCsrfCheck,
+  requiresNoStore,
   routedPathOf,
 } from "#lib/server/request-path.ts"
 import { presentsGatewayServiceToken } from "#lib/server/gateway-auth.ts"
@@ -132,7 +133,7 @@ function getAllowedOrigin(request: Request): string {
   if (!origin || origin === "null") return ""
 
   const envConfig = process.env.ADMIN_CONSOLE_URL ?? ""
-  const allowed = [envConfig, "tauri://localhost", ...configuredAdditionalOrigins()]
+  const allowed = [envConfig, "tauri://localhost", ...configuredAdditionalOrigins(), ...loopbackWebuiOrigins(envConfig)]
   if (process.env.NODE_ENV === "development") {
     allowed.push(
       "http://localhost:1420",
@@ -158,10 +159,6 @@ function buildCorsHeaders(request: Request): Record<string, string> {
     Vary: "Origin",
   }
   return allowedOrigin ? { ...headers, "Access-Control-Allow-Origin": allowedOrigin } : headers
-}
-
-export function requiresNoStore(input: { guardedPath: boolean; method: string; hasSessionCookie: boolean }): boolean {
-  return input.guardedPath || input.hasSessionCookie || !isSafeMethod(input.method)
 }
 
 function rateLimitedResponse(request: Request, retryAfter: number): Response {

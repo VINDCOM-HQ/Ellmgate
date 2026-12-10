@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "bun:test"
+import { License } from "@vindcom/platform-core/schemas/license"
 import {
   ENTERPRISE_INTELLIGENCE_GROUPS,
   ENTERPRISE_INTELLIGENCE_NAV,
@@ -9,11 +10,14 @@ import {
 } from "./enterprise-intelligence-nav"
 
 describe("Enterprise Intelligence section navigation", () => {
-  it("only lists routes that exist today", () => {
-    const routesDir = join((import.meta as ImportMeta & { dir: string }).dir, "../routes")
+  it("only lists routes the Enterprise extension mount serves", () => {
+    const mountPage = join(
+      (import.meta as ImportMeta & { dir: string }).dir,
+      "../routes/[...enterprisePath]/+page.svelte",
+    )
+    expect(existsSync(mountPage)).toBe(true)
     for (const item of ENTERPRISE_INTELLIGENCE_NAV) {
-      const routePath = join(routesDir, item.href.replace(/^\//, ""), "+page.svelte")
-      expect(`${item.href}:${existsSync(routePath)}`).toBe(`${item.href}:true`)
+      expect(`${item.href}:${License.enterpriseNavRouteFor(item.href) !== null}`).toBe(`${item.href}:true`)
     }
   })
 

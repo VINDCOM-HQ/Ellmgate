@@ -10,7 +10,7 @@ const REPO_ROOT = join(import.meta.dir, "..", "..")
 const editions = parseEditions({
   enterpriseRoot: "ee",
   communityExport: { excludePaths: ["ee", "internal-notes", ".github/workflows/publish.yml"] },
-  enterprise: [{ id: "hivemind", path: "ee/hivemind", npm: "@vindcom/hivemind", crate: null }],
+  enterprise: [{ id: "example-feature", path: "ee/example-feature", npm: "@vindcom/example-feature", crate: null }],
 })
 
 const rootFileEditions = parseEditions({
@@ -42,13 +42,13 @@ function scanFixture(
 
 describe("static scan of every exported text file", () => {
   it("fails a Markdown file that names an Enterprise npm package", () => {
-    const findings = scanFixture({ "docs/new-page.md": "Install `@vindcom/hivemind` to enable the wiki.\n" })
+    const findings = scanFixture({ "docs/new-page.md": "Install `@vindcom/example-feature` to enable the wiki.\n" })
     expect(findings.map((finding) => [finding.file, finding.kind])).toEqual([["docs/new-page.md", "npm"]])
   })
 
   it("passes an allowlisted doc line and still fails the same text elsewhere", () => {
-    const allowlist = [{ file: "docs/edition.md", contains: "`@vindcom/hivemind`", reason: "fixture" }]
-    const text = "The wiki ships in `@vindcom/hivemind`.\n"
+    const allowlist = [{ file: "docs/edition.md", contains: "`@vindcom/example-feature`", reason: "fixture" }]
+    const text = "The wiki ships in `@vindcom/example-feature`.\n"
     expect(scanFixture({ "docs/edition.md": text }, allowlist)).toEqual([])
     expect(scanFixture({ "docs/other.md": text }, allowlist)).toHaveLength(1)
   })
@@ -56,10 +56,10 @@ describe("static scan of every exported text file", () => {
   it("scans SQL, CSS, HTML and extension-less dotfiles for Enterprise paths", () => {
     const findings = scanFixture(
       {
-        "packages/a/migrations/0001.sql": "-- see ee/hivemind/migrations\n",
-        "packages/a/src/app.css": "@import '../../ee/hivemind/theme.css';\n",
-        "packages/a/index.html": '<script src="/ee/hivemind/x.js"></script>\n',
-        ".dockerignore": "ee/hivemind/test\n",
+        "packages/a/migrations/0001.sql": "-- see ee/example-feature/migrations\n",
+        "packages/a/src/app.css": "@import '../../ee/example-feature/theme.css';\n",
+        "packages/a/index.html": '<script src="/ee/example-feature/x.js"></script>\n',
+        ".dockerignore": "ee/example-feature/test\n",
         "docs/release.md": "Notes live in internal-notes/plans.\n",
         "docs/ci.md": "See .github/workflows/publish.yml for releases\n",
       },
@@ -89,7 +89,7 @@ describe("static scan of every exported text file", () => {
   it("skips real binaries and unknown files that carry NUL bytes", () => {
     const findings = scanFixture({
       "assets/logo.png": Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x65, 0x65, 0x2f]),
-      "packages/a/data/blob.dat": Buffer.from("ee/hivemind\u0000"),
+      "packages/a/data/blob.dat": Buffer.from("ee/example-feature\u0000"),
     })
     expect(findings).toEqual([])
   })
@@ -97,7 +97,8 @@ describe("static scan of every exported text file", () => {
   it("ignores base64 payloads inside data URIs but not text around them", () => {
     expect(withoutEmbeddedData('href="data:image/png;base64,AAee/BB+ee/Cg==" x')).toBe('href="data:" x')
     const findings = scanFixture({
-      "packages/a/logo.svg": '<image href="data:image/png;base64,QUJDee/hivemindXYZ=="/>\n<!-- ee/hivemind -->\n',
+      "packages/a/logo.svg":
+        '<image href="data:image/png;base64,QUJDee/examplefeatureXYZ=="/>\n<!-- ee/example-feature -->\n',
     })
     expect(findings.map((finding) => finding.line)).toEqual([2])
   })
@@ -133,8 +134,63 @@ describe("static scan of every exported text file", () => {
     ).toThrow("must also be in excludePaths")
   })
 
-  it("keeps buildPatterns covering npm names, excluded paths and crates", () => {
-    expect(buildPatterns(editions).map((pattern) => pattern.kind)).toEqual(["npm", "path", "path", "path"])
+  it("keeps buildPatterns covering npm names, excluded paths, crates and private repositories", () => {
+    expect(buildPatterns(editions).map((pattern) => pattern.kind)).toEqual([
+      "npm",
+      "path",
+      "path",
+      "path",
+      "private",
+      "private",
+    ])
+  })
+})
+
+describe("private repository references", () => {
+  function privateMatches(text: string): string[] {
+    return scanFixture({ "docs/page.md": text })
+      .filter((finding) => finding.kind === "private")
+      .map((finding) => finding.match)
+  }
+
+  it("fails any image repository that is not a public -community one", () => {
+    expect(privateMatches("image: ${IMAGE:-vindcomofficial/ellmgate-admin-console}:${TAG}")).toEqual([
+      "vindcomofficial/ellmgate-admin-console",
+    ])
+    expect(privateMatches("docker.io/vindcomofficial/ellmgate-gateway@sha256:abc")).toEqual([
+      "vindcomofficial/ellmgate-gateway",
+    ])
+    expect(privateMatches("pull VINDCOMOFFICIAL/ellmgate-webui-enterprise:1.0.0")).toEqual([
+      "VINDCOMOFFICIAL/ellmgate-webui-enterprise",
+    ])
+    expect(privateMatches("remove each vindcomofficial/ellmgate-* image")).toEqual(["vindcomofficial/ellmgate-*"])
+    expect(privateMatches("vindcomofficial/ellmgate-community-tools")).toEqual([
+      "vindcomofficial/ellmgate-community-tools",
+    ])
+  })
+
+  it("passes the public -community image repositories in every written form", () => {
+    expect(privateMatches("image: ${IMAGE:-vindcomofficial/ellmgate-admin-console-community}:${TAG}")).toEqual([])
+    expect(privateMatches("oci://docker.io/vindcomofficial/ellmgate-<name>-community@sha256:<digest>")).toEqual([])
+    expect(privateMatches("https://hub.docker.com/r/vindcomofficial/ellmgate-webui-community)")).toEqual([])
+    expect(privateMatches("each vindcomofficial/ellmgate-*-community image")).toEqual([])
+  })
+
+  it("fails any GitHub repository of the organisation except the public one", () => {
+    expect(privateMatches("https://github.com/VINDCOM-HQ/ellmgate-internal.git")).toEqual([
+      "VINDCOM-HQ/ellmgate-internal.git",
+    ])
+    expect(privateMatches("gh secret set X --repo vindcom-hq/ellmgate-activation")).toEqual([
+      "vindcom-hq/ellmgate-activation",
+    ])
+    expect(privateMatches("see VINDCOM-HQ/ellmgate.wiki for notes")).toEqual(["VINDCOM-HQ/ellmgate.wiki"])
+  })
+
+  it("passes the public repository and team handles", () => {
+    expect(privateMatches("git clone https://github.com/VINDCOM-HQ/ellmgate.git")).toEqual([])
+    expect(privateMatches("if: github.repository == 'VINDCOM-HQ/ellmgate'")).toEqual([])
+    expect(privateMatches("the source is at VINDCOM-HQ/ellmgate.")).toEqual([])
+    expect(privateMatches('"owner": "@VINDCOM-HQ/vindcom_eng"')).toEqual([])
   })
 })
 

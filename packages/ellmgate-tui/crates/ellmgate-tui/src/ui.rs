@@ -23,6 +23,10 @@ mod keybinds_tests;
 #[path = "ui_policy_tests.rs"]
 mod ui_policy_tests;
 
+#[cfg(test)]
+#[path = "ui_policy_screens_tests.rs"]
+mod ui_policy_screens_tests;
+
 fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -59,6 +63,10 @@ pub fn draw(frame: &mut ratatui::Frame, app: &mut AppState) {
     } else {
         (rows[1], None)
     };
+    let (banner, main_pane) = split_elevated_banner(main_pane, app, &theme);
+    if let Some((area, banner, lines)) = banner {
+        draw_elevated_banner(frame, area, &banner, lines, &theme);
+    }
 
     if app.shell.is_some() {
         draw_header(frame, rows[0], app, &theme);
@@ -186,11 +194,16 @@ pub fn draw(frame: &mut ratatui::Frame, app: &mut AppState) {
                 crate::ui_session_export::draw_exports(frame, frame.area(), panel, &theme)
             }
         }
+    } else if app.policy_hold_shown()
+        && let Some(view) = app.policy_hold_view()
+    {
+        draw_policy_hold(frame, composer_area, &view, &theme);
     }
 
     if app.overlay.is_none()
         && app.permissions.is_empty()
         && app.questions.is_empty()
+        && !app.policy_hold_shown()
         && let Some(view) = app.model_availability_view()
     {
         crate::ui_availability::draw_model_availability(frame, frame.area(), &view, &theme);
@@ -222,6 +235,9 @@ use key_reference::*;
 
 mod workspace;
 pub(crate) use workspace::*;
+
+mod policy;
+use policy::*;
 
 #[cfg(test)]
 mod permission_modal_tests {

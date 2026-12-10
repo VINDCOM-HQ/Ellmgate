@@ -471,3 +471,41 @@ fn the_runtime_identity_bootstrap_takes_the_enrolment_proof() {
     assert!(source.contains("crate::enrollment::managed::identity_proof("));
     assert!(!source.contains("user_key_identity_proof"));
 }
+
+#[test]
+fn the_live_key_thumbprint_is_the_key_in_the_store_now() {
+    let store = clean_store();
+    let console = AdminConsole::parse("https://console.example.com").expect("console");
+    assert_eq!(live_key_thumbprint_with(&store, &console), None);
+    let device = DeviceSigningKey::from_test_seed([5; 32]);
+    save_device_key(&store, &console, ENROLLMENT, &device).expect("save");
+    let expected = thumbprint(&device.public_key()).expect("thumbprint");
+    assert_eq!(
+        live_key_thumbprint_with(&store, &console),
+        Some(expected.clone())
+    );
+    let replaced = DeviceSigningKey::from_test_seed([6; 32]);
+    save_device_key(&store, &console, ENROLLMENT, &replaced).expect("save");
+    let live = live_key_thumbprint_with(&store, &console).expect("live");
+    assert_ne!(live, expected);
+    assert_eq!(Some(live), thumbprint(&replaced.public_key()));
+}
+
+#[test]
+fn a_revoked_or_unreadable_enrolment_has_no_live_key_thumbprint() {
+    let console = AdminConsole::parse("https://console.example.com").expect("console");
+    let revoked = clean_store();
+    let device = DeviceSigningKey::from_test_seed([7; 32]);
+    save_device_key(&revoked, &console, ENROLLMENT, &device).expect("save");
+    crate::enrollment::managed::seed_revoked_for_tests(&revoked, &console).expect("seed");
+    assert_eq!(live_key_thumbprint_with(&revoked, &console), None);
+    let unreadable = clean_store();
+    let key = crate::enrollment::console_scoped::console_key(&console);
+    unreadable
+        .write_json(
+            &["enrollment-device-key-v1", &key],
+            &json!({ "broken": true }),
+        )
+        .expect("seed");
+    assert_eq!(live_key_thumbprint_with(&unreadable, &console), None);
+}

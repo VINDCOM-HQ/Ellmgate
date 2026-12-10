@@ -296,6 +296,15 @@ pub struct SessionBudgetWarnedEvent {
     pub period_start: Timestamp,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionPolicyBlockedEvent {
+    pub session_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message_id: Option<String>,
+    pub hold: crate::session::PolicyHold,
+}
+
 pub type ClientCommandRequestedEvent = ClientCommandRequest;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

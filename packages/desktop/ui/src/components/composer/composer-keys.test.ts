@@ -2,18 +2,26 @@ import { beforeEach, describe, expect, it } from "bun:test"
 import type { DraftParts } from "@/context/composer/draft-model"
 import { createComposerKeydown, type ComposerKeyDeps } from "./composer-keys"
 
-type Calls = { mode: string[]; popover: (string | null)[]; accepted: number; navigated: string[]; aborted: number }
+type Calls = {
+  mode: string[]
+  popover: (string | null)[]
+  accepted: number
+  navigated: string[]
+  aborted: number
+  submitted: number
+}
 
 function harness(overrides: Partial<ComposerKeyDeps> = {}) {
   const editor = document.createElement("div")
   editor.contentEditable = "true"
   document.body.replaceChildren(editor)
-  const calls: Calls = { mode: [], popover: [], accepted: 0, navigated: [], aborted: 0 }
+  const calls: Calls = { mode: [], popover: [], accepted: 0, navigated: [], aborted: 0, submitted: 0 }
   const deps: ComposerKeyDeps = {
     editor: () => editor,
     mode: () => "normal",
     setMode: (mode) => calls.mode.push(mode),
     popover: () => null,
+    popoverHasChoice: () => true,
     setPopover: (value) => calls.popover.push(value),
     composing: () => false,
     working: () => false,
@@ -29,7 +37,9 @@ function harness(overrides: Partial<ComposerKeyDeps> = {}) {
     abort: () => {
       calls.aborted += 1
     },
-    submit: () => undefined,
+    submit: () => {
+      calls.submitted += 1
+    },
     ...overrides,
   }
   return { editor, calls, keydown: createComposerKeydown(deps) }
@@ -98,5 +108,34 @@ describe("createComposerKeydown", () => {
     const working = harness({ working: () => true })
     working.keydown(press("g", { ctrlKey: true, code: "KeyG" }))
     expect(working.calls.aborted).toBe(1)
+  })
+
+  it("sends on Enter when no popover is open", () => {
+    const { calls, keydown } = harness()
+    keydown(press("Enter"))
+    expect(calls.submitted).toBe(1)
+  })
+
+  it("picks the highlighted popover entry on Enter instead of sending", () => {
+    const { calls, keydown } = harness({ popover: () => "at" })
+    keydown(press("Enter"))
+    expect(calls.navigated).toEqual(["Enter"])
+    expect(calls.submitted).toBe(0)
+  })
+
+  it("closes an empty popover and sends on Enter", () => {
+    const { calls, keydown } = harness({ popover: () => "at", popoverHasChoice: () => false })
+    keydown(press("Enter"))
+    expect(calls.popover).toEqual([null])
+    expect(calls.navigated).toEqual([])
+    expect(calls.submitted).toBe(1)
+  })
+
+  it("closes an empty slash popover on Tab without accepting", () => {
+    const { calls, keydown } = harness({ popover: () => "slash", popoverHasChoice: () => false })
+    const event = press("Tab")
+    keydown(event)
+    expect(calls.popover).toEqual([null])
+    expect(calls.accepted).toBe(0)
   })
 })

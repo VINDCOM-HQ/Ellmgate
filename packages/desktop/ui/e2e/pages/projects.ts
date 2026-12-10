@@ -1,22 +1,22 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 import { forProject } from "../support/dom-hooks"
-import { dropdownPanel } from "./menus"
+import { en } from "../support/ui-strings"
+import { openSidebar } from "./sidebar"
 
-export function projectHeader(page: Page): Locator {
-  return page.locator(".group\/project")
+export async function showProjectList(page: Page): Promise<void> {
+  await openSidebar(page)
+  await page.getByRole("button", { name: en["nav.tab.projects"], exact: true }).first().click()
 }
 
-export function projectSwitcher(page: Page, slug: string): Locator {
-  return page.locator(forProject(slug).switcher).first()
+export function projectRow(page: Page, slug: string): Locator {
+  return page.locator(forProject(slug).row).first()
 }
 
-export async function openProjectHeaderMenu(page: Page): Promise<Locator> {
-  const header = projectHeader(page).first()
-  await header.hover()
-  const trigger = header.getByRole("button", { name: "More options" }).first()
-  await expect(trigger).toBeVisible()
-  await trigger.click({ force: true })
-  const menu = dropdownPanel(page)
+export async function openProjectMenu(page: Page, slug: string): Promise<Locator> {
+  const row = projectRow(page, slug)
+  await expect(row).toBeVisible()
+  await row.getByRole("button").first().click({ button: "right" })
+  const menu = page.getByRole("menu")
   await expect(menu).toBeVisible()
   return menu
 }

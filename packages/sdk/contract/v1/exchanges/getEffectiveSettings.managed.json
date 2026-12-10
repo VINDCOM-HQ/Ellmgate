@@ -29,6 +29,11 @@
             "engine": "debug"
           },
           "debugUntil": "2030-01-01T00:00:00.000Z"
+        },
+        "execution": {
+          "elevated": true,
+          "kinds": ["administrators", "full_token", "high_integrity"],
+          "effective": "refuse"
         }
       }
     }

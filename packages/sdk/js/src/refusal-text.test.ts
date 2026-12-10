@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import {
+  ORGANISATION_REFUSAL_TEXT,
   POLICY_REFUSAL_TEXT,
   REFUSAL_TEXT_LIMIT,
   TURN_REFUSAL_FALLBACK_TEXT,
@@ -68,18 +69,72 @@ describe("toolRefusalOf", () => {
     expect(toolRefusalOf({ errorMessage: "permission denied (os error 13)" })).toBeUndefined()
   })
 
-  it("gives a policy refusal the reason the engine sent", () => {
+  it("marks an organisation refusal with the plain wording and keeps the matched rule only as detail", () => {
     expect(
       toolRefusalOf({
         failure: "policy_denied",
-        errorMessage: "This organisation's web access policy does not permit example.test.",
+        refusalSource: "organisation",
+        errorMessage: ORGANISATION_REFUSAL_TEXT,
+        policyDetail: "This organisation's web access policy does not permit example.test.",
       }),
-    ).toEqual({ kind: "policy", reason: "This organisation's web access policy does not permit example.test." })
-    expect(toolRefusalOf({ failure: "permission_denied", errorMessage: "Organisation Policy Denial" })).toEqual({
-      kind: "policy",
-      reason: "Organisation Policy Denial",
+    ).toEqual({
+      kind: "organisation",
+      detail: "This organisation's web access policy does not permit example.test.",
     })
-    expect(toolRefusalOf({ failure: "policy_denied", errorMessage: "  " })).toEqual({ kind: "policy" })
+    expect(
+      toolRefusalOf({
+        failure: "permission_denied",
+        refusalSource: "organisation",
+        errorMessage: ORGANISATION_REFUSAL_TEXT,
+        policyDetail: `Your organisation's policy does not allow running commands "rm *".`,
+      }),
+    ).toEqual({ kind: "organisation", detail: `Your organisation's policy does not allow running commands "rm *".` })
+  })
+
+  it("gives an organisation refusal without detail no reason and no detail", () => {
+    const refusal = toolRefusalOf({
+      failure: "policy_denied",
+      refusalSource: "organisation",
+      errorMessage: ORGANISATION_REFUSAL_TEXT,
+    })
+    expect(refusal).toEqual({ kind: "organisation" })
+    expect(
+      toolRefusalOf({ failure: "permission_denied", refusalSource: "organisation", policyDetail: " \n " }),
+    ).toEqual({ kind: "organisation" })
+  })
+
+  it("treats a stored refusal with no source as an organisation refusal and never shows its message", () => {
+    const legacy = toolRefusalOf({
+      failure: "permission_denied",
+      errorMessage: `Organisation policy rule bash "rm *" denied this call.`,
+    })
+    expect(legacy).toEqual({ kind: "organisation" })
+    expect(legacy?.reason).toBeUndefined()
+    expect(legacy?.detail).toBeUndefined()
+    expect(toolRefusalOf({ failure: "policy_denied", errorMessage: "Web access rule evil.test (gambling)" })).toEqual({
+      kind: "organisation",
+    })
+  })
+
+  it("keeps the reason for an agent or built in rule, which is not organisation policy", () => {
+    expect(
+      toolRefusalOf({
+        failure: "permission_denied",
+        refusalSource: "agent",
+        errorMessage: "Blocked by this agent's permissions: edit is not allowed.",
+      }),
+    ).toEqual({ kind: "policy", reason: "Blocked by this agent's permissions: edit is not allowed." })
+    expect(
+      toolRefusalOf({
+        failure: "permission_denied",
+        refusalSource: "built_in",
+        errorMessage: "Blocked by a built-in rule: this path is protected.",
+        policyDetail: "ignored",
+      }),
+    ).toEqual({ kind: "policy", reason: "Blocked by a built-in rule: this path is protected." })
+    expect(toolRefusalOf({ failure: "permission_denied", refusalSource: "agent", errorMessage: "  " })).toEqual({
+      kind: "policy",
+    })
   })
 
   it("gives a rejection the person's own reason, never the text written for the model", () => {
@@ -105,8 +160,25 @@ describe("toolRefusalOf", () => {
   })
 
   it("cleans a hostile reason", () => {
-    const refusal = toolRefusalOf({ failure: "policy_denied", errorMessage: HOSTILE })
+    const refusal = toolRefusalOf({ failure: "permission_denied", refusalSource: "agent", errorMessage: HOSTILE })
     expect(refusal?.reason).toBe('<img src=x onerror="alert(1)"> red link RTL tab here next end')
+  })
+
+  it("cleans and caps a hostile policy detail", () => {
+    const refusal = toolRefusalOf({ failure: "policy_denied", refusalSource: "organisation", policyDetail: HOSTILE })
+    expect(refusal?.detail).toBe('<img src=x onerror="alert(1)"> red link RTL tab here next end')
+    const long = toolRefusalOf({
+      failure: "policy_denied",
+      refusalSource: "organisation",
+      policyDetail: `${ESC}[31m${"x".repeat(REFUSAL_TEXT_LIMIT * 3)}`,
+    })
+    expect(Array.from(long?.detail ?? "")).toHaveLength(REFUSAL_TEXT_LIMIT + 1)
+    expect(long?.detail?.endsWith("…")).toBe(true)
+    expect(long?.detail?.includes(ESC)).toBe(false)
+  })
+
+  it("uses the house wording for an organisation refusal", () => {
+    expect(ORGANISATION_REFUSAL_TEXT).toBe("Blocked by your organisation's policy.")
   })
 })
 

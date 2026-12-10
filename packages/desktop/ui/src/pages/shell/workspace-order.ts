@@ -76,6 +76,10 @@ export function startupDestination(
   last: string | undefined,
   home: string,
 ): StartupDestination | undefined {
-  const directory = pickStartupProject(list, last, home)
+  const directory = home || pickStartupProject(list, last, home)
   return directory ? { directory, newSession: true } : undefined
+}
+
+export function newChatDirectory(home: string | undefined, last: string | undefined): string | undefined {
+  return home || last || undefined
 }

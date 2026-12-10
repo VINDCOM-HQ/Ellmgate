@@ -2,6 +2,11 @@ import path from "node:path"
 import { startTag } from "./markup"
 
 export const STOP_ENGINES_MARKER = "@ELLMGATE_STOP_ENGINES@"
+export const MACHINE_SERVICES_MARKER = "@ELLMGATE_MACHINE_SERVICES@"
+export const MACHINE_UNITS_MARKER = "@ELLMGATE_MACHINE_UNITS@"
+export const MACHINE_SERVICE_DIRECTORY = "/usr/libexec/ellmgate"
+export const SYSTEMD_UNIT_DIRECTORY = "/usr/lib/systemd/system"
+export const MACHINE_SERVICE_NAME = /^ellmgate-[a-z0-9]+(?:-[a-z0-9]+)*$/
 export const APPARMOR_PROFILE_SOURCE = "/usr/lib/ellmgate/ellmgate.apparmor"
 export const APPARMOR_PROFILE = "/etc/apparmor.d/ellmgate"
 export const MAINTAINER = "VINDCOM <support@vindcom.com.au>"
@@ -96,12 +101,19 @@ export const BASE_RPM_SCRIPTS: readonly RpmScriptFile[] = [
   ["postun", "rpm/postun.sh"],
 ]
 
+export type MachineService = {
+  readonly name: string
+  readonly binary: string
+  readonly unit: string
+}
+
 export type BaseBinaries = {
   readonly engine: string
   readonly tui: string
   readonly netproxy: string
   readonly logdir: string
   readonly selinuxModule: string
+  readonly machineServices?: readonly MachineService[]
 }
 
 export type PayloadFile = {
@@ -159,8 +171,21 @@ function licenceFiles(name: string, repoRoot: string): readonly PayloadFile[] {
   ]
 }
 
+export function machineServicePayload(services: readonly MachineService[]): readonly PayloadFile[] {
+  return services.flatMap((service) => {
+    if (!MACHINE_SERVICE_NAME.test(service.name)) {
+      throw new Error(`machine service ${service.name} must be named ellmgate-<name>`)
+    }
+    return [
+      { source: service.binary, target: `${MACHINE_SERVICE_DIRECTORY}/${service.name}`, mode: EXECUTABLE },
+      { source: service.unit, target: `${SYSTEMD_UNIT_DIRECTORY}/${service.name}.service`, mode: DATA },
+    ]
+  })
+}
+
 export function basePayload(binaries: BaseBinaries, repoRoot: string): readonly PayloadFile[] {
   return [
+    ...machineServicePayload(binaries.machineServices ?? []),
     { source: binaries.engine, target: "/usr/bin/ellmgate-engine", mode: EXECUTABLE },
     { source: binaries.tui, target: "/usr/bin/ellmgate-tui", mode: EXECUTABLE },
     { source: binaries.netproxy, target: "/usr/bin/ellmgate-netproxy", mode: EXECUTABLE },
@@ -262,9 +287,34 @@ export function ownedDirectories(name: string, payload: readonly PayloadFile[]):
     .filter((directory, index, all) => owned.has(directory) && all.indexOf(directory) === index)
 }
 
-export function renderScript(template: string, stopEngines: string): string {
-  if (!template.includes(STOP_ENGINES_MARKER)) return template
-  return template.replace(STOP_ENGINES_MARKER, stopEngines.trimEnd())
+export function machineUnitNames(services: readonly MachineService[]): readonly string[] {
+  return services.map((service) => {
+    if (!MACHINE_SERVICE_NAME.test(service.name)) {
+      throw new Error(`machine service ${service.name} must be named ellmgate-<name>`)
+    }
+    return `${service.name}.service`
+  })
+}
+
+export function renderMachineServices(helpers: string, units: readonly string[]): string {
+  for (const unit of units) {
+    if (!unit.endsWith(".service") || !MACHINE_SERVICE_NAME.test(unit.slice(0, -".service".length))) {
+      throw new Error(`machine service unit ${unit} must be named ellmgate-<name>.service`)
+    }
+  }
+  return helpers.replace(MACHINE_UNITS_MARKER, () => units.join(" "))
+}
+
+export function renderScript(
+  template: string,
+  stopEngines: string,
+  machineServices = "",
+  machineUnits: readonly string[] = [],
+): string {
+  const services = renderMachineServices(machineServices, machineUnits)
+  return template
+    .replace(STOP_ENGINES_MARKER, () => stopEngines.trimEnd())
+    .replace(MACHINE_SERVICES_MARKER, () => services.trimEnd())
 }
 
 export type DebControl = {

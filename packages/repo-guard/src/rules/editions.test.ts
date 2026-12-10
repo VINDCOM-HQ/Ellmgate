@@ -3,13 +3,13 @@ import { parseEditions } from "../../../../scripts/community/editions"
 import { analyzed, joinParts, lines, ruleContext } from "../testing/helpers"
 import { editionsRule, editionView } from "./editions"
 
-const enterpriseNpm = joinParts("@vindcom", "/hivemind")
-const enterpriseDir = joinParts("e", "e/hivemind")
+const enterpriseNpm = joinParts("@vindcom", "/example-feature")
+const enterpriseDir = joinParts("e", "e/example-feature")
 
 const editions = parseEditions({
   enterpriseRoot: "ee",
   communityExport: { excludePaths: ["ee", ".github/workflows/internal-only.yml"] },
-  enterprise: [{ id: "hivemind", path: enterpriseDir, npm: enterpriseNpm, crate: "hivemind-core" }],
+  enterprise: [{ id: "example-feature", path: enterpriseDir, npm: enterpriseNpm, crate: "example-feature-core" }],
 })
 
 const context = ruleContext({ editions: editionView(editions) })
@@ -23,11 +23,11 @@ describe("editions", () => {
     const source = [
       `import { x } from "${enterpriseNpm}"`,
       `const dir = "${enterpriseDir}/src"`,
-      "use hivemind_core::Thing;",
+      "use example_feature_core::Thing;",
       'import { y } from "@vindcom/platform-core/schemas"',
     ].join("\n")
     expect(check("packages/a/src/a.ts", source)).toEqual([1, 2, 3])
-    expect(check("packages/a/src/lib.rs", "use hivemind_core::Thing;\n")).toEqual([1])
+    expect(check("packages/a/src/lib.rs", "use example_feature_core::Thing;\n")).toEqual([1])
   })
 
   it("flags any reference to the private tree, including in docs", () => {

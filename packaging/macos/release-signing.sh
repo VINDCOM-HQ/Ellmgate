@@ -4,6 +4,8 @@ umask 022
 
 DEVELOPER_ID_LEAF_OID=1.2.840.113635.100.6.1.13
 TEAM_PATTERN='^[A-Z0-9]{10}$'
+BIN_LOCATION="/Library/Application Support/ellmgate/bin"
+DAEMON_PREFIX=ai.vindcom.ellmgate.
 BINARIES="ellmgate-engine:au.com.ellmgate.engine
 ellmgate-tui:au.com.ellmgate.tui
 ellmgate-netproxy:au.com.ellmgate.netproxy
@@ -11,7 +13,7 @@ ellmgate-keychain-helper:com.vindcom.ellmgate.keychain-helper
 ellmgate-logdir:au.com.ellmgate.logdir"
 
 usage() {
-  printf 'usage: release-signing.sh sign-payload --keychain KEYCHAIN --identity IDENTITY --team TEAM --entitlements PLIST APP BIN_DIRECTORY\n' >&2
+  printf 'usage: release-signing.sh sign-payload --keychain KEYCHAIN --identity IDENTITY --team TEAM --entitlements PLIST [--machine-services DIR] APP BIN_DIRECTORY\n' >&2
   printf '       release-signing.sh verify-pkg --team TEAM PKG\n' >&2
   exit 2
 }
@@ -50,6 +52,56 @@ verify_binaries() {
   done
 }
 
+machine_services() {
+  for daemon in "$1"/ai.vindcom.ellmgate.*.plist; do
+    [ -f "$daemon" ] || continue
+    label=$(basename "$daemon" .plist)
+    printf '%s:%s\n' "ellmgate-${label#ai.vindcom.ellmgate.}" "$label"
+  done
+}
+
+verify_daemon() {
+  label=$(basename "$1" .plist)
+  [ ! -L "$1" ] || fail "machine service $label is a link"
+  plutil -lint "$1" >/dev/null || fail "machine service $label is not a valid property list"
+  [ "$(/usr/libexec/PlistBuddy -c 'Print :Label' "$1" 2>/dev/null)" = "$label" ] ||
+    fail "machine service $label must have the Label $label"
+  [ "$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$1" 2>/dev/null)" = "$BIN_LOCATION/ellmgate-${label#"$DAEMON_PREFIX"}" ] ||
+    fail "machine service $label must start $BIN_LOCATION/ellmgate-${label#"$DAEMON_PREFIX"}"
+}
+
+verify_machine_services() {
+  for daemon in "$2"/"$DAEMON_PREFIX"*.plist; do
+    [ -e "$daemon" ] || [ -L "$daemon" ] || continue
+    verify_daemon "$daemon"
+  done
+  machine_services "$2" | while IFS=: read -r name identifier; do
+    binary="$1/$name"
+    if [ ! -f "$binary" ] || [ -L "$binary" ]; then
+      fail "$name is missing from $1"
+    fi
+    verify_code "$binary" "$identifier"
+    printf 'verified %s as %s, team %s\n' "$name" "$identifier" "$TEAM"
+  done
+}
+
+verify_edition_services() {
+  edition=$("$1/ellmgate-engine" edition) || fail "the engine in the pkg does not report its edition"
+  case $edition in
+    enterprise)
+      [ -n "$(machine_services "$2")" ] || fail "the Enterprise pkg carries no machine services"
+      machine_services "$2" | while IFS=: read -r name identifier; do
+        [ -f "$1/$name" ] && [ ! -L "$1/$name" ] || fail "the Enterprise pkg has no $name for its $identifier daemon"
+      done
+      ;;
+    community)
+      [ -z "$(machine_services "$2")" ] || fail "the Community pkg must not carry machine services"
+      ;;
+    *) fail "the engine in the pkg reports an unknown edition '$edition'" ;;
+  esac
+  printf 'verified the %s machine services\n' "$edition"
+}
+
 bundle_identifier() {
   /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist"
 }
@@ -80,8 +132,10 @@ sign_payload() {
   IDENTITY=
   TEAM=
   ENTITLEMENTS=
+  MACHINE_SERVICES=
   while [ "$#" -ge 2 ]; do
     case $1 in
+      --machine-services) MACHINE_SERVICES=$2 ;;
       --keychain) KEYCHAIN=$2 ;;
       --identity) IDENTITY=$2 ;;
       --team) TEAM=$2 ;;
@@ -111,6 +165,19 @@ sign_payload() {
     sign_code --identifier "$identifier" -- "$binary"
   done
   verify_binaries "$BIN_DIRECTORY"
+  if [ -n "$MACHINE_SERVICES" ]; then
+    if [ ! -d "$MACHINE_SERVICES" ] || [ -L "$MACHINE_SERVICES" ]; then
+      fail "--machine-services must be a folder"
+    fi
+    machine_services "$MACHINE_SERVICES" | while IFS=: read -r name identifier; do
+      binary="$MACHINE_SERVICES/$name"
+      if [ ! -f "$binary" ] || [ -L "$binary" ]; then
+        fail "$name is missing from $MACHINE_SERVICES"
+      fi
+      sign_code --identifier "$identifier" -- "$binary"
+    done
+    verify_machine_services "$MACHINE_SERVICES" "$MACHINE_SERVICES"
+  fi
 
   sign_nested_code "$APP"
   sign_code --entitlements "$ENTITLEMENTS" -- "$APP"
@@ -156,6 +223,8 @@ verify_pkg() {
   printf '%s\n' "$app_assessment"
   printf '%s\n' "$app_assessment" | grep -q 'source=Notarized Developer ID' || fail "Ellmgate.app is not notarised"
   verify_binaries "$WORK/expanded/engine.pkg/Payload"
+  verify_machine_services "$WORK/expanded/engine.pkg/Payload" "$WORK/expanded/engine.pkg/Payload/launchd"
+  verify_edition_services "$WORK/expanded/engine.pkg/Payload" "$WORK/expanded/engine.pkg/Payload/launchd"
 }
 
 [ "$#" -ge 1 ] || usage

@@ -52,12 +52,16 @@ const PARTS = [
   { messageId: SUMMARY, type: "text", content: "summary" },
 ]
 
-const state = { limits: [] as number[] }
+const state = { limits: [] as number[], cleared: 0, active: false }
 
 installAssistantAccessMocks(mock.module)
 
 mock.module("#lib/server/assistant-persona.ts", () => ({
   getConsoleAssistantPersonaName: async () => PERSONA,
+}))
+
+mock.module("#lib/server/assistant-turns.ts", () => ({
+  isAssistantTurnActive: async () => state.active,
 }))
 
 mock.module("#db", () => ({
@@ -77,11 +81,16 @@ mock.module("#db", () => ({
         }),
       }),
     }),
+    delete: () => ({
+      where: async () => {
+        state.cleared += 1
+      },
+    }),
   }),
 }))
 
 const routeModule = await import("./+server")
-const { GET } = routeModule
+const { DELETE, GET } = routeModule
 
 function messagesPath(sessionId: string, query = ""): string {
   return `/api/v1/assistant/sessions/${sessionId}/messages${query}`
@@ -94,12 +103,15 @@ function list(sessionId: string, query = "") {
 beforeEach(() => {
   resetAssistantAccess()
   state.limits.length = 0
+  state.cleared = 0
+  state.active = false
 })
 
 describe("GET /api/v1/assistant/sessions/[sessionId]/messages", () => {
-  it("exports only GET and is a read outside the CSRF check", () => {
-    expect(Object.keys(routeModule).sort()).toEqual(["GET"])
+  it("exports GET and DELETE, and guards DELETE with CSRF", () => {
+    expect(Object.keys(routeModule).sort()).toEqual(["DELETE", "GET"])
     expect(requiresCsrfCheck(messagesPath(OWN_SESSION), "GET")).toBe(false)
+    expect(requiresCsrfCheck(messagesPath(OWN_SESSION), "DELETE")).toBe(true)
   })
 
   it("refuses unauthenticated callers with 401", async () => {
@@ -158,5 +170,32 @@ describe("GET /api/v1/assistant/sessions/[sessionId]/messages", () => {
       "utf8",
     ).toString("base64url")
     expect((await list(OWN_SESSION, `?cursor=${foreignCursor}`)).status).toBe(400)
+  })
+})
+
+describe("DELETE /api/v1/assistant/sessions/[sessionId]/messages", () => {
+  function clear(sessionId: string) {
+    return DELETE({
+      request: jsonRequest(messagesPath(sessionId), { method: "DELETE" }),
+      params: { sessionId },
+    } as never)
+  }
+
+  it("answers 409 while a turn is running and clears nothing", async () => {
+    state.active = true
+    expect((await clear(OWN_SESSION)).status).toBe(409)
+    expect(state.cleared).toBe(0)
+  })
+
+  it("clears the caller's messages", async () => {
+    const response = await clear(OWN_SESSION)
+    expect(response.status).toBe(204)
+    expect(response.headers.get("cache-control")).toBe("no-store")
+    expect(state.cleared).toBe(1)
+  })
+
+  it("answers 404 for another user's session and clears nothing", async () => {
+    expect((await clear(FOREIGN_SESSION)).status).toBe(404)
+    expect(state.cleared).toBe(0)
   })
 })

@@ -15,6 +15,7 @@ pub enum CommandId {
     PrevSubagent,
     Tasks,
     Kill,
+    Processes,
     Share,
     Exports,
     Interrupt,
@@ -199,11 +200,6 @@ const fn keyed(
     }
 }
 
-const SHIFT_TAB: KeyChord = KeyChord {
-    code: KeyCode::BackTab,
-    modifiers: KeyModifiers::SHIFT,
-};
-
 pub const COMMANDS: &[CommandSpec] = &[
     command(CommandId::New, "new", "Start a new session", Group::Session),
     command(
@@ -272,6 +268,13 @@ pub const COMMANDS: &[CommandSpec] = &[
         "kill",
         "Stop running subagents",
         Group::Session,
+    ),
+    keyed(
+        CommandId::Processes,
+        "processes",
+        "Background processes: list and stop them",
+        Group::Session,
+        KeyChord::ctrl('o'),
     ),
     command(
         CommandId::Share,
@@ -439,12 +442,11 @@ pub const COMMANDS: &[CommandSpec] = &[
         "Cycle reasoning effort",
         Group::Model,
     ),
-    keyed(
+    command(
         CommandId::Mode,
         "mode",
         "Cycle mode: the agents your organisation allows",
         Group::Model,
-        SHIFT_TAB,
     ),
     command(CommandId::Plan, "plan", "Toggle plan mode", Group::Model),
     command(CommandId::Agents, "agents", "Choose an agent", Group::Model),
@@ -625,8 +627,8 @@ pub const COMPOSER_KEYS: &[KeyRow] = &[
         action: "Run a shell command (at the start of an empty prompt)",
     },
     KeyRow {
-        keys: "Tab",
-        action: "Accept the highlighted completion",
+        keys: "Tab / Shift+Tab",
+        action: "Accept the highlighted completion; otherwise switch to the next or previous agent",
     },
     KeyRow {
         keys: "Up / Down",

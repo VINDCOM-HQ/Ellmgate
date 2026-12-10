@@ -20,6 +20,8 @@ fn errored(detail: &str) -> BufferedChatOutcome {
         wire_model: "openai/gpt-4o".into(),
         finish_reason: "stop".into(),
         text_already_streamed: false,
+        refusal_class: None,
+        policy_hold: None,
     }
 }
 

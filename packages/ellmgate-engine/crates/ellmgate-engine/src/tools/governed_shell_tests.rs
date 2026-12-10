@@ -14,6 +14,8 @@ fn request<'a>(shell: &'a str, command: &'a str, cwd: &'a str) -> ShellRun<'a> {
         web_policy_directory: None,
         timeout: Some(Duration::from_secs(30)),
         cancel: None,
+        stop_session: None,
+        background_owner: None,
     }
 }
 
@@ -138,4 +140,41 @@ fn a_sandbox_network_proxy_in_front_keeps_its_own_proxy_variables() {
         String::from("/bin")
     )]));
     assert!(managed_network_env(&[]).is_empty());
+}
+
+#[test]
+fn an_elevated_engine_under_refuse_runs_no_shell_command_including_background_launches() {
+    let _assumed = crate::elevated_execution::test_state::Assumed::assessment(
+        crate::elevated_execution::Assessment {
+            privilege: ellmgate_local_storage::privilege::Privilege {
+                elevated: true,
+                kinds: vec![ellmgate_local_storage::privilege::PrivilegeKind::Root],
+            },
+            effective: ellmgate_engine_config::ElevatedMode::Refuse,
+            source: crate::elevated_execution::Source::Default,
+        },
+    );
+    let marker = std::env::temp_dir().join("ellmgate-elevated-refused-marker");
+    let _ = std::fs::remove_file(&marker);
+    let cwd = std::env::temp_dir().to_string_lossy().into_owned();
+    let command = format!("echo x > \"{}\" &", marker.to_string_lossy());
+    let refused = run(&request(&bash_shell(), &command, &cwd));
+    let Err(error) = refused else {
+        panic!("an elevated engine under Refuse must not run the command");
+    };
+    assert!(matches!(error, RunError::Elevated(_)));
+    assert!(error.to_string().contains("administrator rights"));
+    let tool_error = error.into_tool_error();
+    assert_eq!(
+        crate::tool_refusal::organisation_block_of(&tool_error).map(|block| block.class),
+        Some(ellmgate_engine_api::block::RefusalClass::ElevatedExecution)
+    );
+    assert!(!marker.exists());
+}
+
+#[test]
+fn a_command_with_no_owner_cannot_leave_processes_running() {
+    let survivors = crate::background_processes::tests_support::detached_survivors();
+    let note = record_background(None, survivors);
+    assert!(note.contains("were stopped"), "{note}");
 }

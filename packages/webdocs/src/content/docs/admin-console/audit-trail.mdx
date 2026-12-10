@@ -8,7 +8,7 @@ import adminConsoleAuditTrailLight from "../../../assets/screenshots/admin-conso
 import adminConsoleAuditTrailDark from "../../../assets/screenshots/admin-console/audit-trail-dark.webp"
 
 :::note[Enterprise Edition]
-Every edition records every audit event and lists it on the read-only **Audit Log** page, for anyone with **View the audit trail**. The **Audit Trail** page adds trail verification and the PEP Integrity gap report, and needs an Enterprise licence with **Audit trail** (`auditTrail`). Exporting audit events to a SIEM also needs `siemExport` and `auditExport`. Without the licence the **Audit Trail** sidebar entry shows a lock and the page shows a locked card labelled **Audit Trail** with an **Activate Enterprise** button; the **Audit Log** page works as usual.
+Every edition records every audit category and lists it on the read-only **Audit Log** page, for anyone with **View the audit trail**. The **Audit Trail** page adds trail verification and the PEP Integrity gap report, and needs an Enterprise licence with **Audit trail** (`auditTrail`). With **Audit trail** the trail also keeps full detail (see [Detail by edition](#detail-by-edition)). Exporting audit events to a SIEM, copying device records to the operating system log and choosing where device records go need **Audit export** (`auditExport`, which comes with `siemExport`). Without the licence the **Audit Trail** sidebar entry shows a lock and the page shows a locked card labelled **Audit Trail** with an **Activate Enterprise** button; the **Audit Log** page works as usual.
 :::
 
 The audit trail is an append-only history of who did what, when and from where: every change made through the Admin Console, every refused request, gateway chat outcomes and agent policy events. Records are linked into a SHA-256 hash chain, and each one carries an HMAC signature, so changes after the fact can be detected.
@@ -23,6 +23,8 @@ Open **Operations → Observability → Audit Trail** (`/audit-trail`). The page
 | ---------------------------------------- | -------------------------------------------------------------------------------------- |
 | Open **Audit Log**, read events and gaps | **View the audit trail** (`view_audit_trail`). Administrators always pass              |
 | **Verify audit trail**                   | **Manage security** (`manage_security`)                                                |
+| Compute a fingerprint for lookup         | **View the audit trail** (`view_audit_trail`)                                          |
+| Rotate the audit fingerprint key         | **Manage security** (`manage_security`)                                                |
 | Change audit retention                   | **Manage the platform** (`manage_platform`), on **System → Settings → Data Retention** |
 
 **View the audit trail** is a reviewed-access permission, so it cannot be placed on a role that applies to everyone. Pick specific people.
@@ -65,7 +67,7 @@ To search by session, use **Explore** with a session ID, trace ID or email (see 
 
 ### API
 
-`GET /api/v1/audit-trail` returns events newest first in every edition. `limit` is 1 to 1,000 (default 200); pass the returned `nextCursor` as `cursor` for the next page. The filters are `from` and `to` (date-times with a time zone, for example `2026-11-01T00:00:00Z`), `actor`, `action` (a prefix) and `source` (`admin`, `device` or `gateway`), and each event carries its `source` and an `actor` with the `label` the list shows and the user `id` (or `null` for system events). `actorId` is the ID of the user who acted, for the owner as for every other user and app token. Events recorded by earlier versions may carry the deployment ID as `actorId` for console actions; the list shows them by their email, and the **Actor** filter finds them by email. An unknown parameter, a `limit` outside the range, an end before the start or an invalid cursor answers `400`.
+`GET /api/v1/audit-trail` returns events newest first in every edition. `limit` is 1 to 1,000 (default 200); pass the returned `nextCursor` as `cursor` for the next page. The filters are `from` and `to` (date-times with a time zone, for example `2026-11-01T00:00:00Z`), `actor`, `action` (a prefix), `source` (`admin`, `device` or `gateway`) and `fingerprint` (an exact fingerprint, below), and each event carries its `source` and an `actor` with the `label` the list shows and the user `id` (or `null` for system events). `actorId` is the ID of the user who acted, for the owner as for every other user and app token. Events recorded by earlier versions may carry the deployment ID as `actorId` for console actions; the list shows them by their email, and the **Actor** filter finds them by email. An unknown parameter, a `limit` outside the range, an end before the start or an invalid cursor answers `400`.
 
 ---
 
@@ -75,12 +77,29 @@ To search by session, use **Explore** with a session ID, trace ID or email (see 
 - Registering, revoking and restoring agent devices, and heartbeats refused for a revoked device or a suspended account
 - Changing your own password (never the password itself)
 - Owner break-glass sign-ins while an identity provider is configured (`local_admin_break_glass`)
+- Tokens the console issues to the apps at `/api/oidc/token` (`oidc.token_grant` on the resource `auth`): the person, the app's client ID and the grant type (`authorization_code`, `refresh_token` or `token_exchange`). Every refresh is recorded as a small row with just those fields. Tokens, codes, verifiers and secrets are never recorded
 - Refused requests (below)
 - Gateway chat outcomes and agent policy events (below)
 
-Configuration changes record a summary of the fields before and after. Secrets, tokens, passwords, prompts and message content are never recorded; a changed secret or webhook address is recorded only as changed.
+Every console change records who made it, when, the action, the setting or resource, and the names of the fields that changed, in every edition. The values themselves are not written to the audit record. Secrets, keys, tokens, passwords, personal data such as email addresses and names, prompts and message content are never recorded in any edition; those fields are listed as masked, which means only that they changed.
+
+### Change History and Restore
+
+With an Enterprise licence that includes **Audit trail**, each console change also keeps its before and after values, with secrets, personal data and content masked. On the **Audit Log** and **Audit Trail** pages, open **Before and after** on a change to see the values side by side, and **History of this setting** to list every recorded version of that setting, newest first. Each version shows whether it still matches its signed audit record.
+
+**Restore** puts a setting back to an earlier version. It is available for most console settings: policies of every type (rules keep their rule ids where they can, and the policy order), the policy block settings, models, the identity provider, email, network proxy, logging and tenant settings, roles, departments, usage limits and budgets, sandbox policies, audit destinations, AI, memory, web access, document and advisor settings, config lists, Shadow AI catalogue entries and verdicts, canary and retention settings, alert rules, personas, skills, commands, plugins, AGENTS.md templates and assignments, and MCP servers and tool approvals. A restore needs the **View the audit trail** permission and the same permissions and checks as the page that changes the setting, and the recorded values must still pass today's rules. The console asks you to confirm, and the restore is recorded as a new change.
+
+Secrets, personal data and content are not recorded, so they keep their current values. If a secret of the setting (an API key, a client secret, a webhook) was replaced after the version you chose, the restore is refused: change the setting on its own page instead. A restore is also refused, with nothing changed, when the history changed after you opened it, when the setting was changed in a way the history does not show or while you were restoring it, or when the record no longer matches its signed audit record.
+
+Some changes cannot be restored, such as key rotations, passwords and other secrets, one-time actions, imports and a person's own data. Their history still shows what changed, and the console says why there is no **Restore**.
+
+With an Enterprise licence that includes SIEM export, exported console change events also carry the masked before and after values. Without the **Audit trail** licence they carry the names of the changed fields only.
 
 Routine agent heartbeats, quota checks, policy evaluation, trace and request log ingest are not audited.
+
+### Detail by Edition
+
+Community Edition records every category at decisions-only detail: sign-ins, sign-outs and token grants, admin and configuration changes, tamper and integrity alerts, chat outcomes (model, provider, success or error) and tool calls that were blocked or needed approval (tool name and decision). An Enterprise licence with **Audit trail** adds every allowed tool call including file reads, the outcome and duration of every tool run, the keyed command and path fingerprints and their lookup, token counts and the other chat measurements, the MCP server of each approval and the device's operating system and app version. Community apps do not send this detail, and the console drops it if it arrives without the licence.
 
 ### Refused Requests
 
@@ -95,9 +114,23 @@ Unauthenticated failures are sampled so a flood cannot fill the table. In each f
 
 ### Gateway and Agent Events
 
-**Gateway chat requests** are recorded as `gateway.chat.<outcome>` (`success`, `error`, `cancelled`, `policy_denied`, `quota_exceeded`) on the resource `llm_chat`, with the model, provider, token counts, duration and the number and size of attachments. Message content is never recorded. They are recorded in every edition. If the gateway cannot reach the console, the chat still goes ahead.
+**Gateway chat requests** are recorded as `gateway.chat.<outcome>` (`success`, `error`, `cancelled`, `policy_denied`, `quota_exceeded`) on the resource `llm_chat`, with the model and provider, and with **Audit trail** also the token counts, duration and the number and size of attachments. Message content is never recorded. They are recorded in every edition. If the gateway cannot reach the console, the chat still goes ahead: the gateway keeps its chat, tool approval, chat delete and retention events in its own database and delivers them when the console is back, and the console records each one once, however late a repeat arrives.
 
-**Agent policy events** from the TUI, Desktop and VS Code apps are recorded in every edition, with no licence. They appear as `agent.<category>.<action>` on the resource `agent_pep`, for example `agent.tool_call.denied`, `agent.advisor.*` and `agent.session.*`. Each device numbers its events. The device ID is a one-way hash of the machine, the operating system user and the client type. A re-sent event is stored once.
+**Dropped gateway events.** The **Audit Log** page shows a notice above the list when this happened in the last 30 days. If the gateway ever has to drop audit events before the console records them (its queue of undelivered events was full, or the console kept refusing an event for 7 days), it sends a summary that appears as `gateway.audit.dropped` (shown as "Gateway audit events dropped before recording") with the number dropped per event kind and reason and the first and last time. It never names the events, people or content. Treat it as a gap in the gateway's audit record for that window, and check the gateway metrics `gateway_audit_refused_full_total` and `gateway_audit_dropped_undeliverable_total`.
+
+**Agent policy events** from the TUI, Desktop and VS Code apps are recorded in every edition, with no licence. They appear as `agent.<category>.<action>` on the resource `agent_pep`: tool permission decisions (`agent.tool_call.denied`, `.ask_approved`, `.ask_rejected`, and with **Audit trail** `.allowed`), with **Audit trail** one `agent.tool_call.executed` for every tool the agent ran (with `outcome` `success`, `error` or `cancelled`, and `latencyMs`), sign-ins and sign-outs (`agent.auth.*`), and device integrity and policy checks (`agent.config.integrity_failure`, `agent.security.policy_violation`). The full list is in [Audit Events](/reference/audit-events#agent-events-from-devices). Each device numbers its events. The device ID is a one-way hash of the machine, the operating system user and the client type. A re-sent event is stored once. Each device signs every record and links it to the one before it; the console checks the signature and the link when the record arrives and stores the result with the event, and records `agent.audit.chain_break`, `agent.audit.key_changed` or `agent.audit.record_invalid` when a check fails.
+
+### Looking Up a Fingerprint
+
+Fingerprints, their lookup and key rotation need **Audit trail**; Community Edition records no fingerprint.
+
+Agent decisions never store the command or path they matched, and refused sign-ins never store the username that was tried. They store a keyed fingerprint instead (`pattern` on agent events, `usernameHash` on refused sign-ins), made with keys derived from the deployment's audit fingerprint key: devices receive only the key for commands and paths, and the key for usernames never leaves the console. Someone holding the trail, a SIEM copy or a device's operating system log cannot test guesses against it without the key, and the key on a device cannot be used to test usernames. To check whether a command, path or username you suspect appears in the trail:
+
+1. Send `POST /api/v1/audit-trail/fingerprints` with `{"kind": "pattern", "values": ["<command or path>"]}`, or `"kind": "username"`. For `pattern`, list the matched values in the order the agent sent them; a single shell command or file path is one value. Up to 64 values of up to 4,096 characters. Each person can make 10 lookups a minute; more are refused with `429` and a `Retry-After` header.
+2. The answer lists the fingerprints for every key version the deployment has had (the current form and the form used before purpose keys), plus the older unkeyed form used by events recorded before keyed fingerprints.
+3. Filter the trail by each one: `GET /api/v1/audit-trail?fingerprint=<fingerprint>`.
+
+Each lookup is recorded as `audit_trail.fingerprint_lookup`, with the kind and the number of values but never the values. The console creates the key the first time it builds a device configuration or records a refused sign-in, keeps it encrypted under the deployment's data key (so data key rotation covers it), and sends devices only the derived key for commands and paths in their signed configuration, where the engine keeps it in the operating system's secure store. To rotate it, send `POST /api/v1/audit-trail/fingerprint-keys` (**Manage security**); the console keeps every earlier version so older events can still be looked up, tells devices to fetch their configuration again and records `audit_trail.fingerprint_key_rotated`. `GET` on the same path lists the versions and when each was created, never the keys, and never creates one.
 
 ---
 
@@ -152,9 +185,13 @@ Audit records are kept for 365 days by default. Change this on **System → Sett
 
 ## Operating System Log
 
-Copying audit events to the device's operating system log, where your security team's collectors can read them, is an Enterprise capability under **Audit export** (`auditExport`). The event IDs and levels are listed in [Audit Events](/reference/audit-events#operating-system-event-ids). The console's audit trail stays the record in every edition, and it receives Desktop and VS Code sign-ins in every edition.
+Copying audit records to the device's operating system log, where your security team's collectors can read them, is an Enterprise capability under **Audit export** (`auditExport`). On the **Audit Trail** page, **Audit destinations** sets where device records go for the deployment and, optionally, for each enrolment group (the devices enrolled with one enrolment token): **Admin console and OS log** (the default), **OS log only** or **Admin console only**. Devices receive the choice in their signed configuration, people cannot change it on the device, and every change is recorded. Community Edition always sends device records to the console only. With **OS log only** a device still reports to the console how many records it wrote and where its chain stands, without any content, every few minutes and at least every 15 minutes while it runs; the **Device reporting** card shows each device's last report and flags a device that has been silent for a day or whose reports do not join up.
+
+The device writes exactly the same signed record to the console and to the operating system log, so the same checks apply wherever it lands. To check records exported from the Linux journal, the macOS unified log or your SIEM, put one record per line in a file and run `ellmgate-audit verify-records --file <file>` (the tool ships in the Windows Enterprise install folder and runs on a copy of the file): it reports any edited record, missing record or broken chain and exits with code 1 when it finds one. The event IDs and levels are listed in [Audit Events](/reference/audit-events#operating-system-event-ids). The console's audit trail stays the record in every edition, and it receives TUI, Desktop and VS Code sign-ins in every edition.
 
 On Windows the Enterprise installer adds the Ellmgate audit broker service (`EllmgateAuditBroker`). It is the only writer of the `Ellmgate-Audit/Operational` event log, accepts records only from the installed Ellmgate engine, and signs and chains every entry. To check a device's log, run `ellmgate-audit verify` from the Ellmgate install folder as an administrator: it reports any edited, removed, reordered or missing entry and exits with code 1 when it finds one. It checks entries signed before a key change with the earlier keys the broker keeps beside the current one. The broker records the Windows account of the engine that sent each entry; it cannot tell whether that person drove their own engine to send misleading records, so the console trail stays the record. While the broker is stopped the engine keeps the records and retries, and after a minute it records an `os_log_unreachable` integrity failure in this trail.
+
+On Linux and macOS the engine keeps records the journal or unified log would not take in the same sealed spool and retries them, so a failed write is held, then counted and reported as `os_log_records_dropped` if the spool overflows, on every operating system. Each Ellmgate app on the device (Desktop, TUI, VS Code) keeps its own spool, and records left by an app that has closed are picked up and written once by the next one to start. The engine also saves the last licence answer it verified, sealed with the device integrity key, so after a restart without a connection it keeps writing the OS log for up to seven days (never past the licence's own end). A saved answer that has been edited, cannot be checked or cannot be read is set aside and reported as `os_log_entitlement_tampered`, `os_log_entitlement_unverifiable` or `os_log_entitlement_unreadable`.
 
 ---
 

@@ -1,3 +1,4 @@
+pub mod background;
 mod dirs;
 pub mod hygiene;
 pub mod level;
@@ -96,6 +97,21 @@ pub struct LogGuard {
     pub log_dir: PathBuf,
     pub log_file: Option<PathBuf>,
     pub level: LevelHandle,
+    writers: Vec<background::BackgroundFlush>,
+}
+
+impl LogGuard {
+    pub fn flush(&self) -> bool {
+        self.writers
+            .iter()
+            .all(|writer| writer.flush(background::FLUSH_WAIT))
+    }
+}
+
+impl Drop for LogGuard {
+    fn drop(&mut self) {
+        let _ = self.flush();
+    }
 }
 
 fn nonempty_env(key: &str) -> Option<String> {
@@ -157,19 +173,44 @@ pub fn apply_managed_level(managed: Option<ManagedLogging>) -> Applied {
 
 type BoxedLayer = Box<dyn Layer<Registry> + Send + Sync>;
 
-fn console_layer(dest: LogDest, ansi: bool) -> Option<BoxedLayer> {
-    let layer = tracing_subscriber::fmt::layer().with_ansi(ansi);
+fn queued_layer(
+    name: &str,
+    ansi: bool,
+    sink: impl background::RecordSink,
+    writers: &mut Vec<background::BackgroundFlush>,
+) -> Option<BoxedLayer> {
+    let (writer, flush) = background::spawn(name, sink, background::QUEUED_RECORDS).ok()?;
+    writers.push(flush);
+    Some(
+        tracing_subscriber::fmt::layer()
+            .with_ansi(ansi)
+            .with_writer(RedactingMakeWriter::new(writer))
+            .boxed(),
+    )
+}
+
+fn console_layer(
+    dest: LogDest,
+    ansi: bool,
+    writers: &mut Vec<background::BackgroundFlush>,
+) -> Option<BoxedLayer> {
     match dest {
         LogDest::FileOnly => None,
-        LogDest::FileAndStdout | LogDest::StdoutOnly => Some(
-            layer
-                .with_writer(RedactingMakeWriter::new(std::io::stdout))
-                .boxed(),
+        LogDest::FileAndStdout | LogDest::StdoutOnly => queued_layer(
+            "log-stdout",
+            ansi,
+            |record: &[u8]| {
+                let _ = std::io::Write::write_all(&mut std::io::stdout(), record);
+            },
+            writers,
         ),
-        LogDest::StderrOnly => Some(
-            layer
-                .with_writer(RedactingMakeWriter::new(std::io::stderr))
-                .boxed(),
+        LogDest::StderrOnly => queued_layer(
+            "log-stderr",
+            ansi,
+            |record: &[u8]| {
+                let _ = std::io::Write::write_all(&mut std::io::stderr(), record);
+            },
+            writers,
         ),
     }
 }
@@ -190,13 +231,18 @@ pub fn init(service: &str, opts: InitOpts) -> LogGuard {
     let roller = writes_file
         .then(|| SizedRoller::open(&log_dir, &file_name, Retention::default()).ok())
         .flatten();
-    let writes_file = roller.is_some();
-    let file_layer: Option<BoxedLayer> = roller.map(|roller| {
-        tracing_subscriber::fmt::layer()
-            .with_ansi(false)
-            .with_writer(RedactingMakeWriter::new(roller))
-            .boxed()
+    let mut writers = Vec::new();
+    let file_layer: Option<BoxedLayer> = roller.and_then(|roller| {
+        queued_layer(
+            "log-file",
+            false,
+            move |record: &[u8]| {
+                let _ = roller.append(record);
+            },
+            &mut writers,
+        )
     });
+    let writes_file = file_layer.is_some();
 
     let release_client =
         !cfg!(debug_assertions) && (opts.client_log_dir.is_some() || opts.log_file_refused);
@@ -219,7 +265,7 @@ pub fn init(service: &str, opts: InitOpts) -> LogGuard {
         .console_ansi(std::env::var("NO_COLOR").ok().as_deref());
     let local: Vec<BoxedLayer> = file_layer
         .into_iter()
-        .chain(console_layer(opts.dest, ansi))
+        .chain(console_layer(opts.dest, ansi, &mut writers))
         .collect();
 
     #[cfg(feature = "http-sink")]
@@ -248,6 +294,7 @@ pub fn init(service: &str, opts: InitOpts) -> LogGuard {
         log_dir,
         log_file,
         level,
+        writers,
     }
 }
 

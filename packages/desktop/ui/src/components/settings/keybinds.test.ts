@@ -8,7 +8,9 @@ import {
   conflictingTitles,
   hasAnyIds,
   hasOverrides,
+  idsInSection,
   isClearingKey,
+  nonEmptySections,
   searchEntries,
   sectionEntries,
   sectionLabelKey,
@@ -93,6 +95,18 @@ describe("sectionEntries and searchEntries", () => {
 
   test("blank queries fall back to the sorted listing", () => {
     expect(searchEntries(entries, "   ", () => "")).toEqual(sectionEntries(entries))
+  })
+
+  test("names only the sections that hold a shortcut, in section order", () => {
+    expect(nonEmptySections(sectionEntries(entries))).toEqual(["general", "prompt"])
+    expect(nonEmptySections(searchEntries(entries, "zzzz", () => ""))).toEqual([])
+  })
+
+  test("reads the ids of one section and nothing for an empty or missing one", () => {
+    const sections = sectionEntries(entries)
+    expect(idsInSection(sections, "general")).toEqual(["a", "b"])
+    expect(idsInSection(sections, "session")).toEqual([])
+    expect(idsInSection([], "prompt")).toEqual([])
   })
 })
 

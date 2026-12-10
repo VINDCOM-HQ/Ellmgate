@@ -1,0 +1,1057 @@
+{
+  "control": "read_only",
+  "version": 2,
+  "tools": {
+    "allowed": [
+      "read", "glob", "grep", "list", "todowrite", "session_search", "recall", "question", "plan_enter", "plan_exit",
+      "spec_enter", "spec_exit", "harness_enter", "harness_exit", "task", "teammate", "skill",
+      "invalid"
+    ],
+    "allowedUnlessNoNetwork": ["websearch", "webfetch"],
+    "denied": ["write", "edit", "apply_patch", "office_write"],
+    "mcpAndPlugins": "deny_unless_marked_read_only"
+  },
+  "shell": {
+    "rules": [
+      "Every simple command, in every nested shell, subshell and command substitution, is on the list for its shell with its argument limits",
+      "No write redirection; only null sinks (/dev/null, $null, nul) are allowed",
+      "No background launch (&, nohup, setsid, disown, start, Start-Job)", "No function or alias definitions",
+      "No code-loading environment assignment", "No dynamic argument to a program that has argument limits",
+      "Nothing the engine cannot check (opaque), no path-like or relocated program"
+    ],
+    "posix": [
+      {
+        "name": "ls",
+        "options": {
+          "short": "1aAbBcCdDfFgGhHiklLmnNopqQrRsStuUvxXZ",
+          "shortValue": "ITw",
+          "long": [
+            "--all", "--almost-all", "--author", "--escape", "--ignore-backups", "--directory", "--dired",
+            "--file-type", "--full-time", "--group-directories-first", "--no-group", "--human-readable", "--si",
+            "--dereference-command-line", "--dereference-command-line-symlink-to-dir", "--inode", "--kibibytes",
+            "--dereference", "--literal", "--numeric-uid-gid", "--hide-control-chars", "--show-control-chars",
+            "--quote-name", "--reverse", "--recursive", "--size", "--context", "--zero", "--help", "--version"
+          ],
+          "longValue": [
+            "--block-size", "--format", "--hide", "--indicator-style", "--ignore", "--quoting-style", "--sort",
+            "--time", "--time-style", "--tabsize", "--width"
+          ],
+          "longOptional": ["--color", "--classify", "--hyperlink"]
+        },
+        "examples": {"allowed": ["ls -la src"], "denied": ["ls -la > listing.txt"]}
+      },
+      {
+        "name": "cd",
+        "options": {"style": "posix", "short": "LPe@"},
+        "examples": {"allowed": ["cd src && ls"], "denied": ["cd src && rm notes.txt"]}
+      },
+      {
+        "name": "[",
+        "options": {
+          "style": "words",
+          "long": [
+            "-a", "-b", "-c", "-d", "-e", "-f", "-g", "-h", "-k", "-L", "-p", "-r", "-s", "-S", "-t", "-u", "-w", "-x",
+            "-O", "-G", "-N", "-z", "-n", "-o", "-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-nt", "-ot", "-ef"
+          ]
+        },
+        "examples": {
+          "allowed": ["[ -f README.md ] && cat README.md", "[ -n \"$HOME\" ] && echo set"],
+          "denied": ["[ -f notes.txt ] && rm notes.txt", "[ -v 'a[$(touch x)]' ]", "[ $FLAG x ]"]
+        },
+        "deniedFlags": ["-v", "-R"],
+        "operandRule": "test_expression_safe"
+      },
+      {
+        "name": "cat",
+        "options": {
+          "short": "AbeEnstTuv",
+          "long": [
+            "--show-all", "--number-nonblank", "--show-ends", "--number", "--squeeze-blank", "--show-tabs",
+            "--show-nonprinting", "--help", "--version"
+          ]
+        },
+        "examples": {"allowed": ["cat README.md"], "denied": ["cat README.md > copy.md"]}
+      },
+      {
+        "name": "head",
+        "options": {
+          "short": "qvz",
+          "shortValue": "cn",
+          "numeric": true,
+          "long": ["--quiet", "--silent", "--verbose", "--zero-terminated", "--help", "--version"],
+          "longValue": ["--bytes", "--lines"]
+        },
+        "examples": {"allowed": ["head -n 20 README.md"], "denied": ["head README.md >> notes.txt"]}
+      },
+      {
+        "name": "tail",
+        "options": {
+          "short": "fFqvzr",
+          "shortValue": "cns",
+          "numeric": true,
+          "long": ["--retry", "--quiet", "--silent", "--verbose", "--zero-terminated", "--help", "--version"],
+          "longValue": ["--bytes", "--lines", "--max-unchanged-stats", "--pid", "--sleep-interval"],
+          "longOptional": ["--follow"]
+        },
+        "examples": {"allowed": ["tail -n 50 build.log"], "denied": ["tail build.log &"]}
+      },
+      {
+        "name": "wc",
+        "options": {
+          "short": "clmwL",
+          "long": ["--bytes", "--chars", "--lines", "--words", "--max-line-length", "--help", "--version"],
+          "longValue": ["--files0-from", "--total"]
+        },
+        "examples": {"allowed": ["wc -l src/main.rs"], "denied": ["wc -l src/main.rs > count.txt"]}
+      },
+      {
+        "name": "cut",
+        "options": {
+          "short": "nsz",
+          "shortValue": "bcdf",
+          "long": ["--complement", "--only-delimited", "--zero-terminated", "--help", "--version"],
+          "longValue": ["--bytes", "--characters", "--delimiter", "--fields", "--output-delimiter"]
+        },
+        "examples": {"allowed": ["cut -d, -f1 data.csv"], "denied": ["cut -d, -f1 data.csv > out.csv"]}
+      },
+      {
+        "name": "tr",
+        "options": {
+          "short": "cCdst",
+          "long": ["--complement", "--delete", "--squeeze-repeats", "--truncate-set1", "--help", "--version"]
+        },
+        "examples": {"allowed": ["tr a-z A-Z < notes.txt"], "denied": ["tr a-z A-Z < notes.txt > upper.txt"]}
+      },
+      {
+        "name": "cmp",
+        "options": {
+          "short": "bls",
+          "shortValue": "in",
+          "long": ["--print-bytes", "--verbose", "--quiet", "--silent", "--help", "--version"],
+          "longValue": ["--ignore-initial", "--bytes"]
+        },
+        "examples": {"allowed": ["cmp a.bin b.bin"], "denied": ["cmp a.bin b.bin > result.txt"]}
+      },
+      {
+        "name": "diff",
+        "options": {
+          "short": "abBcdeEiNnpqrstTuwyZ",
+          "shortValue": "CUDFIxXSWL",
+          "long": [
+            "--normal", "--brief", "--report-identical-files", "--ed", "--rcs", "--side-by-side", "--left-column",
+            "--suppress-common-lines", "--show-c-function", "--expand-tabs", "--initial-tab", "--suppress-blank-empty",
+            "--new-file", "--unidirectional-new-file", "--ignore-case", "--ignore-file-name-case",
+            "--no-ignore-file-name-case", "--ignore-tab-expansion", "--ignore-trailing-space", "--ignore-space-change",
+            "--ignore-all-space", "--ignore-blank-lines", "--text", "--strip-trailing-cr", "--recursive", "--minimal",
+            "--speed-large-files", "--no-dereference", "--help", "--version"
+          ],
+          "longValue": [
+            "--width", "--tabsize", "--label", "--exclude", "--exclude-from", "--starting-file", "--from-file",
+            "--to-file", "--horizon-lines", "--show-function-line", "--ignore-matching-lines", "--ifdef",
+            "--line-format", "--old-line-format", "--new-line-format", "--unchanged-line-format", "--old-group-format",
+            "--new-group-format", "--changed-group-format", "--unchanged-group-format", "--palette"
+          ],
+          "longOptional": ["--context", "--unified", "--color"]
+        },
+        "examples": {"allowed": ["diff -u a.txt b.txt"], "denied": ["diff -u a.txt b.txt > change.patch"]}
+      },
+      {
+        "name": "file",
+        "options": {
+          "short": "bcdEhiklLnNrsSvz0",
+          "shortValue": "efFmP",
+          "long": [
+            "--brief", "--checking-printout", "--debug", "--extension", "--no-dereference", "--mime", "--mime-type",
+            "--mime-encoding", "--keep-going", "--list", "--dereference", "--no-buffer", "--no-pad", "--raw",
+            "--special-files", "--uncompress", "--uncompress-noreport", "--print0", "--apple", "--help", "--version"
+          ],
+          "longValue": ["--exclude", "--exclude-quiet", "--separator", "--files-from", "--magic-file", "--parameter"]
+        },
+        "deniedFlags": ["-C", "--compile", "-p", "--preserve-date", "--no-sandbox"],
+        "examples": {"allowed": ["file build/app"], "denied": ["file -C -m magic"]}
+      },
+      {
+        "name": "stat",
+        "options": {
+          "short": "LftZ",
+          "shortValue": "c",
+          "long": ["--dereference", "--file-system", "--terse", "--help", "--version"],
+          "longValue": ["--format", "--printf", "--cached"]
+        },
+        "examples": {"allowed": ["stat README.md"], "denied": ["stat README.md > stat.txt"]}
+      },
+      {
+        "name": "du",
+        "options": {
+          "short": "0abcDhHklLmPSsx",
+          "shortValue": "dBtX",
+          "long": [
+            "--null", "--all", "--apparent-size", "--bytes", "--total", "--dereference-args", "--human-readable",
+            "--inodes", "--dereference", "--count-links", "--no-dereference", "--separate-dirs", "--si", "--summarize",
+            "--one-file-system", "--help", "--version"
+          ],
+          "longValue": [
+            "--block-size", "--max-depth", "--files0-from", "--threshold", "--time-style", "--exclude-from",
+            "--exclude"
+          ],
+          "longOptional": ["--time"]
+        },
+        "examples": {"allowed": ["du -sh src"], "denied": ["du -sh src > size.txt"]}
+      },
+      {
+        "name": "df",
+        "options": {
+          "short": "ahHiklPTv",
+          "shortValue": "BtxF",
+          "long": [
+            "--all", "--human-readable", "--si", "--inodes", "--local", "--no-sync", "--sync", "--portability",
+            "--print-type", "--total", "--help", "--version"
+          ],
+          "longValue": ["--block-size", "--type", "--exclude-type"],
+          "longOptional": ["--output"]
+        },
+        "examples": {"allowed": ["df -h"], "denied": ["df -h > disk.txt"]}
+      },
+      {
+        "name": "pwd",
+        "options": {"style": "posix", "short": "LP"},
+        "examples": {"allowed": ["pwd"], "denied": ["pwd > here.txt"]}
+      },
+      {
+        "name": "tree",
+        "options": {
+          "short": "adlfxDpsughQNFvtcUrCnASiqJX",
+          "shortValue": "LPIHT",
+          "long": [
+            "--prune", "--noreport", "--dirsfirst", "--filesfirst", "--gitignore", "--matchdirs", "--ignore-case",
+            "--du", "--si", "--info", "--metafirst", "--nolinks", "--inodes", "--device", "--help", "--version"
+          ],
+          "longValue": ["--charset", "--filelimit", "--timefmt", "--sort", "--gitfile", "--infofile", "--hintro", "--houtro"]
+        },
+        "deniedFlags": ["-o", "--output", "-R"],
+        "examples": {"allowed": ["tree -L 2 src"], "denied": ["tree -o tree.txt src"]}
+      },
+      {
+        "name": "date",
+        "options": {
+          "short": "uR",
+          "shortValue": "dfr",
+          "shortOptional": "I",
+          "long": ["--utc", "--universal", "--rfc-email", "--debug", "--resolution", "--help", "--version"],
+          "longValue": ["--date", "--file", "--reference", "--rfc-3339"],
+          "longOptional": ["--iso-8601"]
+        },
+        "deniedFlags": ["-s", "--set"],
+        "operandRule": "date_format_only",
+        "examples": {"allowed": ["date +%Y-%m-%d"], "denied": ["date -s 2026-01-01"]}
+      },
+      {
+        "name": "uname",
+        "options": {
+          "short": "asnrvmpio",
+          "long": [
+            "--all", "--kernel-name", "--nodename", "--kernel-release", "--kernel-version", "--machine", "--processor",
+            "--hardware-platform", "--operating-system", "--help", "--version"
+          ]
+        },
+        "examples": {"allowed": ["uname -a"], "denied": ["uname -a > host.txt"]}
+      },
+      {
+        "name": "whoami",
+        "options": {"long": ["--help", "--version"]},
+        "examples": {"allowed": ["whoami"], "denied": ["whoami > me.txt"]}
+      },
+      {
+        "name": "id",
+        "options": {
+          "short": "agGnruzZ",
+          "long": ["--context", "--group", "--groups", "--name", "--real", "--user", "--zero", "--help", "--version"]
+        },
+        "examples": {"allowed": ["id -u"], "denied": ["id -u > id.txt"]}
+      },
+      {
+        "name": "hostname",
+        "options": {
+          "short": "aAdfiIs",
+          "long": [
+            "--alias", "--domain", "--fqdn", "--long", "--ip-address", "--all-ip-addresses", "--all-fqdns", "--short",
+            "--help", "--version"
+          ]
+        },
+        "deniedFlags": ["-F", "--file", "-b", "--boot"],
+        "maxOperands": 0,
+        "examples": {"allowed": ["hostname"], "denied": ["hostname build-box"]}
+      },
+      {
+        "name": "which",
+        "options": {
+          "short": "as",
+          "long": [
+            "--all", "--skip-alias", "--skip-functions", "--skip-dot", "--skip-tilde", "--show-dot", "--show-tilde",
+            "--tty-only", "--help", "--version"
+          ]
+        },
+        "examples": {"allowed": ["which git"], "denied": ["which git > where.txt"]}
+      },
+      {
+        "name": "type",
+        "options": {"style": "posix", "short": "afptP"},
+        "examples": {"allowed": ["type ls"], "denied": ["type ls > kind.txt"]}
+      },
+      {
+        "name": "command",
+        "options": {"style": "posix", "short": "pvV"},
+        "requiredAnyFlag": ["-v", "-V"],
+        "examples": {"allowed": ["command -v git"], "denied": ["command git status"]}
+      },
+      {
+        "name": "echo",
+        "options": {"style": "any"},
+        "examples": {"allowed": ["echo done"], "denied": ["echo x > notes.txt"]}
+      },
+      {
+        "name": "printf",
+        "options": {"style": "posix"},
+        "examples": {"allowed": ["printf '%s\\n' done"], "denied": ["printf x > notes.txt", "printf -v PATH '%s' ."]},
+        "deniedFlags": ["-v"]
+      },
+      {
+        "name": "env",
+        "options": {
+          "short": "0i",
+          "shortValue": "u",
+          "long": ["--null", "--ignore-environment", "--help", "--version"],
+          "longValue": ["--unset"]
+        },
+        "deniedFlags": ["-S", "--split-string", "-C", "--chdir"],
+        "maxOperands": 0,
+        "examples": {"allowed": ["env"], "denied": ["env FOO=1 git status"]}
+      },
+      {
+        "name": "grep",
+        "options": {
+          "short": "EFGPiywxzcLloqsbHhnTZUvrRaIV",
+          "shortValue": "efmABCdD",
+          "numeric": true,
+          "long": [
+            "--extended-regexp", "--fixed-strings", "--basic-regexp", "--perl-regexp", "--ignore-case",
+            "--no-ignore-case", "--word-regexp", "--line-regexp", "--null-data", "--no-messages", "--invert-match",
+            "--version", "--help", "--count", "--files-without-match", "--files-with-matches", "--only-matching",
+            "--quiet", "--silent", "--byte-offset", "--with-filename", "--no-filename", "--line-number",
+            "--initial-tab", "--null", "--binary", "--text", "--recursive", "--dereference-recursive",
+            "--line-buffered"
+          ],
+          "longValue": [
+            "--regexp", "--file", "--max-count", "--label", "--after-context", "--before-context", "--context",
+            "--binary-files", "--devices", "--directories", "--exclude", "--exclude-from", "--exclude-dir", "--include"
+          ],
+          "longOptional": ["--color", "--colour"]
+        },
+        "examples": {
+          "allowed": ["grep -rn TODO src", "grep -A2 -e TODO -n src/main.rs"],
+          "denied": ["grep -rn TODO src > todo.txt", "grep --colr TODO src"]
+        }
+      },
+      {
+        "name": "egrep",
+        "options": {
+          "short": "EFGPiywxzcLloqsbHhnTZUvrRaIV",
+          "shortValue": "efmABCdD",
+          "numeric": true,
+          "long": [
+            "--extended-regexp", "--fixed-strings", "--basic-regexp", "--perl-regexp", "--ignore-case",
+            "--no-ignore-case", "--word-regexp", "--line-regexp", "--null-data", "--no-messages", "--invert-match",
+            "--version", "--help", "--count", "--files-without-match", "--files-with-matches", "--only-matching",
+            "--quiet", "--silent", "--byte-offset", "--with-filename", "--no-filename", "--line-number",
+            "--initial-tab", "--null", "--binary", "--text", "--recursive", "--dereference-recursive",
+            "--line-buffered"
+          ],
+          "longValue": [
+            "--regexp", "--file", "--max-count", "--label", "--after-context", "--before-context", "--context",
+            "--binary-files", "--devices", "--directories", "--exclude", "--exclude-from", "--exclude-dir", "--include"
+          ],
+          "longOptional": ["--color", "--colour"]
+        },
+        "examples": {"allowed": ["egrep 'a|b' notes.txt"], "denied": ["egrep 'a|b' notes.txt > hits.txt"]}
+      },
+      {
+        "name": "fgrep",
+        "options": {
+          "short": "EFGPiywxzcLloqsbHhnTZUvrRaIV",
+          "shortValue": "efmABCdD",
+          "numeric": true,
+          "long": [
+            "--extended-regexp", "--fixed-strings", "--basic-regexp", "--perl-regexp", "--ignore-case",
+            "--no-ignore-case", "--word-regexp", "--line-regexp", "--null-data", "--no-messages", "--invert-match",
+            "--version", "--help", "--count", "--files-without-match", "--files-with-matches", "--only-matching",
+            "--quiet", "--silent", "--byte-offset", "--with-filename", "--no-filename", "--line-number",
+            "--initial-tab", "--null", "--binary", "--text", "--recursive", "--dereference-recursive",
+            "--line-buffered"
+          ],
+          "longValue": [
+            "--regexp", "--file", "--max-count", "--label", "--after-context", "--before-context", "--context",
+            "--binary-files", "--devices", "--directories", "--exclude", "--exclude-from", "--exclude-dir", "--include"
+          ],
+          "longOptional": ["--color", "--colour"]
+        },
+        "examples": {"allowed": ["fgrep TODO notes.txt"], "denied": ["fgrep TODO notes.txt > hits.txt"]}
+      },
+      {
+        "name": "rg",
+        "options": {
+          "short": "aFHhiIlLnNopPqsSuUvwx0cbV",
+          "shortValue": "ABCefgjmMtTEdr",
+          "long": [
+            "--count", "--count-matches", "--files", "--files-with-matches", "--files-without-match", "--fixed-strings",
+            "--follow", "--glob-case-insensitive", "--heading", "--no-heading", "--hidden", "--ignore-case",
+            "--smart-case", "--case-sensitive", "--invert-match", "--json", "--line-number", "--no-line-number",
+            "--multiline", "--multiline-dotall", "--no-ignore", "--no-ignore-vcs", "--no-ignore-parent",
+            "--no-ignore-dot", "--no-ignore-global", "--no-ignore-exclude", "--no-ignore-files", "--no-messages",
+            "--null", "--null-data", "--only-matching", "--passthru", "--pcre2", "--pretty", "--quiet", "--sort-files",
+            "--stats", "--text", "--trim", "--unrestricted", "--vimgrep", "--word-regexp", "--line-regexp",
+            "--with-filename", "--no-filename", "--column", "--no-column", "--byte-offset", "--crlf", "--debug",
+            "--trace", "--help", "--version", "--binary", "--no-binary", "--one-file-system", "--type-list",
+            "--no-config", "--max-columns-preview", "--block-buffered", "--line-buffered", "--no-unicode",
+            "--files-sorted"
+          ],
+          "longValue": [
+            "--after-context", "--before-context", "--context", "--regexp", "--file", "--glob", "--iglob", "--threads",
+            "--max-count", "--max-depth", "--max-filesize", "--max-columns", "--type", "--type-not", "--type-add",
+            "--type-clear", "--encoding", "--replace", "--sort", "--sortr", "--colors", "--color",
+            "--context-separator", "--field-match-separator", "--field-context-separator", "--path-separator",
+            "--ignore-file", "--engine", "--dfa-size-limit", "--regex-size-limit"
+          ]
+        },
+        "deniedFlags": ["--pre", "--pre-glob", "--hostname-bin", "-z", "--search-zip"],
+        "examples": {
+          "allowed": ["rg -n TODO src"],
+          "denied": ["rg --pre ./decode.sh TODO", "rg --hostname-bin=./x.sh TODO", "rg -z TODO"]
+        }
+      },
+      {
+        "name": "find",
+        "options": {
+          "style": "words",
+          "long": [
+            "-nouser", "-nogroup", "-empty", "-readable", "-writable", "-executable", "-depth", "-prune", "-print",
+            "-print0", "-ls", "-quit", "-true", "-false", "-not", "-and", "-or", "-a", "-o", "-follow", "-xdev",
+            "-mount", "-noleaf", "-daystart", "-H", "-L", "-P", "-d", "-E", "-x", "-s"
+          ],
+          "longValue": [
+            "-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename", "-regex", "-iregex", "-lname", "-ilname",
+            "-type", "-xtype", "-size", "-mtime", "-mmin", "-atime", "-amin", "-ctime", "-cmin", "-newer", "-anewer",
+            "-cnewer", "-newermt", "-newerct", "-newermm", "-perm", "-user", "-group", "-uid", "-gid", "-links",
+            "-inum", "-samefile", "-maxdepth", "-mindepth", "-printf", "-regextype", "-fstype", "-used", "-context"
+          ]
+        },
+        "deniedFlags": ["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fls"],
+        "deniedFlagPrefixes": ["-fprint"],
+        "examples": {
+          "allowed": ["find . -name '*.rs' -type f", "find src -maxdepth 2 -name '*.md' -print"],
+          "denied": ["find . -name '*.tmp' -delete", "find . -name x -fprintf out.txt '%p'"]
+        }
+      },
+      {
+        "name": "sed",
+        "options": {
+          "short": "nrEsuz",
+          "shortValue": "el",
+          "long": [
+            "--quiet", "--silent", "--regexp-extended", "--separate", "--unbuffered", "--null-data", "--posix",
+            "--debug", "--sandbox", "--help", "--version"
+          ],
+          "longValue": ["--expression", "--line-length"]
+        },
+        "deniedFlags": ["-i", "--in-place", "-f", "--file"],
+        "operandRule": "sed_script_no_execute_or_write",
+        "examples": {
+          "allowed": ["sed -n 1,20p README.md", "sed -n -e '/TODO/p' README.md", "sed -E 's/a+/b/g' notes.txt"],
+          "denied": [
+            "sed -i s/a/b/ README.md", "sed --i 's/a/b/' src/main.rs", "sed --in-pl s/a/b/ notes.txt",
+            "sed -e p -ne '1e id' notes.txt", "sed '-e1e id' notes.txt", "sed --exp='1e id' notes.txt",
+            "sed -n '1e id' notes.txt", "sed 's/a/b/w out.txt' notes.txt",
+            "sed '$!N;1r /dev/tcp/example.com/80' notes.txt"
+          ]
+        }
+      },
+      {
+        "name": "sort",
+        "options": {
+          "short": "bdfgiMhnRrVcCmsuz",
+          "shortValue": "ktS",
+          "long": [
+            "--ignore-leading-blanks", "--dictionary-order", "--ignore-case", "--general-numeric-sort",
+            "--ignore-nonprinting", "--month-sort", "--human-numeric-sort", "--numeric-sort", "--random-sort",
+            "--reverse", "--version-sort", "--merge", "--stable", "--unique", "--zero-terminated", "--debug", "--help",
+            "--version"
+          ],
+          "longValue": [
+            "--key", "--field-separator", "--buffer-size", "--parallel", "--batch-size", "--files0-from",
+            "--random-source", "--sort"
+          ],
+          "longOptional": ["--check"]
+        },
+        "deniedFlags": ["-o", "--output", "--compress-program", "-T", "--temporary-directory"],
+        "examples": {
+          "allowed": ["sort -u names.txt", "sort -t, -k2 -n data.csv", "sort -rn -k 1,1 counts.txt"],
+          "denied": [
+            "sort -o names.txt names.txt", "printf 'export X=1\n' | sort -o./.envrc", "sort --out=README.md README.md",
+            "sort -S1K --compress-prog=sh names.txt", "sort -T /tmp names.txt"
+          ]
+        }
+      },
+      {
+        "name": "uniq",
+        "options": {
+          "short": "cdDiuz",
+          "shortValue": "fsw",
+          "long": ["--count", "--repeated", "--ignore-case", "--unique", "--zero-terminated", "--help", "--version"],
+          "longValue": ["--skip-fields", "--skip-chars", "--check-chars"],
+          "longOptional": ["--all-repeated", "--group"]
+        },
+        "maxOperands": 1,
+        "examples": {"allowed": ["uniq -c names.txt"], "denied": ["uniq names.txt unique.txt"]}
+      },
+      {
+        "name": "jq",
+        "options": {
+          "short": "nrjascCMSeRh0",
+          "shortValue": "fL",
+          "long": [
+            "--null-input", "--raw-input", "--slurp", "--compact-output", "--tab", "--color-output",
+            "--monochrome-output", "--ascii-output", "--unbuffered", "--sort-keys", "--raw-output", "--raw-output0",
+            "--join-output", "--exit-status", "--seq", "--stream", "--stream-errors", "--args", "--jsonargs", "--help",
+            "--version", "--build-configuration"
+          ],
+          "longValue": ["--indent", "--from-file"],
+          "longTwoValues": ["--arg", "--argjson", "--slurpfile", "--rawfile"]
+        },
+        "examples": {"allowed": ["jq .name package.json"], "denied": ["jq .name package.json > name.txt"]}
+      }
+    ],
+    "git": {
+      "refusedGlobalFlags": ["-c", "--config-env", "--exec-path", "--git-dir", "--work-tree"],
+      "globalOptions": {
+        "style": "posix",
+        "short": "P",
+        "shortValue": "C",
+        "long": [
+          "--no-pager", "--no-optional-locks", "--literal-pathspecs", "--glob-pathspecs", "--noglob-pathspecs",
+          "--icase-pathspecs", "--no-replace-objects", "--bare", "--version", "--help"
+        ]
+      },
+      "riskyRepositoryConfig": [
+        "core.pager", "pager.*", "alias.* starting with !", "core.hooksPath", "core.fsmonitor", "core.sshCommand",
+        "core.editor", "core.askPass", "core.gitProxy", "core.alternateRefsCommand", "diff.external", "diff.*.textconv",
+        "diff.*.command", "filter.*.clean", "filter.*.smudge", "filter.*.process", "merge.*.driver",
+        "credential.helper", "sequence.editor", "interactive.diffFilter", "gpg.program", "include.path",
+        "includeIf.*.path", "uploadpack.packObjectsHook", "remote.*.uploadpack", "remote.*.receivepack"
+      ],
+      "subcommands": [
+        {
+          "name": "status",
+          "options": {
+            "short": "sbvz",
+            "shortOptional": "u",
+            "long": [
+              "--short", "--branch", "--long", "--verbose", "--show-stash", "--no-column", "--ahead-behind",
+              "--no-ahead-behind", "--renames", "--no-renames", "--null"
+            ],
+            "longOptional": ["--porcelain", "--untracked-files", "--ignore-submodules", "--ignored", "--column", "--find-renames"]
+          },
+          "examples": {"allowed": ["git status --short"], "denied": ["git -c core.pager=less status"]}
+        },
+        {
+          "name": "log",
+          "options": {
+            "short": "pusmcizEFgtWwbRDrq",
+            "shortValue": "nSGLUlO",
+            "shortOptional": "MCB",
+            "long": [
+              "--patch", "--no-patch", "--raw", "--patch-with-raw", "--patch-with-stat", "--stat", "--compact-summary",
+              "--numstat", "--shortstat", "--summary", "--name-only", "--name-status", "--check", "--full-index",
+              "--binary", "--minimal", "--patience", "--histogram", "--no-renames", "--rename-empty",
+              "--no-rename-empty", "--irreversible-delete", "--pickaxe-all", "--pickaxe-regex", "--text",
+              "--ignore-cr-at-eol", "--ignore-space-at-eol", "--ignore-space-change", "--ignore-all-space",
+              "--ignore-blank-lines", "--function-context", "--exit-code", "--quiet", "--no-ext-diff", "--no-textconv",
+              "--no-prefix", "--default-prefix", "--no-color", "--no-color-moved", "--no-color-moved-ws",
+              "--no-relative", "--ita-invisible-in-index", "--ita-visible-in-index", "--indent-heuristic",
+              "--no-indent-heuristic", "--full-history", "--no-abbrev", "--null", "--oneline", "--all", "--graph",
+              "--no-decorate", "--reverse", "--first-parent", "--merges", "--no-merges", "--follow",
+              "--regexp-ignore-case", "--extended-regexp", "--fixed-strings", "--basic-regexp", "--perl-regexp",
+              "--parents", "--children", "--left-right", "--left-only", "--right-only", "--cherry", "--cherry-pick",
+              "--cherry-mark", "--boundary", "--topo-order", "--date-order", "--author-date-order", "--source",
+              "--simplify-by-decoration", "--simplify-merges", "--sparse", "--dense", "--ancestry-path",
+              "--abbrev-commit", "--no-walk", "--do-walk", "--walk-reflogs", "--invert-grep", "--all-match",
+              "--log-size", "--no-notes", "--mailmap", "--no-mailmap", "--use-mailmap", "--no-use-mailmap",
+              "--relative-date", "--not", "--ignore-missing", "--single-worktree", "--show-linear-break",
+              "--no-min-parents", "--no-max-parents", "--cc", "--dd", "--combined-all-paths", "--stdin", "--show-pulls",
+              "--no-expand-tabs", "--expand-tabs", "--bisect", "--reflog", "--show-notes-by-default",
+              "--no-show-signature"
+            ],
+            "longValue": [
+              "--unified", "--stat-width", "--stat-name-width", "--stat-graph-width", "--stat-count",
+              "--diff-algorithm", "--diff-filter", "--inter-hunk-context", "--src-prefix", "--dst-prefix",
+              "--line-prefix", "--output-indicator-new", "--output-indicator-old", "--output-indicator-context",
+              "--anchored", "--ignore-matching-lines", "--find-object", "--max-count", "--skip", "--since", "--after",
+              "--until", "--before", "--since-as-filter", "--author", "--committer", "--grep", "--grep-reflog",
+              "--format", "--date", "--encoding", "--exclude", "--glob", "--max-parents", "--min-parents",
+              "--diff-merges", "--exclude-hidden", "--notes"
+            ],
+            "longOptional": [
+              "--dirstat", "--cumulative", "--submodule", "--color", "--color-moved", "--color-moved-ws", "--word-diff",
+              "--word-diff-regex", "--color-words", "--find-renames", "--find-copies", "--find-copies-harder",
+              "--break-rewrites", "--abbrev", "--relative", "--ignore-submodules", "--ws-error-highlight", "--branches",
+              "--tags", "--remotes", "--decorate", "--decorate-refs", "--decorate-refs-exclude", "--pretty",
+              "--show-notes"
+            ],
+            "numeric": true
+          },
+          "deniedFlags": ["--output", "--ext-diff", "--textconv", "--show-signature"],
+          "examples": {
+            "allowed": ["git log --oneline -n 20", "git log -5 --format=%h%x09%s"],
+            "denied": ["git log --output=log.txt", "git log --outp=log.txt"]
+          }
+        },
+        {
+          "name": "diff",
+          "options": {
+            "short": "pusmcizEFgtWwbRDrq",
+            "shortValue": "nSGLUlO",
+            "shortOptional": "MCB",
+            "long": [
+              "--patch", "--no-patch", "--raw", "--patch-with-raw", "--patch-with-stat", "--stat", "--compact-summary",
+              "--numstat", "--shortstat", "--summary", "--name-only", "--name-status", "--check", "--full-index",
+              "--binary", "--minimal", "--patience", "--histogram", "--no-renames", "--rename-empty",
+              "--no-rename-empty", "--irreversible-delete", "--pickaxe-all", "--pickaxe-regex", "--text",
+              "--ignore-cr-at-eol", "--ignore-space-at-eol", "--ignore-space-change", "--ignore-all-space",
+              "--ignore-blank-lines", "--function-context", "--exit-code", "--quiet", "--no-ext-diff", "--no-textconv",
+              "--no-prefix", "--default-prefix", "--no-color", "--no-color-moved", "--no-color-moved-ws",
+              "--no-relative", "--ita-invisible-in-index", "--ita-visible-in-index", "--indent-heuristic",
+              "--no-indent-heuristic", "--full-history", "--no-abbrev", "--null", "--oneline", "--all", "--graph",
+              "--no-decorate", "--reverse", "--first-parent", "--merges", "--no-merges", "--follow",
+              "--regexp-ignore-case", "--extended-regexp", "--fixed-strings", "--basic-regexp", "--perl-regexp",
+              "--parents", "--children", "--left-right", "--left-only", "--right-only", "--cherry", "--cherry-pick",
+              "--cherry-mark", "--boundary", "--topo-order", "--date-order", "--author-date-order", "--source",
+              "--simplify-by-decoration", "--simplify-merges", "--sparse", "--dense", "--ancestry-path",
+              "--abbrev-commit", "--no-walk", "--do-walk", "--walk-reflogs", "--invert-grep", "--all-match",
+              "--log-size", "--no-notes", "--mailmap", "--no-mailmap", "--use-mailmap", "--no-use-mailmap",
+              "--relative-date", "--not", "--ignore-missing", "--single-worktree", "--show-linear-break",
+              "--no-min-parents", "--no-max-parents", "--cc", "--dd", "--combined-all-paths", "--stdin", "--show-pulls",
+              "--no-expand-tabs", "--expand-tabs", "--bisect", "--reflog", "--show-notes-by-default",
+              "--no-show-signature", "--cached", "--staged", "--merge-base", "--no-index", "--base", "--ours",
+              "--theirs"
+            ],
+            "longValue": [
+              "--unified", "--stat-width", "--stat-name-width", "--stat-graph-width", "--stat-count",
+              "--diff-algorithm", "--diff-filter", "--inter-hunk-context", "--src-prefix", "--dst-prefix",
+              "--line-prefix", "--output-indicator-new", "--output-indicator-old", "--output-indicator-context",
+              "--anchored", "--ignore-matching-lines", "--find-object", "--max-count", "--skip", "--since", "--after",
+              "--until", "--before", "--since-as-filter", "--author", "--committer", "--grep", "--grep-reflog",
+              "--format", "--date", "--encoding", "--exclude", "--glob", "--max-parents", "--min-parents",
+              "--diff-merges", "--exclude-hidden", "--notes"
+            ],
+            "longOptional": [
+              "--dirstat", "--cumulative", "--submodule", "--color", "--color-moved", "--color-moved-ws", "--word-diff",
+              "--word-diff-regex", "--color-words", "--find-renames", "--find-copies", "--find-copies-harder",
+              "--break-rewrites", "--abbrev", "--relative", "--ignore-submodules", "--ws-error-highlight", "--branches",
+              "--tags", "--remotes", "--decorate", "--decorate-refs", "--decorate-refs-exclude", "--pretty",
+              "--show-notes"
+            ],
+            "numeric": true
+          },
+          "deniedFlags": ["--output", "--ext-diff", "--textconv"],
+          "examples": {
+            "allowed": ["git diff --stat", "git diff --name-only HEAD~1"],
+            "denied": ["git diff --output=change.patch", "git diff --outp=change.patch"]
+          }
+        },
+        {
+          "name": "show",
+          "options": {
+            "short": "pusmcizEFgtWwbRDrq",
+            "shortValue": "nSGLUlO",
+            "shortOptional": "MCB",
+            "long": [
+              "--patch", "--no-patch", "--raw", "--patch-with-raw", "--patch-with-stat", "--stat", "--compact-summary",
+              "--numstat", "--shortstat", "--summary", "--name-only", "--name-status", "--check", "--full-index",
+              "--binary", "--minimal", "--patience", "--histogram", "--no-renames", "--rename-empty",
+              "--no-rename-empty", "--irreversible-delete", "--pickaxe-all", "--pickaxe-regex", "--text",
+              "--ignore-cr-at-eol", "--ignore-space-at-eol", "--ignore-space-change", "--ignore-all-space",
+              "--ignore-blank-lines", "--function-context", "--exit-code", "--quiet", "--no-ext-diff", "--no-textconv",
+              "--no-prefix", "--default-prefix", "--no-color", "--no-color-moved", "--no-color-moved-ws",
+              "--no-relative", "--ita-invisible-in-index", "--ita-visible-in-index", "--indent-heuristic",
+              "--no-indent-heuristic", "--full-history", "--no-abbrev", "--null", "--oneline", "--all", "--graph",
+              "--no-decorate", "--reverse", "--first-parent", "--merges", "--no-merges", "--follow",
+              "--regexp-ignore-case", "--extended-regexp", "--fixed-strings", "--basic-regexp", "--perl-regexp",
+              "--parents", "--children", "--left-right", "--left-only", "--right-only", "--cherry", "--cherry-pick",
+              "--cherry-mark", "--boundary", "--topo-order", "--date-order", "--author-date-order", "--source",
+              "--simplify-by-decoration", "--simplify-merges", "--sparse", "--dense", "--ancestry-path",
+              "--abbrev-commit", "--no-walk", "--do-walk", "--walk-reflogs", "--invert-grep", "--all-match",
+              "--log-size", "--no-notes", "--mailmap", "--no-mailmap", "--use-mailmap", "--no-use-mailmap",
+              "--relative-date", "--not", "--ignore-missing", "--single-worktree", "--show-linear-break",
+              "--no-min-parents", "--no-max-parents", "--cc", "--dd", "--combined-all-paths", "--stdin", "--show-pulls",
+              "--no-expand-tabs", "--expand-tabs", "--bisect", "--reflog", "--show-notes-by-default",
+              "--no-show-signature"
+            ],
+            "longValue": [
+              "--unified", "--stat-width", "--stat-name-width", "--stat-graph-width", "--stat-count",
+              "--diff-algorithm", "--diff-filter", "--inter-hunk-context", "--src-prefix", "--dst-prefix",
+              "--line-prefix", "--output-indicator-new", "--output-indicator-old", "--output-indicator-context",
+              "--anchored", "--ignore-matching-lines", "--find-object", "--max-count", "--skip", "--since", "--after",
+              "--until", "--before", "--since-as-filter", "--author", "--committer", "--grep", "--grep-reflog",
+              "--format", "--date", "--encoding", "--exclude", "--glob", "--max-parents", "--min-parents",
+              "--diff-merges", "--exclude-hidden", "--notes"
+            ],
+            "longOptional": [
+              "--dirstat", "--cumulative", "--submodule", "--color", "--color-moved", "--color-moved-ws", "--word-diff",
+              "--word-diff-regex", "--color-words", "--find-renames", "--find-copies", "--find-copies-harder",
+              "--break-rewrites", "--abbrev", "--relative", "--ignore-submodules", "--ws-error-highlight", "--branches",
+              "--tags", "--remotes", "--decorate", "--decorate-refs", "--decorate-refs-exclude", "--pretty",
+              "--show-notes"
+            ],
+            "numeric": true
+          },
+          "deniedFlags": ["--output", "--ext-diff", "--textconv", "--show-signature"],
+          "examples": {"allowed": ["git show HEAD --stat"], "denied": ["git show --output=show.txt HEAD"]}
+        },
+        {
+          "name": "blame",
+          "options": {
+            "short": "bclstfnpew",
+            "shortValue": "LS",
+            "shortOptional": "MC",
+            "long": [
+              "--root", "--show-stats", "--reverse", "--first-parent", "--porcelain", "--line-porcelain",
+              "--incremental", "--score-debug", "--show-name", "--show-number", "--show-email", "--color-lines",
+              "--color-by-age", "--progress", "--no-progress"
+            ],
+            "longValue": ["--encoding", "--contents", "--date", "--ignore-rev", "--ignore-revs-file"],
+            "longOptional": ["--abbrev"]
+          },
+          "examples": {"allowed": ["git blame README.md"], "denied": ["git blame README.md > blame.txt"]}
+        },
+        {
+          "name": "ls-files",
+          "options": {
+            "short": "cdmoisukztvf",
+            "shortValue": "xX",
+            "long": [
+              "--cached", "--deleted", "--modified", "--others", "--ignored", "--stage", "--unmerged", "--killed",
+              "--directory", "--no-empty-directory", "--eol", "--deduplicate", "--exclude-standard", "--error-unmatch",
+              "--full-name", "--recurse-submodules", "--debug", "--sparse", "--resolve-undo", "--zero"
+            ],
+            "longValue": ["--exclude", "--exclude-from", "--exclude-per-directory", "--with-tree", "--format"],
+            "longOptional": ["--abbrev"]
+          },
+          "examples": {"allowed": ["git ls-files src"], "denied": ["git ls-files > files.txt"]}
+        },
+        {
+          "name": "ls-tree",
+          "options": {
+            "short": "dtrzl",
+            "long": ["--name-only", "--name-status", "--object-only", "--full-name", "--full-tree", "--long"],
+            "longValue": ["--format"],
+            "longOptional": ["--abbrev"]
+          },
+          "examples": {"allowed": ["git ls-tree HEAD"], "denied": ["git --exec-path=/tmp ls-tree HEAD"]}
+        },
+        {
+          "name": "rev-parse",
+          "options": {
+            "short": "q",
+            "long": [
+              "--verify", "--quiet", "--show-toplevel", "--show-prefix", "--show-cdup", "--git-dir", "--git-common-dir",
+              "--absolute-git-dir", "--is-inside-work-tree", "--is-inside-git-dir", "--is-bare-repository",
+              "--is-shallow-repository", "--show-superproject-working-tree", "--symbolic", "--symbolic-full-name",
+              "--all", "--revs-only", "--no-revs", "--flags", "--no-flags", "--sq", "--sq-quote", "--local-env-vars",
+              "--git-path", "--resolve-git-dir", "--shared-index-path", "--show-ref-format", "--end-of-options",
+              "--default", "--not"
+            ],
+            "longValue": ["--glob", "--exclude", "--since", "--until", "--after", "--before", "--path-format", "--disambiguate"],
+            "longOptional": ["--abbrev-ref", "--short", "--branches", "--tags", "--remotes", "--show-object-format"]
+          },
+          "examples": {"allowed": ["git rev-parse HEAD"], "denied": ["git rev-parse HEAD > head.txt"]}
+        },
+        {
+          "name": "describe",
+          "options": {
+            "long": ["--tags", "--all", "--long", "--contains", "--exact-match", "--always", "--first-parent", "--debug"],
+            "longValue": ["--candidates", "--match", "--exclude"],
+            "longOptional": ["--abbrev", "--dirty", "--broken"]
+          },
+          "examples": {"allowed": ["git describe --tags"], "denied": ["git describe --tags > version.txt"]}
+        },
+        {
+          "name": "shortlog",
+          "options": {
+            "short": "nsec",
+            "shortOptional": "w",
+            "numeric": true,
+            "long": [
+              "--numbered", "--summary", "--email", "--committer", "--all", "--no-merges", "--merges", "--reverse",
+              "--first-parent"
+            ],
+            "longValue": ["--format", "--group", "--since", "--until", "--after", "--before", "--author", "--max-count", "--skip"]
+          },
+          "deniedFlags": ["--output"],
+          "examples": {"allowed": ["git shortlog -sn"], "denied": ["git shortlog -sn > authors.txt"]}
+        },
+        {
+          "name": "grep",
+          "options": {
+            "short": "aiIwvhHEGPFnlLcozqWpr",
+            "shortValue": "efABCm",
+            "numeric": true,
+            "long": [
+              "--cached", "--untracked", "--no-index", "--no-exclude-standard", "--exclude-standard",
+              "--recurse-submodules", "--text", "--no-textconv", "--ignore-case", "--word-regexp", "--invert-match",
+              "--full-name", "--extended-regexp", "--basic-regexp", "--perl-regexp", "--fixed-strings", "--line-number",
+              "--column", "--files-with-matches", "--name-only", "--files-without-match", "--null", "--only-matching",
+              "--count", "--break", "--heading", "--show-function", "--function-context", "--and", "--or", "--not",
+              "--all-match", "--quiet", "--recursive", "--no-recursive", "--no-color"
+            ],
+            "longValue": ["--max-depth", "--threads", "--after-context", "--before-context", "--context", "--max-count"],
+            "longOptional": ["--color"]
+          },
+          "deniedFlags": ["-O", "--open-files-in-pager", "--textconv"],
+          "examples": {
+            "allowed": ["git grep -n TODO", "git grep -n -e TODO -- src"],
+            "denied": ["git grep -O TODO", "git grep --ope=rm -e ''", "git grep --ope=sh TODO"]
+          }
+        },
+        {
+          "name": "cat-file",
+          "options": {
+            "short": "tspeZ",
+            "long": [
+              "--batch-all-objects", "--buffer", "--unordered", "--follow-symlinks", "--allow-unknown-type",
+              "--use-mailmap", "--no-use-mailmap"
+            ],
+            "longOptional": ["--batch", "--batch-check"]
+          },
+          "deniedFlags": ["--textconv", "--filters", "--batch-command"],
+          "examples": {
+            "allowed": ["git cat-file -p HEAD"],
+            "denied": ["git cat-file --textconv HEAD:README.md", "git cat-file --textc HEAD:README.md"]
+          }
+        },
+        {
+          "name": "branch",
+          "options": {
+            "short": "arlvqi",
+            "long": [
+              "--all", "--remotes", "--list", "--verbose", "--show-current", "--no-color", "--no-column",
+              "--ignore-case", "--no-abbrev", "--quiet"
+            ],
+            "longValue": ["--contains", "--no-contains", "--merged", "--no-merged", "--points-at", "--sort", "--format"],
+            "longOptional": ["--color", "--column", "--abbrev"]
+          },
+          "deniedFlags": [
+            "-d", "-D", "--delete", "-m", "-M", "--move", "-c", "-C", "--copy", "-f", "--force", "-u",
+            "--set-upstream-to", "--unset-upstream", "--edit-description", "-t", "--track", "--no-track"
+          ],
+          "operandsRequireAnyFlag": ["-l", "--list"],
+          "examples": {
+            "allowed": ["git branch -a", "git branch --list 'feat/*'"],
+            "denied": ["git branch feature", "git branch --dele old", "git branch --unset-up"]
+          }
+        },
+        {
+          "name": "tag",
+          "options": {
+            "short": "li",
+            "shortOptional": "n",
+            "long": ["--list", "--ignore-case", "--no-column", "--no-color"],
+            "longValue": ["--contains", "--no-contains", "--merged", "--no-merged", "--points-at", "--sort", "--format"],
+            "longOptional": ["--color", "--column"]
+          },
+          "requiredAnyFlag": ["-l", "--list"],
+          "deniedFlags": ["-d", "--delete", "-a", "-s", "-f", "--force", "-m", "-F"],
+          "examples": {"allowed": ["git tag -l 'v1.*'"], "denied": ["git tag v1.0.0"]}
+        },
+        {
+          "name": "stash",
+          "options": {
+            "short": "p",
+            "numeric": true,
+            "long": ["--oneline", "--stat", "--name-only", "--name-status", "--patch"],
+            "longValue": ["--format", "--pretty", "--date", "--max-count"]
+          },
+          "firstOperand": ["list"],
+          "examples": {"allowed": ["git stash list"], "denied": ["git stash drop"]}
+        },
+        {
+          "name": "remote",
+          "options": {"short": "v", "long": ["--verbose"]},
+          "requiredAnyFlag": ["-v", "--verbose"],
+          "maxOperands": 0,
+          "examples": {"allowed": ["git remote -v"], "denied": ["git remote add origin https://example.com/repo.git"]}
+        },
+        {
+          "name": "config",
+          "options": {
+            "short": "lz",
+            "long": [
+              "--get", "--get-all", "--get-regexp", "--list", "--global", "--system", "--local", "--worktree",
+              "--show-origin", "--show-scope", "--name-only", "--null", "--includes", "--no-includes", "--bool",
+              "--int", "--bool-or-int", "--path", "--expiry-date"
+            ],
+            "longValue": ["--type", "--default", "--blob"]
+          },
+          "requiredAnyFlag": ["--get", "--get-all", "--get-regexp", "--list", "-l"],
+          "deniedFlags": ["--add", "--unset", "--unset-all", "--replace-all", "--rename-section", "--remove-section", "-e", "--edit"],
+          "examples": {"allowed": ["git config --get user.name"], "denied": ["git config user.name someone"]}
+        }
+      ]
+    },
+    "powershell": {
+      "cmdlets": [
+        {
+          "name": "Get-ChildItem",
+          "aliases": ["gci", "ls", "dir"],
+          "examples": {"allowed": ["Get-ChildItem -Recurse src"], "denied": ["Get-ChildItem src > files.txt"]}
+        },
+        {
+          "name": "Get-Content",
+          "aliases": ["gc", "cat", "type"],
+          "examples": {
+            "allowed": ["Get-Content README.md -TotalCount 20"],
+            "denied": ["Get-Content README.md | Set-Content copy.md"]
+          }
+        },
+        {
+          "name": "Get-Item",
+          "aliases": ["gi"],
+          "examples": {"allowed": ["Get-Item README.md"], "denied": ["Get-Item README.md | Remove-Item"]}
+        },
+        {
+          "name": "Test-Path",
+          "examples": {"allowed": ["Test-Path README.md"], "denied": ["Test-Path README.md > exists.txt"]}
+        },
+        {
+          "name": "Get-Location",
+          "aliases": ["gl", "pwd"],
+          "examples": {"allowed": ["Get-Location"], "denied": ["Get-Location > here.txt"]}
+        },
+        {
+          "name": "Resolve-Path",
+          "aliases": ["rvpa"],
+          "examples": {"allowed": ["Resolve-Path .\\src"], "denied": ["Resolve-Path .\\src | Out-File path.txt"]}
+        },
+        {
+          "name": "Select-String",
+          "aliases": ["sls"],
+          "examples": {
+            "allowed": ["Select-String -Path *.md -Pattern TODO"],
+            "denied": ["Select-String -Path *.md -Pattern TODO > todo.txt"]
+          }
+        },
+        {
+          "name": "Get-FileHash",
+          "examples": {"allowed": ["Get-FileHash README.md"], "denied": ["Get-FileHash README.md | Export-Csv hash.csv"]}
+        },
+        {
+          "name": "Measure-Object",
+          "aliases": ["measure"],
+          "examples": {
+            "allowed": ["Get-Content README.md | Measure-Object -Line"],
+            "denied": ["Get-Content README.md | Measure-Object -Line > lines.txt"]
+          }
+        },
+        {
+          "name": "Sort-Object",
+          "aliases": ["sort"],
+          "examples": {
+            "allowed": ["Get-ChildItem | Sort-Object Length"],
+            "denied": ["Get-ChildItem | Sort-Object Length | Out-File sorted.txt"]
+          }
+        },
+        {
+          "name": "Select-Object",
+          "aliases": ["select"],
+          "examples": {
+            "allowed": ["Get-ChildItem | Select-Object -First 5 Name"],
+            "denied": ["Get-ChildItem | Select-Object Name | Export-Csv names.csv"]
+          }
+        },
+        {
+          "name": "Format-*",
+          "aliases": ["ft", "fl", "fw", "fc", "fhx"],
+          "examples": {
+            "allowed": ["Get-ChildItem | Format-Table Name, Length"],
+            "denied": ["Get-ChildItem | Format-Table > table.txt"]
+          }
+        },
+        {
+          "name": "Out-String",
+          "examples": {"allowed": ["Get-ChildItem | Out-String"], "denied": ["Get-ChildItem | Out-String > out.txt"]}
+        },
+        {
+          "name": "Write-Output",
+          "aliases": ["echo", "write"],
+          "examples": {"allowed": ["Write-Output done"], "denied": ["Write-Output done > notes.txt"]}
+        },
+        {
+          "name": "ConvertTo-Json",
+          "examples": {
+            "allowed": ["Get-Item README.md | ConvertTo-Json"],
+            "denied": ["Get-Item README.md | ConvertTo-Json > item.json"]
+          }
+        },
+        {
+          "name": "ConvertFrom-Json",
+          "examples": {
+            "allowed": ["Get-Content package.json -Raw | ConvertFrom-Json"],
+            "denied": ["Get-Content package.json -Raw | ConvertFrom-Json | Export-Clixml p.xml"]
+          }
+        },
+        {"name": "Get-Date", "examples": {"allowed": ["Get-Date -Format o"], "denied": ["Get-Date | Set-Date"]}},
+        {
+          "name": "Where-Object",
+          "aliases": ["where", "?"],
+          "operandRule": "script_block_read_only",
+          "examples": {
+            "allowed": ["Get-ChildItem | Where-Object { $_.Length -gt 1000 }"],
+            "denied": ["Get-ChildItem | Where-Object { Remove-Item $_ }"]
+          }
+        },
+        {
+          "name": "ForEach-Object",
+          "aliases": ["foreach", "%"],
+          "operandRule": "script_block_read_only",
+          "examples": {
+            "allowed": ["Get-ChildItem | ForEach-Object { $_.Name.ToUpper() }"],
+            "denied": ["Get-ChildItem | ForEach-Object Delete"]
+          }
+        }
+      ],
+      "stringMethods": [
+        "ToUpper", "ToLower", "ToUpperInvariant", "ToLowerInvariant", "Trim", "TrimStart", "TrimEnd", "Split",
+        "Substring", "Replace", "Contains", "StartsWith", "EndsWith", "IndexOf", "LastIndexOf", "PadLeft", "PadRight",
+        "ToString", "Equals", "CompareTo", "Join", "Format"
+      ],
+      "refused": [
+        "[Type]::Method static calls", "invoking a variable (& $x, . $x, $x.Invoke())", "methods outside stringMethods"
+      ]
+    },
+    "cmd": [
+      {"name": "dir", "examples": {"allowed": ["dir /b src"], "denied": ["dir /b src > files.txt"]}},
+      {"name": "type", "examples": {"allowed": ["type README.md"], "denied": ["type README.md > copy.md"]}},
+      {
+        "name": "findstr",
+        "examples": {"allowed": ["findstr /n TODO *.md"], "denied": ["findstr /n TODO *.md > todo.txt"]}
+      },
+      {"name": "where", "examples": {"allowed": ["where git"], "denied": ["where git > git.txt"]}},
+      {"name": "tree", "examples": {"allowed": ["tree /f src"], "denied": ["tree /f src > tree.txt"]}},
+      {"name": "ver", "examples": {"allowed": ["ver"], "denied": ["ver > version.txt"]}},
+      {"name": "echo", "examples": {"allowed": ["echo done"], "denied": ["echo done > notes.txt"]}},
+      {"name": "cd", "aliases": ["chdir"], "examples": {"allowed": ["cd src"], "denied": ["cd src & del notes.txt"]}},
+      {
+        "name": "set",
+        "operandRule": "set_display_only",
+        "examples": {"allowed": ["set PATH"], "denied": ["set PATH=C:\\tools"]}
+      }
+    ]
+  }
+}

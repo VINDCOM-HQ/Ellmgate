@@ -281,7 +281,7 @@ mod tests {
         std::fs::write(core_dir.join("0011_message_tool_events.sql"), "SELECT 1;").unwrap();
         std::fs::write(core_dir.join("0012_mcp_user_credentials.sql"), "SELECT 1;").unwrap();
         std::fs::write(
-            enterprise_dir.join("0012_hivemind_runtime.sql"),
+            enterprise_dir.join("0012_enterprise_runtime.sql"),
             "SELECT 1;",
         )
         .unwrap();
@@ -294,7 +294,7 @@ mod tests {
             message.contains("0012_mcp_user_credentials.sql"),
             "{message}"
         );
-        assert!(message.contains("0012_hivemind_runtime.sql"), "{message}");
+        assert!(message.contains("0012_enterprise_runtime.sql"), "{message}");
 
         std::fs::remove_file(core_dir.join("0012_mcp_user_credentials.sql")).unwrap();
         std::fs::write(core_dir.join("1000_mcp_user_credentials.sql"), "SELECT 1;").unwrap();
@@ -308,14 +308,14 @@ mod tests {
     #[test]
     fn a_stray_file_fails_rather_than_a_stale_hand_written_list() {
         let dir = scratch_dir("stray");
-        std::fs::write(dir.join("2000_hivemind_next.sql"), "SELECT 1;").unwrap();
+        std::fs::write(dir.join("2000_enterprise_next.sql"), "SELECT 1;").unwrap();
         assert_set_within_band(&dir, &ENTERPRISE_BAND).expect("in-band file is accepted");
 
-        std::fs::write(dir.join("0021_hivemind_sneaked_in.sql"), "SELECT 1;").unwrap();
+        std::fs::write(dir.join("0021_enterprise_sneaked_in.sql"), "SELECT 1;").unwrap();
         let err =
             assert_set_within_band(&dir, &ENTERPRISE_BAND).expect_err("stray must be rejected");
         assert!(
-            format!("{err}").contains("0021_hivemind_sneaked_in.sql"),
+            format!("{err}").contains("0021_enterprise_sneaked_in.sql"),
             "{err}"
         );
 

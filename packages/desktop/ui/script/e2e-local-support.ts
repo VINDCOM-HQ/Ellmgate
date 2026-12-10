@@ -56,3 +56,18 @@ export function definedEnvironment(source: Record<string, string | undefined>): 
     Object.entries(source).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
   )
 }
+
+export type SnapshotStorePort = {
+  firstMessageId: () => Promise<string | undefined>
+  createCheckpoint: (messageId: string) => Promise<string | undefined>
+  deleteCheckpoint: (checkpointId: string) => Promise<void>
+}
+
+export async function warmSnapshotStore(port: SnapshotStorePort): Promise<boolean> {
+  const messageId = await port.firstMessageId()
+  if (!messageId) throw new Error("the seeded session has no message to anchor the snapshot warm-up")
+  const checkpointId = await port.createCheckpoint(messageId)
+  if (!checkpointId) return false
+  await port.deleteCheckpoint(checkpointId)
+  return true
+}

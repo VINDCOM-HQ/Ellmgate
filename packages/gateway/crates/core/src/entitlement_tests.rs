@@ -1,10 +1,10 @@
 use super::*;
 use ed25519_dalek::{Signer, SigningKey};
 
-const VECTOR_PEM: &str = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAq6siPf7dMiyM4Qnzkn9kGb/xeXCs/S5CgkYcb6ntpjk=\n-----END PUBLIC KEY-----\n";
-const VECTOR_PAYLOAD: &str = "eyJ2IjoxLCJ0ZW5hbnRJZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsImRlcGxveW1lbnRJZCI6ImRwbF9jb250cmFjdF92ZWN0b3IiLCJ0aWVyIjoiZW50ZXJwcmlzZSIsIm1vZHVsZXMiOlsiYWR2aXNvciIsImNvbGxlY3RpdmUtaW50ZWxsaWdlbmNlIiwiY29uc29sZS1hc3Npc3RhbnQiLCJkYXRhLXByb3RlY3Rpb24iLCJvYnNlcnZhYmlsaXR5Iiwic2hhZG93LWFpIl0sImZlYXR1cmVzIjp7ImNvbnNvbGVBc3Npc3RhbnQiOnRydWUsImJhc2ljU2VjcmV0U2Nhbm5pbmciOnRydWUsIm9pZGNTc28iOnRydWUsInNpZW1FeHBvcnQiOnRydWUsImF1ZGl0RXhwb3J0Ijp0cnVlLCJzZXNzaW9uT2JzZXJ2YWJpbGl0eSI6dHJ1ZSwib2JzZXJ2YWJpbGl0eUV4cGxvcmUiOnRydWUsIm9ic2VydmFiaWxpdHlMb2dzIjp0cnVlLCJvYnNlcnZhYmlsaXR5QWxlcnRzIjp0cnVlLCJhdWRpdFRyYWlsIjp0cnVlLCJhZHZpc29yIjp0cnVlLCJkYXRhUHJvdGVjdGlvbiI6dHJ1ZSwic2hhZG93QWkiOnRydWUsInByaW9yaXR5U3VwcG9ydCI6dHJ1ZSwiY3VzdG9tTW9kZWxzIjp0cnVlLCJoaXZlTWluZCI6dHJ1ZSwid2ViVGhyZWF0RmVlZHMiOnRydWUsImJvdEhvc3RzIjp0cnVlLCJldmFsdWF0aW9ucyI6dHJ1ZSwiZ2F0ZXdheVJlcXVlc3RMb2ciOnRydWV9LCJpc3N1ZWRBdCI6IjIwMjYtMDEtMDFUMDA6MDA6MDAuMDAwWiIsImV4cGlyZXNBdCI6IjIwOTktMDEtMDFUMDA6MDA6MDAuMDAwWiIsIm5vbmNlIjoiY29udHJhY3QtdmVjdG9yLW5vbmNlLTAwMDEifQ";
+const VECTOR_PEM: &str = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAbCy8D8ZjWfDIleCkzozguPlZ9HOkk7IgzLwKF4TYH7o=\n-----END PUBLIC KEY-----\n";
+const VECTOR_PAYLOAD: &str = "eyJ2IjoxLCJ0ZW5hbnRJZCI6IjExMTExMTExLTIyMjItNDMzMy04NDQ0LTU1NTU1NTU1NTU1NSIsImRlcGxveW1lbnRJZCI6ImRwbF9jb250cmFjdF92ZWN0b3IiLCJ0aWVyIjoiZW50ZXJwcmlzZSIsIm1vZHVsZXMiOlsiYWR2aXNvciIsImNvbGxlY3RpdmUtaW50ZWxsaWdlbmNlIiwiY29uc29sZS1hc3Npc3RhbnQiLCJkYXRhLXByb3RlY3Rpb24iLCJvYnNlcnZhYmlsaXR5Iiwic2hhZG93LWFpIl0sImZlYXR1cmVzIjp7ImNvbnNvbGVBc3Npc3RhbnQiOnRydWUsImJhc2ljU2VjcmV0U2Nhbm5pbmciOnRydWUsIm9pZGNTc28iOnRydWUsInNpZW1FeHBvcnQiOnRydWUsImF1ZGl0RXhwb3J0Ijp0cnVlLCJzZXNzaW9uT2JzZXJ2YWJpbGl0eSI6dHJ1ZSwib2JzZXJ2YWJpbGl0eUV4cGxvcmUiOnRydWUsIm9ic2VydmFiaWxpdHlMb2dzIjp0cnVlLCJvYnNlcnZhYmlsaXR5QWxlcnRzIjp0cnVlLCJhdWRpdFRyYWlsIjp0cnVlLCJhZHZpc29yIjp0cnVlLCJkYXRhUHJvdGVjdGlvbiI6dHJ1ZSwic2hhZG93QWkiOnRydWUsInByaW9yaXR5U3VwcG9ydCI6dHJ1ZSwiY3VzdG9tTW9kZWxzIjp0cnVlLCJoaXZlTWluZCI6dHJ1ZSwid2ViVGhyZWF0RmVlZHMiOnRydWUsImJvdEhvc3RzIjp0cnVlLCJldmFsdWF0aW9ucyI6dHJ1ZSwiZ2F0ZXdheVJlcXVlc3RMb2ciOnRydWUsImRvY3VtZW50UmVuZGVyaW5nIjp0cnVlfSwiaXNzdWVkQXQiOiIyMDI2LTAxLTAxVDAwOjAwOjAwLjAwMFoiLCJleHBpcmVzQXQiOiIyMDk5LTAxLTAxVDAwOjAwOjAwLjAwMFoiLCJub25jZSI6ImNvbnRyYWN0LXZlY3Rvci1ub25jZS0wMDAxIn0";
 const VECTOR_SIGNATURE: &str =
-    "tuVmC7o430AOIsDIDA9wMg1ST3gPRTTle1B2qxgUIObLM9oWyzXvQgl7IUBOIhoXKgtYpkh-Um-4CodZcKk8DA";
+    "baqj_uycqgZ33cER9-WNzpc23Cxx0DQlEmhDxFopIRUiVu9oCEohvAjpDe9XbyWp6YuogEy7tBV7Z2Q0rHuPAA";
 const VECTOR_KID: &str = "dpl_contract_vector";
 const VECTOR_TENANT: &str = "11111111-2222-4333-8444-555555555555";
 const FOREIGN_TENANT: &str = "99999999-2222-4333-8444-555555555555";
@@ -48,7 +48,7 @@ fn claims_json(version: u32, tenant: &str) -> serde_json::Value {
         "tenantId": tenant,
         "deploymentId": "dpl_test",
         "tier": "enterprise",
-        "modules": ["observability", "collective-intelligence"],
+        "modules": ["observability", "shadow-ai"],
         "features": { "dataProtection": true },
         "issuedAt": "2026-01-01T00:00:00.000Z",
         "expiresAt": "2099-01-01T00:00:00.000Z",
@@ -103,7 +103,7 @@ fn verifies_the_activation_contract_vector() {
     assert_eq!(claims.v, 1);
     assert_eq!(claims.tenant_id, VECTOR_TENANT);
     assert_eq!(claims.tier, "enterprise");
-    assert!(claims.grants_module("collective-intelligence"));
+    assert!(claims.grants_module("shadow-ai"));
     assert!(claims.grants_module("observability"));
     assert!(claims.grants_feature("siemExport"));
     assert!(claims.grants_feature("dataProtection"));
@@ -132,26 +132,32 @@ fn module_gate_is_fail_closed_without_a_token() {
 }
 
 #[test]
-fn grants_module_matches_collective_intelligence_module_id() {
+fn grants_module_matches_the_exact_module_id() {
     let claims = EntitlementClaims {
         v: 1,
         tenant_id: "tenant".to_string(),
         deployment_id: "deployment".to_string(),
         tier: "enterprise".to_string(),
-        modules: vec!["collective-intelligence".to_string()],
+        modules: vec!["shadow-ai".to_string()],
         features: HashMap::new(),
         issued_at: "2026-01-01T00:00:00Z".to_string(),
         expires_at: "2099-01-01T00:00:00Z".to_string(),
         nonce: "nonce".to_string(),
     };
-    assert!(claims.grants_module("collective-intelligence"));
+    assert!(claims.grants_module("shadow-ai"));
+    assert!(!claims.grants_module("shadow"));
     assert!(!claims.grants_module("observability"));
+}
+
+fn tampered(text: &str) -> String {
+    let replacement = if text.starts_with('A') { "B" } else { "A" };
+    format!("{replacement}{}", &text[1..])
 }
 
 #[test]
 fn rejects_a_tampered_signature() {
     let mut token = vector_token();
-    token.signature = format!("{}AA", &token.signature[..token.signature.len() - 2]);
+    token.signature = tampered(&token.signature);
     assert_eq!(
         verify_entitlement_token(&token, VECTOR_PEM, now()),
         Err(EntitlementError::BadSignature)
@@ -161,7 +167,7 @@ fn rejects_a_tampered_signature() {
 #[test]
 fn rejects_a_tampered_payload() {
     let mut token = vector_token();
-    token.payload = format!("{}AA", &token.payload[..token.payload.len() - 2]);
+    token.payload = tampered(&token.payload);
     assert!(verify_entitlement_token(&token, VECTOR_PEM, now()).is_err());
 }
 
@@ -241,7 +247,7 @@ fn denies_a_missing_token_when_a_key_is_pinned() {
 #[test]
 fn denies_an_invalid_token() {
     let mut token = vector_token();
-    token.signature = format!("{}AA", &token.signature[..token.signature.len() - 2]);
+    token.signature = tampered(&token.signature);
     let config = EntitlementConfig::from_lookup(lookup_from(&[(PUBLIC_KEY_PEM_ENV, VECTOR_PEM)]))
         .expect("single PEM parses");
     assert_eq!(
@@ -284,7 +290,7 @@ fn a_key_set_accepts_a_token_signed_by_the_second_pinned_kid() {
     .expect("key set parses");
     let claims = verify_entitlement_token_with(&vector_token(), &keys, Some(VECTOR_TENANT), now())
         .expect("second pinned kid verifies");
-    assert!(claims.grants_module("collective-intelligence"));
+    assert!(claims.grants_module("shadow-ai"));
 
     let next = signing_key(9);
     let rotated = PinnedKeySet::from_json(&key_set_json(&[

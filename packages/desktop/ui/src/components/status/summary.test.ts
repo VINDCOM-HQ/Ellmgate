@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { countPrefix, isOverallHealthy, rankServers, withActiveFirst } from "./summary"
+import { isOverallHealthy, rankServers, withActiveFirst } from "./summary"
 
 describe("withActiveFirst", () => {
   test("moves or adds the active server to the front", () => {
@@ -25,12 +25,5 @@ describe("isOverallHealthy", () => {
   test("web needs a healthy server", () => {
     expect(isOverallHealthy({ desktop: false, mcpIssue: false, serverHealthy: true })).toBe(true)
     expect(isOverallHealthy({ desktop: false, mcpIssue: false, serverHealthy: undefined })).toBe(false)
-  })
-})
-
-describe("small formatters", () => {
-  test("countPrefix only shows positive counts", () => {
-    expect(countPrefix(0)).toBe("")
-    expect(countPrefix(3)).toBe("3 ")
   })
 })

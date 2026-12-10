@@ -34,7 +34,7 @@ describe("check-doc-nav", () => {
       { href: "/usage", label: "Usage" },
     ])
     const routes = parseEnterpriseRoutes(
-      'export const ENTERPRISE_NAV_ROUTES: ReadonlyArray<X> = [\n  { href: "/evals", feature: "evaluations" },\n  { href: "/wiki", feature: "hiveMind" },\n]',
+      'export const ENTERPRISE_NAV_ROUTES: ReadonlyArray<X> = [\n  { href: "/evals", feature: "evaluations" },\n  { href: "/wiki", feature: "wikiExample" },\n]',
     )
     expect(routes).toEqual(["/evals", "/wiki"])
     expect(isEnterpriseRoute("/wiki/policy?view=people", routes)).toBe(true)

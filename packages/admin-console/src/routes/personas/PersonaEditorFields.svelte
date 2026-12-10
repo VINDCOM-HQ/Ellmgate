@@ -2,7 +2,7 @@
   import { addToast } from "#lib/stores/toast.svelte.ts"
   import { X } from "@lucide/svelte"
   import type { PolicyRule } from "#lib/permission-rules.ts"
-  import { POLICY_ACTION_OPTIONS, isPolicyAction, type PolicyAction } from "#lib/policy-actions.ts"
+  import { POLICY_ACTION_OPTIONS, displayedAction, isPolicyAction, type PolicyAction } from "#lib/policy-actions.ts"
   import { emptyRule, type ModelEntry, type PersonaForm } from "./persona-form"
 
   let {
@@ -513,7 +513,7 @@
                 oninput={(e) => updatePermissionRule(i, "pattern", e.currentTarget.value)}
               />
               <select
-                value={rule.action}
+                value={displayedAction(rule.action)}
                 class="select-field text-sm"
                 onchange={(e) => updatePermissionRule(i, "action", e.currentTarget.value)}
               >

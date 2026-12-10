@@ -9,12 +9,14 @@ pub(crate) fn turn_finish_reason(provider_reason: &str) -> TurnFinishReason {
         "length" | "max_tokens" => TurnFinishReason::Length,
         "tool_calls" | "tool_use" => TurnFinishReason::ToolCalls,
         "content_filter" => TurnFinishReason::ContentFilter,
+        crate::policy_block::POLICY_BLOCKED_FINISH => TurnFinishReason::PolicyBlocked,
+        crate::policy_block::POLICY_BLOCK_LIMIT_FINISH => TurnFinishReason::PolicyBlockLimit,
         _ => TurnFinishReason::Stop,
     }
 }
 
 pub(crate) fn openai_finish_reason_static(provider_reason: &str) -> &'static str {
-    turn_finish_reason(provider_reason).as_str()
+    turn_finish_reason(provider_reason).openai_str()
 }
 
 pub(super) async fn send_openai_role_if_needed(ctx: &mut StreamCtx) -> bool {
@@ -434,9 +436,7 @@ pub(super) async fn emit_success_terminal(
             WireMode::Native => {
                 emit_native_sse(
                     sse_tx,
-                    TurnEvent::Done(TurnFinished {
-                        finish_reason: turn_finish_reason(finish_reason),
-                    }),
+                    TurnEvent::Done(TurnFinished::with_reason(turn_finish_reason(finish_reason))),
                 )
                 .await;
             }

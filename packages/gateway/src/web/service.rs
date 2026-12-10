@@ -10,7 +10,7 @@ use crate::ratelimit::RateLimiter;
 use crate::web::category_pack::CategoryPacks;
 use crate::web::error::{Unavailability, WebError};
 use crate::web::extract::{PageKind, classify, extract_page_blocking};
-use crate::web::fetch::Fetcher;
+use crate::web::fetch::{Fetcher, HopGuard, OpenHops};
 use crate::web::governance::{
     SearchAudit, audit, dlp_refusal_outcome, fetch_events, refuse_secret_query, refuse_secret_url,
     refused_fetch_event, refused_search_event, search_event, subject,
@@ -243,6 +243,7 @@ impl WebService {
         &self,
         caller: &WebCaller<'_>,
         request: SearchRequest,
+        content: &dyn HopGuard,
     ) -> Result<WebSearchResponse, WebError> {
         let policy = self
             .admit(caller, WEB_SEARCH_OPERATION, WEB_SEARCH_BUDGET_PER_MINUTE)
@@ -278,11 +279,12 @@ impl WebService {
         }
         let scanned = SearchRequest { query, ..request };
         let outcome = self
-            .search_with_policy(
+            .search_with_policy_guarded(
                 caller.authed.tenant(),
                 &policy,
                 &scanned,
                 caller.rate_limiter,
+                content,
             )
             .await;
         let would_withhold = match &outcome {
@@ -314,6 +316,18 @@ impl WebService {
         request: &SearchRequest,
         cache: &dyn SearchCache,
     ) -> Result<WebSearchResponse, WebError> {
+        self.search_with_policy_guarded(tenant, policy, request, cache, &OpenHops)
+            .await
+    }
+
+    pub async fn search_with_policy_guarded(
+        &self,
+        tenant: TenantId,
+        policy: &WebPolicy,
+        request: &SearchRequest,
+        cache: &dyn SearchCache,
+        content: &dyn HopGuard,
+    ) -> Result<WebSearchResponse, WebError> {
         let backend = self.backend_url()?;
         let safesearch = SafeSearch::for_policy(policy);
         let key = search_cache_key(tenant, &backend, request, safesearch);
@@ -341,7 +355,7 @@ impl WebService {
         };
         let filtered = filter_hits(&filtering_view(policy), &hits, request.num_results as usize);
         let contents = if request.include_content {
-            self.page_extracts(policy, &filtered.allowed).await
+            self.page_extracts(policy, &filtered.allowed, content).await
         } else {
             Vec::new()
         };
@@ -367,11 +381,17 @@ impl WebService {
         })
     }
 
-    async fn page_extract(&self, policy: &WebPolicy, raw_url: &str) -> Option<String> {
+    async fn page_extract(
+        &self,
+        policy: &WebPolicy,
+        raw_url: &str,
+        content: &dyn HopGuard,
+    ) -> Option<String> {
         let url = reqwest::Url::parse(raw_url).ok()?;
+        content.check(&url).await.ok()?;
         let page = self
             .fetcher
-            .fetch(policy, &url, HTML_ACCEPT, CONTENT_FETCH_TIMEOUT)
+            .fetch_guarded(policy, &url, HTML_ACCEPT, CONTENT_FETCH_TIMEOUT, content)
             .await
             .ok()?;
         let extracted = extract_page_blocking(page, FetchFormat::Text).await.ok()?;
@@ -379,11 +399,16 @@ impl WebService {
         (!content.is_empty()).then(|| truncate_chars(&content, CONTENT_CHAR_BUDGET))
     }
 
-    async fn page_extracts(&self, policy: &WebPolicy, hits: &[SearchHit]) -> Vec<Option<String>> {
+    async fn page_extracts(
+        &self,
+        policy: &WebPolicy,
+        hits: &[SearchHit],
+        content: &dyn HopGuard,
+    ) -> Vec<Option<String>> {
         let pending = hits
             .iter()
             .take(CONTENT_RESULT_COUNT)
-            .map(|hit| self.page_extract(policy, &hit.url));
+            .map(|hit| self.page_extract(policy, &hit.url, content));
         futures::future::join_all(pending).await
     }
 
@@ -391,6 +416,7 @@ impl WebService {
         &self,
         caller: &WebCaller<'_>,
         request: FetchRequest,
+        hops: &dyn HopGuard,
     ) -> Result<WebFetchResponse, WebError> {
         let policy = self
             .admit(caller, WEB_FETCH_OPERATION, WEB_FETCH_BUDGET_PER_MINUTE)
@@ -438,7 +464,7 @@ impl WebService {
         }
         let requested_host = url_hostname(request.url.as_str());
         let (outcome, observed) =
-            observing_denials(self.fetch_with_policy(&policy, &request)).await;
+            observing_denials(self.fetch_with_policy_guarded(&policy, &request, hops)).await;
         for recorded in fetch_events(&user, requested_host.as_deref(), &outcome, &observed) {
             audit(caller, recorded);
         }
@@ -450,17 +476,28 @@ impl WebService {
         policy: &WebPolicy,
         request: &FetchRequest,
     ) -> Result<WebFetchResponse, WebError> {
+        self.fetch_with_policy_guarded(policy, request, &OpenHops)
+            .await
+    }
+
+    pub async fn fetch_with_policy_guarded(
+        &self,
+        policy: &WebPolicy,
+        request: &FetchRequest,
+        hops: &dyn HopGuard,
+    ) -> Result<WebFetchResponse, WebError> {
         let accept = match request.format {
             FetchFormat::Text => TEXT_ACCEPT,
             FetchFormat::Markdown | FetchFormat::Html => HTML_ACCEPT,
         };
         let page = self
             .fetcher
-            .fetch(
+            .fetch_guarded(
                 policy,
                 &request.url,
                 accept,
                 Duration::from_secs(request.timeout_secs),
+                hops,
             )
             .await?;
         let url = page.final_url.to_string();

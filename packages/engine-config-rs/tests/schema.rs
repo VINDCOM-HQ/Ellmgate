@@ -104,43 +104,89 @@ fn optional_top_level_keys_are_accepted_by_the_struct() {
     }
 }
 
-fn with_hive_mind_participation(mode: &str) -> Value {
+fn with_extension_section(key: &str, section: Value) -> Value {
     let mut config = valid_config();
-    if let Some(section) = config
-        .pointer_mut("/extensions/hiveMind")
+    if let Some(extensions) = config
+        .pointer_mut("/extensions")
         .and_then(Value::as_object_mut)
     {
-        section.insert(String::from("participationMode"), Value::from(mode));
+        extensions.insert(key.to_string(), section);
     }
     config
 }
 
 #[test]
-fn hive_mind_participation_accepts_enabled_and_mandatory() {
+fn any_named_extension_section_object_is_accepted_and_kept() {
     let schema = managed_config_schema();
-    for mode in ["enabled", "mandatory"] {
-        let config = with_hive_mind_participation(mode);
+    for key in ["exampleExtension", "a", "anotherSection2"] {
+        let config = with_extension_section(key, serde_json::json!({ "enabled": true }));
         assert!(
             json_schema::errors(&schema, &config).is_empty(),
-            "{mode} fails the schema"
+            "{key} fails the schema"
         );
-        let parsed = validate_managed_config(&config);
-        assert!(parsed.is_ok(), "{mode} fails the typed config");
+        let parsed = validate_managed_config(&config)
+            .unwrap_or_else(|issues| panic!("{key} fails the typed config: {issues:?}"));
+        assert_eq!(
+            parsed.extensions.section(key),
+            serde_json::json!({ "enabled": true }).as_object()
+        );
     }
 }
 
 #[test]
-fn hive_mind_participation_rejects_other_modes() {
+fn extension_sections_with_a_bad_name_or_body_are_refused() {
     let schema = managed_config_schema();
-    for mode in ["disabled", "shadow", "MANDATORY", ""] {
-        let config = with_hive_mind_participation(mode);
+    let long = format!("a{}", "b".repeat(64));
+    let cases = [
+        ("Example", serde_json::json!({})),
+        ("example-extension", serde_json::json!({})),
+        ("1example", serde_json::json!({})),
+        (long.as_str(), serde_json::json!({})),
+        ("exampleExtension", serde_json::json!(true)),
+        ("exampleExtension", serde_json::json!(["enabled"])),
+    ];
+    for (key, section) in cases {
+        let config = with_extension_section(key, section.clone());
         assert!(
             !json_schema::errors(&schema, &config).is_empty(),
-            "{mode} passed the schema"
+            "{key} {section} passed the schema"
         );
         assert!(
             validate_managed_config(&config).is_err(),
-            "{mode} passed the typed config"
+            "{key} {section} passed the typed config"
         );
     }
+}
+
+fn with_shadow_ai_catalogue(catalogue: Value) -> Value {
+    let mut config = valid_config();
+    if let Some(extensions) = config
+        .pointer_mut("/extensions")
+        .and_then(Value::as_object_mut)
+    {
+        extensions.insert(String::from("shadowAiCatalogue"), catalogue);
+    }
+    config
+}
+
+#[test]
+fn a_delivered_shadow_ai_catalogue_is_carried_as_an_extension() {
+    let schema = managed_config_schema();
+    let config = with_shadow_ai_catalogue(serde_json::json!({
+        "schemaVersion": 2,
+        "catalogueVersion": "2026.12.1",
+        "entries": []
+    }));
+    assert!(json_schema::errors(&schema, &config).is_empty());
+    let parsed = validate_managed_config(&config);
+    assert!(parsed.is_ok(), "{parsed:?}");
+    assert!(parsed.is_ok_and(|typed| typed.extensions.shadow_ai_catalogue.is_some()));
+}
+
+#[test]
+fn a_delivered_shadow_ai_catalogue_must_be_an_object() {
+    let schema = managed_config_schema();
+    let config = with_shadow_ai_catalogue(Value::from("latest"));
+    assert!(!json_schema::errors(&schema, &config).is_empty());
+    assert!(validate_managed_config(&config).is_err());
 }

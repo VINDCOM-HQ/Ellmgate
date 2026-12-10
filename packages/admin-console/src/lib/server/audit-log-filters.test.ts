@@ -76,6 +76,19 @@ describe("auditLogConditions", () => {
     expect(query.params).toEqual(expect.arrayContaining(["gateway.%", "gateway\\_%"]))
   })
 
+  it("matches a fingerprint against device patterns and attempted usernames only as a parameter", () => {
+    const fingerprint = `hmac-sha256:v2:${"a".repeat(64)}`
+    const query = rendered({ fingerprint })
+    expect(query.sql).toContain("-> 'eventDetails' ->> 'pattern' =")
+    expect(query.sql).toContain("->> 'usernameHash' =")
+    expect(query.params).toEqual([fingerprint, fingerprint])
+  })
+
+  it("refuses a fingerprint filter that is not a fingerprint", () => {
+    expect(AuditLogFilters.Query.safeParse({ fingerprint: "git push" }).success).toBe(false)
+    expect(AuditLogFilters.Query.safeParse({ fingerprint: `sha256:${"b".repeat(64)}` }).success).toBe(true)
+  })
+
   it("selects admin events as everything that is not a device or gateway event", () => {
     const query = rendered({ source: "admin" })
     expect(query.sql).toContain("not")

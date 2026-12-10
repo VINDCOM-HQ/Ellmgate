@@ -8,6 +8,7 @@ use tokio::sync::mpsc;
 use tokio::task::AbortHandle;
 
 use crate::session_end;
+use crate::sign_in_audit::{self, SignInKind};
 use crate::startup_guidance;
 use crate::state::{AppEvent, AppState};
 
@@ -65,6 +66,7 @@ pub(crate) fn start_enterprise_login(app: &AppState, client: &Client, tx: &mpsc:
     } else {
         ellmgate_tui_core::enterprise::LoginFreshness::Standard
     };
+    let kind = SignInKind::of(app);
     let tx = tx.clone();
     let runtime_client = client.clone();
     let prompt_tx = tx.clone();
@@ -75,6 +77,9 @@ pub(crate) fn start_enterprise_login(app: &AppState, client: &Client, tx: &mpsc:
         match provider.login(&config, freshness, on_prompt).await {
             Ok(tokens) => {
                 if let Err(message) = persist(&config.admin_console_url, &tokens) {
+                    sign_in_audit::note(sign_in_audit::sign_in_failed(
+                        sign_in_audit::KEYSTORE_UNAVAILABLE,
+                    ));
                     let _ = tx.send(AppEvent::AuthFailed(message)).await;
                     return;
                 }
@@ -86,12 +91,17 @@ pub(crate) fn start_enterprise_login(app: &AppState, client: &Client, tx: &mpsc:
                     )
                     .await
                 {
+                    sign_in_audit::note(sign_in_audit::bearer_refused(&error));
                     let _ = tx.send(runtime_bearer_failure(error)).await;
                     return;
                 }
+                sign_in_audit::note(sign_in_audit::signed_in(kind));
                 let _ = tx.send(AppEvent::AuthSucceeded(Box::new(tokens))).await;
             }
             Err(message) => {
+                sign_in_audit::note(sign_in_audit::sign_in_failed(
+                    ellmgate_tui_core::sign_in_failure::enterprise_failure_code(&message),
+                ));
                 let _ = tx.send(AppEvent::AuthFailed(message)).await;
             }
         }
@@ -118,14 +128,17 @@ pub(crate) fn track_enterprise_login(handle: AbortHandle) {
     }
 }
 
-pub(crate) fn cancel_enterprise_login() {
+pub(crate) fn cancel_enterprise_login() -> bool {
     let running = ENTERPRISE_LOGIN
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .take();
-    if let Some(running) = running {
-        running.abort();
-    }
+    let Some(running) = running else {
+        return false;
+    };
+    let in_flight = !running.is_finished();
+    running.abort();
+    in_flight
 }
 
 pub(crate) fn refresh_tokens(app: &AppState, client: &Client, tx: &mpsc::Sender<AppEvent>) {
@@ -174,14 +187,18 @@ pub(crate) fn refresh_tokens(app: &AppState, client: &Client, tx: &mpsc::Sender<
                     )
                     .await
                 {
+                    if let Some(entry) = sign_in_audit::refreshed_bearer_refused(&error) {
+                        sign_in_audit::note(entry);
+                    }
                     let _ = tx.send(runtime_bearer_failure(error)).await;
                 }
             }
             Err(error) => {
                 let next = session_end::next_after_refresh_failure(&config, &error);
-                if next == RefreshNext::RetryLater {
+                let Some(ended) = sign_in_audit::refresh_failed(next) else {
                     return;
-                }
+                };
+                sign_in_audit::note(ended);
                 let _ = ellmgate_tui_core::tokens::clear(&dir, &config.admin_console_url);
                 if next == RefreshNext::AccountRefused {
                     session_end::end_after_refusal(&runtime_client).await;
@@ -253,8 +270,13 @@ mod sign_in_task_tests {
         let second = tokio::spawn(std::future::pending::<()>());
         track_enterprise_login(second.abort_handle());
         assert!(first.await.is_err_and(|error| error.is_cancelled()));
-        cancel_enterprise_login();
+        assert!(cancel_enterprise_login());
         assert!(second.await.is_err_and(|error| error.is_cancelled()));
-        cancel_enterprise_login();
+        assert!(!cancel_enterprise_login());
+        let ended = tokio::spawn(async {});
+        let handle = ended.abort_handle();
+        assert!(ended.await.is_ok());
+        track_enterprise_login(handle);
+        assert!(!cancel_enterprise_login());
     }
 }

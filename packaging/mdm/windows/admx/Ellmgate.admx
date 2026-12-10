@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.1" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <policyNamespaces>
     <target prefix="ellmgate" namespace="Ellmgate.Policies.Enrollment" />
   </policyNamespaces>
-  <resources minRequiredRevision="1.0" />
+  <resources minRequiredRevision="1.1" />
   <supportedOn>
     <definitions>
       <definition name="SUPPORTED_EllmgateMachinePolicy" displayName="$(string.SUPPORTED_EllmgateMachinePolicy)" />
@@ -38,16 +38,6 @@
       </elements>
     </policy>
     <policy name="AllowUserEnrollment" class="Machine" displayName="$(string.AllowUserEnrollment)" explainText="$(string.AllowUserEnrollment_Help)" key="SOFTWARE\Policies\Ellmgate" valueName="AllowUserEnrollment">
-      <parentCategory ref="EllmgateEnrollment" />
-      <supportedOn ref="SUPPORTED_EllmgateMachinePolicy" />
-      <enabledValue>
-        <decimal value="1" />
-      </enabledValue>
-      <disabledValue>
-        <decimal value="0" />
-      </disabledValue>
-    </policy>
-    <policy name="AllowUserUnenroll" class="Machine" displayName="$(string.AllowUserUnenroll)" explainText="$(string.AllowUserUnenroll_Help)" key="SOFTWARE\Policies\Ellmgate" valueName="AllowUserUnenroll">
       <parentCategory ref="EllmgateEnrollment" />
       <supportedOn ref="SUPPORTED_EllmgateMachinePolicy" />
       <enabledValue>

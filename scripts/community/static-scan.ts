@@ -10,7 +10,7 @@ export { COMMUNITY_SCAN_ALLOWLIST, type AllowEntry }
 export type ScanFinding = {
   readonly file: string
   readonly line: number
-  readonly kind: "npm" | "path" | "crate" | "nul"
+  readonly kind: "npm" | "path" | "crate" | "private" | "nul"
   readonly match: string
   readonly text: string
 }
@@ -116,6 +116,16 @@ function escapeRegex(text: string): string {
 
 type Pattern = { readonly kind: ScanFinding["kind"]; readonly regex: RegExp }
 
+const IMAGE_NAME = "(?:[\\w.*-]|<\\w+>|\\$\\{\\w+\\})"
+
+export const PRIVATE_REPOSITORY_PATTERNS: readonly Pattern[] = [
+  {
+    kind: "private",
+    regex: new RegExp(`vindcomofficial/(?!${IMAGE_NAME}*-community(?!${IMAGE_NAME}))${IMAGE_NAME}+`, "i"),
+  },
+  { kind: "private", regex: /(?<![@\w-])VINDCOM-HQ\/(?!ellmgate(?:\.git)?(?![\w-]|\.\w))[\w.-]+/i },
+]
+
 function isFilePath(path: string): boolean {
   return /[^.]\.[A-Za-z0-9]+$/.test(path.split("/").pop() ?? "")
 }
@@ -137,7 +147,7 @@ export function buildPatterns(editions: Editions): Pattern[] {
     { kind: "crate" as const, regex: new RegExp(`(?<![\\w-])${escapeRegex(crate)}(?![\\w-])`) },
     { kind: "crate" as const, regex: new RegExp(`(?<!\\w)${escapeRegex(crate.replaceAll("-", "_"))}(?!\\w)`) },
   ])
-  return [...npm, ...paths, ...crates]
+  return [...npm, ...paths, ...crates, ...PRIVATE_REPOSITORY_PATTERNS]
 }
 
 function extensionOf(file: string): string {

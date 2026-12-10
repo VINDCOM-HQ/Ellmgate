@@ -713,6 +713,8 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
             wire_model: ctx.wire_model,
             finish_reason: stream_finish_reason,
             text_already_streamed: ctx.content_sse_emitted,
+            refusal_class: None,
+            policy_hold: None,
         });
     }
 

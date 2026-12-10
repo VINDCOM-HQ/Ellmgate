@@ -99,8 +99,9 @@ mod generated_bindings_tests {
     fn the_generated_types_honour_the_serde_renames() {
         let fresh = exported_bindings();
         for expected in [
-            "consoleUrl: string",
-            "pendingId: string",
+            "consoleHost?: string | null",
+            "retryAfterSeconds?: number | null",
+            "export type EnrollmentRequest = { kind: \"status\" };",
             "allowNetwork: boolean",
             "localPreference: SandboxSpec | null",
             "allowHosts: string[]",
@@ -112,8 +113,8 @@ mod generated_bindings_tests {
             assert!(fresh.contains(expected), "{expected}");
         }
         for snake in [
-            "console_url",
-            "pending_id",
+            "console_host",
+            "retry_after_seconds",
             "allow_network",
             "expires_at",
             "payloadJson",
@@ -137,6 +138,10 @@ mod generated_bindings_tests {
             "change_password",
             "loading-window-complete",
             "write_audit_event",
+            "prepare_link",
+            "prepare_token",
+            "UnenrollScope",
+            "EnrollmentPrepared",
         ] {
             assert!(!fresh.contains(retired), "{retired}");
         }

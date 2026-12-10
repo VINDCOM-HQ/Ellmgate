@@ -263,7 +263,7 @@ export const GATEWAY_OPS_CE_COPY = {
   retention:
     "CE may view retention-capped Gateway Ops aggregates. This is not SIEM/export or long-retention compliance audit.",
   enterpriseOnly:
-    "HiveMind Wiki, SIEM/export, advanced observability, alerting, and long-retention compliance packs remain Enterprise-only.",
+    "The knowledge wiki, SIEM/export, advanced observability, alerting, and long-retention compliance packs remain Enterprise-only.",
   companion: "Gateway Ops is an operational companion to Usage & Limits. It does not replace usage analytics.",
 } as const
 

@@ -125,6 +125,9 @@ pub(super) fn transform_to_ellmgate_config(config: &ManagedConfigV2, app_name: &
         "permission_intents".into(),
         Value::Array(transform_permission_intents(&config.tool_permissions)),
     );
+    if let Ok(controls) = serde_json::to_value(&config.controls) {
+        out.insert(crate::capability::controls::MANAGED_KEY.into(), controls);
+    }
     out.insert(
         "provider".into(),
         Value::Object(transform_provider(
@@ -169,6 +172,34 @@ pub(super) fn transform_to_ellmgate_config(config: &ManagedConfigV2, app_name: &
         .and_then(|logging| serde_json::to_value(logging).ok())
     {
         out.insert(crate::managed_log_level::LOGGING_KEY.into(), logging);
+    }
+    if let Some(documents) = config
+        .documents
+        .as_ref()
+        .and_then(|documents| serde_json::to_value(documents).ok())
+    {
+        out.insert(crate::office_preview::DOCUMENTS_KEY.into(), documents);
+    }
+    if let Some(recording) = config
+        .audit_recording
+        .as_ref()
+        .and_then(|recording| serde_json::to_value(recording).ok())
+    {
+        out.insert(crate::audit::RECORDING_KEY.into(), recording);
+    }
+    if let Some(block) = config
+        .policy_block
+        .as_ref()
+        .and_then(|block| serde_json::to_value(block).ok())
+    {
+        out.insert(crate::policy_block::POLICY_BLOCK_KEY.into(), block);
+    }
+    if let Some(elevated) = config
+        .elevated_execution
+        .as_ref()
+        .and_then(|elevated| serde_json::to_value(elevated).ok())
+    {
+        out.insert(crate::elevated_execution::MANAGED_KEY.into(), elevated);
     }
     if let Ok(extensions) = serde_json::to_value(&config.extensions) {
         out.insert(crate::section_seam::EXTENSIONS_KEY.into(), extensions);

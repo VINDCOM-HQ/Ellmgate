@@ -7,7 +7,6 @@ const endpoints = resolveEndpoints(process.env)
 
 export const engineUrl = endpoints.engineUrl
 export const browserEngineUrl = endpoints.browserEngineUrl
-export const browserEngineLabel = endpoints.browserEngineLabel
 
 export const shortcutModifier = primaryModifier(process.platform)
 
@@ -25,4 +24,11 @@ export async function reportedWorktree(): Promise<string> {
   const worktree = response.data?.data.worktreePath
   if (!worktree) throw new Error(`The engine at ${engineUrl} did not report a worktree`)
   return worktree
+}
+
+export async function homeFolder(): Promise<string> {
+  const response = await engineClient().getWorkspacePaths()
+  const home = response.data?.data.homePath
+  if (!home) throw new Error(`The engine at ${engineUrl} did not report a home folder`)
+  return home
 }

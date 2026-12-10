@@ -2,14 +2,16 @@ import { randomBytes, randomUUID } from "node:crypto"
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { createServer } from "node:net"
 import { join } from "node:path"
-import { enterpriseNpmNames, loadEditions } from "./editions"
 import type { StepResult } from "./steps"
 import { gitSafeEnv } from "./tree"
 import { Encryption } from "../../packages/platform-core/src/security/encryption"
+import { License } from "../../packages/platform-core/src/schemas/license"
 
 export const LICENSE_REQUIRED = "license_required"
 
 export const EDITION_REQUIREMENT = "edition"
+
+export const UNCLAIMED_ENTERPRISE_API_SEGMENT = "community-smoke-unclaimed"
 
 export type SmokeConfig = {
   readonly root: string
@@ -17,6 +19,7 @@ export type SmokeConfig = {
   readonly databaseUrl: string
   readonly redisUrl: string
   readonly logDir: string
+  readonly enterpriseNpmNames: readonly string[]
 }
 
 export type ProbeExpectation =
@@ -24,6 +27,7 @@ export type ProbeExpectation =
   | { readonly kind: "edition-refusal" }
   | { readonly kind: "licence-refusal" }
   | { readonly kind: "refused-without-session" }
+  | { readonly kind: "not-served" }
 
 export type ProbeOutcome = {
   readonly status: number
@@ -42,12 +46,25 @@ type PostgresFactory = (url: string, options: Record<string, unknown>) => Sql
 const SCRATCH_DB = /^ecc_(?:admin|gateway)_[0-9a-f]{12}$/
 const SCRATCH_ROLE = /^ecc_app_[0-9a-f]{12}$/
 const CONSOLE_EXTENSIONS = ["vector", "pg_textsearch"] as const
+
+export const WEBUI_ENTERPRISE_ROUTES: readonly string[] = ["/wiki"]
+
+export function webuiEnterpriseFeatureKeys(): string[] {
+  return License.ENTERPRISE_NAV_ROUTES.filter((route) => WEBUI_ENTERPRISE_ROUTES.includes(route.href)).map(
+    (route) => route.feature,
+  )
+}
+
+function quotedKeyMarker(key: string): RegExp {
+  return new RegExp(`["'\`]${key}["'\`]`)
+}
+
 const WEBUI_ENTERPRISE_ROUTE_MARKERS: readonly RegExp[] = [
   /\/api\/v1\/wiki\//,
   /\/memory-consent\b/,
   /\/wiki\/:pageSlug\b/,
   /["'`]\/wiki(?=["'`/?#])/,
-  /["'`]hiveMind["'`]/,
+  ...webuiEnterpriseFeatureKeys().map(quotedKeyMarker),
 ]
 const WEBUI_BUNDLE_EXTENSIONS = [".js", ".css", ".html"] as const
 const AGENT_CONFIG_SECTIONS_PROBE = [
@@ -64,6 +81,7 @@ export function probePasses(expectation: ProbeExpectation, outcome: ProbeOutcome
     return outcome.status === 403 && outcome.code === LICENSE_REQUIRED && outcome.requirement === EDITION_REQUIREMENT
   if (expectation.kind === "licence-refusal")
     return outcome.status === 403 && outcome.requirement !== EDITION_REQUIREMENT
+  if (expectation.kind === "not-served") return [401, 403, 404].includes(outcome.status)
   return outcome.status === 401 || outcome.status === 403
 }
 
@@ -94,18 +112,18 @@ function bundleFiles(dir: string): BundleFile[] {
     .map((path) => ({ path, content: readFileSync(join(dir, path), "utf8") }))
 }
 
-function webuiDistCarriesNoHiveMind(root: string): StepResult {
+function webuiDistCarriesNoEnterpriseCode(root: string, npmNames: readonly string[]): StepResult {
   const started = Date.now()
-  const name = "smoke Community WebUI bundle carries no HiveMind"
+  const name = "smoke Community WebUI bundle carries no Enterprise code"
   const dist = join(root, "packages", "webui", "dist")
   if (!existsSync(dist)) return result(name, false, "packages/webui/dist is missing; run the WebUI build", started)
-  const hits = enterpriseMarkersIn(bundleFiles(dist), enterpriseNpmNames(loadEditions(root)))
+  const hits = enterpriseMarkersIn(bundleFiles(dist), npmNames)
   return result(name, hits.length === 0, hits.length === 0 ? "" : `Enterprise markers in ${hits.join(", ")}`, started)
 }
 
-async function agentConfigCarriesNoHiveMind(root: string, logDir: string): Promise<StepResult> {
+async function agentConfigCarriesNoEnterpriseSection(root: string, logDir: string): Promise<StepResult> {
   const started = Date.now()
-  const name = "smoke Community agent bootstrap/config carries no hiveMind section"
+  const name = "smoke Community agent bootstrap/config carries no Enterprise extension section"
   const child = Bun.spawn(["bun", "-e", AGENT_CONFIG_SECTIONS_PROBE], {
     cwd: join(root, "packages", "admin-console"),
     env: gitSafeEnv({ ADMIN_CONSOLE_DOTENV_DISABLED: "1", NODE_ENV: "production" }),
@@ -123,7 +141,7 @@ async function agentConfigCarriesNoHiveMind(root: string, logDir: string): Promi
   if (code !== 0 || keys === null) {
     return result(name, false, `section probe failed (exit ${code}); see agent-config-sections-smoke.log`, started)
   }
-  const ok = keys.length === 0 && !keys.includes("hiveMind")
+  const ok = keys.length === 0
   return result(name, ok, ok ? "" : `Enterprise sections present: ${keys.join(", ")}`, started)
 }
 
@@ -310,10 +328,10 @@ function probeList(base: string, gatewayToken: string, tier: SeededTier): Probe[
         expect: { kind: "refused-without-session" },
       },
       {
-        name: "smoke wiki API refuses an anonymous caller",
-        url: `${base}/api/v1/hivemind/abac-policies`,
+        name: "smoke an unclaimed Enterprise API path is not served",
+        url: `${base}/api/v1/${UNCLAIMED_ENTERPRISE_API_SEGMENT}/probe`,
         init: { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
-        expect: { kind: "refused-without-session" },
+        expect: { kind: "not-served" },
       },
     ]
   }
@@ -421,12 +439,11 @@ export async function runSmoke(config: SmokeConfig): Promise<StepResult[]> {
   const tokens = {
     gateway: randomBytes(32).toString("hex"),
     console: randomBytes(32).toString("hex"),
-    hivemind: randomBytes(32).toString("hex"),
   }
   const consoleEncryptionKey = randomBytes(32).toString("hex")
   const results: StepResult[] = [
-    webuiDistCarriesNoHiveMind(config.root),
-    await agentConfigCarriesNoHiveMind(config.root, config.logDir),
+    webuiDistCarriesNoEnterpriseCode(config.root, config.enterpriseNpmNames),
+    await agentConfigCarriesNoEnterpriseSection(config.root, config.logDir),
   ]
   let consoleProcess: ReturnType<typeof startProcess> | null = null
   try {
@@ -451,7 +468,6 @@ export async function runSmoke(config: SmokeConfig): Promise<StepResult[]> {
         ENCRYPTION_KEY: consoleEncryptionKey,
         GATEWAY_TO_CONSOLE_TOKEN: tokens.gateway,
         CONSOLE_TO_GATEWAY_TOKEN: tokens.console,
-        HIVEMIND_SERVICE_TOKEN: tokens.hivemind,
         SECURE_COOKIES: "false",
         REQUIRE_REDIS_TLS: "false",
         ADMIN_CONSOLE_DOTENV_DISABLED: "1",
@@ -480,9 +496,7 @@ export async function runSmoke(config: SmokeConfig): Promise<StepResult[]> {
       }
     }
     results.push(await engineRefusesBotSupervisor(config))
-    results.push(
-      await gatewayHealth(config, base, databaseUrl(config.databaseUrl, gatewayDbName), tokens, gatewayPort),
-    )
+    results.push(await gatewayHealth(config, base, databaseUrl(config.databaseUrl, gatewayDbName), tokens, gatewayPort))
   } finally {
     consoleProcess?.kill()
     await Bun.sleep(1000)

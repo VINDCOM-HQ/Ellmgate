@@ -12,6 +12,9 @@ import { toAgentDeclarativePlugins } from "#lib/server/agent-payload-credentials
 import { buildSandboxEntriesForAgent } from "#lib/server/sandbox-entries.ts"
 import { buildUsageLimits, buildModelPricing } from "#lib/server/agent-utils.ts"
 import { callerToolRules } from "#lib/server/policy-scope.ts"
+import { loadManagedPolicyBlock } from "#lib/server/policy-block-settings.ts"
+import { resolveCallerControls, withControlRules } from "#lib/policy-controls/resolve.ts"
+import { controlRuleId } from "#lib/server/policy-rule-ids.ts"
 import { filterAgentCatalogModels } from "#lib/agent-catalog-model-utils.ts"
 import { findModelLimit, getModelsDevData } from "#lib/server/models-dev.ts"
 import { withModelLimit } from "#lib/server/model-limits.ts"
@@ -37,6 +40,10 @@ import { modelsWithUsableCredentials } from "#lib/provider-auth.ts"
 import { organisationDefaultName } from "#lib/server/default-persona.ts"
 import { SessionTimeoutPolicy } from "#lib/session-timeout-policy.ts"
 import { loadAgentConfigSources, type AgentConfigSources } from "./managed-config-sources"
+import { agentDocuments } from "./managed-config-documents"
+import { loadAgentAuditFingerprint } from "./managed-config-audit-fingerprint"
+import type { ResolvedAuditRecording } from "./managed-config-audit-recording"
+import type { ResolvedElevatedExecution } from "#lib/server/elevated-execution/resolve.ts"
 import {
   approvedModel,
   command,
@@ -46,7 +53,7 @@ import {
   effortPolicy,
   mcpServer,
   persona,
-  policyRules,
+  toolPermissionRules,
   uniqueBy,
 } from "./managed-config-mapping"
 import { issuesValidationError } from "@vindcom/platform-core/http/api-error"
@@ -64,6 +71,8 @@ export type AgentConfigCaller = {
   readonly hostname: string | undefined
   readonly agentsMd: EffectiveAgentsMd | null
   readonly seedDefaults: boolean
+  readonly auditRecording: ResolvedAuditRecording
+  readonly elevatedExecution: ResolvedElevatedExecution
 }
 
 export type BuiltAgentConfig = { readonly body: Body; readonly etag: string }
@@ -118,16 +127,34 @@ async function managedExtras(tenantId: string, licenseCtx: EffectiveLicenseConte
   return { enterprise, webPacks }
 }
 
-function etagOf(tenantId: string, extras: ManagedExtras, agentsMd: EffectiveAgentsMd | null): Promise<string> {
-  return computeConfigETag(tenantId, extras.webPacks, agentsMdSubjectDigest(agentsMd), extras.enterprise.etagParts)
+export function callerEtagPart(auditRecordingPart: string, elevatedExecutionPart: string): string {
+  return elevatedExecutionPart === "" ? auditRecordingPart : `${auditRecordingPart}|${elevatedExecutionPart}`
+}
+
+function etagOf(
+  tenantId: string,
+  extras: ManagedExtras,
+  agentsMd: EffectiveAgentsMd | null,
+  auditRecording: ResolvedAuditRecording,
+  elevatedExecutionPart = "",
+): Promise<string> {
+  return computeConfigETag(
+    tenantId,
+    extras.webPacks,
+    agentsMdSubjectDigest(agentsMd),
+    extras.enterprise.etagParts,
+    callerEtagPart(auditRecording.etagPart, elevatedExecutionPart),
+  )
 }
 
 export async function computeAgentConfigEtag(
   tenantId: string,
   licenseCtx: EffectiveLicenseContext,
   agentsMd: EffectiveAgentsMd | null,
+  auditRecording: ResolvedAuditRecording,
+  elevatedExecutionPart = "",
 ): Promise<string> {
-  return etagOf(tenantId, await managedExtras(tenantId, licenseCtx), agentsMd)
+  return etagOf(tenantId, await managedExtras(tenantId, licenseCtx), agentsMd, auditRecording, elevatedExecutionPart)
 }
 
 async function assemble(
@@ -178,6 +205,7 @@ async function assemble(
       )
     : []
   const effort = rolePermission(matchedRoles, "effortPolicy", EffortPolicy.Managed)
+  const policyBlock = await loadManagedPolicyBlock(tenant.id)
   const sandboxEntries = await buildSandboxEntriesForAgent({
     tenantId: tenant.id,
     userId: caller.user?.id,
@@ -187,13 +215,22 @@ async function assemble(
   })
   return {
     formatVersion: ManagedConfigV2.FORMAT_VERSION,
+    requiredEngineContract: ManagedConfigV2.ENGINE_CONTRACT,
     version: tenant.updatedAt.toISOString(),
     licenseBlockedReason: licensed ? undefined : LicenseBlockedReason.forStatus(licenseCtx.status),
-    toolPermissions: policyRules(
-      callerToolRules(sources.toolPermissions, sources.policies, {
-        roleIds: matchedRoleIds,
-        userId: caller.user?.id ?? null,
-      }),
+    toolPermissions: toolPermissionRules(
+      callerToolRules(
+        sources.toolPermissions,
+        sources.policies.map((policy) =>
+          withControlRules(policy, policyBlock, (controlId, index, rule) =>
+            controlRuleId(policy.id, controlId, index, rule),
+          ),
+        ),
+        {
+          roleIds: matchedRoleIds,
+          userId: caller.user?.id ?? null,
+        },
+      ),
     ),
     approvedModels,
     providerDefaults: providerDefaults(modelsDevData, approvedModels),
@@ -243,7 +280,23 @@ async function assemble(
     configTtlHours: tenant.configTtlHours,
     networkProxy: await loadAgentNetworkProxy(tenant.id),
     logging: await loadAgentLogging(tenant.id),
+    documents: agentDocuments({
+      pagePreviewsToModel: sources.pagePreviewsToModel,
+      documentRenderingLicensed: hasLicenseFeature(licenseCtx, "documentRendering"),
+      policies: sources.policies,
+    }),
+    auditFingerprint: hasLicenseFeature(licenseCtx, "auditTrail")
+      ? await loadAgentAuditFingerprint(tenant.id)
+      : undefined,
+    auditRecording: caller.auditRecording.managed,
+    elevatedExecution: caller.elevatedExecution.managed,
     trustedCaCertificates: await loadAgentTrustedCertificates(tenant.id),
+    controls: resolveCallerControls(
+      sources.policies,
+      { roleIds: matchedRoleIds, userId: caller.user?.id ?? null },
+      policyBlock,
+    ),
+    policyBlock,
     extensions: enterprise.sections,
   }
 }
@@ -265,7 +318,7 @@ export async function buildManagedConfig(caller: AgentConfigCaller): Promise<Bui
   ])
   const [body, etag] = await Promise.all([
     assemble(caller, sources, extras, now),
-    etagOf(caller.tenant.id, extras, caller.agentsMd),
+    etagOf(caller.tenant.id, extras, caller.agentsMd, caller.auditRecording, caller.elevatedExecution.etagPart),
   ])
   return { body: validated(body), etag }
 }

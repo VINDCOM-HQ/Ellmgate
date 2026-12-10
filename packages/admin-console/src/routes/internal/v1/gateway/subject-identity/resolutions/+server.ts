@@ -2,7 +2,7 @@ import { GatewayIdentityApi } from "@vindcom/platform-core/internal-api/gateway-
 import { requireGatewayService } from "#lib/server/gateway-auth.ts"
 import { ApiError, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { gatewayDeploymentTenantId } from "#lib/server/gateway-tenant.ts"
-import { loadHiveMindConsoleServer } from "#lib/server/enterprise-loader.ts"
+import { loadConsoleExtensions } from "#lib/server/enterprise-loader.ts"
 import { internalData } from "#lib/server/internal-reply.ts"
 import type { RequestHandler } from "./$types"
 
@@ -12,8 +12,8 @@ export const POST: RequestHandler = async ({ request }) => {
 
     const tenantId = await gatewayDeploymentTenantId()
     const body = await parseBody(request, GatewayIdentityApi.SubjectIdentityRequest)
-    const hiveMind = await loadHiveMindConsoleServer()
-    const resolution = await hiveMind.resolveCanonicalSubjectId({
+    const extensions = await loadConsoleExtensions()
+    const resolution = await extensions.resolveSubjectIdentity({
       tenantId,
       externalSubjectId: body.externalSubjectId,
     })

@@ -290,6 +290,11 @@ jobs:
             packages/logdir-rs/target/aarch64-apple-darwin/release/ellmgate-logdir \
             packages/logdir-rs/target/x86_64-apple-darwin/release/ellmgate-logdir
 
+      - name: Build the machine services for both architectures and merge them
+        run: |
+          set -euo pipefail
+          sh packaging/macos/build-machine-services.sh "$MACOS_TARGETS" "$RUNNER_TEMP/machine-services"
+
       - name: Build the keychain helper for both architectures and merge it
         run: |
           set -euo pipefail
@@ -314,6 +319,7 @@ jobs:
           for name in ellmgate-engine ellmgate-tui ellmgate-netproxy ellmgate-keychain-helper ellmgate-logdir; do
             install -m 0755 "$RUNNER_TEMP/universal/$name" "$payload/bin/$name"
           done
+          ditto "$RUNNER_TEMP/machine-services" "$payload/machine-services"
           ditto -c -k --norsrc --noextattr "$payload" "$RUNNER_TEMP/payload-archive/macos-payload.zip"
           {
             echo "payload_sha256=$(shasum -a 256 "$RUNNER_TEMP/payload-archive/macos-payload.zip" | cut -d' ' -f1)"
@@ -492,6 +498,7 @@ jobs:
             --identity "$MACOS_APPLICATION_IDENTITY" \
             --team "$APPLE_TEAM_ID" \
             --entitlements packages/desktop/src-tauri/macos/hardened-runtime.plist \
+            --machine-services "$RUNNER_TEMP/payload/machine-services" \
             "$RUNNER_TEMP/payload/Ellmgate.app" "$RUNNER_TEMP/payload/bin"
 
       - name: Build the pkg
@@ -508,6 +515,7 @@ jobs:
             --netproxy "$payload/bin/ellmgate-netproxy" \
             --keychain-helper "$payload/bin/ellmgate-keychain-helper" \
             --logdir-helper "$payload/bin/ellmgate-logdir" \
+            --machine-services-dir "$payload/machine-services" \
             "$VERSION" "$RUNNER_TEMP/unsigned/Ellmgate-$VERSION-macos.pkg"
           echo "MACOS_PKG=$RUNNER_TEMP/packages/Ellmgate-$VERSION-macos.pkg" >> "$GITHUB_ENV"
 
@@ -857,6 +865,7 @@ jobs:
             --netproxy "$RUNNER_TEMP/linux-cli/ellmgate-netproxy" \
             --logdir "$RUNNER_TEMP/linux-cli/ellmgate-logdir" \
             --selinux-module "$RUNNER_TEMP/linux-cli/ellmgate_logdir.pp" \
+            --machine-services-dir "$RUNNER_TEMP/linux-cli" \
             --arch "$PACKAGE_ARCH" --formats deb,rpm --packages base --out "$RUNNER_TEMP/packages"
           bun packaging/tools/build-linux.ts \
             --desktop "$RUNNER_TEMP/linux-desktop/ellmgate" \

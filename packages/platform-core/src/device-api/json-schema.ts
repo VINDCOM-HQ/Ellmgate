@@ -1,6 +1,7 @@
 import z from "zod"
 import { ManagedConfigV2 } from "@vindcom/platform-core/config/managed-config-v2"
 import { DeviceAuditBatch } from "./audit-batch"
+import { AuditReport } from "./audit-report"
 import { DeviceBootstrap } from "./bootstrap"
 import { DeviceConfigEvents } from "./config-events"
 import { DeviceHeartbeat } from "./heartbeat"
@@ -14,6 +15,8 @@ export namespace DeviceApiJsonSchema {
     BootstrapRequest: DeviceBootstrap.Request,
     BootstrapTenant: ManagedConfigV2.BootstrapTenant,
     AuditBatchAcceptedBody: DeviceAuditBatch.AcceptedBody,
+    AuditReportRequest: AuditReport.Body,
+    AuditReportReplyBody: AuditReport.ReplyBody,
     ConfigChangedEvent: DeviceConfigEvents.ConfigChanged,
   } as const
 

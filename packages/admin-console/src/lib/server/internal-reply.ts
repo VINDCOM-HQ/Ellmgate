@@ -7,7 +7,7 @@ const NO_STORE = "no-store"
 
 function contractRoute(routeId: string): InternalRoute.Definition {
   const route = ConsoleGatewayContract.route(routeId)
-  if (route.callee !== InternalRoute.Service.enum.console || !route.response) {
+  if (route.callee !== InternalRoute.CONSOLE || !route.response) {
     throw new Error(`internal route ${routeId} has no console reply schema`)
   }
   return route
@@ -43,7 +43,7 @@ export function internalEnterpriseData<T>(
   headers: Readonly<Record<string, string>> = {},
 ): Response {
   const route = ConsoleGatewayContract.route(routeId)
-  if (route.callee !== InternalRoute.Service.enum.console || route.responseKind !== "json" || !route.enterpriseSchema) {
+  if (route.callee !== InternalRoute.CONSOLE || route.responseKind !== "json" || !route.enterpriseSchema) {
     throw new Error(`internal route ${routeId} has no Enterprise console reply`)
   }
   return Response.json(
@@ -54,7 +54,7 @@ export function internalEnterpriseData<T>(
 
 export function internalNoContent(routeId: string): Response {
   const route = ConsoleGatewayContract.route(routeId)
-  if (route.callee !== InternalRoute.Service.enum.console || route.responseKind !== "empty") {
+  if (route.callee !== InternalRoute.CONSOLE || route.responseKind !== "empty") {
     throw new Error(`internal route ${routeId} has no empty console reply`)
   }
   return new Response(null, { status: route.status, headers: { "Cache-Control": NO_STORE } })

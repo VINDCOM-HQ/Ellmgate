@@ -8,7 +8,9 @@ use ellmgate_engine_api::session::{
 };
 use serde_json::{Map, Value, json};
 
-use super::outcome::{body_of, forwarded, known_id, outcome, proposed_id, session_in_workspace};
+use super::outcome::{
+    body_of, forwarded, known_id, not_on_policy_hold, outcome, proposed_id, session_in_workspace,
+};
 use crate::AppState;
 use crate::api_errors::ApiResult;
 use crate::api_v1::body::{Body, data_body};
@@ -51,6 +53,7 @@ pub(crate) async fn start_turn(
     V1Json(request): V1Json<SendMessageRequest>,
 ) -> ApiResult<Response> {
     session_in_workspace(&state, &workspace, &session_id)?;
+    not_on_policy_hold(&state, &workspace, &session_id)?;
     proposed_message(&request)?;
     let body = body_of(&prompt_input(&request))?;
     let response = crate::prompt::session_prompt_async(
@@ -103,6 +106,7 @@ pub(crate) async fn steer_turn(
     V1Json(request): V1Json<SteerTurnRequest>,
 ) -> ApiResult<Body<SteerTurnResult>> {
     session_in_workspace(&state, &workspace, &session_id)?;
+    not_on_policy_hold(&state, &workspace, &session_id)?;
     let running = crate::session::status_snapshot().contains_key(&session_id);
     let body = body_of(&steer_input(&request))?;
     let response = crate::prompt::session_steer(
@@ -163,6 +167,7 @@ pub(crate) async fn run_slash_command(
     V1Json(request): V1Json<RunSlashCommandRequest>,
 ) -> ApiResult<Response> {
     session_in_workspace(&state, &workspace, &session_id)?;
+    not_on_policy_hold(&state, &workspace, &session_id)?;
     proposed_id(request.message_id.as_deref(), IdKind::Message, "messageId")?;
     known_id(
         request.invocation_block_id.as_deref(),

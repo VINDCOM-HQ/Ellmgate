@@ -18,21 +18,6 @@ pub(super) fn ingest_accepted(status: reqwest::StatusCode) -> bool {
     status == reqwest::StatusCode::ACCEPTED || status == reqwest::StatusCode::OK
 }
 
-pub(super) fn task_stream_read_error(error: reqwest::Error) -> GatewayError {
-    if error.is_timeout() {
-        return GatewayError::Internal(anyhow::anyhow!(
-            "task stream timed out after {} seconds",
-            REQUEST_TIMEOUT.as_secs()
-        ));
-    }
-    if error.is_decode() {
-        return GatewayError::Internal(anyhow::anyhow!(
-            "task stream interrupted while reading from admin console"
-        ));
-    }
-    GatewayError::Internal(anyhow::anyhow!("task stream read: {error}"))
-}
-
 pub(crate) const AGENT_TOOL_NOT_FOUND_MESSAGE: &str = "The admin console does not offer this tool.";
 pub(crate) const AGENT_TOOL_FORBIDDEN_MESSAGE: &str =
     "This tool is not permitted for the current persona.";
@@ -102,6 +87,7 @@ impl HttpAdminClient {
             deployment_tenant: None,
             http,
             outbox: None,
+            audit_outbox: None,
         })
     }
 

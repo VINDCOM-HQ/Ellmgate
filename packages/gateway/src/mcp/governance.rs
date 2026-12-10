@@ -100,6 +100,8 @@ pub struct McpAllowSnapshot {
     allowed: HashSet<String>,
     destructive: HashSet<String>,
     non_destructive: HashSet<String>,
+    read_only: HashSet<String>,
+    forced: HashSet<String>,
     approved_hashes: HashMap<String, String>,
     unavailable_reasons: HashMap<String, McpUnavailableReason>,
     policy_version: String,
@@ -135,6 +137,17 @@ impl McpAllowSnapshot {
             })
             .map(|tool| tool.wire_name.clone())
             .collect();
+        let with_severity = |severity: ellmgate_gateway_api::mcp::McpToolSeverity| {
+            access
+                .allowed_tools
+                .iter()
+                .filter(|tool| allowed.contains(&tool.wire_name))
+                .filter(|tool| tool.severity == severity)
+                .map(|tool| tool.wire_name.clone())
+                .collect::<HashSet<String>>()
+        };
+        let read_only = with_severity(ellmgate_gateway_api::mcp::McpToolSeverity::Read);
+        let forced = with_severity(ellmgate_gateway_api::mcp::McpToolSeverity::Forced);
         let unavailable_reasons = access
             .servers
             .iter()
@@ -148,6 +161,8 @@ impl McpAllowSnapshot {
             allowed,
             destructive,
             non_destructive,
+            read_only,
+            forced,
             approved_hashes,
             unavailable_reasons,
             policy_version: access.policy_version.clone(),
@@ -162,6 +177,16 @@ impl McpAllowSnapshot {
     #[must_use]
     pub fn is_destructive(&self, policy_name: &str) -> bool {
         self.destructive.contains(policy_name)
+    }
+
+    #[must_use]
+    pub fn is_read_only(&self, policy_name: &str) -> bool {
+        self.read_only.contains(policy_name)
+    }
+
+    #[must_use]
+    pub fn is_forced(&self, policy_name: &str) -> bool {
+        self.forced.contains(policy_name)
     }
 
     #[must_use]

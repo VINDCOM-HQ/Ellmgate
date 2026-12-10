@@ -8,6 +8,7 @@ import {
   filterSessionsByTitle,
   getDraggableId,
   sortSessions,
+  sortedRootSessions,
   syncWorkspaceOrder,
   workspaceKey,
 } from "./helpers"
@@ -111,5 +112,24 @@ describe("session ordering and filtering", () => {
     const sessions = [{ title: "Fix Login" }, { title: "Deploy" }, {}]
     expect(filterSessionsByTitle(sessions, "  login ")).toEqual([{ title: "Fix Login" }])
     expect(filterSessionsByTitle(sessions, "")).toBe(sessions)
+  })
+})
+
+describe("sortedRootSessions", () => {
+  test("lists a folder's chats even before its store has loaded the folder paths", () => {
+    const now = 1_000_000
+    const sessions = [session("a", now - 1000, { workspacePath: "/home/me" }), session("b", now - 2000)]
+    expect(sortedRootSessions(sessions, "/home/me", now).map((entry) => entry.id)).toEqual(["a"])
+  })
+
+  test("leaves out sub-agent, archived and other-folder sessions", () => {
+    const now = 1_000_000
+    const sessions = [
+      session("root", now - 1000),
+      session("child", now - 1000, { parentId: "root" }),
+      session("gone", now - 1000, { archivedAt: timestampOf(now) }),
+      session("elsewhere", now - 1000, { workspacePath: "/other" }),
+    ]
+    expect(sortedRootSessions(sessions, "/repo/", now).map((entry) => entry.id)).toEqual(["root"])
   })
 })

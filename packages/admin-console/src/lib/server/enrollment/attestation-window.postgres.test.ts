@@ -63,7 +63,7 @@ describe.skipIf(!available)("attestation window changes (real Postgres)", () => 
     await scratch?.drop()
   }, 60_000)
 
-  test("a window change is audited with the before and after hours", async () => {
+  test("a window change is audited by field name, never with the hours", async () => {
     const tenant = await insertTenant("deployment", "report")
     await changeWindow(tenant, 48)
     const rows = await sql()`
@@ -71,12 +71,9 @@ describe.skipIf(!available)("attestation window changes (real Postgres)", () => 
       WHERE "tenant_id" = ${tenant} AND "action" = 'enrollment_user_key_settings_change'
     `
     expect(rows).toHaveLength(1)
-    const details = rows[0]?.details as {
-      before: { attestationMaxAgeHours: number }
-      after: { attestationMaxAgeHours: number }
-    }
-    expect(details.before.attestationMaxAgeHours).toBe(24)
-    expect(details.after.attestationMaxAgeHours).toBe(48)
+    const details = rows[0]?.details as { change: { fields: string[] } }
+    expect(details.change.fields).toEqual(["attestationMaxAgeHours"])
+    expect(JSON.stringify(details)).not.toContain("48")
   })
 
   test("the gateway device_policy reflects the new window immediately, even after the policy was cached", async () => {

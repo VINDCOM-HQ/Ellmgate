@@ -4,6 +4,7 @@ import { createHash } from "node:crypto"
 import { and, asc, eq, sql } from "drizzle-orm"
 import { withTenantDbTransaction } from "#db"
 import { applicationLogTable, auditTrailTable } from "#schema"
+import { siemChangeValues } from "./siem-console-change"
 import { buildSiemBatch } from "./siem-delivery"
 import { deliverSignedSiemPayload, type SignedSiemPayload } from "./siem-export"
 
@@ -58,7 +59,7 @@ export async function deliverSiemBatch(
           .orderBy(asc(applicationLogTable.createdAt), asc(applicationLogTable.id))
           .limit(100)
       : []
-    const batch = buildSiemBatch(audit, logs)
+    const batch = buildSiemBatch(audit, logs, await siemChangeValues(config.tenantId, audit))
     const count = batch.auditIds.length + batch.logIds.length
     if (count) {
       await deliver({ webhookUrl: config.webhookUrl, signingSecret: config.signingSecret, payload: batch.payload })

@@ -1,5 +1,22 @@
 [
   {
+    "name": "required engine contract newer than this engine",
+    "set": {
+      "requiredEngineContract": 99
+    },
+    "code": "engine_update_required",
+    "path": "/requiredEngineContract"
+  },
+  {
+    "name": "required engine contract newer than this engine with a newer format",
+    "set": {
+      "requiredEngineContract": 99,
+      "formatVersion": 3
+    },
+    "code": "engine_update_required",
+    "path": "/requiredEngineContract"
+  },
+  {
     "name": "format version 1",
     "set": {
       "formatVersion": 1
@@ -138,6 +155,7 @@
     "set": {
       "toolPermissions": [
         {
+          "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1d01",
           "permission": "bash",
           "pattern": "*",
           "action": "always"
@@ -152,6 +170,7 @@
     "set": {
       "toolPermissions": [
         {
+          "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1d02",
           "permission": "bash",
           "action": "ask"
         }
@@ -206,6 +225,18 @@
     "path": null
   },
   {
+    "name": "document previews unknown member",
+    "set": { "documents": { "pagePreviewsToModel": true, "maxPages": 4 } },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "document previews not a boolean",
+    "set": { "documents": { "pagePreviewsToModel": "yes" } },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
     "name": "log level unknown member",
     "set": { "logging": { "level": "info", "tenantId": "11111111-2222-4333-8444-555555555555" } },
     "code": "invalid_shape",
@@ -234,6 +265,7 @@
     "set": {
       "toolPermissions": [
         {
+          "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1d03",
           "permission": "",
           "pattern": "*",
           "action": "ask"
@@ -824,34 +856,21 @@
     "path": null
   },
   {
-    "name": "unknown extension",
+    "name": "extension section that is not an object",
     "set": {
       "extensions": {
-        "hiveMind": {
-          "enabled": true,
-          "participationMode": "enabled",
-          "collections": [],
-          "projects": [],
-          "teams": []
-        },
-        "radar": {
-          "enabled": true
-        }
+        "exampleExtension": true
       }
     },
     "code": "invalid_shape",
     "path": null
   },
   {
-    "name": "hive mind unknown participation",
+    "name": "extension section name outside the pattern",
     "set": {
       "extensions": {
-        "hiveMind": {
-          "enabled": true,
-          "participationMode": "shadow",
-          "collections": [],
-          "projects": [],
-          "teams": []
+        "Example-Extension": {
+          "enabled": true
         }
       }
     },
@@ -998,5 +1017,143 @@
     },
     "code": "duplicate_name",
     "path": "/providerDefaults/1/providerId"
+  },
+  {
+    "name": "tool permission rule id with a space",
+    "set": {
+      "toolPermissions": [
+        {
+          "ruleId": "rule one",
+          "permission": "read",
+          "pattern": "*",
+          "action": "allow"
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "tool permission rule id that is not a string",
+    "set": {
+      "toolPermissions": [
+        {
+          "ruleId": 7,
+          "permission": "read",
+          "pattern": "*",
+          "action": "allow"
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "tool permission rule id longer than 128 characters",
+    "set": {
+      "toolPermissions": [
+        {
+          "ruleId": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+          "permission": "read",
+          "pattern": "*",
+          "action": "allow"
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "tool permission rule id repeated",
+    "set": {
+      "toolPermissions": [
+        {
+          "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1c01",
+          "permission": "read",
+          "pattern": "*",
+          "action": "allow"
+        },
+        {
+          "ruleId": "019b0a52-7c00-7a3e-9d41-5b2f8c6e1c01",
+          "permission": "bash",
+          "pattern": "*",
+          "action": "deny"
+        }
+      ]
+    },
+    "code": "duplicate_name",
+    "path": "/toolPermissions/1/ruleId"
+  },
+  {
+    "name": "elevated execution with an unknown mode",
+    "set": {
+      "elevatedExecution": {
+        "mode": "sometimes",
+        "privilegeEscalation": "controls",
+        "boundTo": {
+          "subject": "user-1",
+          "deviceKeyThumbprint": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "elevated execution with an unknown field",
+    "set": {
+      "elevatedExecution": {
+        "mode": "allow",
+        "privilegeEscalation": "controls",
+        "boundTo": {
+          "subject": "user-1",
+          "deviceKeyThumbprint": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        },
+        "note": "x"
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "elevated execution without a binding",
+    "set": {
+      "elevatedExecution": {
+        "mode": "allow",
+        "privilegeEscalation": "controls"
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "elevated execution bound to an empty subject",
+    "set": {
+      "elevatedExecution": {
+        "mode": "allow",
+        "privilegeEscalation": "controls",
+        "boundTo": {
+          "subject": "",
+          "deviceKeyThumbprint": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      }
+    },
+    "code": "invalid_shape",
+    "path": "/elevatedExecution/boundTo/subject"
+  },
+  {
+    "name": "elevated execution bound to a malformed device key",
+    "set": {
+      "elevatedExecution": {
+        "mode": "allow",
+        "privilegeEscalation": "controls",
+        "boundTo": {
+          "subject": "user-1",
+          "deviceKeyThumbprint": "short"
+        }
+      }
+    },
+    "code": "invalid_shape",
+    "path": "/elevatedExecution/boundTo/deviceKeyThumbprint"
   }
 ]

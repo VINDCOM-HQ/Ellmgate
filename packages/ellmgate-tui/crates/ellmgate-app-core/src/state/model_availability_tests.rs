@@ -291,6 +291,11 @@ fn the_configured_deployment_model_is_preferred_as_the_fallback() {
         session_exports: None,
         effort_policy: None,
         logging: None,
+        execution: ellmgate_engine_api::settings::ExecutionStatus {
+            elevated: false,
+            kinds: Vec::new(),
+            effective: ellmgate_engine_api::settings::ElevatedExecutionMode::Refuse,
+        },
     }));
     app.selected_model = Some((String::from("anthropic"), String::from("claude-gone")));
     app.apply(AppEvent::Providers(two_providers()));
@@ -378,6 +383,11 @@ fn with_no_model_chosen_the_configured_deployment_model_is_selected_first() {
         session_exports: None,
         effort_policy: None,
         logging: None,
+        execution: ellmgate_engine_api::settings::ExecutionStatus {
+            elevated: false,
+            kinds: Vec::new(),
+            effective: ellmgate_engine_api::settings::ElevatedExecutionMode::Refuse,
+        },
     }));
     app.apply(AppEvent::Providers(catalogue_defaulting_to_second_model()));
     assert_eq!(

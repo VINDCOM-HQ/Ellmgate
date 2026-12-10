@@ -176,8 +176,8 @@ describe("License tier-locked features", () => {
   })
 
   it("keeps Enterprise overrides and legacy aliases on an Enterprise licence", () => {
-    const enterprise = License.featuresForTier("enterprise", { oidcSso: false, ssoEntra: true, hiveMind: false })
+    const enterprise = License.featuresForTier("enterprise", { oidcSso: false, ssoEntra: true, advisor: false })
     expect(enterprise.oidcSso).toBe(true)
-    expect(enterprise.hiveMind).toBe(false)
+    expect(enterprise.advisor).toBe(false)
   })
 })

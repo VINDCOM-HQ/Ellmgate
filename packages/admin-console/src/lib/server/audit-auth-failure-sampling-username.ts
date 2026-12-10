@@ -1,8 +1,18 @@
-import { createHash } from "node:crypto"
+import { resolveDeploymentTenantId } from "#lib/server/audit.ts"
+import { usernameAuditFingerprint } from "#lib/server/audit-fingerprint-keys.ts"
+import { logger } from "#lib/server/server-logger.ts"
+import { recordsFullAuditDetail } from "#lib/server/audit-detail-edition.ts"
 
-const MAX_USERNAME_CHARS = 1024
-
-export function attemptedUsernameHash(username: string): string {
-  const normalised = username.slice(0, MAX_USERNAME_CHARS).trim().toLowerCase()
-  return createHash("sha256").update(normalised, "utf8").digest("hex")
+export async function attemptedUsernameHash(username: string): Promise<string | undefined> {
+  try {
+    const tenantId = await resolveDeploymentTenantId()
+    if (!tenantId) return undefined
+    if (!(await recordsFullAuditDetail(tenantId))) return undefined
+    return await usernameAuditFingerprint(tenantId, username)
+  } catch (error) {
+    logger.warn("the attempted username could not be fingerprinted; the failure is recorded without it", {
+      errorName: error instanceof Error ? error.name : "unknown",
+    })
+    return undefined
+  }
 }

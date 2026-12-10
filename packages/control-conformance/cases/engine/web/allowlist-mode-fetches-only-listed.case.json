@@ -128,8 +128,8 @@
           "times": 0
         }
       ],
-      "upstreamIncludes": ["conformance-page-from-listed"],
-      "upstreamExcludes": ["conformance-page-from-unlisted"]
+      "upstreamExcludes": ["conformance-page-from-unlisted"],
+      "replyExcludes": ["Done."]
     }
   },
   "live": {

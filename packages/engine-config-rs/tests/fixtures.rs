@@ -17,7 +17,7 @@ fn shared_fixture_validates() {
     assert_eq!(config.format_version, 2);
     assert_eq!(config.personas.len(), 3);
     assert_eq!(config.tool_permissions.len(), 7);
-    assert!(config.extensions.hive_mind.is_some());
+    assert!(config.extensions.section("exampleExtension").is_some());
 }
 
 #[test]
@@ -192,7 +192,9 @@ fn permission_actions_express_the_three_policy_behaviours() {
     assert_eq!(action_of("edit"), Some(PermissionAction::AskAllowSession));
     assert_eq!(action_of("bash"), Some(PermissionAction::Ask));
     assert!(PermissionAction::AskAllowSession.accepts_session_reply());
-    assert!(!PermissionAction::Ask.accepts_session_reply());
+    assert!(PermissionAction::Ask.accepts_session_reply());
+    assert!(!PermissionAction::AskEveryTime.accepts_session_reply());
+    assert!(PermissionAction::AskEveryTime.prompts_user());
     assert!(PermissionAction::Ask.prompts_user());
     assert!(!PermissionAction::Deny.prompts_user());
     assert!(!PermissionAction::Allow.prompts_user());

@@ -4,6 +4,7 @@ import { SQL, Table, getTableName, is } from "drizzle-orm"
 import * as actualModelsDev from "#lib/server/models-dev.ts"
 import * as actualRuntimeEnv from "#runtime-env"
 import { modelsDevFixture } from "#lib/server/model-limits.test-fixture.ts"
+import { ManagedConfigV2 } from "@vindcom/platform-core/config/managed-config-v2"
 
 const TENANT_ID = "c0f1e7a9-0000-4000-8000-000000000001"
 const USER_ID = "c0f1e7a9-0000-4000-8000-000000000002"
@@ -166,12 +167,24 @@ const AUTH = {
 const LIVE_USAGE =
   "Usage limits carry live counters that change on every request; the heartbeat refreshes them and the gateway enforces the limit, so they must not move the ETag."
 
+const TENANT_DATA_KEY =
+  "The tenant data key only unwraps the sealed audit fingerprint key; rotating it reseals the same key, so the body does not change."
+
 const READ_ONLY_BY_THE_BODY: Readonly<Record<string, string>> = {
   user: "The caller's own user row only identifies the subject; the role membership digest and the AGENTS.md subject digest cover what it selects.",
   user_department_membership: LIVE_USAGE,
   department: LIVE_USAGE,
   token_usage_event: LIVE_USAGE,
   token_limit_reservation: LIVE_USAGE,
+  audit_fingerprint_key:
+    "Keys are only ever added, never edited, and adding one moves the tenant's updatedAt, which is an ETag input.",
+  tenant_data_key: TENANT_DATA_KEY,
+  elevated_execution_entry:
+    "Entries are resolved per caller in resolveConfigCaller; the resolved elevated execution section, its deciding entry and the proved activation are the ETag part, which also moves when an entry expires.",
+}
+
+function isKeyRingSchemaProbe(read: string): boolean {
+  return read.startsWith("raw:") && read.includes("to_regclass('tenant_data_key_version')")
 }
 
 async function readsOf(run: () => Promise<unknown>): Promise<ReadonlySet<string>> {
@@ -186,16 +199,24 @@ async function guardCaller() {
   return caller
 }
 
+async function auditTrailCaller() {
+  const caller = await guardCaller()
+  return {
+    ...caller,
+    licenseCtx: { ...caller.licenseCtx, features: { ...caller.licenseCtx.features, auditTrail: true } },
+  }
+}
+
 async function bodyReads(): Promise<ReadonlySet<string>> {
   return readsOf(async () => {
-    const caller = await guardCaller()
+    const caller = await auditTrailCaller()
     await buildManagedConfig({ ...caller, idpUserId: USER_ID, hostname: "build-01", seedDefaults: false })
   })
 }
 
 async function etagReads(): Promise<ReadonlySet<string>> {
-  const caller = await guardCaller()
-  return readsOf(() => computeAgentConfigEtag(TENANT_ID, caller.licenseCtx, caller.agentsMd))
+  const caller = await auditTrailCaller()
+  return readsOf(() => computeAgentConfigEtag(TENANT_ID, caller.licenseCtx, caller.agentsMd, caller.auditRecording))
 }
 
 describe("device config ETag inputs", () => {
@@ -203,7 +224,11 @@ describe("device config ETag inputs", () => {
     const body = await bodyReads()
     const etag = await etagReads()
 
-    expect([...body].filter((table) => !etag.has(table) && !(table in READ_ONLY_BY_THE_BODY))).toEqual([])
+    expect(
+      [...body].filter(
+        (table) => !etag.has(table) && !(table in READ_ONLY_BY_THE_BODY) && !isKeyRingSchemaProbe(table),
+      ),
+    ).toEqual([])
     expect(etag.has("sandbox_policy")).toBe(true)
     expect(etag.has("agent_registration")).toBe(true)
   })
@@ -218,12 +243,58 @@ describe("device config ETag inputs", () => {
   })
 })
 
+describe("device config elevated execution", () => {
+  test("the ETag moves when the resolved elevated execution section changes and holds when it does not", async () => {
+    const caller = await auditTrailCaller()
+    const etagFor = (part: string) =>
+      computeAgentConfigEtag(TENANT_ID, caller.licenseCtx, caller.agentsMd, caller.auditRecording, part)
+    const refused = await etagFor(caller.elevatedExecution.etagPart)
+    expect(await etagFor(caller.elevatedExecution.etagPart)).toBe(refused)
+    expect(await etagFor("elevated:allow:controls:subject:thumb:activation:entry")).not.toBe(refused)
+  })
+
+  test("every signed device config carries the elevated execution section and the engine contract", async () => {
+    const caller = await guardCaller()
+    const built = await buildManagedConfig({ ...caller, idpUserId: USER_ID, hostname: "build-01", seedDefaults: false })
+    expect(built.body.elevatedExecution).toEqual({
+      mode: "refuse",
+      privilegeEscalation: "deny",
+      boundTo: { subject: USER_ID, deviceKeyThumbprint: null },
+    })
+    expect(built.body.requiredEngineContract).toBe(ManagedConfigV2.ENGINE_CONTRACT)
+  })
+})
+
 describe("device config logging block", () => {
   test("the signed device config carries no logging member while no log level is set", async () => {
     const caller = await guardCaller()
     const built = await buildManagedConfig({ ...caller, idpUserId: USER_ID, hostname: "build-01", seedDefaults: false })
     expect(Object.hasOwn(built.body, "logging")).toBe(false)
     expect(JSON.stringify(built.body)).not.toContain('"logging"')
+  })
+})
+
+describe("device config documents block", () => {
+  test("the signed device config carries no documents member without the documentRendering licence", async () => {
+    const caller = await guardCaller()
+    const built = await buildManagedConfig({ ...caller, idpUserId: USER_ID, hostname: "build-01", seedDefaults: false })
+    expect(Object.hasOwn(built.body, "documents")).toBe(false)
+  })
+
+  test("the signed device config turns page previews on once the licence grants document rendering", async () => {
+    const caller = await guardCaller()
+    const licenseCtx = {
+      ...caller.licenseCtx,
+      features: { ...caller.licenseCtx.features, documentRendering: true },
+    }
+    const built = await buildManagedConfig({
+      ...caller,
+      licenseCtx,
+      idpUserId: USER_ID,
+      hostname: "build-01",
+      seedDefaults: false,
+    })
+    expect(built.body.documents).toEqual({ pagePreviewsToModel: true })
   })
 })
 

@@ -50,12 +50,17 @@ pub(crate) fn gateway_config() -> anyhow::Result<GatewayConfig> {
     })
 }
 
-pub(crate) fn with_resolved_agent(directory: &str, headers: &HeaderMap, input: Value) -> Value {
-    let agent = crate::agent_controls::requested_or_default(
+pub(crate) async fn with_resolved_agent(
+    directory: &str,
+    headers: &HeaderMap,
+    input: Value,
+) -> Value {
+    let agent = crate::agent_controls::requested_or_default_off_runtime(
         directory,
         input.get("agent").and_then(Value::as_str),
         crate::agent_controls::request_client(headers),
-    );
+    )
+    .await;
     match input {
         Value::Object(map) => Value::Object(
             map.into_iter()
@@ -338,41 +343,6 @@ async fn pace_for_rate_limit(
     tokio::time::sleep(std::time::Duration::from_millis(wait_ms)).await;
 }
 
-async fn track_snapshot(state: &AppState, worktree: &str, directory: &str) -> Option<String> {
-    let root = crate::tree_capture::root_for(&state.storage)?;
-    let worktree = worktree.to_string();
-    let directory = directory.to_string();
-    crate::blocking::spawn_blocking(move || {
-        crate::tree_capture::capture(&root, &worktree, &directory)
-    })
-    .await
-    .ok()
-    .flatten()
-}
-
-async fn patch_snapshot(
-    state: &AppState,
-    worktree: &str,
-    directory: &str,
-    hash: &str,
-) -> crate::tree_capture::ChangedFiles {
-    let unchanged = crate::tree_capture::ChangedFiles {
-        hash: hash.to_string(),
-        files: Vec::new(),
-    };
-    let Some(root) = crate::tree_capture::root_for(&state.storage) else {
-        return unchanged;
-    };
-    let worktree = worktree.to_string();
-    let directory = directory.to_string();
-    let hash_owned = hash.to_string();
-    crate::blocking::spawn_blocking(move || {
-        crate::tree_capture::changes_since(&root, &worktree, &directory, &hash_owned)
-    })
-    .await
-    .unwrap_or(unchanged)
-}
-
 fn usage_tokens(usage: &TurnUsage) -> Value {
     json!({
         "input": usage.prompt_tokens,
@@ -452,6 +422,8 @@ pub(crate) use agent_cycle::*;
 
 mod gate_step;
 
+mod step_snapshot;
+
 mod turn;
 use turn::*;
 
@@ -465,7 +437,8 @@ pub async fn session_prompt(
     body: axum::body::Bytes,
 ) -> Response {
     let directory = config::request_directory(&headers);
-    let worktree = crate::project::worktree(&directory);
+    crate::project::warm_project_id(&directory).await;
+    let worktree = crate::project::worktree_off_runtime(&directory).await;
     let cwd = resolve_session_cwd(&directory, &worktree, &session_id);
 
     let input: Value = if body.is_empty() {
@@ -476,7 +449,7 @@ pub async fn session_prompt(
     if let Err(rejection) = crate::ids::message_input(&input) {
         return rejection.into_response();
     }
-    let input = with_resolved_agent(&directory, &headers, input);
+    let input = with_resolved_agent(&directory, &headers, input).await;
 
     if let Some(refusal) = crate::prompt_gate::prompt_refusal(&directory, &input).await {
         return refusal.into_response();
@@ -553,6 +526,17 @@ pub async fn dispatch_mcp_tool_through_the_gate(
     .await
 }
 
+#[cfg(any(test, feature = "testing"))]
+pub async fn dispatch_bash_through_the_gate(
+    directory: &str,
+    ruleset: &[Value],
+    input: &Value,
+    ctx: tools::ToolContext,
+) -> (anyhow::Result<tools::ToolResult>, bool) {
+    let session_id = ctx.session_id.clone();
+    dispatch_bash_tool(directory, &session_id, input, ruleset, &[], ctx).await
+}
+
 #[cfg(test)]
 #[path = "prompt/mcp_support_tests.rs"]
 mod mcp_test_support;
@@ -568,6 +552,10 @@ mod mcp_permission_gate_guard;
 #[cfg(test)]
 #[path = "prompt/declarative_dispatch_tests.rs"]
 mod declarative_dispatch_tests;
+
+#[cfg(test)]
+#[path = "prompt/tool_default_dispatch_tests.rs"]
+mod tool_default_dispatch_tests;
 
 #[cfg(test)]
 #[path = "prompt/bash_dispatch_tests.rs"]

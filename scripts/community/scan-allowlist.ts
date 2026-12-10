@@ -66,23 +66,9 @@ const CODE_ALLOWLIST: readonly AllowEntry[] = [
     reason: "the fail-closed VS Code loader imports the Enterprise specifier dynamically",
   },
   {
-    file: "sdks/vscode/src/enterprise-modules.d.ts",
-    reason: "ambient declarations for an Enterprise specifier that may be absent",
-  },
-  {
     file: "packages/platform-core/src/testing/recursive-remove-repo.guard.test.ts",
     contains: "ee/admin-console-enterprise/src/web-threat-feeds/pack-runner.ts",
     reason: "an allowlist entry for an Enterprise file; the guard expects it only where the file exists",
-  },
-  {
-    file: "packages/admin-console/scripts/run-hivemind-migrations.ts",
-    contains: "ee/hivemind",
-    reason: "migration lookup returns null when the directory is absent",
-  },
-  {
-    file: "packages/admin-console/scripts/run-hivemind-migrations.test.ts",
-    contains: "ee/hivemind",
-    reason: "covers the absent-directory lookup",
   },
   {
     file: "packages/admin-console/scripts/enterprise-console-migrations.ts",
@@ -141,18 +127,8 @@ const CODE_ALLOWLIST: readonly AllowEntry[] = [
   },
   {
     file: "scripts/compose-release.sh",
-    contains: "ee/deploy/compose.hivemind",
-    reason: "the overlay is added only when the file exists",
-  },
-  {
-    file: "scripts/compose-release.sh",
     contains: "ee/deploy/compose.enterprise",
     reason: "the Enterprise overlay is added only when the file exists",
-  },
-  {
-    file: "playwright.config.ts",
-    contains: '"ee/hivemind/**"',
-    reason: "an ignore glob that matches nothing in a Community tree",
   },
   {
     file: "packages/ellmgate-tui/scripts/tui-edition.sh",
@@ -170,9 +146,14 @@ const CODE_ALLOWLIST: readonly AllowEntry[] = [
     reason: "the Enterprise engine is chosen only when its manifest exists",
   },
   {
-    file: "packages/ellmgate-tui/crates/ellmgate-tui/build.rs",
-    contains: 'const ENTERPRISE_ENGINE_CRATE: &str = "engine-enterprise";',
-    reason: "the bundled engine is the Enterprise crate only when its manifest exists",
+    file: "packaging/macos/build-machine-services.sh",
+    contains: '"$ROOT"/ee/*/packaging/macos/build-machine-service.sh',
+    reason: "Enterprise machine services are built only when their build script exists; the Community tree has none",
+  },
+  {
+    file: "packaging/linux/build-cli.sh",
+    contains: '"$ROOT"/ee/*/packaging/linux/build-machine-service.sh',
+    reason: "Enterprise machine services are built only when their build script exists; the Community tree has none",
   },
   {
     file: "packages/ellmgate-tui/scripts/cargo-runner.sh",

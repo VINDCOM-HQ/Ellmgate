@@ -490,6 +490,31 @@ impl McpRegistry {
             .is_some_and(|policy| enforcement.snapshot().is_known_non_destructive(policy))
     }
 
+    #[must_use]
+    pub(crate) fn tool_effect(&self, wire_name: &str) -> crate::tool_policy::ToolEffect {
+        use crate::tool_policy::ToolEffect;
+        let Some(enforcement) = self.enforcement.as_ref() else {
+            return ToolEffect::Unknown;
+        };
+        let Some(policy) = self
+            .allowed_tools()
+            .find(|tool| tool.wire_name == wire_name)
+            .and_then(|tool| tool.policy_name.as_deref())
+        else {
+            return ToolEffect::Unknown;
+        };
+        let snapshot = enforcement.snapshot();
+        if snapshot.is_forced(policy) {
+            ToolEffect::Forced
+        } else if snapshot.is_destructive(policy) {
+            ToolEffect::Change
+        } else if snapshot.is_read_only(policy) {
+            ToolEffect::Read
+        } else {
+            ToolEffect::Unknown
+        }
+    }
+
     pub fn policy_version(&self) -> Option<&str> {
         self.enforcement
             .as_ref()

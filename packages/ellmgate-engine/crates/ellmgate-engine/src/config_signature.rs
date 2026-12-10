@@ -565,6 +565,24 @@ pub(crate) fn verify(input: &VerifyInput<'_>) -> Result<Verified, Failure> {
     })
 }
 
+pub(crate) fn verify_retained(
+    input: &VerifyInput<'_>,
+    max_age_seconds: u64,
+) -> Result<Verified, Failure> {
+    let (encoded, _) = parse_header(input.header).ok_or(Failure::MalformedHeader)?;
+    let envelope = decode_envelope(encoded).ok_or(Failure::MalformedEnvelope)?;
+    if envelope.iat > input.now_seconds.saturating_add(CLOCK_SKEW_SECONDS) {
+        return Err(Failure::NotYetValid);
+    }
+    if input.now_seconds > envelope.iat.saturating_add(max_age_seconds) {
+        return Err(Failure::Expired);
+    }
+    verify(&VerifyInput {
+        now_seconds: envelope.iat,
+        ..*input
+    })
+}
+
 pub(crate) fn parse_pinned_key(raw: &str) -> Option<PublicKey> {
     let trimmed = raw.trim();
     let key = match trimmed.split_once(':') {

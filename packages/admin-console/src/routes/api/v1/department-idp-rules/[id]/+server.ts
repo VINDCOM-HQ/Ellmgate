@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { requireAnyPermission } from "#lib/server/department-auth.ts"
 import { requireIdentityProviderLicence } from "#lib/server/identity-provider-licence.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, handleError, parseBody, parseInput } from "#lib/server/api-utils.ts"
 import { deleteIdpRule, getIdpRule, updateIdpRule } from "#lib/server/department-utils.ts"
 import { DepartmentIdpRules } from "#lib/department-idp-rules.ts"
@@ -38,14 +38,11 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
     const change = await parseBody(request, DepartmentIdpRules.Update)
     const updated = await updateIdpRule(auth.tenantId, rule.id, change)
     if (!updated) throw ruleNotFound()
-    await auditLog(auth, request, 200, {
-      forceLog: true,
-      details: {
-        resource: "department_idp_rule",
-        action: "update",
-        ruleId: rule.id,
-        fields: Object.keys(change).sort(),
-      },
+    await recordConsoleChange(auth, request, 200, {
+      resourceId: rule.id,
+      before: rule,
+      after: updated,
+      details: { resource: "department_idp_rule", action: "update", ruleId: rule.id },
     })
     return Response.json({ data: updated }, { headers: { "Cache-Control": "no-store" } })
   } catch (e) {
@@ -60,8 +57,10 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
     const rule = await existingRule(auth.tenantId, params)
     const deleted = await deleteIdpRule(auth.tenantId, rule.id)
     if (!deleted) throw ruleNotFound()
-    await auditLog(auth, request, 204, {
-      forceLog: true,
+    await recordConsoleChange(auth, request, 204, {
+      resourceId: rule.id,
+      before: deleted,
+      after: null,
       details: { resource: "department_idp_rule", action: "delete", ruleId: rule.id, idpGroupId: rule.idpGroupId },
     })
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })

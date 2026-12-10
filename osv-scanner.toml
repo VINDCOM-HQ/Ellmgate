@@ -4,14 +4,9 @@ ignoreUntil = 2026-12-24
 reason = "jsonwebtoken 9.3.1 (packages/gateway and the Enterprise gateway lockfile). Fixed only in 10.3.0, a major upgrade of the gateway JWT verifier tracked as a dependency advisory. Exploiting it needs a token signed by a trusted issuer carrying a non-numeric nbf; exp is a required i64 in EllmgateClaims, so a malformed exp is still rejected."
 
 [[IgnoredVulns]]
-id = "RUSTSEC-2026-0002"
-ignoreUntil = 2026-12-24
-reason = "lru 0.12.5 is pinned by ratatui 0.29 (packages/ellmgate-tui and the Enterprise TUI lockfile). Unsound IterMut; the fix (0.16.3) needs the ratatui 0.30 upgrade. ratatui uses the cache only for its own layout memoisation and does not call IterMut."
-
-[[IgnoredVulns]]
 id = "GHSA-rhfx-m35p-ff5j"
 ignoreUntil = 2026-12-24
-reason = "Alias of RUSTSEC-2026-0002 (lru 0.12.5 via ratatui 0.29); see that entry."
+reason = "lru 0.12.5 is pinned by ratatui 0.29 (packages/ellmgate-tui and the Enterprise TUI lockfile). Unsound IterMut; the fix (0.16.3) needs the ratatui 0.30 upgrade. ratatui uses the cache only for its own layout memoisation and does not call IterMut. Reported as GHSA-rhfx-m35p-ff5j, alias of RUSTSEC-2026-0002."
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0253"
@@ -29,34 +24,14 @@ ignoreUntil = 2026-12-24
 reason = "minimatch 9.0.9 and 10.2.6 in sdks/vscode dev tooling only (mocha, @vscode/test-cli, @vscode/vsce, typescript-eslint). Fixed only in minimatch 11, outside every dependent's range. Needs an attacker-supplied glob pattern; these tools only see the repository's own globs, and none ship in the VSIX."
 
 [[IgnoredVulns]]
-id = "GHSA-c859-jr93-m5j4"
-ignoreUntil = 2027-01-02
-reason = "minimatch 9.0.9 and 10.2.6 in sdks/vscode dev tooling only (mocha, @vscode/test-cli, @vscode/vsce, typescript-eslint). Fixed only in minimatch 11.0.8, outside every dependent's range. Affects minimatch.escape() output, which none of these tools pass untrusted input to, and none ship in the VSIX."
-
-[[IgnoredVulns]]
 id = "CVE-2026-140006"
 ignoreUntil = 2027-01-02
-reason = "Alias of GHSA-c859-jr93-m5j4 (minimatch in sdks/vscode dev tooling); see that entry."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2024-0429"
-ignoreUntil = 2027-02-24
-reason = "glib 0.18 comes from the GTK 3 bindings that Tauri and wry use on Linux (packages/desktop/src-tauri). The fix is glib 0.20, which needs a GTK 4 port upstream. VariantStrIter is not used by the desktop app."
+reason = "minimatch 9.0.9 and 10.2.6 in sdks/vscode dev tooling only (mocha, @vscode/test-cli, @vscode/vsce, typescript-eslint). Fixed only in minimatch 11.0.8, outside every dependent's range. Affects minimatch.escape() output, which none of these tools pass untrusted input to, and none ship in the VSIX. Reported as CVE-2026-140006, alias of GHSA-c859-jr93-m5j4."
 
 [[IgnoredVulns]]
 id = "GHSA-wrw7-89jp-8q8g"
 ignoreUntil = 2027-02-24
-reason = "Alias of RUSTSEC-2024-0429 (glib 0.18 via Tauri GTK 3); see that entry."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0097"
-ignoreUntil = 2027-02-24
-reason = "Only rand 0.7.3 remains affected (rand 0.8 and 0.9 were moved to fixed releases). rand 0.7.3 is a build dependency of phf_generator 0.8 for selectors via tauri-utils, runs only at compile time and never installs a custom logger."
-
-[[IgnoredVulns]]
-id = "GHSA-cq8v-f236-94qc"
-ignoreUntil = 2027-02-24
-reason = "Alias of RUSTSEC-2026-0097 (rand 0.7.3 build dependency); see that entry."
+reason = "glib 0.18 comes from the GTK 3 bindings that Tauri and wry use on Linux (packages/desktop/src-tauri). The fix is glib 0.20, which needs a GTK 4 port upstream. VariantStrIter is not used by the desktop app. Reported as GHSA-wrw7-89jp-8q8g, alias of RUSTSEC-2024-0429."
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2023-0071"
@@ -109,11 +84,6 @@ ignoreUntil = 2027-02-24
 reason = "Unmaintained notice for ttf-parser, no fixed release. Pulled in by lopdf through pdf-extract in the gateway attachment text extraction."
 
 [[IgnoredVulns]]
-id = "RUSTSEC-2025-0057"
-ignoreUntil = 2027-02-24
-reason = "Unmaintained notice for fxhash, no fixed release. Pulled in by the Tauri HTML tooling (selectors) in the desktop app."
-
-[[IgnoredVulns]]
 id = "RUSTSEC-2024-0370"
 ignoreUntil = 2027-02-24
 reason = "Unmaintained notice for proc-macro-error, no fixed release. Compile-time dependency of glib-macros and gtk3-macros from the Tauri GTK 3 stack on Linux."
@@ -142,3 +112,68 @@ reason = "Unmaintained notice for unic-ucd-version, no fixed release. Pulled in 
 id = "RUSTSEC-2025-0100"
 ignoreUntil = 2027-02-24
 reason = "Unmaintained notice for unic-ucd-ident, no fixed release. Pulled in by urlpattern through tauri-utils."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0194"
+ignoreUntil = 2027-01-10
+reason = "quick-xml 0.38.4 in the Enterprise document renderer, Enterprise engine and bot host lockfiles, pinned by citationberg 0.7.0 through hayagriva and typst-library; citationberg 0.7.0 is the newest release and requires ^0.38, and the fix is 0.41.0. Quadratic run time checking duplicate attribute names. The renderer compiles only its fixed flow.typ template, which uses no bibliography or citation, and its typst World serves only image files, so citationberg never parses XML from a document."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0195"
+ignoreUntil = 2027-01-10
+reason = "quick-xml 0.38.4 in the Enterprise document renderer lockfiles, pinned by citationberg 0.7.0 through hayagriva and typst-library; the fix is 0.41.0. Unbounded namespace declarations in NsReader can exhaust memory. The renderer compiles only its fixed flow.typ template, which uses no bibliography or citation, and its typst World serves only image files, so citationberg never parses XML from a document."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0206"
+ignoreUntil = 2027-03-10
+reason = "Unmaintained notice for rustybuzz 0.20.1, no fixed release. Pulled in by typst-library, typst-layout, krilla and usvg in the Enterprise document renderer lockfiles."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0555"
+ignoreUntil = 2027-03-10
+reason = "Unmaintained notice for chrono-tz 0.10.4, no fixed release. Pulled in by ironcalc_base through the office crate (packages/office-rs, packages/ellmgate-engine and the Enterprise lockfiles that build the engine)."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0141"
+ignoreUntil = 2027-03-10
+reason = "Unmaintained notice for bincode 1.3.3, no fixed release. Pulled in by syntect through typst-library in the Enterprise document renderer lockfiles; syntect only decodes its own compiled-in syntax sets."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0449"
+ignoreUntil = 2027-03-10
+reason = "Unmaintained notice for unsafe-libyaml 0.2.11, no fixed release. Pulled in by serde_yaml through hayagriva and typst-library in the Enterprise document renderer lockfiles."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0320"
+ignoreUntil = 2027-03-10
+reason = "Unmaintained notice for yaml-rust 0.4.5, no fixed release. Pulled in by syntect through typst-library in the Enterprise document renderer lockfiles."
+
+[[IgnoredVulns]]
+id = "GHSA-2xp8-p559-r942"
+ignoreUntil = 2026-12-16
+reason = "Deeply nested selectors overflow the parser call stack. css-what 7.0.0 in bun.lock, a build-only dependency reached through astro and svgo (svgo 4.1.0 and css-select 6.0.0 require ^7.0.0) in packages/website and packages/webdocs. It runs only at website and documentation build time, optimising repository-owned SVGs, and never sees untrusted input or ships in any product. The fix, css-what 8.1.0, is under the 14-day release age rule and is a major version that svgo and css-select do not yet accept. Revisit on 2026-12-16."
+
+[[IgnoredVulns]]
+id = "GHSA-4x64-245j-54h4"
+ignoreUntil = 2026-12-16
+reason = "Raw CSS structural delimiters are accepted and re-emitted in selectors. css-what 7.0.0 in bun.lock, a build-only dependency reached through astro and svgo (svgo 4.1.0 and css-select 6.0.0 require ^7.0.0) in packages/website and packages/webdocs. It runs only at website and documentation build time, optimising repository-owned SVGs, and never sees untrusted input or ships in any product. The fix, css-what 8.1.0, is under the 14-day release age rule and is a major version that svgo and css-select do not yet accept. Revisit on 2026-12-16."
+
+[[IgnoredVulns]]
+id = "GHSA-9j36-46c5-8qff"
+ignoreUntil = 2026-12-16
+reason = "Serializing deeply nested selector ASTs exhausts the call stack. css-what 7.0.0 in bun.lock, a build-only dependency reached through astro and svgo (svgo 4.1.0 and css-select 6.0.0 require ^7.0.0) in packages/website and packages/webdocs. It runs only at website and documentation build time, optimising repository-owned SVGs, and never sees untrusted input or ships in any product. The fix, css-what 8.1.0, is under the 14-day release age rule and is a major version that svgo and css-select do not yet accept. Revisit on 2026-12-16."
+
+[[IgnoredVulns]]
+id = "CVE-2026-141400"
+ignoreUntil = 2026-12-16
+reason = "Alias of GHSA-2xp8-p559-r942 (css-what 7.0.0, build-only through astro and svgo); see that entry."
+
+[[IgnoredVulns]]
+id = "CVE-2026-141401"
+ignoreUntil = 2026-12-16
+reason = "Alias of GHSA-4x64-245j-54h4 (css-what 7.0.0, build-only through astro and svgo); see that entry."
+
+[[IgnoredVulns]]
+id = "CVE-2026-141399"
+ignoreUntil = 2026-12-16
+reason = "Alias of GHSA-9j36-46c5-8qff (css-what 7.0.0, build-only through astro and svgo); see that entry."

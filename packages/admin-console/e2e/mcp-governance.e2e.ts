@@ -185,7 +185,7 @@ test.describe("MCP governance authored in the Admin Console", () => {
       expect(Object.keys(catalogue).sort()).toEqual(["deleteRepo", "searchIssues"])
       expect(catalogue.searchIssues!.approvalState).toBe("approved")
 
-      const granted = await request.put("/api/v1/mcp-grants", {
+      const granted = await request.patch("/api/v1/mcp-grants", {
         headers: server.session.headers,
         data: {
           principal: { principalType: "tenant_default" },
@@ -253,7 +253,7 @@ test.describe("MCP governance authored in the Admin Console", () => {
       )
       expect(blocked.status(), await blocked.text()).toBe(200)
 
-      const granted = await request.put("/api/v1/mcp-grants", {
+      const granted = await request.patch("/api/v1/mcp-grants", {
         headers: server.session.headers,
         data: {
           principal: { principalType: "tenant_default" },
@@ -302,7 +302,7 @@ test.describe("MCP governance authored in the Admin Console", () => {
         expect(approved.status()).toBe(200)
       }
 
-      const granted = await request.put("/api/v1/mcp-grants", {
+      const granted = await request.patch("/api/v1/mcp-grants", {
         headers: server.session.headers,
         data: {
           principal: { principalType: "tenant_default" },
@@ -314,7 +314,7 @@ test.describe("MCP governance authored in the Admin Console", () => {
       })
       expect(granted.status(), await granted.text()).toBe(200)
 
-      const rejected = await request.put("/api/v1/mcp-grants", {
+      const rejected = await request.patch("/api/v1/mcp-grants", {
         headers: server.session.headers,
         data: {
           principal: { principalType: "tenant_default" },
@@ -425,7 +425,7 @@ test.describe("MCP governance authored in the Admin Console", () => {
       })
       expect(approved.status()).toBe(200)
 
-      const granted = await request.put("/api/v1/mcp-grants", {
+      const granted = await request.patch("/api/v1/mcp-grants", {
         headers: server.session.headers,
         data: {
           principal: { principalType: "tenant_default" },
@@ -474,7 +474,9 @@ test.describe("MCP governance authored in the Admin Console", () => {
         data: { state: "approved", definitionHash: approvedHash },
       })
       expect(staleApproval.status()).toBe(409)
-      expect((await staleApproval.json()) as { code: string }).toMatchObject({ code: "hash_mismatch" })
+      expect((await staleApproval.json()) as { error: { code: string } }).toMatchObject({
+        error: { code: "hash_mismatch" },
+      })
 
       const reapproval = await request.post(`/api/v1/mcp-servers/${server.serverId}/tools/${toolId}/approval`, {
         headers: server.session.headers,
@@ -515,7 +517,9 @@ test.describe("MCP governance authored in the Admin Console", () => {
 
       const discovery = await request.post(`/api/v1/mcp-servers/${serverId}/discovery`, { headers: session.headers })
       expect(discovery.status()).toBe(400)
-      expect((await discovery.json()) as { code: string }).toMatchObject({ code: "blocked_target" })
+      expect((await discovery.json()) as { error: { code: string } }).toMatchObject({
+        error: { code: "blocked_target" },
+      })
       expect(mock.requests(), "the console must not reach a private address").toHaveLength(0)
     } finally {
       if (serverId) await deleteMcpServer(sql, serverId)

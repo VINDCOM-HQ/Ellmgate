@@ -1,5 +1,4 @@
 use async_trait::async_trait;
-use tokio::sync::mpsc;
 
 use super::*;
 use crate::auth::AuthedUser;
@@ -59,6 +58,18 @@ pub trait AdminClient: Send + Sync + 'static {
     async fn post_session_crypto_audit(&self, event: SessionCryptoAuditEvent) -> Result<()>;
 
     async fn post_session_retention_audit(&self, _event: SessionRetentionAuditEvent) -> Result<()> {
+        Err(GatewayError::AdminConsoleUnavailable)
+    }
+
+    async fn post_audit_dropped(&self, _event: AuditDroppedEvent) -> Result<()> {
+        Err(GatewayError::AdminConsoleUnavailable)
+    }
+
+    async fn post_session_delete_audit(&self, _event: SessionDeleteAuditEvent) -> Result<()> {
+        Err(GatewayError::AdminConsoleUnavailable)
+    }
+
+    async fn post_session_download_audit(&self, _event: SessionDownloadAuditEvent) -> Result<()> {
         Err(GatewayError::AdminConsoleUnavailable)
     }
 
@@ -299,15 +310,17 @@ pub trait AdminClient: Send + Sync + 'static {
         model_id: Option<&str>,
     ) -> Result<String>;
 
-    async fn call_agent_tool_task_stream(
+    async fn fetch_tool_policy(&self, _auth: &AuthContext) -> Result<ToolPolicy> {
+        Err(GatewayError::AdminConsoleUnavailable)
+    }
+
+    async fn resolve_agent_task_plan(
         &self,
-        auth: &AuthContext,
-        arguments: &str,
-        persona_name: &str,
-        provider_id: Option<&str>,
-        model_id: Option<&str>,
-        delta_tx: mpsc::UnboundedSender<String>,
-    ) -> Result<String>;
+        _auth: &AuthContext,
+        _request: &AgentTaskResolutionRequest<'_>,
+    ) -> Result<AgentTaskPlan> {
+        Err(GatewayError::AdminConsoleUnavailable)
+    }
 
     async fn register_session_export(
         &self,
@@ -337,6 +350,30 @@ pub trait AdminClient: Send + Sync + 'static {
         _caller_authorization: &str,
         _query: &str,
     ) -> Result<crate::session_export::ShareAudienceResponse> {
+        Err(GatewayError::AdminConsoleUnavailable)
+    }
+
+    async fn session_export_access(
+        &self,
+        _export_id: uuid::Uuid,
+        _owner: &crate::session_export::SessionExportPrincipal,
+    ) -> Result<Option<crate::session_export::SessionExportAudienceView>> {
+        Err(GatewayError::AdminConsoleUnavailable)
+    }
+
+    async fn update_session_export_access(
+        &self,
+        _export_id: uuid::Uuid,
+        _owner: &crate::session_export::SessionExportPrincipal,
+        _audience: &crate::session_export::ShareGrants,
+    ) -> Result<crate::session_export::SessionExportAudienceChange> {
+        Err(GatewayError::AdminConsoleUnavailable)
+    }
+
+    async fn session_export_policy(
+        &self,
+        _caller_authorization: &str,
+    ) -> Result<crate::session_export::SharePolicySummary> {
         Err(GatewayError::AdminConsoleUnavailable)
     }
 }

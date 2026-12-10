@@ -1,0 +1,16 @@
+{
+  "id": "bk_06",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 8,
+  "type": "step_finished",
+  "finishReason": "policy_block_limit",
+  "cost": 0,
+  "usage": {
+    "inputTokens": 80,
+    "outputTokens": 12,
+    "reasoningTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

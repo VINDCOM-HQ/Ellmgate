@@ -1,12 +1,15 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::managed_config::{BootstrapBodyV2, FORMAT_VERSION, ManagedConfigV2, RETIRED_KEYS};
+use crate::managed_config::{
+    BootstrapBodyV2, ENGINE_CONTRACT, FORMAT_VERSION, ManagedConfigV2, RETIRED_KEYS,
+};
 use crate::validate_rules::semantic_issues;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IssueCode {
+    EngineUpdateRequired,
     ConfigFormatUnsupported,
     NotAnObject,
     RetiredKey,
@@ -25,6 +28,7 @@ pub enum IssueCode {
 impl IssueCode {
     pub fn as_str(self) -> &'static str {
         match self {
+            IssueCode::EngineUpdateRequired => "engine_update_required",
             IssueCode::ConfigFormatUnsupported => "config_format_unsupported",
             IssueCode::NotAnObject => "not_an_object",
             IssueCode::RetiredKey => "retired_key",
@@ -96,10 +100,30 @@ fn parse_json(text: &str) -> Validation<Value> {
         .map_err(|error| vec![Issue::new("", IssueCode::InvalidShape, error.to_string())])
 }
 
+pub fn required_engine_contract_of(value: &Value) -> Option<&Value> {
+    value.get("requiredEngineContract")
+}
+
+fn engine_can_read(value: &Value) -> bool {
+    match required_engine_contract_of(value) {
+        None => true,
+        Some(required) => required
+            .as_u64()
+            .is_some_and(|required| required >= 1 && required <= u64::from(ENGINE_CONTRACT)),
+    }
+}
+
 fn check_envelope(value: &Value, prefix: &str) -> Validation<()> {
     let Some(object) = value.as_object() else {
         return Err(vec![not_an_object(prefix)]);
     };
+    if !engine_can_read(value) {
+        return Err(vec![Issue::new(
+            format!("{prefix}/requiredEngineContract"),
+            IssueCode::EngineUpdateRequired,
+            format!("managed config needs engine config contract above {ENGINE_CONTRACT}"),
+        )]);
+    }
     if format_version_of(value) != Some(u64::from(FORMAT_VERSION)) {
         return Err(vec![Issue::new(
             format!("{prefix}/formatVersion"),

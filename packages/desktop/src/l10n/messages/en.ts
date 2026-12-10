@@ -39,7 +39,10 @@ export const messages = {
 
   "desktop.enrollment.title": "Device enrolment",
   "desktop.enrollment.description":
-    "Enrol this device with your organisation's admin console. Ellmgate shows the console address before contacting it and the deployment fingerprint before saving anything.",
+    "This device is managed by your organisation's admin console. Only your IT administrator can enrol or unenrol it.",
+  "desktop.enrollment.adminRequired":
+    "Enrolment needs administrator rights. Ask your IT administrator to enrol this device.",
+  "desktop.enrollment.managedByIt": "Only your IT administrator can change or remove this device's enrolment.",
   "desktop.enrollment.loading": "Checking enrolment…",
   "desktop.enrollment.state.unenrolled": "Not enrolled",
   "desktop.enrollment.state.enrolled": "Enrolled",
@@ -64,41 +67,9 @@ export const messages = {
     "This device trusts a different deployment than the one it is enrolled to. Ask IT whether to re-enrol.",
   "desktop.enrollment.revoked.help":
     "Your organisation revoked this device's enrolment. Ask IT for a new enrolment link.",
-  "desktop.enrollment.form.link": "Enrolment link",
-  "desktop.enrollment.form.linkPlaceholder": "ellmgate://enroll?console=…",
-  "desktop.enrollment.form.console": "Admin console address",
-  "desktop.enrollment.form.consolePlaceholder": "https://console.example.com",
-  "desktop.enrollment.form.token": "Enrolment token",
-  "desktop.enrollment.form.submit": "Enrol device",
-  "desktop.enrollment.form.submitting": "Enrolling…",
-  "desktop.enrollment.form.missing": "Paste an enrolment link, or enter both the admin console address and the token.",
-  "desktop.enrollment.host.title": "Enrol with this admin console?",
-  "desktop.enrollment.host.body":
-    "Ellmgate will contact this address next. Check that it is your organisation's admin console before you continue.",
-  "desktop.enrollment.host.continue": "Continue",
-  "desktop.enrollment.host.cancel": "Cancel",
-  "desktop.enrollment.warning.idn":
-    "This address uses international characters. It is shown in its ASCII (punycode) form: make sure it is the address you expect.",
-  "desktop.enrollment.warning.mixed_script":
-    "This address mixes letters from different alphabets, a common way to imitate a real address. Do not continue unless IT confirmed it.",
-  "desktop.enrollment.warning.insecure": "This address does not use HTTPS.",
-  "desktop.enrollment.invalid.invalid_link": "This is not a valid enrolment link. Ask IT for a new one.",
-  "desktop.enrollment.invalid.invalid_console": "The admin console address is not valid.",
-  "desktop.enrollment.invalid.invalid_token": "The enrolment token is not valid.",
-  "desktop.enrollment.outcome.enrolled": "This device is enrolled.",
-  "desktop.enrollment.outcome.restarting": "This device is enrolled. Ellmgate is restarting to apply it.",
-  "desktop.enrollment.outcome.restartFailed": "This device is enrolled. Restart Ellmgate to apply it.",
-  "desktop.enrollment.outcome.declined": "Enrolment cancelled. Nothing was saved.",
-  "desktop.enrollment.outcome.busy": "Another enrolment is already waiting for your answer.",
-  "desktop.enrollment.unenroll.action": "Unenrol this device",
-  "desktop.enrollment.unenroll.body":
-    "Unenrolling removes this device's enrolment, cached configuration and sign-in for your account. Ellmgate restarts afterwards.",
-  "desktop.enrollment.unenroll.confirm": "Confirm unenrol",
-  "desktop.enrollment.unenroll.cancel": "Keep enrolment",
-  "desktop.enrollment.unenroll.managed": "Your organisation manages this device's enrolment. Ask IT to change it.",
   "desktop.enrollment.firstRun.title": "Enrol this device",
   "desktop.enrollment.firstRun.body":
-    "Ellmgate is not connected to an admin console yet. Open the enrolment link from IT, or paste it below.",
+    "Ellmgate is not connected to an admin console yet. Enrolment needs administrator rights. Ask your IT administrator to enrol this device.",
   "desktop.enrollment.error.invalid_request": "The enrolment request is not valid.",
   "desktop.enrollment.error.invalid_token": "The enrolment token or link is not valid. Ask IT for a new one.",
   "desktop.enrollment.error.insecure_console": "The admin console address must use HTTPS.",
@@ -106,8 +77,9 @@ export const messages = {
   "desktop.enrollment.error.console_misconfigured": "The admin console configured on this device is not valid. Ask IT.",
   "desktop.enrollment.error.user_enrollment_disabled": "Your organisation does not allow users to enrol this device.",
   "desktop.enrollment.error.unenroll_forbidden":
-    "Your organisation does not allow users to unenrol this device. Ask IT.",
-  "desktop.enrollment.error.elevation_required": "Machine enrolment changes need administrator rights.",
+    "Unenrolling this device needs administrator rights. Ask your IT administrator.",
+  "desktop.enrollment.error.elevation_required":
+    "Enrolment needs administrator rights. Ask your IT administrator to enrol this device.",
   "desktop.enrollment.error.no_pending_enrollment": "The enrolment expired or was replaced. Start again.",
   "desktop.enrollment.error.fingerprint_mismatch": "The deployment fingerprint did not match. Nothing was saved.",
   "desktop.enrollment.error.enrollment_refused": "The admin console refused the enrolment token. Ask IT for a new one.",
@@ -183,8 +155,6 @@ export const messages = {
   "desktop.signIn.error.title": "Sign-in did not complete",
   "desktop.signIn.error.retry": "Try again",
   "desktop.signIn.version": "Version {{version}}",
-  "desktop.enrollment.form.useLink": "Enrolment link",
-  "desktop.enrollment.form.useConsole": "Address and token",
   "desktop.reauth.title": "Your session has ended",
   "desktop.reauth.body":
     "For your security, sign in again to keep working. Your conversations and drafts stay as they are.",

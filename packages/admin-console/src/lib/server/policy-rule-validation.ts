@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { Policy } from "@vindcom/platform-core/schemas/policy"
+import { PolicyRuleId } from "@vindcom/platform-core/schemas/policy-rule-id"
 import { isContentFilterType } from "#lib/content-filter-form.ts"
 import { AttachmentPolicyRuleShape, isAttachmentType } from "#lib/attachment-policy.ts"
 import { savableAttachmentRules } from "#lib/server/attachment-policy-rules.ts"
@@ -8,6 +9,7 @@ import { validationError } from "@vindcom/platform-core/http/api-error"
 const Glob = z.string().trim().min(1).max(1024)
 
 export const PermissionPolicyRule = z.strictObject({
+  ruleId: PolicyRuleId.Schema.optional(),
   permission: z.string().trim().min(1).max(256),
   pattern: Glob.default("*"),
   intent: Policy.IntentKind.optional(),
@@ -39,8 +41,12 @@ export function savablePolicyRules(type: string, rules: readonly unknown[]): Rec
   if (rules.length > MAX_RULES) throw validationError("rules", `A policy can hold at most ${MAX_RULES} rules`)
   return rules.map((rule, index) => {
     const parsed = PermissionPolicyRule.safeParse(rule)
-    if (parsed.success) return parsed.data
+    if (parsed.success) return { ...parsed.data, action: Policy.normalised(parsed.data.action) }
     const field = parsed.error.issues[0]?.path.join(".") || "rule"
-    throw validationError(`rules.${index}.${field}`, "Not valid. Actions are allow, ask_allow_session, ask or deny.")
+    const message =
+      field === "ruleId"
+        ? "Not a valid rule id. Leave ruleId out to add a new rule."
+        : "Not valid. Actions are allow, ask, ask_every_time or deny."
+    throw validationError(`rules.${index}.${field}`, message)
   })
 }

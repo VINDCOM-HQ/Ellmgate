@@ -38,7 +38,7 @@ use gateway_core::mcp_tool_call_capture::McpCallSurface;
 
 mod call_governance;
 pub(crate) use call_governance::*;
-mod persona_call;
+pub(crate) mod persona_call;
 
 pub(crate) const MCP_OPERATION_INVENTORY: &str = "inventory";
 pub(crate) const MCP_OPERATION_CALL: &str = "call";
@@ -465,6 +465,14 @@ pub async fn get_inventory(
     )))
 }
 
+fn tool_policy_outcome(error: &GatewayError) -> &'static str {
+    match error {
+        GatewayError::Forbidden(ForbiddenReason::ToolPolicyBlocked) => "policy_denied",
+        GatewayError::Refused(_) => persona_call::APPROVAL_REQUIRED_OUTCOME,
+        _ => "policy_unavailable",
+    }
+}
+
 pub async fn post_call(
     authed: AuthContext,
     State(admin): State<Arc<dyn AdminClient>>,
@@ -591,6 +599,24 @@ pub async fn post_call(
     {
         record(call_outcome(Some(&error)));
         return Err(mcp_call_failure(&error));
+    }
+
+    let policy_tool = crate::tool_policy::GatewayTool {
+        name: &body.tool,
+        kind: crate::tool_policy::GatewayToolKind::Mcp,
+        effect: registry.tool_effect(&body.tool),
+    };
+    if let Err(error) = crate::tool_policy_gate::authorise_direct_call(
+        &admin,
+        &authed,
+        &policy_tool,
+        &server_name,
+        &scanned_arguments,
+    )
+    .await
+    {
+        record(tool_policy_outcome(&error));
+        return Err(error);
     }
 
     let persona_rules =

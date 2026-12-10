@@ -1,12 +1,16 @@
 import * as vscode from "vscode"
 import type { AgentBridge, FileDiff } from "./agent-bridge"
 import type { PermissionReply } from "./protocol"
-import { sendDecision, type DecisionChoice } from "./approval-decision"
+import { sendDecision } from "./approval-decision"
 import {
-  ALLOW_SESSION_CHOICE,
-  APPROVE_CHOICE,
   REJECT_CHOICE,
+  approvalChoices,
+  approvalMessage,
+  describeAsk,
+  describeTargets,
+  diffForApproval,
   mapChoiceToReply,
+  offersSession,
   type PermissionRequest,
 } from "./permission-choice"
 
@@ -49,19 +53,16 @@ export class DiffBridge implements vscode.Disposable {
   }
 
   async handle(request: PermissionRequest, bridge: AgentBridge): Promise<void> {
-    if (request.permission === EDIT_PERMISSION) {
-      const diff = await this.resolveDiff(request, bridge)
-      if (diff) await this.openDiff(diff)
-      await this.decide(request.id, await this.promptEdit(diff?.path), bridge)
-      return
-    }
-    await this.decide(request.id, await this.promptGeneric(request.permission ?? "run this action"), bridge)
-  }
-
-  private decide(approvalId: string, choice: DecisionChoice, bridge: AgentBridge): Promise<void> {
-    return sendDecision(choice, {
-      send: (next) => bridge.replyPermission(approvalId, next.reply, next.message),
-      inform: (message) => void vscode.window.showInformationMessage(message),
+    const diff = request.permission === EDIT_PERMISSION ? await this.resolveDiff(request, bridge) : undefined
+    if (diff) await this.openDiff(diff)
+    const ask =
+      request.permission === EDIT_PERMISSION
+        ? describeTargets(diff ? [diff.path] : request.patterns)
+        : describeAsk(request)
+    const prompt = (offerSession: boolean) => this.prompt(ask, request.permission, offerSession)
+    await sendDecision(await prompt(offersSession(request)), {
+      send: (next) => bridge.replyPermission(request.id, next.reply, next.message),
+      reprompt: () => prompt(false),
       fail: (message) => void vscode.window.showErrorMessage(message),
     })
   }
@@ -70,7 +71,7 @@ export class DiffBridge implements vscode.Disposable {
     const messageId = request.toolCall?.messageId
     if (!messageId) return undefined
     const diffs = await bridge.fetchDiff(messageId)
-    return diffs.find((entry) => entry.status !== "deleted") ?? diffs[0]
+    return diffForApproval(diffs, request.patterns)
   }
 
   private async openDiff(diff: FileDiff): Promise<void> {
@@ -85,23 +86,14 @@ export class DiffBridge implements vscode.Disposable {
     })
   }
 
-  private async promptEdit(file: string | undefined): Promise<{ reply: PermissionReply; message?: string }> {
-    const target = file ? `edit ${file}` : "make an edit"
+  private async prompt(
+    ask: string,
+    permission: string | undefined,
+    offerSession: boolean,
+  ): Promise<{ reply: PermissionReply; message?: string }> {
     const choice = await vscode.window.showInformationMessage(
-      `Ellmgate wants to ${target}.`,
-      APPROVE_CHOICE,
-      ALLOW_SESSION_CHOICE,
-      REJECT_CHOICE,
-    )
-    return this.resolveChoice(choice)
-  }
-
-  private async promptGeneric(permission: string): Promise<{ reply: PermissionReply; message?: string }> {
-    const choice = await vscode.window.showInformationMessage(
-      `Ellmgate wants to ${permission}.`,
-      APPROVE_CHOICE,
-      ALLOW_SESSION_CHOICE,
-      REJECT_CHOICE,
+      approvalMessage(`Ellmgate wants to ${ask}.`, permission, offerSession),
+      ...approvalChoices(offerSession),
     )
     return this.resolveChoice(choice)
   }

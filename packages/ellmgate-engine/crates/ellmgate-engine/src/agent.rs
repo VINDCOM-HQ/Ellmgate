@@ -42,7 +42,7 @@ fn defaults(skill_dirs: &[String]) -> Vec<Value> {
     for dir in skill_dirs {
         external.push((format!("{dir}/*"), String::from("allow")));
     }
-    permission::from_config(vec![
+    permission::from_config(with_extension_allows(vec![
         ("glob", PermVal::Action("allow")),
         ("grep", PermVal::Action("allow")),
         ("list", PermVal::Action("allow")),
@@ -50,7 +50,6 @@ fn defaults(skill_dirs: &[String]) -> Vec<Value> {
         ("todowrite", PermVal::Action("allow")),
         ("webfetch", PermVal::Action("allow")),
         ("websearch", PermVal::Action("allow")),
-        ("hive_mind_search", PermVal::Action("allow")),
         ("recall", PermVal::Action("allow")),
         ("task", PermVal::Action("allow")),
         ("skill", PermVal::Action("allow")),
@@ -74,7 +73,30 @@ fn defaults(skill_dirs: &[String]) -> Vec<Value> {
         ("spec_exit", PermVal::Action("deny")),
         ("harness_enter", PermVal::Action("deny")),
         ("harness_exit", PermVal::Action("deny")),
-    ])
+    ]))
+}
+
+fn with_extension_allows(rules: Vec<(&str, PermVal)>) -> Vec<(&str, PermVal)> {
+    with_extension_allows_from(crate::tool_seam::hooks(), rules)
+}
+
+fn with_extension_allows_from<'a>(
+    hooks: &dyn crate::tool_seam::ExtensionToolHooks,
+    rules: Vec<(&'a str, PermVal)>,
+) -> Vec<(&'a str, PermVal)> {
+    let position = rules
+        .iter()
+        .position(|(name, _)| *name == "websearch")
+        .map_or(rules.len(), |index| index + 1);
+    let mut rules = rules;
+    rules.splice(
+        position..position,
+        hooks
+            .allowed_by_default()
+            .iter()
+            .map(|name| (*name, PermVal::Action("allow"))),
+    );
+    rules
 }
 
 fn obj(pairs: Vec<(&str, Value)>) -> Value {
@@ -278,7 +300,7 @@ fn build_agents(
             "permission",
             perm(
                 defaults,
-                vec![
+                with_extension_allows(vec![
                     ("*", PermVal::Action("deny")),
                     ("grep", PermVal::Action("allow")),
                     ("glob", PermVal::Action("allow")),
@@ -286,7 +308,6 @@ fn build_agents(
                     ("bash", PermVal::Action("allow")),
                     ("webfetch", PermVal::Action("allow")),
                     ("websearch", PermVal::Action("allow")),
-                    ("hive_mind_search", PermVal::Action("allow")),
                     ("read", PermVal::Action("allow")),
                     (
                         "external_directory",
@@ -295,7 +316,7 @@ fn build_agents(
                             String::from("allow"),
                         )]),
                     ),
-                ],
+                ]),
                 user,
             ),
         ),
@@ -629,7 +650,7 @@ struct ManagedPolicy<'a> {
     intents: Option<&'a Value>,
 }
 
-const PERSONA_LAYER: &str = "persona";
+pub(crate) const PERSONA_LAYER: &str = "persona";
 const POLICY_LAYER: &str = "policy";
 
 fn tagged_managed(rules: Vec<Value>) -> Vec<Value> {
@@ -702,8 +723,8 @@ fn append_authoritative_rules(
         );
         trailing.extend(tagged_layer(policy.clone(), POLICY_LAYER, true));
         trailing.extend(tagged_managed(intent_denies.clone()));
-        trailing.extend(crate::managed_authority::deny_rules(&local_top));
-        trailing.extend(crate::managed_authority::deny_rules(
+        trailing.extend(crate::managed_authority::narrowing_rules(&local_top));
+        trailing.extend(crate::managed_authority::narrowing_rules(
             &agent_permission_rules(Some(local_agents), &name),
         ));
         let existing = item
@@ -771,10 +792,11 @@ pub fn agent_only_permission(directory: &str, name: &str) -> Vec<Value> {
 
 pub async fn agent_list(State(_state): State<AppState>, headers: HeaderMap) -> Json<Value> {
     let directory = config::request_directory(&headers);
-    Json(Value::Array(agents_for_client(
-        &directory,
-        crate::agent_controls::request_client(&headers),
-    )))
+    let client = crate::agent_controls::request_client(&headers);
+    let agents = crate::blocking::spawn_blocking(move || agents_for_client(&directory, client))
+        .await
+        .unwrap_or_default();
+    Json(Value::Array(agents))
 }
 
 pub(crate) fn agents_for_client(

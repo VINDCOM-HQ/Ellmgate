@@ -195,7 +195,7 @@ describe("/api/v1/settings/logging", () => {
     expect(audits).toHaveLength(0)
   })
 
-  test("audits logging.updated with the changed fields and the before and after values", async () => {
+  test("audits logging.updated with the changed field names and no values", async () => {
     state.stored = {
       level: "info",
       components: { engine: "debug" },
@@ -204,17 +204,16 @@ describe("/api/v1/settings/logging", () => {
     }
     await patch(VALID)
     expect(audits).toEqual([
-      {
+      expect.objectContaining({
         status: 200,
         resource: "logging",
         resourceId: TENANT,
         action: "logging.updated",
+        forceLog: true,
         details: {
-          changed: ["level", "components.gateway", "debugUntil"],
-          before: { level: "info", components: { engine: "debug" }, debugUntil: null },
-          after: { level: "warn", components: { engine: "debug", gateway: "info" }, debugUntil: VALID_UNTIL },
+          change: { v: 1, fields: ["level", "components.gateway", "debugUntil"], masked: [] },
         },
-      },
+      }),
     ])
   })
 
@@ -229,9 +228,7 @@ describe("/api/v1/settings/logging", () => {
     expect(response.status).toBe(200)
     expect((await response.json()).data).toEqual({ level: null, components: {}, debugUntil: null, updatedAt: null })
     expect(audits[0]?.details).toEqual({
-      changed: ["level", "components.tui"],
-      before: { level: "debug", components: { tui: "info" }, debugUntil: null },
-      after: { level: null, components: {}, debugUntil: null },
+      change: { v: 1, fields: ["level", "components.tui"], masked: [] },
     })
   })
 
@@ -247,7 +244,7 @@ describe("/api/v1/settings/logging", () => {
     const response = await patch({ level: "debug", debugUntil: until })
     expect(response.status).toBe(200)
     expect(saved[0]?.update).toEqual({ level: "debug", debugUntil: until })
-    expect(audits[0]?.details).toMatchObject({ changed: ["level", "debugUntil"] })
+    expect(audits[0]?.details).toMatchObject({ change: { fields: ["level", "debugUntil"] } })
   })
 
   test("refuses a debug window in the past, too far ahead, or without a debug level", async () => {

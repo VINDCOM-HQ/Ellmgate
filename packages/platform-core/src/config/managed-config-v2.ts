@@ -4,10 +4,19 @@ import { PluginManifest } from "@vindcom/platform-core/plugins/declarative/schem
 import { BUILT_IN_AGENTS, BUILT_IN_PRIMARY_AGENTS, semanticIssues } from "./managed-config-v2-rules"
 import { ManagedConfigSections } from "./managed-config-v2-sections"
 import { LicenseBlockedReason } from "@vindcom/platform-core/schemas/license-blocked-reason"
+import { DocumentSettings } from "@vindcom/platform-core/schemas/document-settings"
 import { LoggingSettings } from "@vindcom/platform-core/schemas/logging-settings"
+import { AuditFingerprintWire } from "@vindcom/platform-core/security/audit-fingerprint-wire"
+import { AuditRecording } from "@vindcom/platform-core/schemas/audit-recording"
+import { PolicyControlContract } from "@vindcom/platform-core/schemas/policy-control-contract"
+import { EngineContract } from "./engine-contract"
+import { PolicyBlock } from "@vindcom/platform-core/schemas/policy-block"
+import { PolicyRuleId } from "@vindcom/platform-core/schemas/policy-rule-id"
+import { ElevatedExecution } from "@vindcom/platform-core/schemas/elevated-execution"
 
 export namespace ManagedConfigV2 {
   export const FORMAT_VERSION = 2 as const
+  export const ENGINE_CONTRACT = EngineContract.CURRENT
 
   export const Sections = ManagedConfigSections
 
@@ -28,6 +37,7 @@ export namespace ManagedConfigV2 {
   ] as const
 
   export const IssueCode = z.enum([
+    "engine_update_required",
     "config_format_unsupported",
     "not_an_object",
     "retired_key",
@@ -56,12 +66,15 @@ export namespace ManagedConfigV2 {
 
   const Count = z.number().int().nonnegative()
 
-  export const PermissionAction = z.enum(["allow", "deny", "ask", "ask_allow_session"])
+  export const PermissionAction = z.enum(["allow", "deny", "ask", "ask_allow_session", "ask_every_time"])
   export type PermissionAction = z.infer<typeof PermissionAction>
 
   export const IntentKind = z.enum(["delete", "write", "read", "network", "env"])
 
+  export const RuleId = PolicyRuleId.Schema
+
   export const PolicyRule = z.strictObject({
+    ruleId: RuleId.optional(),
     permission: z.string(),
     pattern: z.string(),
     intent: IntentKind.optional(),
@@ -71,8 +84,12 @@ export namespace ManagedConfigV2 {
     urlPattern: z.string().optional(),
     envPattern: z.string().optional(),
     action: PermissionAction,
+    onBlock: PolicyBlock.Mode.optional(),
   })
   export type PolicyRule = z.infer<typeof PolicyRule>
+
+  export const ToolPermissionRule = PolicyRule.extend({ ruleId: RuleId })
+  export type ToolPermissionRule = z.infer<typeof ToolPermissionRule>
 
   export const ModelRef = z.strictObject({ providerId: z.string().min(1), modelId: z.string().min(1) })
   export type ModelRef = z.infer<typeof ModelRef>
@@ -181,8 +198,10 @@ export namespace ManagedConfigV2 {
   export const Body = z.strictObject({
     formatVersion: z.literal(FORMAT_VERSION),
     version: z.string(),
+    requiredEngineContract: z.number().int().min(1).max(ENGINE_CONTRACT).optional(),
     licenseBlockedReason: LicenseBlockedReason.Schema.optional(),
-    toolPermissions: z.array(PolicyRule),
+    toolPermissions: z.array(ToolPermissionRule),
+    controls: z.array(PolicyControlContract.StoredControl).optional(),
     approvedModels: z.array(ApprovedModel),
     providerDefaults: z.array(ProviderDefault),
     enabledProviders: z.array(z.string()),
@@ -209,7 +228,12 @@ export namespace ManagedConfigV2 {
     configTtlHours: z.number().int().min(1).max(8760).optional(),
     networkProxy: Sections.NetworkProxy.optional(),
     logging: LoggingSettings.Managed.optional(),
+    documents: DocumentSettings.Managed.optional(),
+    auditFingerprint: AuditFingerprintWire.WireKey.optional(),
+    auditRecording: AuditRecording.Managed.optional(),
     trustedCaCertificates: z.array(z.string()).optional(),
+    policyBlock: PolicyBlock.Managed.optional(),
+    elevatedExecution: ElevatedExecution.Managed.optional(),
     extensions: Sections.Extensions,
   })
   export type Body = z.infer<typeof Body>
@@ -255,6 +279,19 @@ export namespace ManagedConfigV2 {
     if (!isRecord(value)) {
       return [{ path: prefix, code: "not_an_object", message: "managed config must be a JSON object" }]
     }
+    const required = value.requiredEngineContract
+    if (
+      required !== undefined &&
+      !(typeof required === "number" && Number.isInteger(required) && required >= 1 && required <= ENGINE_CONTRACT)
+    ) {
+      return [
+        {
+          path: `${prefix}/requiredEngineContract`,
+          code: "engine_update_required",
+          message: `managed config needs engine config contract above ${ENGINE_CONTRACT}`,
+        },
+      ]
+    }
     if (value.formatVersion !== FORMAT_VERSION) {
       return [
         {
@@ -284,7 +321,7 @@ export namespace ManagedConfigV2 {
   }
 
   export function acceptsSessionReply(action: PermissionAction): boolean {
-    return action === "ask_allow_session"
+    return action === "ask" || action === "ask_allow_session"
   }
 
   export function parse(input: unknown): Result<Body> {

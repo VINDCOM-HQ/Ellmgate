@@ -20,6 +20,7 @@ import { requireObservabilityConsole } from "#lib/server/enterprise/loaders/obse
 import { resolveObservabilityAccess } from "#lib/server/observability-access.ts"
 import { resolveObservabilityEvidenceAccess } from "#lib/server/observability-evidence-access.ts"
 import { getPageHelp, listPageHelpRoutes } from "#lib/page-help.ts"
+import { searchConsoleDocumentation } from "#lib/server/assistant-doc-sources.ts"
 import { recordAssistantToolAudit } from "#lib/server/assistant-tool-audit.ts"
 import {
   requireSessionObservabilityLicense,
@@ -49,6 +50,7 @@ export type AssistantToolContext = {
 
 export type AssistantToolName =
   | "get_page_help"
+  | "search_official_docs"
   | "get_usage_summary"
   | "search_platform"
   | "list_agents"
@@ -69,6 +71,11 @@ const searchInputSchema = z.object({
 
 const pageHelpInputSchema = z.object({
   route: z.string().min(1).max(512).optional(),
+})
+
+const docsSearchInputSchema = z.object({
+  query: z.string().min(1).max(200),
+  url: z.string().min(1).max(2048).optional(),
 })
 
 const auditInputSchema = z.object({
@@ -102,6 +109,7 @@ function assertToolPermission(ctx: AssistantToolContext, toolName: AssistantTool
   const flags = ctx.permissionFlags
   switch (toolName) {
     case "get_page_help":
+    case "search_official_docs":
     case "list_models":
     case "list_personas":
     case "list_policies":
@@ -164,6 +172,10 @@ export async function executeAssistantTool(
         return entry ?? { route: parsed.route, title: "Unknown page", summary: "No help content for this route." }
       }
       return { routes: listPageHelpRoutes() }
+    }
+    case "search_official_docs": {
+      const parsed = docsSearchInputSchema.parse(input)
+      return searchConsoleDocumentation(ctx.auth.tenantId, parsed)
     }
     case "get_usage_summary": {
       const parsed = usageToolInputSchema.parse(input)
@@ -392,6 +404,11 @@ export const ASSISTANT_TOOL_DEFINITIONS: Record<
   get_page_help: {
     description: "Get help text for an admin console route, or list known routes when route is omitted.",
     parameters: pageHelpInputSchema,
+  },
+  search_official_docs: {
+    description:
+      "Search the official Ellmgate documentation at https://docs.ellmgate.ai and list pinned pages saved on the Console Assistant page. Pass url to read one saved page. Cite only returned URLs.",
+    parameters: docsSearchInputSchema,
   },
   get_usage_summary: {
     description:

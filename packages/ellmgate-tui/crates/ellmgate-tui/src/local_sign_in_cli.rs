@@ -9,6 +9,7 @@ use ellmgate_tui_core::local_sign_in::{
 use ellmgate_tui_core::tokens::UserTokens;
 
 use crate::enrollment_cli::{EXIT_FAILED, EXIT_OK, EXIT_USAGE, InputError, read_hidden_line};
+use crate::sign_in_audit::{self, SignInKind};
 
 pub(crate) const COMMAND: &str = "sign-in";
 pub(crate) const NEEDS_TERMINAL: &str = "sign-in asks for your password at the terminal; it never reads a password from a pipe, a file or an argument.";
@@ -23,6 +24,7 @@ const CONFIRM_PROMPT: &str = "Confirm the new password (not shown): ";
 const CHANGE_NOTICE: &str =
     "Your administrator gave you a temporary password. Choose your own to finish signing in.";
 const MAX_MISMATCHES: usize = 3;
+const AUDIT_FLUSH_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 pub(crate) trait Prompter {
     fn line(&mut self, prompt: &str) -> Result<String, InputError>;
@@ -164,15 +166,29 @@ async fn local_config(client: &Client) -> Result<AuthConfig, String> {
 }
 
 async fn keep(config: &AuthConfig, client: &Client, tokens: &UserTokens) -> Result<(), String> {
-    crate::auth_effects::persist(&config.admin_console_url, tokens)?;
-    client
+    if let Err(message) = crate::auth_effects::persist(&config.admin_console_url, tokens) {
+        sign_in_audit::note(sign_in_audit::sign_in_failed(
+            sign_in_audit::KEYSTORE_UNAVAILABLE,
+        ));
+        return Err(message);
+    }
+    match client
         .set_session_bearer(
             bearer_for(tokens),
             true,
             desktop_oidc::authenticated_at(tokens),
         )
         .await
-        .map_err(|error| error.message())
+    {
+        Ok(()) => {
+            sign_in_audit::note(sign_in_audit::signed_in(SignInKind::Interactive));
+            Ok(())
+        }
+        Err(error) => {
+            sign_in_audit::note(sign_in_audit::bearer_refused(&error));
+            Err(error.message())
+        }
+    }
 }
 
 async fn with_engine() -> anyhow::Result<i32> {
@@ -187,10 +203,12 @@ async fn with_engine() -> anyhow::Result<i32> {
         }
     };
     let signed = drive(&mut Terminal, async |step: &LocalStep| {
-        local_sign_in::sign_in(&config, step).await
+        let outcome = local_sign_in::sign_in(&config, step).await;
+        crate::local_sign_in_effects::note_local_failure(&outcome);
+        outcome
     })
     .await;
-    Ok(match signed {
+    let code = match signed {
         Ok((email, tokens)) => match keep(&config, &client, &tokens).await {
             Ok(()) => {
                 eprintln!("Signed in as {email}.");
@@ -209,7 +227,9 @@ async fn with_engine() -> anyhow::Result<i32> {
             eprintln!("{message}");
             EXIT_FAILED
         }
-    })
+    };
+    crate::audit_outbox::flush(&client, AUDIT_FLUSH_LIMIT).await;
+    Ok(code)
 }
 
 pub(crate) fn parse(args: &[String]) -> Option<Result<(), String>> {

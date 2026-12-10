@@ -24,6 +24,9 @@ export namespace UserKeyHeaders {
     "logs",
     "packs",
     "attest",
+    "agent_heartbeat",
+    "agent_policy",
+    "agent_inventory",
   ]
   export const USER_KEY_PURPOSES: readonly Purpose[] = [
     "heartbeat",

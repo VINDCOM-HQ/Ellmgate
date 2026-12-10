@@ -5,6 +5,8 @@ import {
   containerLauncher,
   dockerDesktopPath,
   eventPayload,
+  githubRemote,
+  githubRepository,
   RUNNER_LABELS,
   runnerDockerfile,
   runnerImageTag,
@@ -107,15 +109,46 @@ describe("Docker Desktop launcher", () => {
 describe("eventPayload", () => {
   const base = { branch: "develop", sha: "a".repeat(40) }
   const head = { branch: "feat/x", sha: "b".repeat(40) }
+  const repository = { owner: "example-org", name: "example-repo" }
 
   it("describes a same-repository pull request", () => {
-    expect(eventPayload("pull_request", base, head)).toMatchObject({
+    expect(eventPayload("pull_request", base, head, repository)).toMatchObject({
       pull_request: { base: { ref: "develop" }, head: { ref: "feat/x", repo: { fork: false } } },
     })
   })
 
   it("describes a branch push", () => {
-    expect(eventPayload("push", base, head)).toMatchObject({ ref: "refs/heads/feat/x", after: head.sha })
+    expect(eventPayload("push", base, head, repository)).toMatchObject({ ref: "refs/heads/feat/x", after: head.sha })
+  })
+
+  it("names the repository the checkout came from", () => {
+    expect(eventPayload("push", base, head, repository)).toMatchObject({
+      repository: { full_name: "example-org/example-repo", name: "example-repo", owner: { login: "example-org" } },
+    })
+  })
+})
+
+describe("githubRepository", () => {
+  it("reads the HTTPS, SCP and SSH remote forms", () => {
+    const expected = { owner: "example-org", name: "example-repo" }
+    expect(githubRepository("https://github.com/example-org/example-repo.git")).toEqual(expected)
+    expect(githubRepository("https://github.com/example-org/example-repo")).toEqual(expected)
+    expect(githubRepository("git@github.com:example-org/example-repo.git")).toEqual(expected)
+    expect(githubRepository("ssh://git@github.com/example-org/example-repo.git\n")).toEqual(expected)
+  })
+
+  it("refuses remotes that are not a github.com repository", () => {
+    expect(githubRepository("https://gitlab.com/example-org/example-repo.git")).toBeNull()
+    expect(githubRepository("https://github.com/example-org")).toBeNull()
+    expect(githubRepository("https://github.com/example-org/repo/extra")).toBeNull()
+    expect(githubRepository("https://github.com/-bad/example-repo.git")).toBeNull()
+    expect(githubRepository("/local/path/repo")).toBeNull()
+  })
+
+  it("rebuilds the HTTPS remote", () => {
+    expect(githubRemote({ owner: "example-org", name: "example-repo" })).toBe(
+      "https://github.com/example-org/example-repo.git",
+    )
   })
 })
 

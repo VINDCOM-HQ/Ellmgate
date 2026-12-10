@@ -46,9 +46,10 @@ export function useLayoutWorkspaces(deps: WorkspaceDeps) {
     const project = currentProject()
     if (!project) return []
     const now = Date.now()
-    if (!workspacesEnabled()) return sortedRootSessions(synced.child(project.worktree)[0], now)
+    if (!workspacesEnabled())
+      return sortedRootSessions(synced.child(project.worktree)[0].session, project.worktree, now)
     return openWorkspaces(project, orderedWorkspaces(project)).flatMap((dir) =>
-      sortedRootSessions(synced.child(dir, { bootstrap: true })[0], now),
+      sortedRootSessions(synced.child(dir, { bootstrap: true })[0].session, dir, now),
     )
   })
 

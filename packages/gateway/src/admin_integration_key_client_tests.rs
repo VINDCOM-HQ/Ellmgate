@@ -16,6 +16,7 @@ const ROTATION_DUE: &str = "/internal/v1/gateway/integration-access-key-rotation
 fn client_for(base_url: String) -> Option<HttpAdminClient> {
     Some(HttpAdminClient {
         outbox: None,
+        audit_outbox: None,
         deployment_tenant: None,
         base_url,
         service_token: SecretString::from("gateway-service-token"),

@@ -5,7 +5,6 @@ use async_trait::async_trait;
 use futures::StreamExt;
 use futures::stream::{self, BoxStream};
 use secrecy::SecretString;
-use tokio::sync::mpsc;
 
 use crate::admin::*;
 use crate::auth::AuthedUser;
@@ -39,6 +38,19 @@ pub struct FakeAdmin {
     pub mcp_tool_calls_refused: bool,
     pub allowed_models: Option<Vec<ModelInfo>>,
     pub chat_providers: Vec<ConsoleChatProvider>,
+    pub license: Option<LicenseStatus>,
+    pub session_export_deletion: Option<gateway_core::session_export::SessionExportDeletion>,
+    pub session_export_deletes: Mutex<Vec<uuid::Uuid>>,
+    pub session_delete_audits: Mutex<Vec<SessionDeleteAuditEvent>>,
+    pub session_delete_audit_refused: bool,
+    pub session_export_holds: Option<Vec<uuid::Uuid>>,
+    pub session_export_refusals: Mutex<usize>,
+    pub session_export_reads: Mutex<Vec<uuid::Uuid>>,
+    pub share_policy: Option<gateway_core::session_export::SharePolicySummary>,
+    pub session_download_audits: Mutex<Vec<SessionDownloadAuditEvent>>,
+    pub session_download_audit_refused: bool,
+    pub task_plan: Option<AgentTaskPlan>,
+    pub tool_approval_audits: Mutex<Vec<ToolApprovalAuditEvent>>,
 }
 
 impl Default for FakeAdmin {
@@ -67,6 +79,19 @@ impl Default for FakeAdmin {
             mcp_tool_calls_refused: false,
             allowed_models: None,
             chat_providers: Vec::new(),
+            license: None,
+            session_export_deletion: None,
+            session_export_deletes: Mutex::new(Vec::new()),
+            session_delete_audits: Mutex::new(Vec::new()),
+            session_delete_audit_refused: false,
+            session_export_holds: None,
+            session_export_refusals: Mutex::new(0),
+            session_export_reads: Mutex::new(Vec::new()),
+            share_policy: None,
+            session_download_audits: Mutex::new(Vec::new()),
+            session_download_audit_refused: false,
+            task_plan: None,
+            tool_approval_audits: Mutex::new(Vec::new()),
         }
     }
 }
@@ -117,6 +142,47 @@ impl FakeAdmin {
             .clone()
     }
 
+    pub fn session_export_deletes(&self) -> Vec<uuid::Uuid> {
+        self.session_export_deletes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    pub fn session_export_reads(&self) -> Vec<uuid::Uuid> {
+        self.session_export_reads
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    pub fn session_download_audits(&self) -> Vec<SessionDownloadAuditEvent> {
+        self.session_download_audits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    fn export_held(&self, export_id: uuid::Uuid) -> bool {
+        self.session_export_holds
+            .as_ref()
+            .is_some_and(|held| held.contains(&export_id))
+    }
+
+    pub fn tool_approval_audits(&self) -> Vec<ToolApprovalAuditEvent> {
+        self.tool_approval_audits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    pub fn session_delete_audits(&self) -> Vec<SessionDeleteAuditEvent> {
+        self.session_delete_audits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
     pub fn usage(&self) -> Vec<UsageRecord> {
         self.usage
             .lock()
@@ -158,6 +224,9 @@ impl AdminClient for FakeAdmin {
             .ok_or(GatewayError::AdminConsoleUnavailable)
     }
     async fn license_status(&self, _t: TenantId) -> Result<LicenseStatus> {
+        if let Some(license) = &self.license {
+            return Ok(license.clone());
+        }
         Ok(LicenseStatus {
             enforced: false,
             status: crate::admin::LicenseState::Active,
@@ -212,6 +281,92 @@ impl AdminClient for FakeAdmin {
     }
     async fn post_session_crypto_audit(&self, _e: SessionCryptoAuditEvent) -> Result<()> {
         Ok(())
+    }
+    async fn post_tool_approval_audit(&self, event: ToolApprovalAuditEvent) -> Result<()> {
+        self.tool_approval_audits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(event);
+        Ok(())
+    }
+
+    async fn post_session_delete_audit(&self, event: SessionDeleteAuditEvent) -> Result<()> {
+        if self.session_delete_audit_refused {
+            return Err(GatewayError::AdminConsoleUnavailable);
+        }
+        self.session_delete_audits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(event);
+        Ok(())
+    }
+    async fn post_session_download_audit(&self, event: SessionDownloadAuditEvent) -> Result<()> {
+        if self.session_download_audit_refused {
+            return Err(GatewayError::AdminConsoleUnavailable);
+        }
+        self.session_download_audits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(event);
+        Ok(())
+    }
+    async fn delete_session_export(
+        &self,
+        export_id: uuid::Uuid,
+        _actor: &gateway_core::session_export::SessionExportPrincipal,
+    ) -> Result<gateway_core::session_export::SessionExportDeletion> {
+        let outcome = self
+            .session_export_deletion
+            .ok_or(GatewayError::AdminConsoleUnavailable)?;
+        self.session_export_deletes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(export_id);
+        if self.export_held(export_id) {
+            return Ok(gateway_core::session_export::SessionExportDeletion::LegalHold);
+        }
+        let mut refusals = self
+            .session_export_refusals
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *refusals > 0 {
+            *refusals -= 1;
+            return Ok(
+                gateway_core::session_export::SessionExportDeletion::Refused { status: 403 },
+            );
+        }
+        Ok(outcome)
+    }
+    async fn session_export_access(
+        &self,
+        export_id: uuid::Uuid,
+        _owner: &gateway_core::session_export::SessionExportPrincipal,
+    ) -> Result<Option<gateway_core::session_export::SessionExportAudienceView>> {
+        if self.session_export_holds.is_none() {
+            return Err(GatewayError::AdminConsoleUnavailable);
+        }
+        self.session_export_reads
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(export_id);
+        Ok(Some(
+            gateway_core::session_export::SessionExportAudienceView {
+                export_id,
+                purpose: gateway_core::session_export::SharePurpose::Colleague,
+                status: gateway_core::session_export::SessionExportStatus::Live,
+                expires_at: chrono::Utc::now() + chrono::Duration::days(7),
+                legal_hold: self.export_held(export_id),
+                audience: Vec::new(),
+            },
+        ))
+    }
+    async fn session_export_policy(
+        &self,
+        _caller_authorization: &str,
+    ) -> Result<gateway_core::session_export::SharePolicySummary> {
+        self.share_policy
+            .clone()
+            .ok_or(GatewayError::AdminConsoleUnavailable)
     }
     async fn persona(&self, _t: TenantId, _p: uuid::Uuid) -> Result<PersonaInfo> {
         self.persona.clone().ok_or(GatewayError::NotFound)
@@ -349,6 +504,9 @@ impl AdminClient for FakeAdmin {
             "evaluations never load agent tools"
         )))
     }
+    async fn fetch_tool_policy(&self, _a: &AuthContext) -> Result<crate::admin::ToolPolicy> {
+        Ok(crate::admin::ToolPolicy::default())
+    }
     async fn fetch_mcp_tool_allowlist(
         &self,
         _a: &AuthContext,
@@ -384,18 +542,12 @@ impl AdminClient for FakeAdmin {
             "evaluations never call agent tools"
         )))
     }
-    async fn call_agent_tool_task_stream(
+    async fn resolve_agent_task_plan(
         &self,
-        _a: &AuthContext,
-        _args: &str,
-        _p: &str,
-        _provider: Option<&str>,
-        _model: Option<&str>,
-        _delta: mpsc::UnboundedSender<String>,
-    ) -> Result<String> {
-        Err(GatewayError::Internal(anyhow::anyhow!(
-            "evaluations never call agent tools"
-        )))
+        _auth: &AuthContext,
+        _request: &AgentTaskResolutionRequest<'_>,
+    ) -> Result<AgentTaskPlan> {
+        self.task_plan.clone().ok_or(GatewayError::NotFound)
     }
     async fn open_provisional_usage(
         &self,

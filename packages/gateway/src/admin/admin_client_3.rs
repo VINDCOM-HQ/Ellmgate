@@ -193,6 +193,34 @@ impl HttpAdminClient {
             .map_err(|e| GatewayError::Internal(anyhow::anyhow!("declarative-plugins parse: {e}")))
     }
 
+    pub(super) async fn fetch_tool_policy_http(&self, auth: &AuthContext) -> Result<ToolPolicy> {
+        let url = self.console_url(
+            auth.tenant(),
+            &format!("/users/{}/tool-policy", auth.user()),
+        )?;
+        let response = self
+            .apply_scope_headers(self.http.get(&url), auth)
+            .send()
+            .await
+            .map_err(|e| {
+                warn!(error = %e, "admin-console tool-policy fetch failed");
+                GatewayError::AdminConsoleUnavailable
+            })?;
+        if !response.status().is_success() {
+            warn!(status = %response.status(), "admin-console tool-policy non-success");
+            return Err(GatewayError::AdminConsoleUnavailable);
+        }
+        let DataEnvelope { data } =
+            response
+                .json::<DataEnvelope<ToolPolicy>>()
+                .await
+                .map_err(|e| {
+                    warn!(error = %e, "admin-console tool-policy parse failed");
+                    GatewayError::AdminConsoleUnavailable
+                })?;
+        Ok(data)
+    }
+
     pub(super) async fn fetch_agent_tools_http(
         &self,
         auth: &AuthContext,
@@ -373,40 +401,36 @@ impl HttpAdminClient {
         Ok(body.output)
     }
 
-    pub(super) async fn call_agent_tool_task_stream_http(
+    pub(super) async fn resolve_agent_task_plan_http(
         &self,
         auth: &AuthContext,
-        arguments: &str,
-        persona_name: &str,
-        provider_id: Option<&str>,
-        model_id: Option<&str>,
-        delta_tx: mpsc::UnboundedSender<String>,
-    ) -> Result<String> {
-        agent_tool_arguments_within_limit(arguments)?;
+        request: &AgentTaskResolutionRequest<'_>,
+    ) -> Result<AgentTaskPlan> {
+        agent_tool_arguments_within_limit(request.arguments)?;
         let url = self.console_url(
             auth.tenant(),
-            &format!("/users/{}/agent-tools/calls", auth.user()),
+            &format!("/users/{}/agent-tools/task-resolutions", auth.user()),
         )?;
-        let payload =
-            AgentToolCallRequest::new("task", arguments, persona_name, provider_id, model_id);
         let response = self
             .apply_scope_headers(self.http.post(&url), auth)
-            .timeout(REQUEST_TIMEOUT)
-            .header("Accept", "text/event-stream")
-            .json(&payload)
+            .json(request)
             .send()
             .await
             .map_err(|e| {
-                warn!(error = %e, "admin-console task stream call failed");
+                warn!(error = %e, "admin-console task resolution failed");
                 GatewayError::AdminConsoleUnavailable
             })?;
         if !response.status().is_success() {
             return Err(
-                agent_tool_rejection(response, "gateway.users.agentTools.taskStream").await,
+                agent_tool_rejection(response, "gateway.users.agentTools.taskResolution").await,
             );
         }
-
-        drain_task_stream(response, &delta_tx).await
+        let DataEnvelope { data } = read_reply::<DataEnvelope<AgentTaskPlan>>(
+            response,
+            "gateway.users.agentTools.taskResolution",
+        )
+        .await?;
+        Ok(data)
     }
 
     pub(super) async fn register_session_export_http(
@@ -443,6 +467,36 @@ impl HttpAdminClient {
             query,
         )
         .await
+    }
+
+    pub(super) async fn session_export_access_http(
+        &self,
+        export_id: uuid::Uuid,
+        owner: &gateway_core::session_export::SessionExportPrincipal,
+    ) -> Result<Option<gateway_core::session_export::SessionExportAudienceView>> {
+        session_export_http::access(self.console_endpoint(self.bearer()), export_id, owner).await
+    }
+
+    pub(super) async fn update_session_export_access_http(
+        &self,
+        export_id: uuid::Uuid,
+        owner: &gateway_core::session_export::SessionExportPrincipal,
+        audience: &gateway_core::session_export::ShareGrants,
+    ) -> Result<gateway_core::session_export::SessionExportAudienceChange> {
+        session_export_http::update_access(
+            self.console_endpoint(self.bearer()),
+            export_id,
+            owner,
+            audience,
+        )
+        .await
+    }
+
+    pub(super) async fn session_export_policy_http(
+        &self,
+        caller_authorization: &str,
+    ) -> Result<gateway_core::session_export::SharePolicySummary> {
+        session_export_http::policy(self.console_endpoint(caller_authorization.to_string())).await
     }
 }
 

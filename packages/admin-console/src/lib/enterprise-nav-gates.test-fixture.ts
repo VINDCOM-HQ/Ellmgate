@@ -1,3 +1,7 @@
+import type {
+  ConsoleExtensionPageRoute,
+  ConsoleExtensionsModule,
+} from "@vindcom/platform-core/enterprise-contracts/console-extensions"
 import { License } from "@vindcom/platform-core/schemas/license"
 import { buildFeatureAccessMap } from "@vindcom/platform-core/schemas/license-access"
 import type { EffectiveLicenseContext } from "#lib/server/license-features.ts"
@@ -6,12 +10,12 @@ export const GATE_TENANT = "c0000000-0000-4000-8000-0000000000c1"
 
 export type PageGate =
   | { readonly kind: "page"; readonly module: string; readonly anonymous?: "soft-denied" }
-  | { readonly kind: "layout"; readonly module: string }
+  | { readonly kind: "mount"; readonly module: string }
   | { readonly kind: "client"; readonly module: string; readonly page: string }
 
 export type ApiGate =
   | { readonly kind: "handler"; readonly module: string; readonly path: string }
-  | { readonly kind: "wiki-action"; readonly path: string }
+  | { readonly kind: "mount-action"; readonly path: string }
 
 export type EnterpriseNavGate = {
   readonly href: string
@@ -27,12 +31,54 @@ export type EnterpriseDeepLinkGate = {
   readonly page: PageGate
 }
 
-const WIKI_LAYOUT: PageGate = { kind: "layout", module: "wiki/+layout.server.ts" }
+export const EXTENSION_MOUNT: PageGate = { kind: "mount", module: "[...enterprisePath]/+page.server.ts" }
 
-const WIKI_API: ApiGate = { kind: "wiki-action", path: "/wiki/graph" }
+function navFeatureOf(href: string): License.FeatureFlagKey {
+  const route = License.enterpriseNavRouteFor(href.split("?")[0] ?? href)
+  if (route === null) throw new Error(`${href} is not an Enterprise navigation route`)
+  return route.feature
+}
 
-function wikiGate(href: string): EnterpriseNavGate {
-  return { href, feature: "hiveMind", featureLabel: "HiveMind Wiki", page: WIKI_LAYOUT, api: WIKI_API }
+function mountedGate(href: string): EnterpriseNavGate {
+  const feature = navFeatureOf(href)
+  return {
+    href,
+    feature,
+    featureLabel: License.featureLabelOf(feature),
+    page: EXTENSION_MOUNT,
+    api: { kind: "mount-action", path: href.split("?")[0] ?? href },
+  }
+}
+
+function mountedDeepLink(route: string): EnterpriseDeepLinkGate {
+  return { route, feature: navFeatureOf(route), page: EXTENSION_MOUNT }
+}
+
+export const EXTENSION_ACTION = "probe"
+
+function claimedRoute(feature: License.FeatureFlagKey): ConsoleExtensionPageRoute {
+  return {
+    feature,
+    label: License.featureLabelOf(feature),
+    view: "probe",
+    params: {},
+    redirectTo: null,
+    actions: [EXTENSION_ACTION],
+    load: async () => ({ probe: true }),
+    action: async () => ({ kind: "success", data: { probe: true } }),
+  }
+}
+
+export function navClaimingExtensions(): ConsoleExtensionsModule {
+  return {
+    page: (url) => {
+      const route = License.enterpriseNavRouteFor(url.pathname)
+      return route === null ? null : claimedRoute(route.feature)
+    },
+    endpoint: () => null,
+    resolveSubjectIdentity: async () => ({ ok: false, reason: "unresolved" }),
+    startupTasks: [],
+  }
 }
 
 function serverPage(route: string): PageGate {
@@ -121,23 +167,23 @@ export const ENTERPRISE_NAV_GATES: readonly EnterpriseNavGate[] = [
     page: serverPage("observability/alerts"),
     api: api("observability/alerts"),
   },
-  wikiGate("/wiki/overview"),
-  wikiGate("/wiki"),
-  wikiGate("/wiki/graph"),
-  wikiGate("/wiki/source-compiler"),
-  wikiGate("/wiki/review"),
-  wikiGate("/wiki/audit"),
-  wikiGate("/wiki/activity"),
-  wikiGate("/wiki/policy?view=people"),
-  wikiGate("/wiki/policy?view=departments"),
-  wikiGate("/wiki/policy?view=scopes"),
-  wikiGate("/wiki/policy?view=governance"),
-  wikiGate("/wiki/policy?view=advanced"),
-  wikiGate("/wiki/policy?view=history"),
-  wikiGate("/wiki/operations/runtime"),
-  wikiGate("/wiki/operations/retrieval"),
-  wikiGate("/wiki/operations/librarian"),
-  wikiGate("/wiki/operations/sessions"),
+  mountedGate("/wiki/overview"),
+  mountedGate("/wiki"),
+  mountedGate("/wiki/graph"),
+  mountedGate("/wiki/source-compiler"),
+  mountedGate("/wiki/review"),
+  mountedGate("/wiki/audit"),
+  mountedGate("/wiki/activity"),
+  mountedGate("/wiki/policy?view=people"),
+  mountedGate("/wiki/policy?view=departments"),
+  mountedGate("/wiki/policy?view=scopes"),
+  mountedGate("/wiki/policy?view=governance"),
+  mountedGate("/wiki/policy?view=advanced"),
+  mountedGate("/wiki/policy?view=history"),
+  mountedGate("/wiki/operations/runtime"),
+  mountedGate("/wiki/operations/retrieval"),
+  mountedGate("/wiki/operations/librarian"),
+  mountedGate("/wiki/operations/sessions"),
   {
     href: "/evals",
     feature: "evaluations",
@@ -167,9 +213,9 @@ export const ENTERPRISE_DEEP_LINK_GATES: readonly EnterpriseDeepLinkGate[] = [
   },
   { route: "/evals/runs/[id]", feature: "evaluations", page: serverPage("evals/runs/[id]") },
   { route: "/account/discord-callback", feature: "botHosts", page: serverPage("account/discord-callback") },
-  { route: "/wiki/page/[page]", feature: "hiveMind", page: serverPage("wiki/page/[page]") },
-  { route: "/wiki/source-compiler/intake", feature: "hiveMind", page: serverPage("wiki/source-compiler/intake") },
-  { route: "/wiki/operations/lab", feature: "hiveMind", page: serverPage("wiki/operations/lab") },
+  mountedDeepLink("/wiki/page/[page]"),
+  mountedDeepLink("/wiki/source-compiler/intake"),
+  mountedDeepLink("/wiki/operations/lab"),
 ]
 
 export const STORED_ENTERPRISE_FLAGS: License.Features = Object.fromEntries(

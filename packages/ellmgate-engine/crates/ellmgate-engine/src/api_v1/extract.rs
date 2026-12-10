@@ -121,12 +121,12 @@ where
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        match super::workspace_header::from_headers(&parts.headers) {
-            Ok(Some(path)) => Ok(Self(path)),
-            Ok(None) => Ok(Self(
-                std::env::var("ELLMGATE_DIRECTORY").unwrap_or_default(),
-            )),
-            Err(_) => Err(ApiError::new(ErrorCode::InvalidWorkspace)),
-        }
+        let directory = match super::workspace_header::from_headers(&parts.headers) {
+            Ok(Some(path)) => path,
+            Ok(None) => std::env::var("ELLMGATE_DIRECTORY").unwrap_or_default(),
+            Err(_) => return Err(ApiError::new(ErrorCode::InvalidWorkspace)),
+        };
+        crate::project::warm_project_id(&directory).await;
+        Ok(Self(directory))
     }
 }

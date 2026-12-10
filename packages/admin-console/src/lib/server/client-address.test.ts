@@ -75,7 +75,7 @@ describe("isDirectCallerPath", () => {
   it.each([
     "/internal/v1/gateway/enrollment-revocations",
     "/internal/v1/gateway/users/y/quota/checks",
-    "/internal/v1/hivemind/entitlement",
+    "/internal/v1/extension-service/status",
     "/api/v1/device/bot-host/audit-events",
     "/api/v1/device/bot-host/delegations",
     "/api/v1/device/bot-host/identity-changes",

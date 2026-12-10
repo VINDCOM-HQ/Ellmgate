@@ -38,8 +38,8 @@ use crate::enrollment::user_key::{device_cert_header, refresh_device_cert};
 
 pub(crate) use etag::forget_config_etag;
 use etag::{cached_config_etag, store_config_etag};
-pub use format_status::{CONFIG_FORMAT_UNSUPPORTED, config_format_status};
-use format_status::{mark_format_supported, mark_format_unsupported};
+pub use format_status::{CONFIG_FORMAT_UNSUPPORTED, ENGINE_UPDATE_REQUIRED, config_format_status};
+use format_status::{mark_engine_update_required, mark_format_supported, mark_format_unsupported};
 #[cfg(test)]
 pub(crate) use outcome::ProvisionFailure;
 pub(crate) use outcome::Provisioned;
@@ -60,7 +60,7 @@ pub(crate) use write::write_meta;
 use write::{ConfigBinding, remove_cached_config_in, write_all};
 pub(crate) use write::{
     config_bound_to, config_enrollment_matches, ensure_managed_dir, is_engine_cache,
-    meta_format_supported, read_config_meta, secure_dir_mode, secure_file_mode,
+    meta_format_supported, read_config_meta, secure_dir_mode, secure_file_mode, write_secure_file,
 };
 
 const CONFIG_META_FILE: &str = ".config-meta";
@@ -279,13 +279,15 @@ pub(crate) async fn run_provision(state: &AppState) -> Provisioned {
     };
     let url = format!("{base_url}{BOOTSTRAP_PATH}");
     let fresh_sign_in = crate::session_timeout::fresh_interactive_sign_in(crate::clock::now_ms());
-    let request = crate::house_headers::house(state.client.post(&url))
-        .header("Authorization", format!("Bearer {bearer}"))
-        .header("Accept", "application/json")
-        .header(config_signature::NONCE_HEADER, &nonce)
-        .timeout(Duration::from_secs(BOOTSTRAP_TIMEOUT_SECS))
-        .header("Content-Type", "application/json")
-        .body(crate::device_api::bootstrap::BootstrapRequest::new(fresh_sign_in).body());
+    let request = crate::provision::with_config_contract(crate::house_headers::house(
+        state.client.post(&url),
+    ))
+    .header("Authorization", format!("Bearer {bearer}"))
+    .header("Accept", "application/json")
+    .header(config_signature::NONCE_HEADER, &nonce)
+    .timeout(Duration::from_secs(BOOTSTRAP_TIMEOUT_SECS))
+    .header("Content-Type", "application/json")
+    .body(crate::device_api::bootstrap::BootstrapRequest::new(fresh_sign_in).body());
     let response = managed::attach(request, proof.as_ref()).send().await;
 
     let response = match response {
@@ -355,6 +357,8 @@ pub(crate) async fn run_provision(state: &AppState) -> Provisioned {
     if verified.pinned_now {
         tracing::info!(kid = %verified.envelope.kid, "pinned the console config signing key on first trusted bootstrap");
     }
+    let signed_user = verified.envelope.user_id.clone();
+    let elevated = body.config.elevated_execution.clone();
     let trusted = match commit_and_bind(&console, resolution.anchor.clone(), verified.anchor).await
     {
         Ok(trusted) => trusted,
@@ -365,6 +369,20 @@ pub(crate) async fn run_provision(state: &AppState) -> Provisioned {
     let web_packs = web_pack_policy(body.config.web_search.as_ref());
     if let Err(failure) = write_if_trust_unchanged(&console, &data, body.config, trusted).await {
         return failure;
+    }
+    if let Some(dir) = provisioned_dir() {
+        crate::elevated_execution::grant::retain(
+            &dir,
+            &crate::elevated_execution::grant::Retain {
+                typ: crate::elevated_execution::grant::RetainedTyp::Bootstrap,
+                header: signature.as_deref(),
+                body: &raw,
+                nonce: &nonce,
+                subject: &signed_user,
+                device_key_thumbprint: proof.as_ref().map(managed::AttachedProof::thumbprint),
+                section: elevated.as_ref(),
+            },
+        );
     }
     refresh_device_cert(&console, device_cert, device::bootstrap_subject(&data)).await;
     crate::session_timeout::apply_bootstrap_policy(
@@ -443,11 +461,12 @@ pub(crate) async fn run_config_refresh(state: &AppState) -> Provisioned {
     };
 
     let url = format!("{base_url}{CONFIG_PATH}");
-    let mut request = crate::house_headers::house(state.client.get(&url))
-        .header("Authorization", format!("Bearer {bearer}"))
-        .header("Accept", "application/json")
-        .header(config_signature::NONCE_HEADER, &nonce)
-        .timeout(Duration::from_secs(BOOTSTRAP_TIMEOUT_SECS));
+    let mut request =
+        crate::provision::with_config_contract(crate::house_headers::house(state.client.get(&url)))
+            .header("Authorization", format!("Bearer {bearer}"))
+            .header("Accept", "application/json")
+            .header(config_signature::NONCE_HEADER, &nonce)
+            .timeout(Duration::from_secs(BOOTSTRAP_TIMEOUT_SECS));
     if let Some(etag) = cached_config_etag() {
         request = request.header("If-None-Match", etag);
     }
@@ -499,6 +518,9 @@ pub(crate) async fn run_config_refresh(state: &AppState) -> Provisioned {
         );
     }
 
+    if crate::console_contract::record_reply(base_url, response.headers()) {
+        crate::heartbeat::wake();
+    }
     let new_etag = response
         .headers()
         .get("etag")
@@ -537,6 +559,8 @@ pub(crate) async fn run_config_refresh(state: &AppState) -> Provisioned {
         Ok(typed) => typed,
         Err(rejected) => return refused_body(&rejected),
     };
+    let signed_user = verified.envelope.user_id.clone();
+    let elevated = typed.elevated_execution.clone();
     let trusted = match commit_and_bind(&console, Some(anchor.clone()), verified.anchor).await {
         Ok(trusted) => trusted,
         Err(failure) => return failure,
@@ -564,6 +588,18 @@ pub(crate) async fn run_config_refresh(state: &AppState) -> Provisioned {
     if let Err(failure) = write_if_trust_unchanged(&console, &data, typed, trusted).await {
         return failure;
     }
+    crate::elevated_execution::grant::retain(
+        &dir,
+        &crate::elevated_execution::grant::Retain {
+            typ: crate::elevated_execution::grant::RetainedTyp::Config,
+            header: signature.as_deref(),
+            body: &raw,
+            nonce: &nonce,
+            subject: &signed_user,
+            device_key_thumbprint: proof.as_ref().map(managed::AttachedProof::thumbprint),
+            section: elevated.as_ref(),
+        },
+    );
     if let Some(timeouts) = session_timeouts {
         crate::session_timeout::apply_config_timeouts(state, &console, &deployment, timeouts).await;
     }
@@ -580,6 +616,8 @@ pub(crate) fn hmac_sign(purpose: MacPurpose, content: &str, key: &str) -> Option
 }
 
 const FORMAT_UNSUPPORTED_MESSAGE: &str = "The admin console sent a configuration format this version of Ellmgate does not support. Update Ellmgate or the admin console.";
+pub(crate) const ENGINE_UPDATE_REQUIRED_MESSAGE: &str =
+    "Your organisation's policy needs a newer version of Ellmgate. Ask your IT team to update it.";
 const INVALID_CONFIG_MESSAGE: &str =
     "The admin console sent a configuration this version of Ellmgate could not accept.";
 
@@ -599,9 +637,30 @@ pub(crate) fn retire_unsupported_cache(dir: &Path) {
     }
 }
 
+pub(crate) const CONFIG_CONTRACT_HEADER: &str = "x-ellmgate-config-contract";
+
+pub(crate) fn with_config_contract(request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+    request.header(
+        CONFIG_CONTRACT_HEADER,
+        ellmgate_engine_config::ENGINE_CONTRACT.to_string(),
+    )
+}
+
 fn refused_body(rejected: &Rejected) -> Provisioned {
     log_rejected(rejected);
     match rejected {
+        Rejected::EngineUpdateRequired => {
+            mark_engine_update_required();
+            forget_config_etag();
+            if remove_cached_config().is_err() {
+                tracing::warn!(
+                    event = "managed_config",
+                    outcome = "remove_failed",
+                    "the cached managed configuration could not be removed after a config that needs a newer engine"
+                );
+            }
+            provision_failure(ENGINE_UPDATE_REQUIRED_MESSAGE, "engine-update-required")
+        }
         Rejected::FormatUnsupported => {
             mark_format_unsupported();
             forget_config_etag();

@@ -132,6 +132,28 @@ describe("auditAuthEvent for failed sign-ins", () => {
     expect(inserted[0]).toMatchObject({ action: "local.app_sign_in", actorId: USER_UUID, resource: "auth" })
   })
 
+  test("a token grant is recorded against the user with only the client and grant type, never sampled", async () => {
+    sampleRecords = false
+    await auditAuthEvent("oidc.token_grant", {
+      tenantId: DEPLOYMENT_TENANT,
+      userId: USER_UUID,
+      clientId: "ellmgate-tui",
+      grantType: "refresh_token",
+    })
+    expect(sampled).toEqual([])
+    expect(inserted).toHaveLength(1)
+    expect(inserted[0]).toMatchObject({
+      action: "oidc.token_grant",
+      actorId: USER_UUID,
+      resource: "auth",
+      ipAddress: "unknown",
+    })
+    const details = inserted[0]?.details as Record<string, unknown>
+    const recorded = Object.entries(details).filter(([, value]) => value !== undefined)
+    expect(recorded.map(([key]) => key).sort()).toEqual(["at", "clientId", "grantType"])
+    expect(details).toMatchObject({ clientId: "ellmgate-tui", grantType: "refresh_token" })
+  })
+
   test("an app sign-in account lock is always recorded", async () => {
     sampleRecords = false
     await auditAuthEvent("local.app_sign_in", {

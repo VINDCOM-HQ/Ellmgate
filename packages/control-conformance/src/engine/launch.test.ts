@@ -3,7 +3,14 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { createScratchDirSync, removeScratchDirSync, type ScratchDir } from "@vindcom/platform-core/testing/scratch-dir"
 import { GATEWAY_FEATURE_MARKERS } from "../stack/launch"
-import { ENGINE_FEATURE_GUARDS, engineProfile, engineStateFolder, machineEnrolmentPaths, probeHome } from "./launch"
+import {
+  ENGINE_FEATURE_GUARDS,
+  engineProfile,
+  engineStateFolder,
+  machineEnrolmentPaths,
+  principalAccountEnv,
+  probeHome,
+} from "./launch"
 
 const repoRoot = join(import.meta.dir, "..", "..", "..", "..")
 const engineSrc = join(repoRoot, "packages", "ellmgate-engine", "crates", "ellmgate-engine", "src")
@@ -56,6 +63,31 @@ describe("engine test home", () => {
     expect(profile.clockFile).toBe(join(engineStateFolder(profile.root), "test-clock-offset-ms"))
     expect(profile.env.ELLMGATE_TEST_CLOCK_OFFSET_FILE).toBe(profile.clockFile)
     expect(existsSync(profile.clockFile)).toBe(true)
+  })
+})
+
+describe("principalAccountEnv", () => {
+  const accountVariables = ["USERNAME", "USER", "LOGNAME"]
+
+  it("gives a principal's engine its own operating-system account, so its device is not the owner's", () => {
+    const env = principalAccountEnv("community.audit.device-pep-recorded:run1:auditee")
+    expect(Object.keys(env).sort()).toEqual([...accountVariables].sort())
+    const names = new Set(Object.values(env))
+    expect(names.size).toBe(1)
+    expect([...names][0]).toMatch(/^conformance-[0-9a-f]{16}$/)
+  })
+
+  it("names one account per principal and keeps it stable for the same principal", () => {
+    const first = principalAccountEnv("case:run1:auditee")
+    expect(principalAccountEnv("case:run1:auditee")).toEqual(first)
+    expect(principalAccountEnv("case:run1:other").USERNAME).not.toBe(first.USERNAME)
+    expect(principalAccountEnv("case:run2:auditee").USERNAME).not.toBe(first.USERNAME)
+  })
+
+  it("is read by the engine only through the development account variables", () => {
+    const config = readFileSync(join(engineSrc, "config.rs"), "utf8")
+    expect(config).toContain('["USER", "LOGNAME", "USERNAME"]')
+    expect(readFileSync(join(engineSrc, "audit.rs"), "utf8")).toContain("crate::config::os_account_name()")
   })
 })
 

@@ -33,7 +33,7 @@ export namespace ChallengeSignIn {
     await auditAuthEvent(AUDIT_EVENT, {
       reason,
       ip: attempt.clientIp,
-      usernameHash: attemptedUsernameHash(attempt.username),
+      usernameHash: await attemptedUsernameHash(attempt.username),
       path: AuthorizationChallenge.PATH,
     })
   }

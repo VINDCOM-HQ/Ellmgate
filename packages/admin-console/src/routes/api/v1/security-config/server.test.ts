@@ -55,7 +55,15 @@ const fakeModule: Pick<SecurityPoliciesConsoleModule, "getConfig" | "updateConfi
   },
   updateConfig: async (input) => {
     updates.push(input)
-    await input.audit({ resource: "security_config", action: "security_config.update", details: {} })
+    await input.audit({
+      resource: "security_config",
+      action: "security_config.update",
+      details: {
+        before: { enabled: true, siemExportWebhookUrl: null },
+        after: { enabled: input.update.enabled ?? true, siemExportWebhookUrl: "https://siem.example/in" },
+        changed: ["enabled", "siemExportWebhookUrl"],
+      },
+    })
     return { enabled: input.update.enabled ?? true }
   },
 }
@@ -157,7 +165,17 @@ describe("the security configuration shell", () => {
     expect(updates[0]?.tenantId).toBe(TENANT)
     expect(updates[0]?.update).toEqual({ enabled: false })
     expect(updates[0]?.licence.features).toEqual(License.DEFAULT_FEATURES.enterprise)
-    expect(audits).toEqual([{ resource: "security_config", action: "security_config.update", details: {} }])
+    expect(audits).toEqual([
+      expect.objectContaining({
+        resource: "security_config",
+        action: "security_config.update",
+        forceLog: true,
+        details: {
+          change: { v: 1, fields: ["enabled", "siemExportWebhookUrl"], masked: ["siemExportWebhookUrl"] },
+        },
+      }),
+    ])
+    expect(JSON.stringify(audits)).not.toContain("siem.example")
   })
 })
 

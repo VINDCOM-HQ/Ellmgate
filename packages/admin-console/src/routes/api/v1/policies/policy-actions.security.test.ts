@@ -28,7 +28,7 @@ const fake = createFakeDb({
   ],
 })
 
-mock.module("#db", () => ({ db: fake.db }))
+mock.module("#db", () => ({ db: fake.db, withTenantDbTransaction: fake.withTenantDbTransaction }))
 import * as actualAuth from "#lib/server/auth.ts"
 mock.module("#lib/server/auth.ts", () => ({
   ...actualAuth,
@@ -63,16 +63,17 @@ describe("policy actions on the policy routes", () => {
     fake.writes.length = 0
   })
 
-  it("accepts all four actions and stores the parsed rules", async () => {
+  it("accepts the four actions, stores the legacy ask_allow_session as ask and keeps ask every time", async () => {
     const rules = [
       { permission: "read", pattern: "*", action: "allow" },
       { permission: "edit", pattern: "*", action: "ask_allow_session" },
       { permission: "bash", action: "ask" },
+      { permission: "glob", pattern: "*", action: "ask_every_time" },
       { permission: "webfetch", pattern: "*", action: "deny" },
     ]
     expect((await create(rules)).status).toBe(201)
     const stored = (writes("insert")[0]?.values as { rules: Record<string, unknown>[] }).rules
-    expect(stored.map((rule) => rule.action)).toEqual(["allow", "ask_allow_session", "ask", "deny"])
+    expect(stored.map((rule) => rule.action)).toEqual(["allow", "ask", "ask", "ask_every_time", "deny"])
     expect(stored[2]?.pattern).toBe("*")
   })
 

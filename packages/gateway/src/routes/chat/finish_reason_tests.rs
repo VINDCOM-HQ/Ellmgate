@@ -19,9 +19,7 @@ fn every_provider_finish_reason_maps_once_to_a_closed_code() {
 
 #[test]
 fn the_native_turn_finished_event_carries_the_closed_code() {
-    let event = TurnEvent::Done(TurnFinished {
-        finish_reason: turn_finish_reason("max_tokens"),
-    });
+    let event = TurnEvent::Done(TurnFinished::with_reason(turn_finish_reason("max_tokens")));
     let json = serde_json::to_value(&event).expect("serialises");
     assert_eq!(json["data"]["finishReason"], "length");
 }

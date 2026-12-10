@@ -145,114 +145,6 @@ pub(super) fn build_shared_strings_xml(index: &StringIndex) -> String {
     )
 }
 
-pub(super) fn xlsx_content_types(sheet_count: usize) -> String {
-    let overrides: String = (0..sheet_count)
-        .map(|i| {
-            format!(
-                r#"  <Override PartName="/xl/worksheets/sheet{}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#,
-                i + 1
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-  <Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>
-  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-{overrides}
-</Types>"#
-    )
-}
-
-pub(super) fn xlsx_root_rels() -> String {
-    String::from(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-</Relationships>"#,
-    )
-}
-
-pub(super) fn xlsx_workbook(sheets: &[Value]) -> String {
-    let entries: String = sheets
-        .iter()
-        .enumerate()
-        .map(|(i, sheet)| {
-            format!(
-                r#"    <sheet name="{}" sheetId="{}" r:id="rId{}"/>"#,
-                escape_xml(sheet.get("name").and_then(Value::as_str).unwrap_or("")),
-                i + 1,
-                i + 1
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheets>
-{entries}
-  </sheets>
-</workbook>"#
-    )
-}
-
-pub(super) fn xlsx_workbook_rels(sheet_count: usize) -> String {
-    let sheet_rels: String = (0..sheet_count)
-        .map(|i| {
-            format!(
-                r#"  <Relationship Id="rId{}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{}.xml"/>"#,
-                i + 1,
-                i + 1
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    format!(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-{sheet_rels}
-  <Relationship Id="rId{}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>
-  <Relationship Id="rId{}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-</Relationships>"#,
-        sheet_count + 1,
-        sheet_count + 2
-    )
-}
-
-pub(super) fn xlsx_styles() -> String {
-    String::from(
-        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <fonts count="1">
-    <font>
-      <sz val="11"/>
-      <name val="Calibri"/>
-    </font>
-  </fonts>
-  <fills count="2">
-    <fill><patternFill patternType="none"/></fill>
-    <fill><patternFill patternType="gray125"/></fill>
-  </fills>
-  <borders count="1">
-    <border>
-      <left/><right/><top/><bottom/><diagonal/>
-    </border>
-  </borders>
-  <cellStyleXfs count="1">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
-  </cellStyleXfs>
-  <cellXfs count="1">
-    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-  </cellXfs>
-</styleSheet>"#,
-    )
-}
-
 pub(super) fn parse_shared_strings(xml: &str) -> anyhow::Result<Vec<String>> {
     let si_pattern = Regex::new(r"(?s)<si>(.*?)</si>")?;
     let t_pattern = Regex::new(r"(?s)<t[^>]*>(.*?)</t>")?;
@@ -271,57 +163,6 @@ pub(super) fn parse_shared_strings(xml: &str) -> anyhow::Result<Vec<String>> {
 pub(super) fn parse_workbook_count(xml: &str) -> anyhow::Result<usize> {
     let pattern = Regex::new(r#"<sheet\s[^>]*?name="([^"]*)"[^>]*?r:id="([^"]*)"[^>]*?/>"#)?;
     Ok(pattern.captures_iter(xml).count())
-}
-
-pub(super) fn write_xlsx(path: &std::path::Path, spec: &Value) -> anyhow::Result<()> {
-    let sheets = spec
-        .get("sheets")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let sheet_count = sheets.len();
-
-    let mut index = StringIndex::new();
-    let mut sheet_xmls = Vec::new();
-    for (i, sheet) in sheets.iter().enumerate() {
-        let empty = Value::Null;
-        let data = sheet.get("data").unwrap_or(&empty);
-        sheet_xmls.push(build_sheet_xml(data, &mut index, i));
-    }
-
-    let mut entries = ZipEntries::new();
-    entry_set(
-        &mut entries,
-        "[Content_Types].xml",
-        xlsx_content_types(sheet_count).into_bytes(),
-    );
-    entry_set(&mut entries, "_rels/.rels", xlsx_root_rels().into_bytes());
-    entry_set(
-        &mut entries,
-        "xl/workbook.xml",
-        xlsx_workbook(&sheets).into_bytes(),
-    );
-    entry_set(
-        &mut entries,
-        "xl/_rels/workbook.xml.rels",
-        xlsx_workbook_rels(sheet_count).into_bytes(),
-    );
-    entry_set(&mut entries, "xl/styles.xml", xlsx_styles().into_bytes());
-    entry_set(
-        &mut entries,
-        "xl/sharedStrings.xml",
-        build_shared_strings_xml(&index).into_bytes(),
-    );
-    for (i, xml) in sheet_xmls.into_iter().enumerate() {
-        entry_set(
-            &mut entries,
-            &format!("xl/worksheets/sheet{}.xml", i + 1),
-            xml.into_bytes(),
-        );
-    }
-
-    let bytes = write_zip_entries(&entries)?;
-    write_file(path, &bytes)
 }
 
 pub(super) fn xlsx_add_sheets(entries: &mut ZipEntries, sheets: &[Value]) -> anyhow::Result<()> {
@@ -433,7 +274,7 @@ pub(super) fn xlsx_add_sheets(entries: &mut ZipEntries, sheets: &[Value]) -> any
 }
 
 pub(super) fn edit_xlsx(path: &std::path::Path, spec: &Value) -> anyhow::Result<()> {
-    let data = crate::tools::path_guard::read_file(path)?;
+    let data = read_office_input(path)?;
     let mut entries = read_zip_entries(&data)?;
     let text_pattern = Regex::new(r"(?s)(<t[^>]*>)(.*?)(</t>)")?;
     let operations = spec

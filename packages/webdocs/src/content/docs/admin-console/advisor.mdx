@@ -146,8 +146,9 @@ The gateway applies the overrides on each review, for the person making the requ
 ## Finding Advisor Events
 
 1. Open **Operations → Observability → Audit Trail**.
-2. In the action filter, choose **Advisor events**. This shows actions starting `agent.advisor.` reported by the apps.
-3. For changes to the settings themselves, choose the specific action `advisor_config.update`.
+2. For changes to the settings themselves, type `advisor_config.update` in the **Action** filter.
+
+The apps do not send Advisor decisions as audit events in this release: there are no `agent.advisor.*` actions, and the Advisor event IDs (9100 to 9103) are reserved (see [Audit Events](/reference/audit-events#operating-system-event-ids)).
 
 To see the conversation around a blocked call, search the session ID in **Explore** (see [Session Observability](/admin-console/session-observability)).
 

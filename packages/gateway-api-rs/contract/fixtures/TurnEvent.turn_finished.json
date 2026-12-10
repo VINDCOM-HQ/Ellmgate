@@ -1,6 +1,8 @@
 {
   "event": "turn.finished",
   "data": {
-    "finishReason": "stop"
+    "finishReason": "stop",
+    "refusalClass": null,
+    "policyHold": null
   }
 }

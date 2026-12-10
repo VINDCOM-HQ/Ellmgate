@@ -10,6 +10,8 @@ import {
   index,
   uniqueIndex,
   foreignKey,
+  check,
+  jsonb,
 } from "drizzle-orm/pg-core"
 import { tenantTable } from "./tenant.sql"
 import { userTable } from "./user.sql"
@@ -29,6 +31,11 @@ export const agentRegistrationTable = pgTable(
     hostname: varchar("hostname", { length: 255 }).notNull(),
     agentVersion: varchar("agent_version", { length: 64 }).notNull(),
     engineVersion: varchar("engine_version", { length: 64 }),
+    configStatus: varchar("config_status", { length: 64 }),
+    configContract: integer("config_contract"),
+    executionElevated: boolean("execution_elevated"),
+    executionKinds: jsonb("execution_kinds").$type<string[]>(),
+    executionReportedAt: timestamp("execution_reported_at", { withTimezone: true }),
     agentType: varchar("agent_type", { length: 64 }).notNull().default("cli"),
     clientId: varchar("client_id", { length: 255 }),
     sessionCount: integer("session_count").notNull().default(0),
@@ -71,5 +78,17 @@ export const agentRegistrationTable = pgTable(
     index("agent_reg_enrollment_user_key_idx")
       .on(table.enrollmentUserKeyId)
       .where(sql`${table.enrollmentUserKeyId} IS NOT NULL`),
+    check(
+      "agent_registration_config_status_shape",
+      sql`${table.configStatus} IS NULL OR ${table.configStatus} ~ '^[a-z_]{1,64}$'`,
+    ),
+    check(
+      "agent_registration_config_contract_range",
+      sql`${table.configContract} IS NULL OR ${table.configContract} BETWEEN 0 AND 10000`,
+    ),
+    check(
+      "agent_registration_execution_kinds_shape",
+      sql`${table.executionKinds} IS NULL OR jsonb_typeof(${table.executionKinds}) = 'array'`,
+    ),
   ],
 )

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import adapter from "@sveltejs/adapter-node"
@@ -164,6 +164,20 @@ function adminConsoleDevBootPlugin(): import("vite").Plugin {
   }
 }
 
+function pagefindVendorPlugin(packageDir: string): import("vite").Plugin {
+  const source = path.join(packageDir, "src", "lib", "server", "vendor", "pagefind-1.5.2.js")
+  return {
+    name: "pagefind-vendor",
+    apply: "build",
+    writeBundle(options) {
+      if (path.basename(options.dir ?? "") !== "server") return
+      const targetDir = path.join(options.dir ?? "", "chunks", "vendor")
+      mkdirSync(targetDir, { recursive: true })
+      copyFileSync(source, path.join(targetDir, "pagefind-1.5.2.js"))
+    },
+  }
+}
+
 function kitOutDir(value: string | undefined): string {
   if (value === undefined || value.length === 0) return ".svelte-kit"
   if (!path.isAbsolute(value) || value.includes("\0"))
@@ -182,6 +196,7 @@ export default defineConfig({
       cssFile: path.join(__dirname, "src", "app.css"),
     }),
     tailwindcss(),
+    pagefindVendorPlugin(__dirname),
     sveltekit({
       adapter: adapter(),
       outDir: kitOutDir(process.env.ELLMGATE_SVELTEKIT_OUT_DIR),

@@ -40,7 +40,7 @@
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Priority</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Evaluation order. Lower numbers run first; higher numbers override on conflict.</td>
+                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Precedence, unique for each policy except content filters and attachment policies. Policies are checked from the top of the list; the first one that matches decides. A higher priority puts a policy higher. Drag a policy, or use its move buttons or the arrow keys on its handle, to reorder.</td>
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Status</td>
@@ -77,7 +77,7 @@
             <tbody class="divide-y divide-[var(--ellmgate-border)]">
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Permission</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">What the rule applies to: <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">shell</code>, <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">edit</code>, <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">bash:file_delete</code>, etc.</td>
+                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">What the rule applies to: <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">shell</code>, <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">edit</code>, <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">capability:file_delete</code>, etc.</td>
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Pattern</td>
@@ -96,20 +96,20 @@
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">How Policies Are Evaluated</h3>
         <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)] space-y-2 text-[var(--ellmgate-text-secondary)]">
           <ol class="space-y-1.5 list-decimal list-inside">
-            <li>Enabled policies are sorted by priority (lowest number first).</li>
-            <li>Rules are evaluated sequentially for each tool or action request.</li>
-            <li>The <strong class="text-[var(--ellmgate-text)]">last matching rule wins</strong>.</li>
+            <li>Organisation controls are checked first, across every policy that applies; the strictest wins whatever the order.</li>
+            <li>Custom rules are then <strong class="text-[var(--ellmgate-text)]">checked from the top of the list; the first policy that matches decides</strong>, so a policy higher in the list beats one lower down, whether it allows or blocks.</li>
+            <li>A tool rule, a capability rule and a write, delete, read, network or env intent rule are separate checks: a command must pass each one that matches it, and an intent rule that denies always wins.</li>
             <li>Admin policies override any local developer configuration.</li>
           </ol>
           <p class="text-xs text-slate-400 pt-2 border-t border-[var(--ellmgate-border)]">
-            If no rule matches a gated tool call, the agent falls back to asking the user for approval — it does not silently allow it. Layer broad defaults at low priority and specific overrides at higher priority.
+            If no rule matches a gated tool call, the agent falls back to asking the user for approval — it does not silently allow it. Put broad defaults at the bottom of the list and specific exceptions above them.
           </p>
         </div>
       </div>
 
       <div>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Inline Rule Editing</h3>
-        <p class="text-[var(--ellmgate-text-secondary)]">Click any policy row to open it in the side panel, where you can add, edit, or remove rules with the full editor — permission, pattern, action, and optional shell intent matchers — plus shell-category and file-edit quick-add controls.</p>
+        <p class="text-[var(--ellmgate-text-secondary)]">Click any policy row to open it in the side panel, where you can add, edit, or remove rules with the full editor — permission, pattern, action, and optional shell intent matchers — plus capability and file-edit quick-add controls.</p>
       </div>
 
       <div>
@@ -136,21 +136,13 @@
       </div>
 
       <div>
-        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Shell Capability Controls</h3>
+        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Organisation Controls</h3>
         <p class="text-[var(--ellmgate-text-secondary)] mb-3">
-          For tool policies, use shell capability categories to block entire classes of operations across bash, PowerShell, and cmd.exe. Categories use <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">bash:&lt;category&gt;</code> permissions (e.g. <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">bash:network_outbound</code>).
+          Tool access policies start with organisation controls: named, versioned controls such as Read-Only, No file deletion, No network, No interpreters or scripts and Maximum restriction. Each covers the agent's own tools and every shell, nested shell, language and script, and refuses a command it cannot check. When several policies apply, the strictest control wins whatever the priority. Controls never turn the OS sandbox on; use Sandbox Policies for that.
         </p>
-        <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)] space-y-1 text-xs text-slate-400">
-          <div><strong class="text-[var(--ellmgate-text-secondary)]">Templates:</strong> Read-Only Mode, Block Destructive, Block Network, Sandbox Mode</div>
-          <div><strong class="text-[var(--ellmgate-text-secondary)]">Categories:</strong> file deletion, network access, privilege escalation, package install, git destructive, and more</div>
-        </div>
-      </div>
-
-      <div>
-        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">File Edit Controls</h3>
-        <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)] space-y-2 text-[var(--ellmgate-text-secondary)]">
-          <p>Use the <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">edit</code> permission to control file modifications. All edit tools (edit, write, patch, multiedit) evaluate against this permission.</p>
-          <p>Quick templates: <strong class="text-[var(--ellmgate-text)]">Require Approval for All Edits</strong> or <strong class="text-[var(--ellmgate-text)]">Read-Only Agent</strong>. Protect sensitive patterns like <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">*.env</code>, <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">*.key</code>, and <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">.github/*</code>.</p>
+        <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)] space-y-1 text-xs text-[var(--ellmgate-text-secondary)]">
+          <div><strong class="text-[var(--ellmgate-text)]">Custom rules:</strong> your own rules, checked after the controls, can only tighten. A rule a control on the same policy overrides is marked. Custom rules are the administrator's responsibility.</div>
+          <div><strong class="text-[var(--ellmgate-text)]">Policy settings:</strong> choose whether a blocked action ends the agent's turn or lets it continue, and the per-turn and per-session limits.</div>
         </div>
       </div>
 
@@ -174,11 +166,11 @@
             <tbody class="divide-y divide-[var(--ellmgate-border)]">
               <tr>
                 <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)] align-top">Rule not blocking as expected</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Check priority &mdash; a higher-priority policy may override. Remember last match wins within evaluation order.</td>
+                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Check the order &mdash; a policy higher in the list that matches the same action decides first.</td>
               </tr>
               <tr>
                 <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)] align-top">LLM bypasses shell restriction</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Use shell capability categories instead of literal command patterns. Categories block across bash, PowerShell, and cmd.exe.</td>
+                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Use capabilities instead of literal command patterns. A capability blocks the action in every tool and shell; a literal pattern only matches the command text as written.</td>
               </tr>
               <tr>
                 <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)] align-top">Changes not applied</td>

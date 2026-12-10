@@ -44,6 +44,19 @@ pub(crate) fn local_agents_for_enterprise(agents: &Value) -> Value {
     Value::Object(cleaned)
 }
 
+pub(crate) fn narrowing_rules(rules: &[Value]) -> Vec<Value> {
+    rules
+        .iter()
+        .filter(|rule| {
+            matches!(
+                rule.get("action").and_then(Value::as_str),
+                Some("deny" | "ask" | "ask_every_time")
+            )
+        })
+        .cloned()
+        .collect()
+}
+
 pub(crate) fn deny_rules(rules: &[Value]) -> Vec<Value> {
     rules
         .iter()
@@ -85,6 +98,20 @@ mod tests {
                 "plain": { "model": "y" }
             })
         );
+    }
+
+    #[test]
+    fn narrowing_rules_keep_denies_and_plain_asks_but_never_a_session_allow() {
+        let rules = vec![
+            json!({ "permission": "bash", "pattern": "a", "action": "allow" }),
+            json!({ "permission": "bash", "pattern": "b", "action": "deny" }),
+            json!({ "permission": "edit", "pattern": "*", "action": "ask" }),
+            json!({ "permission": "read", "pattern": "*", "action": "ask_allow_session" }),
+        ];
+        let kept = narrowing_rules(&rules);
+        assert_eq!(kept.len(), 2);
+        assert_eq!(kept[0]["pattern"], "b");
+        assert_eq!(kept[1]["permission"], "edit");
     }
 
     #[test]

@@ -1,3 +1,4 @@
+import { ShadowAiSettings } from "@vindcom/platform-core/schemas/shadow-ai-settings"
 import { beforeEach, describe, expect, it, mock } from "bun:test"
 import { License } from "@vindcom/platform-core/schemas/license"
 import { SecurityConfig } from "@vindcom/platform-core/schemas/security-config"
@@ -125,7 +126,14 @@ describe("buildLicensedAgentSecurity", () => {
   it("delegates a licensed tenant to the module with the licence features and the stored row", async () => {
     editionPresent = true
     const row = everythingOnRow()
-    expect(await buildLicensedAgentSecurity(enterprise, row)).toEqual(moduleSecurity)
+    const section = await buildLicensedAgentSecurity(enterprise, row)
+    expect(section).toEqual({
+      ...moduleSecurity,
+      shadowAiDiscovery: ShadowAiSettings.delivered(moduleSecurity.shadowAiDiscovery),
+    })
+    expect(Object.keys(section.shadowAiDiscovery.sources).includes("mcpServers")).toBe(
+      moduleSecurity.shadowAiDiscovery.enabled,
+    )
     expect(agentSecurityCalls).toEqual([{ licence: { features: License.DEFAULT_FEATURES.enterprise }, row }])
   })
 

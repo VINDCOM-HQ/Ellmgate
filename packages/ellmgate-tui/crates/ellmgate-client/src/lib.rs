@@ -16,7 +16,10 @@ mod turn_refusal;
 
 pub use ellmgate_engine_api as api;
 
-pub use client::{Client, EngineError, EngineIncompatible, TurnRequest, client_identity};
+pub use client::{
+    AuditDelivery, Client, EngineError, EngineIncompatible, POLICY_HOLD_CODE, TurnRequest,
+    client_identity, is_engine_update_required, is_gone, is_policy_hold,
+};
 pub use compatibility::compatibility_of;
 pub use enrollment::{
     ALREADY_NOT_ENROLLED, EnrollmentChange, EnrollmentError, NOTHING_RECORDED_REASON,

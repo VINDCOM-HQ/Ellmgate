@@ -220,6 +220,7 @@ export const Composer: Component<ComposerProps> = (props) => {
     commentCount: state.commentCount,
     mode: () => view.mode,
     working: state.working,
+    sendBlock: state.sendBlock,
     editor,
     queueScroll,
     promptLength,
@@ -227,7 +228,7 @@ export const Composer: Component<ComposerProps> = (props) => {
     resetHistoryNavigation: history.reset,
     setMode,
     setPopover,
-    startInWorktree: props.startInWorktree,
+    startInWorktree: () => props.startInWorktree,
     onWorktreeChoiceCleared: props.onWorktreeChoiceCleared,
     onSubmit: props.onSubmit,
     onNeedsAuth: (providerId) => dialogs.open(() => <ProviderSetupDialog provider={providerId} />),
@@ -238,6 +239,8 @@ export const Composer: Component<ComposerProps> = (props) => {
     mode: () => view.mode,
     setMode,
     popover: () => view.popover,
+    popoverHasChoice: () =>
+      view.popover === "at" ? lists.activeMention() !== undefined : lists.activeCommand() !== undefined,
     setPopover,
     composing,
     working: state.working,
@@ -353,6 +356,7 @@ export const Composer: Component<ComposerProps> = (props) => {
             onAttach={(file) => void attachments.addImageAttachment(file)}
             onOpenVoiceNote={voiceBridge.openNote}
             onOpenLiveVoice={voiceBridge.openLive}
+            onStop={() => void submission.abort()}
           />
         </div>
       </form>

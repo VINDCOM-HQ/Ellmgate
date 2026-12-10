@@ -107,6 +107,7 @@ pub(crate) fn effective_settings(config: &Value) -> EffectiveSettings {
         session_exports: typed(config, "sessionExports"),
         effort_policy: typed(config, crate::agent_controls::EFFORT_POLICY_KEY),
         logging: crate::managed_log_level::effective(config),
+        execution: crate::elevated_execution::status(),
     }
 }
 

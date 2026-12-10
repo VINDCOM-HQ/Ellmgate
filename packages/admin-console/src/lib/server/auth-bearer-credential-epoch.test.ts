@@ -56,12 +56,12 @@ mock.module("./enterprise-loader", () => ({
     verifyBearer: async (input: { nowMs?: number }) => {
       verifyInputs.push(input)
       return {
-      userId: IDP_SUBJECT,
-      email: "sso@example.test",
-      groups: [],
-      tenantDirectoryId: "directory",
-      clientId: "client",
-      hasGroupOverage: false,
+        userId: IDP_SUBJECT,
+        email: "sso@example.test",
+        groups: [],
+        tenantDirectoryId: "directory",
+        clientId: "client",
+        hasGroupOverage: false,
       }
     },
   }),
@@ -231,4 +231,3 @@ describe("external IdP bearer expiry and the console clock", () => {
     }
   })
 })
-

@@ -4,20 +4,20 @@ import { cargoMetadataLoader, collectRust, type CargoMetadata, type MetadataLoad
 import {
   type Artefact,
   COMMUNITY_LICENCE,
+  communityCatalogue,
   type EnterpriseArtefacts,
   LICENCE_TEXTS_DIR,
-  type NoticesConfig,
   readEnterpriseArtefacts,
   readEnterpriseRoot,
   readNoticesConfig,
-  VENDORED_DIR,
+  type VendoredCatalogue,
 } from "./config"
 import { type Component, uniqueComponents } from "./component"
 import { collectJs } from "./js"
 import { normaliseText, templateReader } from "./licence-files"
 import { renderArtefact, renderRepositoryNotice, type VendoredSection } from "./render"
 
-export { readEnterpriseArtefacts, readNoticesConfig, NOTICES_CONFIG_FILE } from "./config"
+export { communityCatalogue, readEnterpriseArtefacts, readNoticesConfig, NOTICES_CONFIG_FILE } from "./config"
 
 export type NoticeOutput = { readonly path: string; readonly content: string }
 
@@ -37,14 +37,19 @@ function missingPaths(root: string, paths: readonly string[]): string[] {
   return paths.filter((relative) => !existsSync(path.join(root, relative)))
 }
 
-export function vendoredSections(root: string, config: NoticesConfig, ids: readonly string[]): VendoredSection[] {
+export function vendoredSections(
+  root: string,
+  catalogue: VendoredCatalogue,
+  ids: readonly string[],
+): VendoredSection[] {
   return ids.map((id) => {
-    const entry = config.vendored[id]
-    if (entry === undefined) throw new Error(`unknown vendored entry ${id}`)
+    const found = catalogue[id]
+    if (found === undefined) throw new Error(`unknown vendored entry ${id}`)
+    const { entry, dir } = found
     const missing = missingPaths(root, entry.paths)
     if (missing.length > 0) throw new Error(`vendored entry ${id} names paths that do not exist: ${missing.join(", ")}`)
-    const file = path.join(root, VENDORED_DIR, `${id}.txt`)
-    if (!existsSync(file)) throw new Error(`${VENDORED_DIR}/${id}.txt is missing`)
+    const file = path.join(root, dir, `${id}.txt`)
+    if (!existsSync(file)) throw new Error(`${dir}/${id}.txt is missing`)
     const paths = entry.paths.map((relative) => `  ${relative}`)
     const text = ["Files:", ...paths, "", normaliseText(readFileSync(file, "utf8"))].join("\n")
     return { id, title: entry.title, text }
@@ -71,14 +76,16 @@ type Planned = {
   readonly artefact: Artefact
   readonly excluded: readonly string[]
   readonly licences: readonly string[]
+  readonly vendored: VendoredCatalogue
 }
 
-function enterprisePlan(enterprise: EnterpriseArtefacts | undefined): Planned[] {
+function enterprisePlan(enterprise: EnterpriseArtefacts | undefined, community: VendoredCatalogue): Planned[] {
   if (enterprise === undefined) return []
   return enterprise.artefacts.map((artefact) => ({
     artefact,
     excluded: [],
     licences: [COMMUNITY_LICENCE, enterprise.licence],
+    vendored: { ...community, ...enterprise.vendored },
   }))
 }
 
@@ -90,22 +97,24 @@ export async function generateNotices(root: string, options: GenerateOptions = {
   const enterpriseRoot = await readEnterpriseRoot(root)
   const load = cachedLoader(options.load ?? cargoMetadataLoader(root))
   const templates = templateReader(path.join(root, LICENCE_TEXTS_DIR))
+  const community = communityCatalogue(config)
   const planned = [
     ...config.artefacts.map((artefact) => ({
       artefact,
       excluded: enterpriseRoot === undefined ? [] : [enterpriseRoot],
       licences: [COMMUNITY_LICENCE],
+      vendored: community,
     })),
-    ...enterprisePlan(enterprise),
+    ...enterprisePlan(enterprise, community),
   ]
   const selected = planned.filter(({ artefact }) => options.only === undefined || options.only.includes(artefact.id))
   const artefactOutputs = await Promise.all(
-    selected.map(async ({ artefact, excluded, licences }) => ({
+    selected.map(async ({ artefact, excluded, licences, vendored }) => ({
       path: artefact.output,
       content: renderArtefact({
         artefact,
         components: await artefactComponents(root, artefact, load, excluded),
-        vendored: vendoredSections(root, config, artefact.vendored),
+        vendored: vendoredSections(root, vendored, artefact.vendored),
         overrides: config.overrides,
         templates,
         licences,
@@ -114,7 +123,7 @@ export async function generateNotices(root: string, options: GenerateOptions = {
   )
   const repository = {
     path: config.repository.output,
-    content: renderRepositoryNotice(vendoredSections(root, config, config.repository.vendored), config.artefacts),
+    content: renderRepositoryNotice(vendoredSections(root, community, config.repository.vendored), config.artefacts),
   }
   return options.only === undefined ? [repository, ...artefactOutputs] : artefactOutputs
 }

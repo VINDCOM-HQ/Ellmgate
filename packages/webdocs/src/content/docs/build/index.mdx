@@ -3,7 +3,9 @@ title: "Build from Source"
 description: "What you can build from the Ellmgate Community repository, the tools and pinned versions you need on Windows, macOS and Linux, the product version every build carries, and what to expect from unsigned builds."
 ---
 
-Every part of Ellmgate Community Edition builds from the public repository. This section covers release builds: the same server images and client packages an organisation would otherwise receive ready-made. For day-to-day development with live reload, see [`DEVELOPMENT.md`](https://github.com/VINDCOM-HQ/ellmgate/blob/main/DEVELOPMENT.md) in the repository.
+Every part of Ellmgate Community Edition builds from the public repository. This section covers release builds: the same server images and client packages an organisation would otherwise receive ready-made.
+
+To run Ellmgate on your own machine straight from a clone, with no published image or package, start with [Run from Source](/build/run-from-source). It runs the console, gateway, WebUI and apps as development builds, with exact commands for Windows, macOS and Linux.
 
 ---
 
@@ -20,7 +22,7 @@ Every part of Ellmgate Community Edition builds from the public repository. This
 Self-built clients enrol and sign in like packaged ones. See [Enrol and First Run](/build/first-run).
 
 :::caution
-On macOS, release builds of the TUI, Desktop and VS Code extension start only an engine signed with Ellmgate's Apple Developer ID, so a self-built macOS package installs but its apps refuse to start the engine. Producing your own signed and notarised macOS release needs your own Apple Developer Program membership and certificates, and is your responsibility; these pages do not cover it. To run Ellmgate from source on a Mac, use a development build from [`DEVELOPMENT.md`](https://github.com/VINDCOM-HQ/ellmgate/blob/main/DEVELOPMENT.md), or the WebUI. Windows and Linux builds have no such check.
+On macOS, release builds of the TUI, Desktop and VS Code extension start only an engine signed with Ellmgate's Apple Developer ID, so a self-built macOS package installs but its apps refuse to start the engine. Producing your own signed and notarised macOS release needs your own Apple Developer Program membership and certificates, and is your responsibility; these pages do not cover it. To run Ellmgate from source on a Mac, use the development builds in [Run from Source](/build/run-from-source), or the WebUI. Windows and Linux builds have no such check.
 :::
 
 ---
@@ -124,12 +126,13 @@ Your builds carry no code signature. Nothing in this section signs them, and Ell
 
 Release builds, the subject of this section, behave like packaged installs: they read their configuration only from your Admin Console and ignore development settings such as `ELLMGATE_ADMIN_CONSOLE_URL`. They start only the engine installed beside them in a folder that only administrators can change, so you install them with the package for your platform rather than running them from the build folder.
 
-Development builds (`bun run dev`, `bun run dev:desktop`) read development settings and run from the checkout. They are for working on Ellmgate, not for rolling it out.
+Development builds (`bun run dev`, `bun run dev:desktop`) read development settings and run from the checkout. They are for working on Ellmgate, not for rolling it out. [Run from Source](/build/run-from-source) sets them up end to end.
 
 ---
 
 ## See Also
 
+- [Run from Source](/build/run-from-source) -- Run every part from a clone with development builds
 - [Server Images](/build/server-images) -- Build and run the server with Docker Compose
 - [Requirements](/deploy/requirements) -- Host sizing and what to prepare
 - [Enrol and First Run](/build/first-run) -- Connect a self-built client to your console

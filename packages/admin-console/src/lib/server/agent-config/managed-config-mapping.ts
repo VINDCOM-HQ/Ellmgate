@@ -46,6 +46,7 @@ export function uniqueBy<T>(items: readonly T[], key: (item: T) => string): T[] 
 export function policyRule(raw: unknown): PolicyRule | undefined {
   if (!isRecord(raw)) return undefined
   const parsed = ManagedConfigV2.PolicyRule.safeParse({
+    ruleId: raw.ruleId ?? undefined,
     permission: raw.permission,
     pattern: typeof raw.pattern === "string" ? raw.pattern : "*",
     intent: raw.intent ?? undefined,
@@ -55,6 +56,7 @@ export function policyRule(raw: unknown): PolicyRule | undefined {
     urlPattern: raw.urlPattern ?? undefined,
     envPattern: raw.envPattern ?? undefined,
     action: raw.action,
+    onBlock: raw.onBlock ?? undefined,
   })
   if (!parsed.success) return undefined
   return filled(parsed.data.permission) && filled(parsed.data.pattern) ? parsed.data : undefined
@@ -65,6 +67,10 @@ export function policyRules(raws: readonly unknown[]): PolicyRule[] {
     const rule = policyRule(raw)
     return rule ? [rule] : []
   })
+}
+
+export function toolPermissionRules(raws: readonly unknown[]): ManagedConfigV2.ToolPermissionRule[] {
+  return policyRules(raws).flatMap((rule) => (rule.ruleId === undefined ? [] : [{ ...rule, ruleId: rule.ruleId }]))
 }
 
 export function personaPermissionRules(permission: unknown): PolicyRule[] {

@@ -344,6 +344,8 @@ async fn an_agentic_stream_that_was_withheld_ends_with_the_refusal_not_the_text(
             wire_model: String::from("openai/gpt-primary"),
             finish_reason: String::from("stop"),
             text_already_streamed: false,
+            refusal_class: None,
+            policy_hold: None,
         };
         let (tx, mut rx) = mpsc::channel(64);
         finish_agentic_sse(&tx, &params, &outcome, wire, false).await;

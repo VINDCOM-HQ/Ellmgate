@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "personText": "Blocked by your organisation's policy.",
+  "directive": "Do not try to reach it another way; if you cannot finish without it, tell the person what was blocked.",
+  "classes": [
+    { "id": "file_delete", "label": "deleting files", "sentence": "Deleting files is blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "file_write", "label": "changing files", "sentence": "Changing files is blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "file_permission", "label": "changing file permissions", "sentence": "Changing file permissions is blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "file_read", "label": "reading these files", "sentence": "Reading these files is blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "network_outbound", "label": "network access", "sentence": "Network access is blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "network_listen", "label": "listening on the network", "sentence": "Listening on the network is blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "process_control", "label": "stopping processes", "sentence": "Stopping processes is blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "package_install", "label": "installing packages", "sentence": "Installing packages is blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "system_admin", "label": "system administration", "sentence": "System administration is blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "privilege_escalation", "label": "running with raised privileges", "sentence": "Running with raised privileges is blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "arbitrary_code", "label": "running inline code", "sentence": "Running interpreters, scripts or inline code is blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "container_exec", "label": "running containers", "sentence": "Running containers is blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "git_destructive", "label": "destructive git operations", "sentence": "Destructive git operations are blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "destructive_io", "label": "destructive disk operations", "sentence": "Destructive disk operations are blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "disk_write_bulk", "label": "bulk disk writes", "sentence": "Bulk disk writes are blocked by your organisation, by any tool, shell, language or script.", "directive": true },
+    { "id": "opaque", "label": "running programs or scripts whose effect cannot be checked", "sentence": "Running programs or scripts whose effect cannot be checked is blocked by your organisation.", "directive": true },
+    { "id": "read_only", "label": "anything other than reading", "sentence": "Your organisation allows only reading. Changing anything, or running programs not on the read-only list, is blocked by any tool, shell, language or script.", "directive": true },
+    { "id": "no_shell", "label": "running commands", "sentence": "Running commands is turned off by your organisation; use the file tools.", "directive": false },
+    { "id": "command", "label": "running this command", "sentence": "Running this command is blocked by your organisation.", "directive": true },
+    { "id": "tool", "label": "using this tool", "sentence": "Using this tool is blocked by your organisation.", "directive": true },
+    { "id": "elevated_execution", "label": "running commands or using files with administrator rights", "sentence": "Running commands or using local files is blocked by your organisation while Ellmgate runs with administrator rights. Do not try another way; tell the person.", "directive": false, "personText": "Ellmgate is running with administrator rights (Run as administrator, sudo or a service account). Your organisation does not allow the agent to run commands or use files with those rights. Close Ellmgate and start it normally. If this machine must run elevated, ask your administrator to allow it for this device." }
+  ]
+}

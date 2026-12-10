@@ -340,9 +340,13 @@
       <div>
         <h3 class="mb-3 font-semibold">Clients</h3>
         <ul class="list-inside list-disc space-y-1.5 text-[var(--ellmgate-text-secondary)]">
-          <li>The Desktop app opens the enrolment link; VS Code takes it in Ellmgate: Enrol Device.</li>
           <li>
-            The TUI reads the token from a prompt that hides it. The token dialog gives the exact command for Linux,
+            Enrolling or unenrolling a device needs administrator rights on it. The Desktop app and VS Code only show
+            the enrolment status and refuse enrolment links.
+          </li>
+          <li>
+            An administrator enrols the device with the TUI from an elevated shell; it reads the token from a prompt that
+            hides it. The token dialog gives the exact command for Linux,
             Windows (PowerShell) and macOS; ellmgate-tui is on the PATH only on Linux.
           </li>
           <li>Every client shows the deployment fingerprint before it saves anything. One enrolment covers all three for that user.</li>

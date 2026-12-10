@@ -6,6 +6,7 @@ import {
   buildPackages,
   buildTime,
   checkFormats,
+  machineServicesIn,
   packageUnits,
   parseFormats,
   parsePackages,
@@ -144,4 +145,52 @@ describe("staged directory modes", () => {
       expect(statSync(path.join(root, "DEBIAN/control")).mode & 0o7777).toBe(0o644)
     },
   )
+})
+
+describe("machine services directory", () => {
+  let scratch: ScratchDir | undefined
+
+  afterEach(() => {
+    removeScratchDirSync(scratch)
+    scratch = undefined
+  })
+
+  it("finds nothing when no folder is given", async () => {
+    expect(await machineServicesIn(undefined)).toEqual([])
+  })
+
+  it("pairs each Ellmgate unit with the binary of the same name and ignores other files", async () => {
+    scratch = createScratchDirSync("machine-services")
+    writeFileSync(path.join(scratch.path, "ellmgate-example-service"), "bin")
+    writeFileSync(path.join(scratch.path, "ellmgate-example-service.service"), "[Unit]\n")
+    writeFileSync(path.join(scratch.path, "ellmgate-engine"), "bin")
+    writeFileSync(path.join(scratch.path, "other.service"), "[Unit]\n")
+    expect(await machineServicesIn(scratch.path)).toEqual([
+      {
+        name: "ellmgate-example-service",
+        binary: path.join(scratch.path, "ellmgate-example-service"),
+        unit: path.join(scratch.path, "ellmgate-example-service.service"),
+      },
+    ])
+  })
+
+  it("refuses a unit without its binary", async () => {
+    scratch = createScratchDirSync("machine-services")
+    writeFileSync(path.join(scratch.path, "ellmgate-example-service.service"), "[Unit]\n")
+    await expect(machineServicesIn(scratch.path)).rejects.toThrow("has no ellmgate-example-service binary beside it")
+  })
+
+  it("puts the services into the base package only", async () => {
+    scratch = createScratchDirSync("machine-services")
+    writeFileSync(path.join(scratch.path, "ellmgate-example-service"), "bin")
+    writeFileSync(path.join(scratch.path, "ellmgate-example-service.service"), "[Unit]\n")
+    const services = await machineServicesIn(scratch.path)
+    const [base, desktop] = packageUnits(["base", "desktop"], { ...BASE, desktop: "/b/desktop" }, REPO_ROOT, services)
+    expect(base?.payload.some((file) => file.target === "/usr/lib/systemd/system/ellmgate-example-service.service")).toBe(
+      true,
+    )
+    expect(desktop?.payload.some((file) => file.target.includes("example-service"))).toBe(false)
+    expect(base?.machineUnits).toEqual(["ellmgate-example-service.service"])
+    expect(desktop?.machineUnits).toEqual([])
+  })
 })

@@ -18,6 +18,7 @@ import {
 } from "../src/schema"
 import { EnterpriseAgents } from "@vindcom/platform-core/agents/enterprise-agents"
 import { BUILT_IN_ROLES, GLOBAL_ADMINISTRATOR } from "../src/lib/built-in-roles"
+import { defaultPolicyRows } from "../src/lib/server/default-policies"
 
 const SEED_SLUG = "vindcom-dev"
 
@@ -206,39 +207,7 @@ async function seed() {
   writeLine(`   Bound Global Administrator role to SEED_USER_OID (${SEED_USER_OID})`)
 
   writeLine("4. Creating policies...")
-  const policyData = [
-    {
-      tenantId: tenant!.id,
-      name: "Block destructive commands",
-      type: "tool_permission",
-      rules: [
-        { permission: "bash", pattern: "rm -rf *", action: "deny" },
-        { permission: "bash", pattern: "git push --force*", action: "deny" },
-      ],
-      priority: 100,
-      enabled: true,
-    },
-    {
-      tenantId: tenant!.id,
-      name: "Protect environment files",
-      type: "tool_permission",
-      rules: [
-        { permission: "edit", pattern: "*.env", action: "deny" },
-        { permission: "edit", pattern: "*.env.*", action: "deny" },
-        { permission: "read", pattern: "*.env", action: "ask" },
-      ],
-      priority: 90,
-      enabled: true,
-    },
-    {
-      tenantId: tenant!.id,
-      name: "Allow all standard tools",
-      type: "tool_permission",
-      rules: [{ permission: "*", pattern: "*", action: "allow" }],
-      priority: 0,
-      enabled: true,
-    },
-  ]
+  const policyData = defaultPolicyRows(tenant!.id)
   const policies = await db.insert(policyTable).values(policyData).returning()
   for (const policy of policies) {
     writeLine(`   Policy: ${policy.name} (priority: ${policy.priority}, enabled: ${policy.enabled})`)

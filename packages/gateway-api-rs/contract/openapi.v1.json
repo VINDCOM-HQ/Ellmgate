@@ -1220,6 +1220,39 @@
           }
         ]
       },
+      "PolicyHold": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledgementRequired": {
+            "type": "boolean"
+          },
+          "class": {
+            "type": "string"
+          },
+          "heldAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PolicyHoldReason"
+          }
+        },
+        "required": [
+          "class",
+          "heldAt",
+          "reason",
+          "acknowledgementRequired"
+        ],
+        "type": "object"
+      },
+      "PolicyHoldReason": {
+        "enum": [
+          "policy_blocked",
+          "policy_block_limit",
+          "session_limit"
+        ],
+        "type": "string"
+      },
       "ProviderAuthType": {
         "enum": [
           "api_key",
@@ -1607,6 +1640,55 @@
         ],
         "type": "object"
       },
+      "SessionDownload": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "exportedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "format": {
+            "$ref": "#/components/schemas/SessionDownloadFormat"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "messageCount": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sealedContentUnavailable": {
+            "type": "boolean"
+          },
+          "sessionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "title",
+          "format",
+          "mediaType",
+          "exportedAt",
+          "messageCount",
+          "content"
+        ],
+        "type": "object"
+      },
+      "SessionDownloadFormat": {
+        "enum": [
+          "markdown"
+        ],
+        "type": "string"
+      },
       "SessionMemoryConsentView": {
         "additionalProperties": false,
         "properties": {
@@ -1706,6 +1788,16 @@
               "null"
             ]
           },
+          "policyHold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyHold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "providerId": {
             "type": [
               "string",
@@ -1713,6 +1805,9 @@
             ]
           },
           "sealedContentUnavailable": {
+            "type": "boolean"
+          },
+          "shared": {
             "type": "boolean"
           },
           "tags": {
@@ -1739,7 +1834,8 @@
           "archivedAt",
           "folderId",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "policyHold"
         ],
         "type": "object"
       },
@@ -1772,6 +1868,90 @@
           "memoryAllowed"
         ],
         "type": "object"
+      },
+      "ShareAccess": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "items": {
+              "$ref": "#/components/schemas/ShareAudienceEntry"
+            },
+            "type": "array"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "exportId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "legalHold": {
+            "type": "boolean"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/SharePurpose"
+          },
+          "shareId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "sharedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shareId",
+          "exportId",
+          "purpose",
+          "sharedAt",
+          "expiresAt",
+          "audience"
+        ],
+        "type": "object"
+      },
+      "ShareAudienceEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "includeSubDepartments": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ShareAudienceKind"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "ShareAudienceKind": {
+        "enum": [
+          "user",
+          "role",
+          "department"
+        ],
+        "type": "string"
       },
       "ShareAudienceResponse": {
         "additionalProperties": false,
@@ -1897,6 +2077,10 @@
             "minimum": 0,
             "type": "integer"
           },
+          "ownerCanDownload": {
+            "default": false,
+            "type": "boolean"
+          },
           "supportRoleIds": {
             "items": {
               "format": "uuid",
@@ -1911,7 +2095,28 @@
           "maxTtlDays",
           "allowedPurposes",
           "audience",
-          "supportRoleIds"
+          "supportRoleIds",
+          "ownerCanDownload"
+        ],
+        "type": "object"
+      },
+      "SharePolicyView": {
+        "additionalProperties": false,
+        "properties": {
+          "downloadAllowed": {
+            "type": "boolean"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/SharePolicySummary"
+          },
+          "sharingAllowed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sharingAllowed",
+          "downloadAllowed",
+          "policy"
         ],
         "type": "object"
       },
@@ -2795,7 +3000,9 @@
           "stop",
           "length",
           "tool_calls",
-          "content_filter"
+          "content_filter",
+          "policy_blocked",
+          "policy_block_limit"
         ],
         "type": "string"
       },
@@ -2804,10 +3011,28 @@
         "properties": {
           "finishReason": {
             "$ref": "#/components/schemas/TurnFinishReason"
+          },
+          "policyHold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyHold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refusalClass": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "finishReason"
+          "finishReason",
+          "refusalClass",
+          "policyHold"
         ],
         "type": "object"
       },
@@ -3164,6 +3389,18 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "UpdateShareRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "grants": {
+            "$ref": "#/components/schemas/ShareGrants"
+          }
+        },
+        "required": [
+          "grants"
+        ],
         "type": "object"
       },
       "WebClientEvent": {
@@ -4810,6 +5047,43 @@
         }
       }
     },
+    "/api/v1/sessions/{sessionId}/download": {
+      "get": {
+        "operationId": "sessions.download.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SessionDownload"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/sessions/{sessionId}/memory-consent": {
       "get": {
         "operationId": "sessions.memoryConsent.get",
@@ -5154,6 +5428,27 @@
         }
       }
     },
+    "/api/v1/sessions/{sessionId}/policy-hold/acknowledgement": {
+      "post": {
+        "operationId": "sessions.policyHold.acknowledge",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          }
+        }
+      }
+    },
     "/api/v1/sessions/{sessionId}/sealed-title": {
       "put": {
         "operationId": "sessions.sealedTitle.replace",
@@ -5218,6 +5513,86 @@
         "responses": {
           "204": {
             "description": "No content"
+          }
+        }
+      },
+      "get": {
+        "operationId": "sessions.shares.get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ShareAccess"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "sessions.shares.update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateShareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ShareAccess"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
           }
         }
       },
@@ -5436,6 +5811,32 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/ShareAudienceResponse"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/share-policy": {
+      "get": {
+        "operationId": "sharePolicy.get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SharePolicyView"
                     }
                   },
                   "required": [

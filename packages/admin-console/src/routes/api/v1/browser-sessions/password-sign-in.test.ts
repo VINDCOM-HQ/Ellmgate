@@ -1,7 +1,9 @@
 import { bindRequestClientAddress } from "#lib/server/client-address.ts"
 import { describe, it, expect, mock, beforeEach, afterAll } from "bun:test"
 import { requiresCsrfCheck } from "#lib/server/request-path.ts"
-import { createHash } from "node:crypto"
+import { AuditFingerprint } from "@vindcom/platform-core/security/audit-fingerprint"
+
+const FINGERPRINT_KEY: AuditFingerprint.Key = { version: 1, material: new Uint8Array(32).fill(9) }
 
 let authMode: "oidc" | "local" = "local"
 let identity: Record<string, unknown> | null = null
@@ -82,15 +84,15 @@ mock.module("#lib/server/audit.ts", () => ({
     breakGlassCalls += 1
   },
 }))
+mock.module("#lib/server/audit-auth-failure-sampling-username.ts", () => ({
+  attemptedUsernameHash: async (username: string) => AuditFingerprint.username(FINGERPRINT_KEY, username),
+}))
 mock.module("#lib/server/browser-sessions/code-sign-in.ts", () => ({
   signInWithCode: async () => new Response(null, { status: 500 }),
 }))
 
 const { POST } = await import("./+server")
 
-function sha256(value: string): string {
-  return createHash("sha256").update(value, "utf8").digest("hex")
-}
 
 const OWNER = {
   tenantId: "t1",
@@ -247,7 +249,7 @@ describe("POST /api/v1/browser-sessions with the password grant", () => {
     expect(res.status).toBe(401)
   })
 
-  it("audits a wrong password with a hashed username, the client address and a reason", async () => {
+  it("audits a wrong password with a keyed username fingerprint, the client address and a reason", async () => {
     identity = null
     const email = "Wrong.Password@Example.com"
     const res = await call(email, "198.51.100.4")
@@ -259,7 +261,7 @@ describe("POST /api/v1/browser-sessions with the password grant", () => {
         details: {
           reason: "invalid_credentials",
           ip: "198.51.100.4",
-          usernameHash: sha256("wrong.password@example.com"),
+          usernameHash: AuditFingerprint.username(FINGERPRINT_KEY, "wrong.password@example.com"),
           path: "/api/v1/browser-sessions",
         },
       },

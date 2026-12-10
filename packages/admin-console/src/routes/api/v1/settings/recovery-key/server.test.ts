@@ -187,7 +187,12 @@ describe("recovery key settings route", () => {
     const body = await response.json()
     expect(body.data.sheet).toEqual(SHEET)
     expect(audits).toHaveLength(1)
-    expect(audits[0]).toMatchObject({ action: "deployment_recovery_key.generated", details: { kid: SHEET.kid } })
+    expect(audits[0]).toMatchObject({
+      action: "deployment_recovery_key.generated",
+      resource: "deployment_recovery_key",
+      forceLog: true,
+      details: { kid: SHEET.kid, change: { v: 1, fields: ["kid", "publicKey", "source"], masked: ["publicKey"] } },
+    })
     expect(JSON.stringify(audits)).not.toContain(SHEET.privateKey)
   })
 
@@ -217,7 +222,17 @@ describe("recovery key settings route", () => {
     const response = await send({ action: "rotate", password: "correct horse battery", rotation: LINK })
     expect(response.status).toBe(200)
     expect(calls).toEqual(["rotate"])
-    expect(audits[0]).toMatchObject({ action: "deployment_recovery_key.rotated", details: { kid: LINK.kid } })
+    expect(audits[0]).toMatchObject({
+      action: "deployment_recovery_key.rotated",
+      details: {
+        kid: LINK.kid,
+        change: {
+          v: 1,
+          fields: ["kid", "publicKey", "source", "rotatedFromKid", "rotationSig"],
+          masked: ["publicKey", "rotationSig"],
+        },
+      },
+    })
     expect(JSON.stringify(await response.json())).not.toContain(SHEET.privateKey)
   })
 

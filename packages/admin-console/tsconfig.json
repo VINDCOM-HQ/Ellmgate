@@ -20,8 +20,8 @@
     "src/lib/server/item-read-semantics.test-support.ts",
     "src/lib/server/mcp-access.test-support.ts",
     "src/lib/server/observability-route.test-support.ts",
-    "src/lib/server/hivemind-abac-policies.test-support.ts",
     "src/lib/server/bot-host-account-route.test-support.ts",
-    "src/lib/server/session-export/route-security.test-support.ts"
+    "src/lib/server/session-export/route-security.test-support.ts",
+    "src/lib/server/vendor/pagefind-1.5.2.js"
   ]
 }

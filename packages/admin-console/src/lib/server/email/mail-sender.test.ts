@@ -102,6 +102,14 @@ describe("sendMail", () => {
     expect(run.delivered).toEqual([])
   })
 
+  it("sends Shadow AI alerts from their own budget, leaving canary email untouched", async () => {
+    const run = harness()
+    const alerts = await Promise.all(Array.from({ length: 11 }, () => sendMail(TENANT, "shadow_ai", MESSAGE, run.deps)))
+    expect(alerts.filter((outcome) => outcome.status === "sent")).toHaveLength(10)
+    expect(alerts.at(-1)).toMatchObject({ status: "rate_limited" })
+    expect(await sendMail(TENANT, "canary", MESSAGE, run.deps)).toMatchObject({ status: "sent" })
+  })
+
   it("rate limits sends per tenant", async () => {
     const run = harness()
     const outcomes = await Promise.all(Array.from({ length: 31 }, () => sendMail(TENANT, "canary", MESSAGE, run.deps)))

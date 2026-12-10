@@ -96,6 +96,7 @@ export namespace License {
       botHosts: z.boolean().optional(),
       evaluations: z.boolean().optional(),
       gatewayRequestLog: z.boolean().optional(),
+      documentRendering: z.boolean().optional(),
     })
     .passthrough()
   export type Features = z.infer<typeof FeaturesSchema>
@@ -122,6 +123,7 @@ export namespace License {
     | "botHosts"
     | "evaluations"
     | "gatewayRequestLog"
+    | "documentRendering"
   >
 
   export const FEATURE_CATALOG: ReadonlyArray<{
@@ -254,6 +256,12 @@ export namespace License {
       label: "Gateway request log",
       minTier: "enterprise",
       description: "Recording and browsing of the per-request gateway log and its usage rollups",
+    },
+    {
+      key: "documentRendering",
+      label: "Document rendering",
+      minTier: "enterprise",
+      description: "PDF documents laid out like the Word document, and page previews the agent checks its work against",
     },
   ]
 
@@ -567,6 +575,7 @@ export namespace License {
     botHosts: false,
     evaluations: false,
     gatewayRequestLog: false,
+    documentRendering: false,
   }
 
   export const DEFAULT_FEATURES: Record<Tier, Features> = {
@@ -592,6 +601,7 @@ export namespace License {
       botHosts: false,
       evaluations: false,
       gatewayRequestLog: false,
+      documentRendering: false,
     },
     enterprise: {
       consoleAssistant: true,
@@ -615,6 +625,7 @@ export namespace License {
       botHosts: true,
       evaluations: true,
       gatewayRequestLog: true,
+      documentRendering: true,
     },
   }
 
@@ -628,6 +639,20 @@ export namespace License {
       siemExport,
       auditExport: siemExport,
     }
+  }
+
+  export function featureFlagKeyOf(value: string): FeatureFlagKey | null {
+    return FEATURE_CATALOG.find((entry) => entry.key === value)?.key ?? null
+  }
+
+  export function featureLabelOf(feature: FeatureFlagKey): string {
+    return FEATURE_CATALOG.find((entry) => entry.key === feature)?.label ?? feature
+  }
+
+  export function enterpriseNavRouteFor(pathname: string): { href: string; feature: FeatureFlagKey } | null {
+    return (
+      ENTERPRISE_NAV_ROUTES.find((route) => pathname === route.href || pathname.startsWith(`${route.href}/`)) ?? null
+    )
   }
 
   export function hasFeature(features: Features, feature: FeatureFlagKey): boolean {

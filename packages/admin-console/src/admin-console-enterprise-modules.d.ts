@@ -40,3 +40,20 @@ declare module "@vindcom/admin-console-enterprise/operational-telemetry" {
 declare module "@vindcom/admin-console-enterprise/sealed-field-families" {
   export const sealedFieldFamiliesConsole: import("@vindcom/platform-core/enterprise-contracts/sealed-field-families").SealedFieldFamilies.ConsoleModule
 }
+
+declare module "@vindcom/admin-console-enterprise/console-change-history" {
+  export const consoleChangeHistory: import("@vindcom/platform-core/enterprise-contracts/console-change-history").ConsoleChangeHistory.Module
+}
+
+declare module "@vindcom/admin-console-enterprise/console-change-restore" {
+  export const consoleChangeRestore: import("@vindcom/platform-core/enterprise-contracts/console-change-restore").ConsoleChangeRestore.Module
+}
+
+declare module "@vindcom/admin-console-enterprise/agent-config-extensions" {
+  export const agentConfigExtensions: import("@vindcom/platform-core/enterprise-contracts/agent-config-sections").AgentConfigExtensionsModule
+}
+
+declare module "@vindcom/admin-console-enterprise/console-extensions" {
+  export const createConsoleExtensions: import("@vindcom/platform-core/enterprise-contracts/console-extensions").CreateConsoleExtensions
+  export const validateConsoleExtensionsEnv: import("@vindcom/platform-core/enterprise-contracts/console-extensions").ValidateConsoleExtensionsEnv
+}

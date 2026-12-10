@@ -25,7 +25,7 @@
         {
           "surface": "desktop",
           "test": "packages/desktop/ui/src/pages/chat/policy-outcomes.test.tsx",
-          "name": "offers the engine's decisions and reports the one the user picks"
+          "name": "offers Allow for this session, scoped to this exact command, when the engine allows it"
         },
         {
           "surface": "vscode",
@@ -45,12 +45,12 @@
         {
           "surface": "tui",
           "test": "packages/ellmgate-tui/crates/ellmgate-tui/src/turn_refusal.rs",
-          "name": "a_session_approval_refused_by_policy_requeues_the_question"
+          "name": "a_session_approval_refused_by_policy_shows_the_question_again"
         },
         {
           "surface": "desktop",
           "test": "packages/desktop/ui/src/pages/chat/use-permission-reply.test.tsx",
-          "name": "shows an error toast with the engine's message when an always reply is refused with allow_always_not_permitted"
+          "name": "shows no toast or message when an older engine refuses a session approval"
         },
         {
           "surface": "desktop",
@@ -60,7 +60,7 @@
         {
           "surface": "vscode",
           "test": "sdks/vscode/src/panel/approval-decision.test.ts",
-          "name": "allows once and says so when the policy asks every time"
+          "name": "asks again without the session option, and says nothing, when an older engine refuses a session approval"
         }
       ]
     },

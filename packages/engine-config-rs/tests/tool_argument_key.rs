@@ -306,7 +306,8 @@ fn an_exact_tie_of_specificity_goes_to_the_stricter_action() {
     for (weaker, stronger) in [
         (RuleAction::Allow, RuleAction::AskAllowSession),
         (RuleAction::AskAllowSession, RuleAction::Ask),
-        (RuleAction::Ask, RuleAction::Deny),
+        (RuleAction::Ask, RuleAction::AskEveryTime),
+        (RuleAction::AskEveryTime, RuleAction::Deny),
     ] {
         assert_eq!(
             resolve([
@@ -323,6 +324,20 @@ fn an_exact_tie_of_specificity_goes_to_the_stricter_action() {
             Some(stronger)
         );
     }
+}
+
+#[test]
+fn ask_offers_the_session_and_ask_every_time_never_does() {
+    assert_eq!(
+        RuleAction::parse("ask_every_time"),
+        RuleAction::AskEveryTime
+    );
+    assert_eq!(RuleAction::AskEveryTime.name(), "ask_every_time");
+    assert!(RuleAction::parse("ask").offers_session_approval());
+    assert!(RuleAction::parse("ask_allow_session").offers_session_approval());
+    assert!(!RuleAction::parse("ask_every_time").offers_session_approval());
+    assert!(RuleAction::parse("ask_every_time").prompts());
+    assert!(!RuleAction::parse("allow").prompts());
 }
 
 #[test]

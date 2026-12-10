@@ -231,6 +231,7 @@ export const zEngineEventName = z.enum([
   "session.dlp.redacted",
   "session.attachments.omitted",
   "session.budget.warned",
+  "session.policy_blocked",
   "client.command.requested",
   "terminal.created",
   "terminal.changed",
@@ -829,6 +830,33 @@ export const zPlanItem = z.object({
  */
 export const zPlanItemList = z.object({
   data: z.array(zPlanItem),
+})
+
+/**
+ * Whether the engine runs with administrator or root rights and the organisation's elevated execution value for this person and device
+ */
+export const zExecutionStatus = z.object({
+  elevated: z.boolean(),
+  kinds: z.array(
+    z.enum([
+      "system_account",
+      "service_account",
+      "administrators",
+      "full_token",
+      "high_integrity",
+      "privileged_group",
+      "privileged_right",
+      "root",
+      "capabilities",
+      "userns_root",
+      "undetermined",
+      "unsupported_os",
+      "elevatable",
+      "silent_elevation",
+      "root_equivalent_group",
+    ]),
+  ),
+  effective: z.enum(["refuse", "approve", "allow"]),
 })
 
 /**
@@ -2059,6 +2087,38 @@ export const zMemoryList = z.object({
 })
 
 /**
+ * The session stopped for the person to review an organisation block
+ */
+export const zPolicyHold = z.object({
+  class: z.enum([
+    "file_delete",
+    "file_write",
+    "file_permission",
+    "file_read",
+    "network_outbound",
+    "network_listen",
+    "process_control",
+    "package_install",
+    "system_admin",
+    "privilege_escalation",
+    "arbitrary_code",
+    "container_exec",
+    "git_destructive",
+    "destructive_io",
+    "disk_write_bulk",
+    "opaque",
+    "read_only",
+    "no_shell",
+    "command",
+    "tool",
+    "elevated_execution",
+  ]),
+  heldAt: zTimestamp,
+  reason: z.enum(["policy_blocked", "policy_block_limit", "session_limit"]),
+  acknowledgementRequired: z.boolean(),
+})
+
+/**
  * Model reasoning
  */
 export const zReasoningBlock = z.object({
@@ -2136,6 +2196,30 @@ export const zSessionBudgetWarnedFrame = z.object({
 })
 
 /**
+ * A turn ended because the organisation policy blocked an action
+ */
+export const zSessionPolicyBlockedEvent = z.object({
+  sessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
+  messageId: z
+    .string()
+    .regex(/^mg_[0-9a-hjkmnp-tv-z]{26}$/)
+    .optional(),
+  hold: zPolicyHold,
+})
+
+/**
+ * SSE frame of session.policy_blocked
+ */
+export const zSessionPolicyBlockedFrame = z.object({
+  event: z.literal("session.policy_blocked"),
+  workspace: z.string().nullable(),
+  data: zSessionPolicyBlockedEvent,
+})
+
+/**
  * A previewed export, valid until expiresAt
  */
 export const zSessionExportPreview = z.object({
@@ -2195,6 +2279,24 @@ export const zSessionActivityList = z.object({
 })
 
 /**
+ * Processes a command left running after it finished; only the person can stop them
+ */
+export const zBackgroundProcess = z.object({
+  id: z.string().regex(/^bp_[0-9a-f]{16}$/),
+  sessionId: z.string().regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
+  pid: z.int().gte(0),
+  description: z.string(),
+  startedAt: zTimestamp,
+})
+
+/**
+ * The session's running background processes
+ */
+export const zBackgroundProcessList = z.object({
+  data: z.array(zBackgroundProcess),
+})
+
+/**
  * The interface hands the engine the user's identity-provider access token and, from the ID token it validated, when the user authenticated
  */
 export const zSignInCredential = z.object({
@@ -2241,7 +2343,15 @@ export const zStepFinishedBlock = z.object({
   messageId: z.string().regex(/^mg_[0-9a-hjkmnp-tv-z]{26}$/),
   order: z.int().gte(0),
   type: z.literal("step_finished"),
-  finishReason: z.enum(["stop", "length", "tool_calls", "content_filter", "unknown"]),
+  finishReason: z.enum([
+    "stop",
+    "length",
+    "tool_calls",
+    "content_filter",
+    "policy_blocked",
+    "policy_block_limit",
+    "unknown",
+  ]),
   snapshotRef: z.string().optional(),
   cost: z.number(),
   usage: zTokenUsage,
@@ -2404,6 +2514,7 @@ export const zAgentSession = z.object({
   changeSummary: zChangeSummary.optional(),
   toolRules: zToolRuleSet.optional(),
   rewind: zSessionRewind.optional(),
+  policyHold: zPolicyHold.optional(),
 })
 
 /**
@@ -3273,6 +3384,33 @@ export const zToolCallFailed = z.object({
   errorMessage: z.string(),
   failure: z.enum(["error", "permission_rejected", "permission_denied", "question_dismissed", "policy_denied"]),
   feedback: z.string().optional(),
+  refusalSource: z.enum(["organisation", "agent", "built_in"]).optional(),
+  refusalClass: z
+    .enum([
+      "file_delete",
+      "file_write",
+      "file_permission",
+      "file_read",
+      "network_outbound",
+      "network_listen",
+      "process_control",
+      "package_install",
+      "system_admin",
+      "privilege_escalation",
+      "arbitrary_code",
+      "container_exec",
+      "git_destructive",
+      "destructive_io",
+      "disk_write_bulk",
+      "opaque",
+      "read_only",
+      "no_shell",
+      "command",
+      "tool",
+      "elevated_execution",
+    ])
+    .optional(),
+  policyDetail: z.string().optional(),
   metadata: zToolMetadata.optional(),
   startedAt: zTimestamp,
   endedAt: zTimestamp,
@@ -3409,7 +3547,9 @@ export const zReplyMessage = z.object({
   cost: z.number(),
   usage: zTokenUsage,
   variant: z.string().optional(),
-  finishReason: z.enum(["stop", "length", "tool_calls", "content_filter", "unknown"]).optional(),
+  finishReason: z
+    .enum(["stop", "length", "tool_calls", "content_filter", "policy_blocked", "policy_block_limit", "unknown"])
+    .optional(),
   error: zTurnError.optional(),
   blocks: z.array(zMessageBlock).optional(),
 })
@@ -3471,6 +3611,7 @@ export const zApprovalRequest = z.object({
   patterns: z.array(z.string()),
   metadata: zApprovalMetadata,
   alwaysPatterns: z.array(z.string()),
+  allowForSession: z.boolean().optional(),
   forced: z.boolean().optional(),
   toolCall: zToolCallRef.optional(),
 })
@@ -3563,6 +3704,7 @@ export const zEventFrame = z.discriminatedUnion("event", [
   zSessionDlpRedactedFrame.extend({ event: z.literal("session.dlp.redacted") }),
   zSessionAttachmentsOmittedFrame.extend({ event: z.literal("session.attachments.omitted") }),
   zSessionBudgetWarnedFrame.extend({ event: z.literal("session.budget.warned") }),
+  zSessionPolicyBlockedFrame.extend({ event: z.literal("session.policy_blocked") }),
   zClientCommandRequestedFrame.extend({ event: z.literal("client.command.requested") }),
   zTerminalCreatedFrame.extend({ event: z.literal("terminal.created") }),
   zTerminalChangedFrame.extend({ event: z.literal("terminal.changed") }),
@@ -3674,6 +3816,7 @@ export const zEffectiveSettings = z.object({
   sessionExports: zSessionExportPolicy.nullable(),
   effortPolicy: zEffortPolicy.nullable(),
   logging: zManagedLogging.nullable(),
+  execution: zExecutionStatus,
 })
 
 /**
@@ -3751,6 +3894,11 @@ export const zExportId = z.uuid()
  * MCP server name
  */
 export const zServerName = z.string().min(1)
+
+/**
+ * Background process id
+ */
+export const zProcessId = z.string().regex(/^bp_[0-9a-f]{16}$/)
 
 /**
  * 16 to 128 letters, digits, hyphens or underscores, minted once per user action and kept on every retry. A replay with the same request answers 200 with the original reply; the same key with a different request is 409 idempotency_key_reused; a replay while the first request runs is 409 idempotency_key_in_progress
@@ -3973,6 +4121,21 @@ export const zGetSessionPlanResponse = zPlanItemList
  * FileChangeList
  */
 export const zListSessionChangesResponse = zFileChangeList
+
+/**
+ * No content
+ */
+export const zAcknowledgePolicyHoldResponse = z.void()
+
+/**
+ * BackgroundProcessList
+ */
+export const zListBackgroundProcessesResponse = zBackgroundProcessList
+
+/**
+ * No content
+ */
+export const zStopBackgroundProcessResponse = z.void()
 
 /**
  * No content

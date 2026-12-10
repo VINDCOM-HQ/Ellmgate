@@ -114,7 +114,7 @@ async fn every_permission_a_policy_marks_ask_is_asked_every_time_it_is_used() {
             let asked = start_ask(
                 &format!("ask-{permission}-{round}"),
                 permission,
-                vec![rule(permission, "*", "ask")],
+                vec![rule(permission, "*", "ask_every_time")],
                 AskSeverity::default(),
             )
             .await;
@@ -148,7 +148,10 @@ async fn the_built_in_fallback_asks_for_edit_and_never_approves_it_automatically
         still_pending(&asked.request_id),
         "an automated approval must leave the request waiting for a person"
     );
-    assert_eq!(offered_always(&asked.request_id), Some(json!([])));
+    assert_eq!(
+        offered_always(&asked.request_id),
+        Some(json!(["target/file.txt"]))
+    );
     reply(&asked.request_id, Reply::Once, false).expect("once is accepted");
     let decision = asked.handle.await.unwrap_or(Decision::Rejected(None));
     assert!(matches!(decision, Decision::Allowed));
@@ -248,7 +251,7 @@ async fn an_ask_every_time_rule_refuses_an_always_reply_and_keeps_the_request_wa
     let asked = start_ask(
         "policy-always",
         "policy_probe",
-        vec![rule("policy_probe", "*", "ask")],
+        vec![rule("policy_probe", "*", "ask_every_time")],
         AskSeverity::default(),
     )
     .await;
@@ -278,7 +281,10 @@ async fn a_session_approval_is_remembered_for_that_session_only() {
         AskSeverity::default(),
     )
     .await;
-    assert_eq!(offered_always(&asked.request_id), Some(json!(["*"])));
+    assert_eq!(
+        offered_always(&asked.request_id),
+        Some(json!(["target/file.txt"]))
+    );
     respond(&asked.directory, &asked.request_id, Reply::Always).expect("always is accepted");
     assert!(matches!(
         asked.handle.await.unwrap_or(Decision::Rejected(None)),

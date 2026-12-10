@@ -158,6 +158,9 @@ export function installChallengeMocks(mocker: Mocker): void {
       state.auditLogs.push(options)
     },
   }))
+  mocker.module("#lib/server/audit-auth-failure-sampling-username.ts", () => ({
+    attemptedUsernameHash: async () => `hmac-sha256:v1:${"0".repeat(64)}`,
+  }))
   mocker.module("#lib/server/local-password-change.ts", () => ({
     LocalPasswordChange: {
       apply: async (input: Record<string, unknown>) => {

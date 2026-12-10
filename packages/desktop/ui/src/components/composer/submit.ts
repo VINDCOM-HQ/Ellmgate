@@ -16,6 +16,8 @@ import {
 import type { KeyedContextItem } from "@/context/composer/draft-model"
 import { useDirectoryClient } from "@/context/engine/directory-client"
 import { useConversations } from "@/context/conversation/conversation-store"
+import { pendingHold } from "@/context/policy/policy-outcome"
+import { policySignals } from "@/context/policy/policy-signals"
 import { buildCommandParts } from "./build-command-parts"
 import { buildRequestParts } from "./build-request-parts"
 import { setCursorPosition } from "./editor-dom"
@@ -27,6 +29,7 @@ import {
   type CustomCommandMatch,
 } from "./submit-rules"
 import { useSubmitTargets, type SubmitTarget } from "./submit-target"
+import type { ComposerSendBlock } from "./composer-folder"
 import { cancelQueuedPrompt, forgetQueuedPrompt, isWorktreePending, passWorktreeGate } from "./worktree-gate"
 
 type PromptMode = "normal" | "shell"
@@ -39,6 +42,7 @@ type PromptSubmitInput = {
   commentCount: Accessor<number>
   mode: Accessor<PromptMode>
   working: Accessor<boolean>
+  sendBlock: Accessor<ComposerSendBlock | undefined>
   editor: () => HTMLDivElement | undefined
   queueScroll: () => void
   promptLength: (prompt: DraftParts) => number
@@ -46,7 +50,7 @@ type PromptSubmitInput = {
   resetHistoryNavigation: () => void
   setMode: (mode: PromptMode) => void
   setPopover: (popover: "at" | "slash" | null) => void
-  startInWorktree?: string
+  startInWorktree?: Accessor<string | undefined>
   onWorktreeChoiceCleared?: () => void
   onSubmit?: () => void
   onNeedsAuth?: (providerId: string) => void
@@ -238,10 +242,20 @@ export function createPromptSubmit(input: PromptSubmitInput) {
   }
 
   const passesSendGate = () => {
-    const reason = turnSetup.model.sendBlock()
+    const reason = input.sendBlock()
     if (!reason) return true
     const notice = sendBlockNotice(reason)
     showToast({ title: t(notice.title), description: t(notice.description) })
+    return false
+  }
+
+  const passesPolicyHold = () => {
+    const sessionId = route.id
+    const held = sessionId
+      ? pendingHold(synced.session.get(sessionId)?.policyHold, policySignals.heldByRefusal(sessionId))
+      : undefined
+    if (!held) return true
+    showToast({ title: t("policy.hold.title"), description: t("policy.hold.sendBlocked") })
     return false
   }
 
@@ -258,7 +272,7 @@ export function createPromptSubmit(input: PromptSubmitInput) {
 
   const resolveSession = async () => {
     if (route.id) return { target: targets.current(), session: input.info() }
-    const target = await targets.forNewSession(input.startInWorktree, input.onWorktreeChoiceCleared)
+    const target = await targets.forNewSession(input.startInWorktree?.(), input.onWorktreeChoiceCleared)
     if (!target) return undefined
     return { target, session: input.info() ?? (await targets.openSession(target)) }
   }
@@ -274,6 +288,7 @@ export function createPromptSubmit(input: PromptSubmitInput) {
       if (input.working()) void abort()
       return
     }
+    if (!passesPolicyHold()) return
     if (!passesSendGate()) return
     const chosen = chosenModelAndAgent()
     if (!chosen) return

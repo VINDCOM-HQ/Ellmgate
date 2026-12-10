@@ -3,7 +3,7 @@ import { z } from "zod"
 import { requireRole } from "#lib/server/auth.ts"
 import { requireAnyPermission } from "#lib/server/department-auth.ts"
 import { GATEWAY_BUDGET_READ_PERMISSIONS } from "#lib/access-permissions.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { listGatewayBudgetPoliciesForAdmin } from "#lib/server/gateway-budget-policy-store.ts"
 import { upsertGatewayBudgetPolicy, type GatewayBudgetPolicyScope } from "#lib/server/gateway-budget-policy-admin.ts"
@@ -103,6 +103,7 @@ export const POST: RequestHandler = async ({ request }) => {
     const auth = await requireRole(request, "manage_usage")
     const body = await parseBody(request, createSchema)
     return await createdOnce("gateway-budget-policies", request, auth, body, async () => {
+      const prior = await listGatewayBudgetPoliciesForAdmin({ tenantId: auth.tenantId })
       const result = await upsertGatewayBudgetPolicy({
         tenantId: auth.tenantId,
         scope: scopeOf(body),
@@ -118,7 +119,8 @@ export const POST: RequestHandler = async ({ request }) => {
       if (!result.ok) {
         throw gatewayStoreRefusal(result.reasonCode)
       }
-      await auditLog(auth, request, 201)
+      const before = prior.ok ? (prior.policies.find((policy) => policy.id === result.policy.id) ?? null) : null
+      await recordConsoleChange(auth, request, 201, { resourceId: result.policy.id, before, after: result.policy })
       return createdResponse(request, result.policy.id, { data: result.policy })
     })
   } catch (e) {

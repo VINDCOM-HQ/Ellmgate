@@ -357,7 +357,7 @@ describe("handle: the socket fallback is limited to direct callers", () => {
     process.env.ADDRESS_HEADER = "X-Forwarded-For"
     for (const path of [
       "/internal/v1/gateway/enrollment-revocations",
-      "/internal/v1/hivemind/entitlement",
+      "/internal/v1/extension-service/status",
       "/api/v1/device/bot-host/delegations",
       "/api/v1/device/bot-host/turn-config",
     ]) {

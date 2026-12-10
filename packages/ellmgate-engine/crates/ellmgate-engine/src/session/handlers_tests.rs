@@ -198,3 +198,29 @@ async fn deleting_a_session_from_another_workspace_removes_nothing() {
     drop(state);
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[tokio::test(flavor = "current_thread")]
+async fn recoverable_sessions_are_listed_without_blocking_the_runtime() {
+    const ROOT: &str = "0123456789abcdef0123456789abcdef01234567";
+    let (state, root) = fixture("recoverable-off-runtime");
+    let repo = root.join("repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap_or_else(|error| panic!("{error}"));
+    let git = crate::fake_git::FakeGit::gated(&root, ROOT);
+    let _scope = crate::tools::trusted_program::GitProgramScope::enter(git.program());
+    let query = SessionQuery {
+        recoverable: Some(true),
+        ..SessionQuery::default()
+    };
+    let listed = git
+        .released_while_pending(list_sessions(
+            State(state),
+            Workspace(repo.to_string_lossy().into_owned()),
+            V1Query(query),
+        ))
+        .await;
+    assert!(git.served() >= 1);
+    let axum::Json(page) = listed.unwrap_or_else(|error| panic!("{error:?}"));
+    assert!(page.data.is_empty());
+    assert_eq!(page.next_cursor, None);
+    let _ = std::fs::remove_dir_all(root);
+}

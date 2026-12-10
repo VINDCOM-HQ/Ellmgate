@@ -21,6 +21,7 @@ const departmentTenants = new Map([
 const lookups: string[] = []
 const archived: Array<{ tenantId: string; departmentId: string }> = []
 const audits: number[] = []
+const auditDetails: Array<Record<string, unknown> | undefined> = []
 
 mock.module("#lib/server/department-auth.ts", () => ({
   requireAnyPermission: access.requireAnyPermission,
@@ -31,11 +32,18 @@ mock.module("#lib/server/department-auth.ts", () => ({
 }))
 mock.module("#lib/server/audit.ts", () => ({
   ...actualAudit,
-  auditLog: async (_auth: unknown, _request: unknown, status: number) => {
+  auditLog: async (
+    _auth: unknown,
+    _request: unknown,
+    status: number,
+    options?: { details?: Record<string, unknown> },
+  ) => {
     audits.push(status)
+    auditDetails.push(options?.details)
   },
 }))
 mock.module("#lib/server/department-utils.ts", () => ({
+  getDepartmentById: async (_tenantId: string, departmentId: string) => ({ id: departmentId, status: "active" }),
   archiveDepartment: async (tenantId: string, departmentId: string) => {
     archived.push({ tenantId, departmentId })
     return { id: departmentId, status: "archived" }
@@ -58,6 +66,7 @@ describe("POST /api/v1/departments/:id/archival", () => {
     access.signIn(adminPrincipal())
     archived.length = 0
     audits.length = 0
+    auditDetails.length = 0
     lookups.length = 0
   })
 
@@ -94,5 +103,11 @@ describe("POST /api/v1/departments/:id/archival", () => {
     expect((await response.json()).data).toEqual({ id: HOME_DEPARTMENT, status: "archived" })
     expect(archived).toEqual([{ tenantId: HOME_TENANT_ID, departmentId: HOME_DEPARTMENT }])
     expect(audits).toEqual([200])
+    expect(auditDetails[0]).toEqual({
+      resource: "department",
+      action: "archive",
+      departmentId: HOME_DEPARTMENT,
+      change: { v: 1, fields: ["status"], masked: [] },
+    })
   })
 })

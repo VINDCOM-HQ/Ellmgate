@@ -1,13 +1,23 @@
 import { createMemo, createSignal, type Accessor } from "solid-js"
 import type { GatewayChatDelta, ToolApprovalRequested } from "@/api/gateway-client"
+import type { PolicyHold } from "@vindcom/platform-core/gateway-api/schemas.gen"
 import { redactionNoticeText } from "@/utils/dlp-notice"
 import { attachmentsOmittedText } from "@/utils/attachment-notice"
+import { policyStopNotice } from "@/utils/policy-turn-notice"
+import { TOOLS_UNAVAILABLE_TEXT } from "@/utils/tools-unavailable-notice"
 import { budgetNoticeText, noticeOnce, type BudgetNotice } from "@/utils/budget-notice"
 import { gatewayChatActivityDetail, gatewayChatActivityLabel } from "@/utils/gateway-chat-activity-status"
 import { reduceSubagentRuns, type SubagentGatewayEvent, type SubagentRun } from "@/utils/subagent-runs"
 import { clearStoredSubagentRuns, writeStoredSubagentRuns } from "@/utils/subagent-runs-storage"
 
 export type PendingToolApproval = ToolApprovalRequested & { readonly sessionId: string }
+
+export type PolicyStopEvent = {
+  readonly sessionId: string
+  readonly finishReason: string
+  readonly refusalClass: string | null
+  readonly policyHold: PolicyHold | null
+}
 
 export type GatewayChatStreamOptions = {
   selectedSessionId: Accessor<string | null>
@@ -17,6 +27,9 @@ export type GatewayChatStreamOptions = {
   setCompactionNotice: (notice: string | null) => void
   setBudgetNotice: (notice: string | null) => void
   setAttachmentNotice: (notice: string | null) => void
+  setPolicyNotice: (notice: string | null) => void
+  notePolicyStop?: (stop: PolicyStopEvent | null) => void
+  setToolsNotice: (notice: string | null) => void
   setLivePromptTokens: (tokens: number) => void
 }
 
@@ -29,6 +42,9 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
     setCompactionNotice,
     setBudgetNotice,
     setAttachmentNotice,
+    setPolicyNotice,
+    notePolicyStop,
+    setToolsNotice,
     setLivePromptTokens,
   } = options
 
@@ -114,6 +130,29 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
     setPendingApprovals((prev) => (prev.some((p) => p.id === id) ? prev.filter((p) => p.id !== id) : prev))
   }
 
+  function clearTurnNotices(): void {
+    setPolicyNotice(null)
+    notePolicyStop?.(null)
+    setToolsNotice(null)
+  }
+
+  function showPolicyStop(
+    sessionId: string,
+    finishReason: string,
+    refusalClass: string | null | undefined,
+    policyHold: PolicyHold | null | undefined,
+  ): void {
+    const notice = policyStopNotice(finishReason, refusalClass)
+    if (!notice) return
+    setPolicyNotice(notice)
+    notePolicyStop?.({
+      sessionId,
+      finishReason,
+      refusalClass: refusalClass ?? null,
+      policyHold: policyHold ?? null,
+    })
+  }
+
   function finishStreamingTurn(): void {
     setStreamingReasoning("")
     setRunningTools([])
@@ -148,10 +187,14 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
       case "attachmentsOmitted":
         setAttachmentNotice(attachmentsOmittedText(evt.count))
         break
+      case "toolsUnavailable":
+        setToolsNotice(TOOLS_UNAVAILABLE_TEXT)
+        break
       case "reasoning":
         setStreamingReasoning((prev) => prev + evt.thinking)
         break
       case "done":
+        showPolicyStop(sessionId, evt.finishReason, evt.refusalClass, evt.policyHold)
         finishStreamingTurn()
         break
       case "usage":
@@ -221,6 +264,7 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
     activityStatusLabel,
     activityStatusDetail,
     clearSubagentRuns,
+    clearTurnNotices,
     finishStreamingTurn,
     handleChatStreamEvent,
     pendingApprovals,

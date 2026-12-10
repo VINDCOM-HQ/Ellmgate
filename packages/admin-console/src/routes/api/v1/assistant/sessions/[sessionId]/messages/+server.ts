@@ -5,9 +5,10 @@ import { AssistantApi } from "@vindcom/platform-core/assistant/assistant-api"
 import { Page } from "@vindcom/platform-core/http/page"
 import { db } from "#db"
 import { chatMessagePartTable, chatMessageTable } from "#schema"
-import { handleError, parseInput } from "#lib/server/api-utils.ts"
+import { ApiError, handleError, parseInput } from "#lib/server/api-utils.ts"
 import { decodePageCursor, keysetPage, pageResponse } from "#lib/server/paginate.ts"
-import { requireAssistantSession } from "#lib/server/assistant-route.ts"
+import { NO_STORE, requireAssistantSession } from "#lib/server/assistant-route.ts"
+import { isAssistantTurnActive } from "#lib/server/assistant-turns.ts"
 import { toAssistantMessage } from "#lib/server/assistant-wire.ts"
 
 const PAGE_KIND = "assistant-messages"
@@ -71,6 +72,23 @@ export const GET = async ({ params, request }: RequestEvent) => {
       ),
     )
     return pageResponse({ data, nextCursor: page.nextCursor })
+  } catch (e) {
+    return handleError(e)
+  }
+}
+
+export const DELETE = async ({ params, request }: RequestEvent) => {
+  try {
+    const { auth, userId, session } = await requireAssistantSession(request, params)
+    if (await isAssistantTurnActive({ tenantId: auth.tenantId, userId, sessionId: session.id })) {
+      throw new ApiError(409, "Another assistant turn is running in this session", "session_busy", {
+        details: { sessionId: session.id },
+      })
+    }
+    await db()
+      .delete(chatMessageTable)
+      .where(and(eq(chatMessageTable.sessionId, session.id), eq(chatMessageTable.tenantId, auth.tenantId)))
+    return new Response(null, { status: 204, headers: NO_STORE })
   } catch (e) {
     return handleError(e)
   }

@@ -85,6 +85,7 @@ impl AppState {
             && self.overlay.is_none()
             && self.questions.is_empty()
             && self.permissions.is_empty()
+            && !self.policy_hold_shown()
             && self.reverse_search.is_none()
             && !self.auth_state.blocks_ui()
             && !self.config_state.blocks_ui()
@@ -145,6 +146,15 @@ impl AppState {
             return None;
         }
 
+        if self.policy_hold_shown() {
+            if let Event::Key(key) = &event
+                && key.kind == KeyEventKind::Press
+            {
+                return self.policy_hold_key(key.code);
+            }
+            return None;
+        }
+
         if self.overlay.is_none() && self.model_availability_shown() {
             if let Event::Key(key) = &event
                 && key.kind == KeyEventKind::Press
@@ -198,6 +208,8 @@ impl AppState {
             && !self.file_popup_active()
             && !self.slash_popup_active()
         {
+            let direction = if key.code == KeyCode::BackTab { -1 } else { 1 };
+            self.cycle_mode(direction);
             return None;
         }
 

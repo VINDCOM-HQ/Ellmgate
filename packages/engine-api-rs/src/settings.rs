@@ -116,6 +116,43 @@ pub struct EffectiveSettings {
     pub session_exports: Option<SessionExportPolicy>,
     pub effort_policy: Option<EffortPolicy>,
     pub logging: Option<ManagedLogging>,
+    pub execution: ExecutionStatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ElevatedExecutionMode {
+    Refuse,
+    Approve,
+    Allow,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrivilegeKind {
+    SystemAccount,
+    ServiceAccount,
+    Administrators,
+    FullToken,
+    HighIntegrity,
+    PrivilegedGroup,
+    PrivilegedRight,
+    Root,
+    Capabilities,
+    UsernsRoot,
+    Undetermined,
+    UnsupportedOs,
+    Elevatable,
+    SilentElevation,
+    RootEquivalentGroup,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ExecutionStatus {
+    pub elevated: bool,
+    pub kinds: Vec<PrivilegeKind>,
+    pub effective: ElevatedExecutionMode,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

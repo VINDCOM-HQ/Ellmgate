@@ -9,6 +9,11 @@
       "type": "string",
       "minLength": 1
     },
+    "requiredEngineContract": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+    },
     "licenseBlockedReason": {
       "type": "string",
       "enum": [
@@ -22,6 +27,12 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/PolicyRule"
+      }
+    },
+    "controls": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PolicyControl"
       }
     },
     "approvedModels": {
@@ -151,8 +162,23 @@
         "type": "string"
       }
     },
+    "policyBlock": {
+      "$ref": "#/$defs/PolicyBlock"
+    },
+    "elevatedExecution": {
+      "$ref": "#/$defs/ElevatedExecution"
+    },
     "logging": {
       "$ref": "#/$defs/Logging"
+    },
+    "documents": {
+      "$ref": "#/$defs/Documents"
+    },
+    "auditFingerprint": {
+      "$ref": "#/$defs/AuditFingerprint"
+    },
+    "auditRecording": {
+      "$ref": "#/$defs/AuditRecording"
     },
     "extensions": {
       "$ref": "#/$defs/Extensions"
@@ -181,6 +207,10 @@
     "PolicyRule": {
       "type": "object",
       "properties": {
+        "ruleId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+        },
         "permission": {
           "type": "string",
           "minLength": 1
@@ -220,7 +250,15 @@
             "allow",
             "deny",
             "ask",
-            "ask_allow_session"
+            "ask_allow_session",
+            "ask_every_time"
+          ]
+        },
+        "onBlock": {
+          "type": "string",
+          "enum": [
+            "end_turn",
+            "continue"
           ]
         }
       },
@@ -228,6 +266,114 @@
         "permission",
         "pattern",
         "action"
+      ],
+      "additionalProperties": false
+    },
+    "PolicyControl": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "params": {
+          "type": "object"
+        },
+        "onBlock": {
+          "type": "string",
+          "enum": [
+            "end_turn",
+            "continue"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "PolicyBlock": {
+      "type": "object",
+      "properties": {
+        "default": {
+          "type": "string",
+          "enum": [
+            "end_turn",
+            "continue"
+          ]
+        },
+        "allowPolicyOverride": {
+          "type": "boolean"
+        },
+        "perTurnLimit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "perSessionLimit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      },
+      "required": [
+        "default",
+        "allowPolicyOverride",
+        "perTurnLimit",
+        "perSessionLimit"
+      ],
+      "additionalProperties": false
+    },
+    "ElevatedExecution": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "refuse",
+            "approve",
+            "allow"
+          ]
+        },
+        "privilegeEscalation": {
+          "type": "string",
+          "enum": [
+            "deny",
+            "controls"
+          ]
+        },
+        "boundTo": {
+          "type": "object",
+          "properties": {
+            "subject": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "deviceKeyThumbprint": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          },
+          "required": [
+            "subject",
+            "deviceKeyThumbprint"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "mode",
+        "privilegeEscalation",
+        "boundTo"
       ],
       "additionalProperties": false
     },
@@ -1106,6 +1252,24 @@
                 },
                 "sdkPackages": {
                   "type": "boolean"
+                },
+                "aiAgents": {
+                  "type": "boolean"
+                },
+                "mcpServers": {
+                  "type": "boolean"
+                },
+                "agentPlugins": {
+                  "type": "boolean"
+                },
+                "apiKeys": {
+                  "type": "boolean"
+                },
+                "agentPosture": {
+                  "type": "boolean"
+                },
+                "accountType": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -1124,6 +1288,15 @@
               "items": {
                 "type": "string",
                 "minLength": 1
+              }
+            },
+            "workEmailDomains": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "string",
+                "maxLength": 253,
+                "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
               }
             }
           },
@@ -1522,6 +1695,65 @@
       ],
       "additionalProperties": false
     },
+    "Documents": {
+      "type": "object",
+      "properties": {
+        "pagePreviewsToModel": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "pagePreviewsToModel"
+      ],
+      "additionalProperties": false
+    },
+    "AuditFingerprint": {
+      "type": "object",
+      "properties": {
+        "scheme": {
+          "const": 2
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        }
+      },
+      "required": [
+        "scheme",
+        "version",
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    "AuditRecording": {
+      "type": "object",
+      "properties": {
+        "detail": {
+          "type": "string",
+          "enum": [
+            "decisions",
+            "full"
+          ]
+        },
+        "destination": {
+          "type": "string",
+          "enum": [
+            "both",
+            "os_log",
+            "console"
+          ]
+        }
+      },
+      "required": [
+        "detail"
+      ],
+      "additionalProperties": false
+    },
     "NetworkProxy": {
       "type": "object",
       "properties": {
@@ -1567,50 +1799,17 @@
     "Extensions": {
       "type": "object",
       "properties": {
-        "hiveMind": {
-          "type": "object",
-          "properties": {
-            "enabled": {
-              "type": "boolean"
-            },
-            "participationMode": {
-              "type": "string",
-              "enum": [
-                "enabled",
-                "mandatory"
-              ]
-            },
-            "collections": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "projects": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "teams": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "required": [
-            "enabled",
-            "participationMode",
-            "collections",
-            "projects",
-            "teams"
-          ],
-          "additionalProperties": false
+        "shadowAiCatalogue": {
+          "type": "object"
         }
       },
       "required": [],
-      "additionalProperties": false
+      "propertyNames": {
+        "pattern": "^[a-z][A-Za-z0-9]{0,63}$"
+      },
+      "additionalProperties": {
+        "type": "object"
+      }
     },
     "PluginAuth": {
       "type": "object",

@@ -26,6 +26,25 @@
       "surfaces": ["webui", "integration"]
     },
     {
+      "id": "gateway.agent-tools.policy-controls",
+      "title": "Organisation controls that apply in every app govern the gateway's own tools for a signed-in person: No network turns web search and web fetch off, Read-Only refuses an MCP or plugin tool that is not on its read-only list, and a Tool Access deny refuses the direct web routes with 403 policy_blocked before anything leaves the gateway",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": [
+        "POST|PATCH /api/v1/policies (controls block_network|read_only|maximum_restriction, rules)",
+        "/policies"
+      ],
+      "surfaces": ["webui"]
+    },
+    {
+      "id": "gateway.agent-tools.policy-block-ends-turn",
+      "title": "An organisation block of a gateway tool call follows the deployment's on-block setting: with end the turn the turn finishes as policy_blocked after the batch and the model is not asked again; at the per-session limit the WebUI session is held until the person acknowledges it",
+      "edition": "community",
+      "enforcedBy": "gateway",
+      "configuredAt": ["PATCH /api/v1/settings/policy-block", "POST|PATCH /api/v1/policies (onBlock)", "/policies"],
+      "surfaces": ["webui"]
+    },
+    {
       "id": "gateway.agent-tools.persona-permission-rules",
       "title": "A persona's permission rules govern declarative plugin tools and the gateway's own tools (webfetch, websearch, task) as they govern MCP tools, on every surface: a deny refuses the call before it runs, an ask asks the person on the WebUI (a session approval is offered only for the gateway's own tools, never for a plugin tool without trusted risk) and refuses the call with 403 approval_required where no person can be asked, and a pattern matches the same target as on the engine (the URL for webfetch, the query for websearch, the sub-agent for task, the argument key for a plugin tool)",
       "edition": "community",

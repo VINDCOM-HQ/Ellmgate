@@ -8,6 +8,8 @@ const mockResolveGatewayTenantId = mock(async () => DEPLOYMENT_TENANT)
 const mockInsert = mock(async (_values: unknown) => {})
 const mockIsAuditTrailLicensed = mock(async (_tenantId: string): Promise<boolean> => true)
 const mockRecordGatewayChatMetrics = mock(async (_tenantId: string, _outcome: string) => {})
+const mockFullDetail = mock(async (_tenantId: string): Promise<boolean> => true)
+mock.module("#lib/server/audit-detail-edition.ts", () => ({ recordsFullAuditDetail: mockFullDetail }))
 mock.module("#lib/server/agent-caller.ts", () => ({ findAgentCallerUser: async () => ({ id: "test-user" }) }))
 mock.module("#lib/server/department-utils.ts", () => ({
   resolvePrimaryDepartmentAt: async () => ({ departmentId: "test-department" }),
@@ -48,6 +50,8 @@ mock.module("#db", () => ({
 }))
 
 const { POST } = await import("./+server")
+const Receipts = await import("#lib/server/audit-ingest-receipt.ts")
+Receipts.useAuditReceiptStore(Receipts.createMemoryAuditReceiptStore())
 
 function makeRequest(body: unknown, key: string | null = freshIdempotencyKey()): Request {
   return new Request("http://localhost/internal/v1/gateway/audit-events", {
@@ -81,6 +85,8 @@ describe("POST /internal/v1/gateway/audit-events", () => {
     mockIsAuditTrailLicensed.mockReset()
     mockIsAuditTrailLicensed.mockImplementation(async () => true)
     mockRecordGatewayChatMetrics.mockClear()
+    mockFullDetail.mockReset()
+    mockFullDetail.mockImplementation(async () => true)
   })
 
   it("accepts integration attribution fields", async () => {
@@ -167,9 +173,41 @@ describe("POST /internal/v1/gateway/audit-events", () => {
     })
   })
 
+  it("keeps only the chat outcome detail without the auditTrail licence", async () => {
+    mockFullDetail.mockImplementation(async () => false)
+    const res = await POST({
+      request: makeRequest({
+        ...baseEvent,
+        sessionId: "e5555555-5555-4555-8555-555555555555",
+        integrationKeyId: "d4444444-4444-4444-8444-444444444444",
+        authMethod: "integration_key",
+        userAgent: "curl/8",
+        wireUserHash: "a".repeat(64),
+        llmToolCallCount: 2,
+        attachmentCount: 3,
+        attachmentBytes: 10,
+        recordMetrics: true,
+      }),
+    } as never)
+    expect(res.status).toBe(202)
+    expect(mockFullDetail).toHaveBeenCalledWith(DEPLOYMENT_TENANT)
+    const payload = mockInsert.mock.calls[0]![0] as { action: string; details: Record<string, unknown> }
+    expect(payload.action).toBe("gateway.chat.success")
+    expect(payload.details).toEqual({
+      modelId: "gpt-4",
+      providerId: "openai",
+      integrationKeyId: "d4444444-4444-4444-8444-444444444444",
+      authMethod: "integration_key",
+      sessionId: "e5555555-5555-4555-8555-555555555555",
+    })
+    expect(mockRecordGatewayChatMetrics).toHaveBeenCalledTimes(1)
+  })
+
   it("keeps the route free of any audit trail licence gate", async () => {
     const source = await Bun.file(new URL("./+server.ts", import.meta.url)).text()
-    expect(source).not.toMatch(/isAuditTrailLicensed|licenseFeatureRequired|requireLicenseFeature|observability-license/)
+    expect(source).not.toMatch(
+      /isAuditTrailLicensed|licenseFeatureRequired|requireLicenseFeature|observability-license/,
+    )
   })
 
   it("records chat metrics by default for older gateways", async () => {

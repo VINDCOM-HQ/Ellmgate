@@ -20,11 +20,19 @@ function routePathOf(file: string): string {
   return `/${segments.map((segment) => segment.replace(/^\[(.+)\]$/, "{$1}")).join("/")}`
 }
 
+function isExtensionMount(file: string): boolean {
+  return relative(INTERNAL_ROOT, file)
+    .split(sep)
+    .some((segment) => segment.startsWith("[..."))
+}
+
 function consoleEndpoints(): string[] {
-  return handlerFiles(INTERNAL_ROOT).flatMap((file) => {
-    const source = readFileSync(file, "utf8")
-    return Array.from(source.matchAll(METHOD_EXPORT), (match) => `${match[1]} ${routePathOf(file)}`)
-  })
+  return handlerFiles(INTERNAL_ROOT)
+    .filter((file) => !isExtensionMount(file))
+    .flatMap((file) => {
+      const source = readFileSync(file, "utf8")
+      return Array.from(source.matchAll(METHOD_EXPORT), (match) => `${match[1]} ${routePathOf(file)}`)
+    })
 }
 
 function normalised(endpoint: string): string {

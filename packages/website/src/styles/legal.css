@@ -81,6 +81,15 @@
     color: var(--foreground);
   }
 
+  @media (max-width: 1023.98px) {
+    .legal-toc a {
+      display: flex;
+      align-items: center;
+      min-height: 2.75rem;
+      padding-block: 0;
+    }
+  }
+
   .legal-prose {
     max-width: 48rem;
     font-size: 1rem;

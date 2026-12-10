@@ -39,7 +39,7 @@ const { resolveOwner } = await import("./disaster-recovery/owner")
 const { userMemoryOwnerId } = await import("./user-memory-owner")
 const { resolveObserverUserId } = await import("./mcp-discovery-store")
 const { resolvePrincipalForGateway } = await import("./gateway-principal")
-const { createHiveMindConsoleServerHost } = await import("./enterprise/hosts/hivemind-host")
+const { createConsoleExtensionsHost } = await import("./enterprise/hosts/console-extensions-host")
 
 const TENANT = "a1000000-0000-4000-8000-000000000001"
 const OTHER_USERS_CONSOLE_ID = "d1000000-0000-4000-8000-0000000000c1"
@@ -112,7 +112,9 @@ describe("subject lookups match the caller's own subject space", () => {
   }
 
   it("the disaster recovery owner lookup still refuses a disabled owner", async () => {
-    captured.rows = [{ id: OTHER_USERS_CONSOLE_ID, email: "o@example.test", authSource: "local", isOwner: true, enabled: false }]
+    captured.rows = [
+      { id: OTHER_USERS_CONSOLE_ID, email: "o@example.test", authSource: "local", isOwner: true, enabled: false },
+    ]
     expect(await resolveOwner(caller("console"))).toBeNull()
   })
 
@@ -150,7 +152,9 @@ describe("gateway principal resolution for an external issuer", () => {
 
   it("matches the configured IdP's column only, so a subject equal to another user's console id never picks that user", async () => {
     captured.rows = []
-    await expect(resolvePrincipalForGateway(input, { localIssuer: LOCAL_ISSUER })).rejects.toMatchObject({ status: 404 })
+    await expect(resolvePrincipalForGateway(input, { localIssuer: LOCAL_ISSUER })).rejects.toMatchObject({
+      status: 404,
+    })
     expectOnlyColumn(only(), "idp_user_id")
   })
 
@@ -163,8 +167,8 @@ describe("gateway principal resolution for an external issuer", () => {
   })
 })
 
-describe("HiveMind subject candidates", () => {
-  const host = createHiveMindConsoleServerHost()
+describe("Enterprise extension subject candidates", () => {
+  const host = createConsoleExtensionsHost()
 
   it("answers a directory id with that console user alone, even when another user's IdP subject equals it", async () => {
     captured.rows = [{ id: OTHER_USERS_CONSOLE_ID, idpUserId: null, entraObjectId: null, enabled: true }]

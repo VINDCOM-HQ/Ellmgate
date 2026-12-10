@@ -62,7 +62,7 @@ The MSI installs to `C:\Program Files\Ellmgate`, locks the folder to administrat
 ## macOS pkg
 
 :::caution
-A self-built macOS package cannot run its engine. The release Desktop app, TUI and VS Code extension start only an engine signed with Ellmgate's Apple Developer ID, and use only a keychain helper signed the same way. There is no setting that turns this check off. Signing and notarising your own macOS release needs your own Apple Developer Program membership and certificates, and is your responsibility; these pages do not cover it. Build the pkg here only to inspect or test the installer. To run Ellmgate from source on a Mac, use a development build from [`DEVELOPMENT.md`](https://github.com/VINDCOM-HQ/ellmgate/blob/main/DEVELOPMENT.md), or the WebUI.
+A self-built macOS package cannot run its engine. The release Desktop app, TUI and VS Code extension start only an engine signed with Ellmgate's Apple Developer ID, and use only a keychain helper signed the same way. There is no setting that turns this check off. Signing and notarising your own macOS release needs your own Apple Developer Program membership and certificates, and is your responsibility; these pages do not cover it. Build the pkg here only to inspect or test the installer. To run Ellmgate from source on a Mac, use the development builds in [Run from Source](/build/run-from-source), or the WebUI.
 :::
 
 The pkg holds a universal app and universal binaries, for Apple silicon and Intel. Build on a Mac with the Xcode command-line tools and both Rust targets, from the repository root.

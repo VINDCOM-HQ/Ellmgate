@@ -1,5 +1,9 @@
 pub(crate) mod client;
+pub(crate) mod console_compat;
+pub(crate) mod fingerprint;
 pub(crate) mod queue;
+pub(crate) mod record;
+pub(crate) mod routing;
 pub(crate) mod seal;
 mod send;
 pub(crate) mod sink;
@@ -13,10 +17,13 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use crate::AppState;
+use crate::audit_sink_seam::AuditDestination;
+use ellmgate_engine_api::client_audit::ClientAuditKind;
+
 use crate::device_api::audit_batch::{
     AuditActor, AuditAgentType, AuditBatch, AuditBatchEntry, AuditMachine, DeviceAuditEvent,
     MAX_BATCH_SIZE, RuleSource, ToolCallAction, ToolCallAuditEvent, ToolCallCategory,
-    ToolCallDetails,
+    ToolCallDetails, ToolCallOutcome,
 };
 use crate::enrollment::console::{
     AdminConsole, ConsoleConsumer, InvalidAdminConsole, resolve_admin_console_for,
@@ -43,11 +50,16 @@ const UNATTRIBUTED_ACTOR_ID: &str = "engine";
 const UNATTRIBUTED_ACTOR_EMAIL: &str = "agent@ellmgate.invalid";
 const UNATTRIBUTED_ACTOR_NAME: &str = "Ellmgate Engine";
 pub(crate) const WITHHELD: &str = "redacted";
+pub(crate) const RECORDING_KEY: &str = "auditRecording";
 
 const EVENT_ID_ALLOWED: u64 = 2000;
 const EVENT_ID_DENIED: u64 = 2001;
 const EVENT_ID_ASK_APPROVED: u64 = 2002;
 const EVENT_ID_ASK_REJECTED: u64 = 2003;
+const EVENT_ID_EXECUTED: u64 = 2004;
+const EVENT_ID_REPEATED_BLOCK: u64 = 2005;
+const EVENT_ID_ELEVATED_REFUSED: u64 = 2006;
+const EVENT_ID_ELEVATED_SESSION: u64 = 2007;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SendOutcome {
@@ -68,6 +80,10 @@ pub(crate) struct Reply {
 
 pub(crate) trait BatchSender: Send + Sync {
     fn send(&self, key: String, body: String) -> BoxFuture<'_, Option<Reply>>;
+
+    fn send_report(&self, _body: String) -> BoxFuture<'_, Option<Reply>> {
+        Box::pin(async { None })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +94,7 @@ pub(crate) struct AuditIdentity {
 
 type IdentitySource = Box<dyn Fn() -> AuditIdentity + Send + Sync>;
 type ClockSource = Box<dyn Fn() -> u64 + Send + Sync>;
+type ConsoleContractSource = Box<dyn Fn() -> Option<u32> + Send + Sync>;
 
 #[derive(Debug, Clone)]
 pub(crate) struct MachineInfo {
@@ -92,17 +109,6 @@ impl MachineInfo {
             agent_version: ellmgate_product_version::current().to_string(),
         }
     }
-}
-
-fn pattern_fingerprint(patterns: Option<&Value>) -> Option<String> {
-    let list = patterns?.as_array()?;
-    let values: Vec<&str> = list.iter().filter_map(Value::as_str).collect();
-    if values.is_empty() {
-        return None;
-    }
-    let mut hasher = Sha256::new();
-    hasher.update(values.join("\u{1e}").as_bytes());
-    Some(format!("sha256:{:x}", hasher.finalize()))
 }
 
 pub(crate) fn unattributed_actor() -> AuditActor {
@@ -123,10 +129,119 @@ pub(crate) fn withheld_machine(machine: &MachineInfo, agent_type: AuditAgentType
     }
 }
 
+fn executed_outcome(action: ToolCallAction, properties: &Value) -> Option<ToolCallOutcome> {
+    (action == ToolCallAction::Executed).then(|| {
+        match properties.get("outcome").and_then(Value::as_str) {
+            Some("error") => ToolCallOutcome::Error,
+            Some("cancelled") => ToolCallOutcome::Cancelled,
+            _ => ToolCallOutcome::Success,
+        }
+    })
+}
+
 pub(crate) fn map_bus_event(
     payload: &Value,
     machine: &MachineInfo,
     agent_type: &str,
+) -> Option<ToolCallAuditEvent> {
+    map_bus_event_keyed(
+        payload,
+        machine,
+        agent_type,
+        fingerprint::current_key().as_deref(),
+    )
+}
+
+fn count_of(properties: &Value, key: &str) -> Option<u32> {
+    properties
+        .get(key)
+        .and_then(Value::as_u64)
+        .and_then(|value| u32::try_from(value).ok())
+}
+
+fn repeated_block_event(
+    properties: &Value,
+    machine: &MachineInfo,
+    agent_type: AuditAgentType,
+) -> ToolCallAuditEvent {
+    let text = |key: &str| {
+        properties
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
+    ToolCallAuditEvent {
+        event_id: EVENT_ID_REPEATED_BLOCK,
+        timestamp: crate::clock::iso8601_millis(crate::clock::now_ms()),
+        tenant_id: NIL_TENANT_ID.to_string(),
+        actor: unattributed_actor(),
+        machine: withheld_machine(machine, agent_type),
+        category: ToolCallCategory::ToolCall,
+        action: ToolCallAction::RepeatedBlock,
+        details: ToolCallDetails {
+            session_id: text("sessionId"),
+            tool_name: String::new(),
+            rule_source: RuleSource::Admin,
+            pattern: None,
+            outcome: None,
+            latency_ms: None,
+            class: Some(text("class")).filter(|class| !class.is_empty()),
+            blocks: count_of(properties, "blocks"),
+            limit: count_of(properties, "limit"),
+        },
+    }
+}
+
+fn elevated_event(
+    action: ToolCallAction,
+    properties: &Value,
+    machine: &MachineInfo,
+    agent_type: AuditAgentType,
+) -> ToolCallAuditEvent {
+    let text = |key: &str| {
+        properties
+            .get(key)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string()
+    };
+    let event_id = if action == ToolCallAction::ElevatedRefused {
+        EVENT_ID_ELEVATED_REFUSED
+    } else {
+        EVENT_ID_ELEVATED_SESSION
+    };
+    ToolCallAuditEvent {
+        event_id,
+        timestamp: crate::clock::iso8601_millis(crate::clock::now_ms()),
+        tenant_id: NIL_TENANT_ID.to_string(),
+        actor: unattributed_actor(),
+        machine: withheld_machine(machine, agent_type),
+        category: ToolCallCategory::ToolCall,
+        action,
+        details: ToolCallDetails {
+            session_id: text("sessionId"),
+            tool_name: text("toolName"),
+            rule_source: if text("source") == "default" {
+                RuleSource::Default
+            } else {
+                RuleSource::Admin
+            },
+            pattern: None,
+            outcome: None,
+            latency_ms: None,
+            class: Some(String::from("elevated_execution")),
+            blocks: None,
+            limit: None,
+        },
+    }
+}
+
+pub(crate) fn map_bus_event_keyed(
+    payload: &Value,
+    machine: &MachineInfo,
+    agent_type: &str,
+    key: Option<&fingerprint::FingerprintKey>,
 ) -> Option<ToolCallAuditEvent> {
     let event_type = payload.get("type").and_then(Value::as_str)?;
     let properties = payload.get("properties")?;
@@ -150,6 +265,30 @@ pub(crate) fn map_bus_event(
             EVENT_ID_ASK_REJECTED,
             RuleSource::User,
         ),
+        "enterprise.tool_call.executed" => (
+            ToolCallAction::Executed,
+            EVENT_ID_EXECUTED,
+            RuleSource::Default,
+        ),
+        "policy.repeated_block" => {
+            return Some(repeated_block_event(properties, machine, agent_type));
+        }
+        "execution.elevated_refused" => {
+            return Some(elevated_event(
+                ToolCallAction::ElevatedRefused,
+                properties,
+                machine,
+                agent_type,
+            ));
+        }
+        "execution.elevated_session" => {
+            return Some(elevated_event(
+                ToolCallAction::ElevatedSession,
+                properties,
+                machine,
+                agent_type,
+            ));
+        }
         _ => return None,
     };
     let text = |key: &str| {
@@ -172,7 +311,14 @@ pub(crate) fn map_bus_event(
             session_id: text("sessionId"),
             tool_name: text("toolName"),
             rule_source,
-            pattern: pattern_fingerprint(properties.get("patterns")),
+            pattern: fingerprint::pattern_fingerprint(key, properties.get("patterns")),
+            outcome: executed_outcome(action, properties),
+            latency_ms: (action == ToolCallAction::Executed)
+                .then(|| properties.get("latencyMs").and_then(Value::as_u64))
+                .flatten(),
+            class: None,
+            blocks: None,
+            limit: None,
         },
     })
 }
@@ -346,6 +492,8 @@ fn sequence_events(
             owner: owner.to_string(),
             sequence,
             event,
+            record: None,
+            routed: false,
             seal: None,
         });
     }
@@ -353,13 +501,35 @@ fn sequence_events(
 
 pub(crate) const CLIENT_QUOTA_DIVISOR: usize = 4;
 
-fn is_policy_decision(entry: &Entry) -> bool {
-    matches!(entry.event, DeviceAuditEvent::ToolCall(_))
+fn is_routine_tool_record(entry: &Entry) -> bool {
+    match &entry.event {
+        DeviceAuditEvent::ToolCall(event) => match event.action {
+            ToolCallAction::Allowed => true,
+            ToolCallAction::Executed => event.details.outcome == Some(ToolCallOutcome::Success),
+            ToolCallAction::Denied
+            | ToolCallAction::AskApproved
+            | ToolCallAction::AskRejected
+            | ToolCallAction::RepeatedBlock
+            | ToolCallAction::ElevatedRefused
+            | ToolCallAction::ElevatedSession => false,
+        },
+        DeviceAuditEvent::Client(_) => false,
+    }
 }
 
 fn is_client_record(entry: &Entry) -> bool {
     matches!(entry.event, DeviceAuditEvent::Client(_))
 }
+
+fn is_routine_client_record(entry: &Entry) -> bool {
+    matches!(
+        &entry.event,
+        DeviceAuditEvent::Client(record) if record.action == ClientAuditKind::TokenRefresh
+    )
+}
+
+const OVERFLOW_ORDER: [fn(&Entry) -> bool; 3] =
+    [is_routine_tool_record, is_routine_client_record, |_| true];
 
 fn drop_oldest(state: &mut QueueState, matches: fn(&Entry) -> bool, count: usize) -> usize {
     let mut remaining = count;
@@ -383,15 +553,13 @@ fn enforce_bound(state: &mut QueueState, max_buffer: usize) -> u64 {
         .iter()
         .filter(|entry| is_client_record(entry))
         .count();
-    let mut dropped = drop_oldest(
-        state,
-        is_client_record,
-        clients.saturating_sub(client_quota(max_buffer)),
-    );
-    let excess = state.pending.len().saturating_sub(max_buffer);
-    dropped += drop_oldest(state, |entry| !is_policy_decision(entry), excess);
-    let excess = state.pending.len().saturating_sub(max_buffer);
-    dropped += drop_oldest(state, |_| true, excess);
+    let over_quota = clients.saturating_sub(client_quota(max_buffer));
+    let mut dropped = drop_oldest(state, is_routine_client_record, over_quota);
+    dropped += drop_oldest(state, is_client_record, over_quota - dropped);
+    for matches in OVERFLOW_ORDER {
+        let excess = state.pending.len().saturating_sub(max_buffer);
+        dropped += drop_oldest(state, matches, excess);
+    }
     dropped as u64
 }
 
@@ -405,6 +573,8 @@ fn bound_spill(spill: &mut Vec<(AuditIdentity, DeviceAuditEvent)>, max_buffer: u
                 owner: String::new(),
                 sequence: 0,
                 event,
+                record: None,
+                routed: false,
                 seal: None,
             })
             .collect(),
@@ -432,8 +602,16 @@ fn adopt_orphans(state: &mut QueueState, owner: &str) {
     }
 }
 
-fn select_batch(state: &QueueState, owner: &str, batch_size: usize) -> Option<Batch> {
-    let mine = state.pending.iter().filter(|entry| entry.owner == owner);
+fn select_batch(
+    state: &QueueState,
+    owner: &str,
+    batch_size: usize,
+    console_contract: Option<u32>,
+) -> Option<Batch> {
+    let mine = state
+        .pending
+        .iter()
+        .filter(|entry| entry.owner == owner && console_compat::sendable(entry, console_contract));
     let first = mine.clone().next()?;
     let selected: Vec<&Entry> = mine
         .filter(|entry| entry.device_id == first.device_id)
@@ -444,9 +622,17 @@ fn select_batch(state: &QueueState, owner: &str, batch_size: usize) -> Option<Ba
         agent_type: first.event.machine().agent_type,
         events: selected
             .iter()
-            .map(|entry| AuditBatchEntry {
-                sequence: entry.sequence,
-                event: entry.event.clone(),
+            .map(|entry| match &entry.record {
+                Some(record) => AuditBatchEntry {
+                    sequence: entry.sequence,
+                    event: None,
+                    record: Some(record.clone()),
+                },
+                None => AuditBatchEntry {
+                    sequence: entry.sequence,
+                    event: Some(entry.event.clone()),
+                    record: None,
+                },
             })
             .collect(),
     };
@@ -463,10 +649,37 @@ fn select_batch(state: &QueueState, owner: &str, batch_size: usize) -> Option<Ba
     })
 }
 
+type RoutingSource = Box<dyn Fn() -> routing::Routing + Send + Sync>;
+type ForwardSink = Box<dyn Fn(&routing::Forward) + Send + Sync>;
+
+#[cfg(not(test))]
+fn default_routing() -> RoutingSource {
+    Box::new(routing::live_routing)
+}
+
+#[cfg(test)]
+fn default_routing() -> RoutingSource {
+    Box::new(routing::unsigned_full_detail)
+}
+
+#[cfg(not(test))]
+fn default_console_contract() -> ConsoleContractSource {
+    Box::new(crate::console_contract::for_configured_console)
+}
+
+#[cfg(test)]
+fn default_console_contract() -> ConsoleContractSource {
+    Box::new(|| Some(crate::console_contract::RELEASE_CONTRACT))
+}
+
 pub(crate) struct Uploader {
     owner: String,
     identity: IdentitySource,
     clock: ClockSource,
+    routing: RoutingSource,
+    console_contract: ConsoleContractSource,
+    forward: ForwardSink,
+    last_liveness_ms: u64,
     store: Box<dyn QueueStore>,
     max_buffer: usize,
     batch_size: usize,
@@ -493,6 +706,10 @@ impl Uploader {
             owner: owner_token(),
             identity,
             clock,
+            routing: default_routing(),
+            console_contract: default_console_contract(),
+            forward: Box::new(|item: &routing::Forward| sink::forward_record(item)),
+            last_liveness_ms: 0,
             store,
             max_buffer: DEFAULT_MAX_BUFFER,
             batch_size: DEFAULT_BATCH_SIZE,
@@ -515,20 +732,42 @@ impl Uploader {
         self
     }
 
+    #[cfg(test)]
+    pub(crate) fn with_console_contract(mut self, source: ConsoleContractSource) -> Self {
+        self.console_contract = source;
+        self
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_routing(mut self, routing: RoutingSource, forward: ForwardSink) -> Self {
+        self.routing = routing;
+        self.forward = forward;
+        self.spill.clear();
+        self
+    }
+
     fn transact(&mut self, select: bool) -> Option<Observed> {
         let owner = self.owner.clone();
         let now = (self.clock)();
         let max_buffer = self.max_buffer;
         let batch_size = self.effective_batch_size();
         let spilled = self.spill.clone();
+        let routing = (self.routing)();
+        let console_contract = if select {
+            (self.console_contract)()
+        } else {
+            None
+        };
         let mut observed = Observed::default();
+        let mut forwards = Vec::new();
         let committed = self.store.transact(&mut |state: &mut QueueState| {
             register_owner(state, &owner, now);
             sequence_events(state, &owner, spilled.clone());
+            forwards = routing::route_records(state, &routing, now);
             let dropped = enforce_bound(state, max_buffer);
             let batch = if select {
                 adopt_orphans(state, &owner);
-                select_batch(state, &owner, batch_size)
+                select_batch(state, &owner, batch_size, console_contract)
             } else {
                 None
             };
@@ -540,6 +779,9 @@ impl Uploader {
         });
         if !committed {
             return None;
+        }
+        for item in &forwards {
+            (self.forward)(item);
         }
         self.spill.clear();
         self.observed_pending = observed.pending;
@@ -569,8 +811,63 @@ impl Uploader {
     }
 
     pub(crate) fn enqueue_as(&mut self, identity: AuditIdentity, event: DeviceAuditEvent) {
+        let Some(event) = routing::for_edition(event, (self.routing)().full_detail) else {
+            return;
+        };
         self.spill.push((identity, event));
         self.sync();
+    }
+
+    pub(crate) fn due_report(&mut self) -> Option<queue::ReportWindow> {
+        let now = (self.clock)();
+        let mut found = None;
+        let committed = self.store.transact(&mut |state: &mut QueueState| {
+            found = routing::due_report(state, now);
+        });
+        committed.then_some(found).flatten()
+    }
+
+    pub(crate) fn report_body(&self, window: &queue::ReportWindow) -> String {
+        let routing = (self.routing)();
+        routing::report_body(window, routing.signer.as_deref()).to_string()
+    }
+
+    pub(crate) fn report_delivered(&mut self, window: &queue::ReportWindow) -> bool {
+        self.store.transact(&mut |state: &mut QueueState| {
+            routing::remove_report(state, window);
+        })
+    }
+
+    pub(crate) fn due_liveness(&mut self) -> Option<String> {
+        let now = (self.clock)();
+        let routing = (self.routing)();
+        let reporting = routing.effective_destination() == AuditDestination::OsLog;
+        if !reporting || now.saturating_sub(self.last_liveness_ms) < routing::LIVENESS_INTERVAL_MS {
+            return None;
+        }
+        let identity = (self.identity)();
+        let key = routing
+            .signer
+            .as_deref()
+            .map(|signer| signer.public_key().to_string());
+        let mut body = None;
+        let committed = self.store.transact(&mut |state: &mut QueueState| {
+            let open = state
+                .reports
+                .iter()
+                .any(|window| window.device_id == identity.device_id);
+            body = (!open).then(|| {
+                routing::liveness_body(
+                    state,
+                    &identity.device_id,
+                    &identity.agent_type,
+                    key.as_deref(),
+                )
+                .to_string()
+            });
+        });
+        self.last_liveness_ms = now;
+        committed.then_some(body).flatten()
     }
 
     pub(crate) fn pending_count(&self) -> usize {
@@ -744,6 +1041,59 @@ pub(crate) async fn flush(shared: &Mutex<Uploader>, sender: &dyn BatchSender) {
     }
 }
 
+fn report_delivered(reply: Option<&Reply>) -> Option<bool> {
+    let status = reply?.status;
+    match status {
+        200..=299 => Some(true),
+        400 | 409 | 413 | 422 => Some(false),
+        _ => None,
+    }
+}
+
+pub(crate) async fn flush_reports(shared: &Mutex<Uploader>, sender: &dyn BatchSender) {
+    for _ in 0..MAX_BATCHES_PER_FLUSH {
+        let next = shared
+            .lock()
+            .ok()
+            .and_then(|mut uploader| uploader.due_report());
+        let Some(window) = next else {
+            break;
+        };
+        let Some(body) = shared
+            .lock()
+            .ok()
+            .map(|uploader| uploader.report_body(&window))
+        else {
+            break;
+        };
+        let reply = sender.send_report(body).await;
+        let Some(delivered) = report_delivered(reply.as_ref()) else {
+            break;
+        };
+        if !delivered {
+            tracing::warn!(
+                records = window.records,
+                "the admin console refused an audit report; the window is discarded"
+            );
+        }
+        let removed = shared
+            .lock()
+            .ok()
+            .map(|mut uploader| uploader.report_delivered(&window))
+            .unwrap_or(false);
+        if !removed {
+            break;
+        }
+    }
+    let liveness = shared
+        .lock()
+        .ok()
+        .and_then(|mut uploader| uploader.due_liveness());
+    if let Some(body) = liveness {
+        let _ = sender.send_report(body).await;
+    }
+}
+
 fn report_drops(shared: &Mutex<Uploader>) {
     let report = shared
         .lock()
@@ -905,7 +1255,6 @@ pub(crate) fn enqueue_in(
 }
 
 pub(crate) fn submit(identity: AuditIdentity, event: DeviceAuditEvent) {
-    sink::forward(&identity, &event);
     enqueue_in(upload_state(), identity, event);
 }
 
@@ -974,6 +1323,7 @@ pub(crate) async fn watch(state: AppState) {
             .unwrap_or_else(|| Duration::from_secs(BASE_BACKOFF_SECS));
         tokio::time::sleep(delay).await;
         flush(&shared, &sender).await;
+        flush_reports(&shared, &sender).await;
         report_drops(&shared);
         if let Ok(uploader) = shared.lock() {
             tracing::debug!(
@@ -987,3 +1337,6 @@ pub(crate) async fn watch(state: AppState) {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod signed_tests;

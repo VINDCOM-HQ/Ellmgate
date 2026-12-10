@@ -372,6 +372,9 @@ describe("DELETE /api/v1/mcp-oauth-clients/[id] — audit and caching", () => {
       upstreamDeregistration: "succeeded",
     })
     expect(JSON.stringify(entry?.details)).not.toContain("issued-client")
+    const change = entry?.details?.change as { fields: string[]; masked: string[] } | undefined
+    expect(change?.fields).toEqual(expect.arrayContaining(["label", "registrationAccessToken"]))
+    expect(change?.masked).toContain("registrationAccessToken")
   })
 
   test("audits a failed reclaim so an orphan left behind is on the record", async () => {

@@ -1,18 +1,17 @@
 import type { Locator, Page } from "@playwright/test"
 import { test, expect } from "../../support/harness"
 import { dialogs } from "../../pages/dialogs"
-import { openProjectHeaderMenu, projectHeader } from "../../pages/projects"
-import { openSidebar } from "../../pages/sidebar"
+import { openProjectMenu, projectRow, showProjectList } from "../../pages/projects"
 import { en } from "../../support/ui-strings"
 
 const STARTUP_LABEL = en["projectEdit.setupScript"]
 const WIDE_DESKTOP = { width: 1400, height: 800 }
 
-async function openEditProjectDialog(page: Page) {
-  const menu = await openProjectHeaderMenu(page)
-  const editEntry = menu.getByRole("menuitem", { name: "Edit" }).first()
+async function openEditProjectDialog(page: Page, slug: string) {
+  const menu = await openProjectMenu(page, slug)
+  const editEntry = menu.getByRole("menuitem", { name: en["shared.btn.edit"] }).first()
   await expect(editEntry).toBeVisible()
-  await editEntry.click({ force: true })
+  await editEntry.click()
 
   const form = dialogs(page)
   await expect(form).toBeVisible()
@@ -33,19 +32,19 @@ async function submitAndClose(form: Locator, button: "Save" | "Cancel") {
 test("editing a project saves its name and setup script", async ({ page, inScratchProject }) => {
   await page.setViewportSize(WIDE_DESKTOP)
 
-  await inScratchProject(async () => {
-    await openSidebar(page)
+  await inScratchProject(async ({ routeSlug }) => {
+    await showProjectList(page)
     const suffix = crypto.randomUUID().slice(0, 8)
     const values = { name: `e2e project ${suffix}`, startup: `echo e2e_${suffix}` }
 
-    const form = await openEditProjectDialog(page)
+    const form = await openEditProjectDialog(page, routeSlug)
     await form.getByLabel("Name").fill(values.name)
     await form.getByLabel(STARTUP_LABEL).fill(values.startup)
     await submitAndClose(form, "Save")
 
-    await expect(projectHeader(page).first()).toContainText(values.name)
+    await expect(projectRow(page, routeSlug)).toContainText(values.name)
 
-    const reopened = await openEditProjectDialog(page)
+    const reopened = await openEditProjectDialog(page, routeSlug)
     await expectFormValues(reopened, values)
     await submitAndClose(reopened, "Cancel")
   })

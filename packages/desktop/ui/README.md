@@ -112,7 +112,7 @@ NODE_ENV=test bun run --cwd packages/desktop/ui test:unit
 
 ## E2E Testing
 
-Playwright starts a test-only Vite harness automatically via `webServer` (`bun run e2e:server`, `e2e/harness/`: its own `index.html`, `entry.tsx` and a browser `Host` in `browser-host.ts`). The harness is never built or shipped. UI tests need an ellmgate backend (defaults to `localhost:4096`).
+Playwright starts a test-only Vite harness automatically via `webServer` (`bun run e2e:server`, `e2e/harness/`: its own `index.html`, `entry.tsx` and a browser `Host` in `browser-host.ts`). Playwright runs the harness as a production bundle (built into the git-ignored `e2e/harness/dist` and served with `vite preview`); `bun run e2e:dev` serves it on the Vite dev server for interactive work. The harness is never shipped. UI tests need an ellmgate backend (defaults to `localhost:4096`).
 
 ```bash
 bunx playwright install

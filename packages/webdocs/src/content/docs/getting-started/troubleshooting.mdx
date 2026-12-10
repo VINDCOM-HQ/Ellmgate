@@ -32,6 +32,8 @@ If an app reports that no log file is written because your folder belongs to ano
 
 Installed builds log at the `info` level and ignore `ELLMGATE_LOG`, `RUST_LOG` and `ELLMGATE_LOG_DIR`. Your organisation may also collect engine logs centrally through the admin console.
 
+Development builds run from a clone of the repository log to a `.logs` folder in their working folder instead, or to the folder `ELLMGATE_LOG_DIR` names. See [Run from Source](/build/run-from-source#where-the-logs-are).
+
 ---
 
 ## Local data
@@ -55,7 +57,7 @@ All of your Ellmgate data is in one folder:
 
 The keys that protect your sign-in tokens and saved sessions, and the device keys, are in the operating system's credential store, so copying the folder to another machine or account does not make them readable.
 
-Do not edit or delete these folders while Ellmgate is running. To start afresh on a device, unenrol it first so the admin console knows.
+Do not edit or delete these folders while Ellmgate is running. To start afresh on a device, ask your IT administrator to unenrol it first so the admin console knows.
 
 ---
 
@@ -63,7 +65,7 @@ Do not edit or delete these folders while Ellmgate is running. To start afresh o
 
 ### Not enrolled or not configured
 
-The device has not been enrolled with your organisation's admin console, or has not yet received a verified configuration. Enrol it with the link or token from IT. Until the first configuration arrives, model requests are refused with "Waiting for configuration from your administrator", and the TUI shows **Configuration pending**. See [Enrolment and Sign-in](/getting-started/enrol-and-sign-in).
+The device has not been enrolled with your organisation's admin console, or has not yet received a verified configuration. Ask your IT administrator to enrol it. Until the first configuration arrives, model requests are refused with "Waiting for configuration from your administrator", and the TUI shows **Configuration pending**. See [Enrolment and Sign-in](/getting-started/enrol-and-sign-in).
 
 ### Sign-in problems
 

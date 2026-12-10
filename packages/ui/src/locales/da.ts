@@ -37,6 +37,8 @@ export const strings = {
   "kit.tool.refusal.policy": "Blokeret af politik",
   "kit.tool.refusal.rejected": "Afvist af dig",
   "kit.tool.refusal.dismissed": "Lukket",
+  "kit.tool.refusal.organisation": "Blokeret af din organisations politik",
+  "kit.tool.refusal.detailLabel": "Politikdetaljer",
   "kit.tool.refusal.reason": "Årsag: {{reason}}",
   "kit.tool.refusal.yourReason": "Din årsag: {{reason}}",
   "kit.count.file.one": "{{count}} fil",

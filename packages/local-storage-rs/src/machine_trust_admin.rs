@@ -137,6 +137,11 @@ pub fn is_elevated() -> Result<bool> {
 }
 
 #[cfg(target_os = "windows")]
+pub fn create_administrators_only_file(path: &Path) -> Result<std::fs::File> {
+    crate::windows_acl::create_administrators_only_file(path)
+}
+
+#[cfg(target_os = "windows")]
 mod platform {
     use std::ffi::OsStr;
     use std::fs::File;

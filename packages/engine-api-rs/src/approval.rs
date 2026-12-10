@@ -10,6 +10,8 @@ pub struct ApprovalRequest {
     pub patterns: Vec<String>,
     pub metadata: ApprovalMetadata,
     pub always_patterns: Vec<String>,
+    #[serde(default)]
+    pub allow_for_session: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub forced: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

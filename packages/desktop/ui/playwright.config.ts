@@ -16,6 +16,7 @@ const engineProxyEnv: Record<string, string> = engineProxyPrefix
     }
   : {}
 const reuse = !ci
+const harnessBuildAndStartMs = 300_000
 
 export default defineConfig({
   testDir: "./e2e/journeys",
@@ -36,7 +37,7 @@ export default defineConfig({
     command,
     url: baseURL,
     reuseExistingServer: reuse,
-    timeout: 120_000,
+    timeout: harnessBuildAndStartMs,
     stdout: "pipe",
     stderr: "pipe",
     env: {

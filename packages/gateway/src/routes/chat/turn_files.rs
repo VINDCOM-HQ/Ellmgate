@@ -14,6 +14,21 @@ pub(crate) fn omitted_note(count: u32) -> String {
     )
 }
 
+pub(crate) const TOOLS_UNAVAILABLE_HEADER: &str = "x-ellmgate-tools-unavailable";
+
+pub(crate) fn with_tools_notice(
+    mut response: axum::response::Response,
+    unavailable: bool,
+) -> axum::response::Response {
+    if unavailable {
+        response.headers_mut().insert(
+            axum::http::HeaderName::from_static(TOOLS_UNAVAILABLE_HEADER),
+            axum::http::HeaderValue::from_static("1"),
+        );
+    }
+    response
+}
+
 pub(crate) fn with_attachment_notice(
     mut response: axum::response::Response,
     omitted: u32,

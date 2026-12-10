@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { Page } from "@vindcom/platform-core/http/page"
+import { AuditFingerprint } from "@vindcom/platform-core/security/audit-fingerprint"
 import { eq, gte, ilike, like, lte, not, sql, type SQL } from "drizzle-orm"
 import { auditTrailTable } from "#schema"
 import {
@@ -20,6 +21,7 @@ export namespace AuditLogFilters {
     actor: z.string().trim().min(1).max(MAX_ACTOR_LENGTH).optional(),
     action: z.string().regex(ACTION_PREFIX).optional(),
     source: z.enum(AUDIT_SOURCES).optional(),
+    fingerprint: AuditFingerprint.Value.optional(),
   }
 
   export type Filters = {
@@ -28,6 +30,7 @@ export namespace AuditLogFilters {
     readonly actor?: string
     readonly action?: string
     readonly source?: AuditSource
+    readonly fingerprint?: string
   }
 
   function windowOrdered(filters: Filters): boolean {
@@ -76,6 +79,13 @@ function actorCondition(actor: string): SQL {
   return ilike(auditTrailTable.actorEmail, `%${escapeLike(actor)}%`)
 }
 
+function fingerprintCondition(fingerprint: string): SQL {
+  return either(
+    sql`${auditTrailTable.details} -> 'eventDetails' ->> 'pattern' = ${fingerprint}`,
+    sql`${auditTrailTable.details} ->> 'usernameHash' = ${fingerprint}`,
+  )
+}
+
 export function auditLogConditions(filters: AuditLogFilters.Filters): SQL[] {
   return [
     filters.from === undefined ? undefined : gte(auditTrailTable.createdAt, new Date(filters.from)),
@@ -83,6 +93,7 @@ export function auditLogConditions(filters: AuditLogFilters.Filters): SQL[] {
     filters.actor === undefined ? undefined : actorCondition(filters.actor),
     filters.action === undefined ? undefined : like(auditTrailTable.action, `${escapeLike(filters.action)}%`),
     filters.source === undefined ? undefined : sourceCondition(filters.source),
+    filters.fingerprint === undefined ? undefined : fingerprintCondition(filters.fingerprint),
   ].filter((condition): condition is SQL => condition !== undefined)
 }
 
@@ -93,7 +104,7 @@ export type AuditLogFilterSummary = {
 }
 
 export function auditLogFilterSummary(filters: AuditLogFilters.Filters): AuditLogFilterSummary {
-  const used = (["from", "to", "actor", "action", "source"] as const).filter((key) => filters[key] !== undefined)
+  const used = (["from", "to", "actor", "action", "source", "fingerprint"] as const).filter((key) => filters[key] !== undefined)
   return {
     filters: [...used].sort(),
     ...(filters.source === undefined ? {} : { source: filters.source }),

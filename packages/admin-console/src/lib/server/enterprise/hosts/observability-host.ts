@@ -7,7 +7,7 @@ import { summarizeAgentFleet } from "#lib/utils/agent-fleet-status.ts"
 import { withAdvisoryXactLock } from "#lib/server/advisory-lock.ts"
 import { parseBody, parseInput } from "#lib/server/api-utils.ts"
 import { SYSTEM_AUDIT_ACTOR_ID } from "#lib/server/audit-constants.ts"
-import { auditDiff } from "#lib/server/audit-details.ts"
+import { ConsoleChangeFields } from "#lib/server/console-change-fields.ts"
 import { queryAuditGapSummary } from "#lib/server/audit-gap-query.ts"
 import { loadEnterpriseScanners } from "#lib/server/enterprise-loader.ts"
 import { INTEGRATION_AGENT_TYPE } from "#lib/server/integration-service-user.ts"
@@ -40,7 +40,7 @@ export function createObservabilityHost(): ObservabilityConsoleHost<SQL> {
       warn: (message, meta) => logger.warn(message, meta),
       info: (message, meta) => logger.info(message, meta),
     },
-    auditDiff: (before, after, keys) => auditDiff(before, after, keys),
+    auditDiff: (before, after, keys) => ConsoleChangeFields.diff(before, after, keys),
     parseBody,
     parseInput,
     usageDepartmentCondition: (allowedDepartmentIds) => usageDepartmentCondition(allowedDepartmentIds),

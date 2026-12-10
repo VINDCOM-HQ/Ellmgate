@@ -94,6 +94,11 @@ pub(crate) fn engine_error(status: u16, header: Option<&str>, body: &[u8]) -> En
     }
 }
 
+#[cfg(test)]
+pub(crate) fn classify_reply(status: u16, header: Option<&str>, body: &[u8]) -> anyhow::Error {
+    classify(engine_error(status, header, body))
+}
+
 pub(crate) fn classify(error: EngineError) -> anyhow::Error {
     if let Some(refusal) = HandshakeRefusal::from_code(&error.code) {
         return anyhow::Error::new(EngineIncompatible(refusal));

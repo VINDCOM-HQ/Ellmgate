@@ -288,7 +288,7 @@ describe("PATCH /api/v1/memory", () => {
     expect(memoryRows.get(TENANT)).toMatchObject({ compactionModelProvider: null, compactionModelId: null })
   })
 
-  it("audits the before and after values and which settings changed", async () => {
+  it("audits which settings changed without their values", async () => {
     const response = await put({ outputPruning: false, gatewaySessionRetentionDays: 14, confirmGatewayRetention: true })
     expect(response.status).toBe(200)
     expect(audits).toEqual([
@@ -296,10 +296,8 @@ describe("PATCH /api/v1/memory", () => {
         status: 200,
         details: {
           section: "memory",
-          before: DEFAULTS,
-          after: { ...DEFAULTS, outputPruning: false, gatewaySessionRetentionDays: 14 },
-          changed: ["outputPruning", "gatewaySessionRetentionDays"],
           gatewayRetentionConfirmed: true,
+          change: { v: 1, fields: ["outputPruning", "gatewaySessionRetentionDays"], masked: [] },
         },
       },
     ])
@@ -362,7 +360,7 @@ describe("PATCH /api/v1/memory web app conversation deletion", () => {
     expect(memoryRows.get(TENANT)?.gatewaySessionRetentionDays).toBe(30)
     expect(audits[0]?.details).toMatchObject({
       gatewayRetentionConfirmed: true,
-      changed: ["gatewaySessionRetentionDays"],
+      change: { v: 1, fields: ["gatewaySessionRetentionDays"] },
     })
   })
 

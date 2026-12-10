@@ -62,7 +62,7 @@ pub trait EnterpriseAuth: Send + Sync {
 
 pub struct NoOpEnterpriseAuth;
 
-const UNAVAILABLE: &str = "Enterprise single sign-on is not available in this edition";
+pub(crate) const UNAVAILABLE: &str = "Enterprise single sign-on is not available in this edition";
 
 #[async_trait]
 impl EnterpriseAuth for NoOpEnterpriseAuth {

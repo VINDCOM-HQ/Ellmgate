@@ -1,6 +1,6 @@
 export const ENGINE_API_VERSION = 1
 export const ENGINE_API_REVISION = 1
-export const PRODUCT_VERSION = "1.0.0"
+export const PRODUCT_VERSION = "1.1.0"
 export const ENGINE_ERROR_STATUSES = {
   agent_not_available: [409],
   allow_always_not_permitted: [409],
@@ -73,6 +73,7 @@ export const ENGINE_ERROR_STATUSES = {
   not_signed_in: [401],
   origin_forbidden: [403],
   payload_too_large: [413],
+  policy_hold: [409],
   policy_mismatch: [409],
   precondition_failed: [412],
   preview_expired: [410],

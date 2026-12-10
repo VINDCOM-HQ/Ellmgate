@@ -295,7 +295,9 @@ pub(crate) fn config_enrollment_matches(meta: &Value, enrollment_id: Option<&str
     meta.get("enrollmentId").and_then(Value::as_str) == enrollment_id
 }
 
-const CACHED_CONFIG_FILES: [&str; 7] = [
+const CACHED_CONFIG_FILES: [&str; 9] = [
+    crate::elevated_execution::grant::GRANT_FILE,
+    crate::elevated_execution::grant::GRANT_SIG_FILE,
     CONFIG_FILE,
     CONFIG_SIG_FILE,
     CONFIG_META_FILE,
@@ -395,7 +397,8 @@ pub(super) fn write_all(
     if let Err(error) = crate::network_proxy::persist_credentials(typed.network_proxy.as_ref()) {
         tracing::warn!(event = "network_proxy", %error, "the managed proxy credentials could not be stored");
     }
-    let secrets = crate::managed_secrets::take(&mut config);
+    let secrets = crate::managed_secrets::take(&mut config)
+        .with_audit_fingerprint(typed.audit_fingerprint.clone());
     crate::managed_secrets::persist(&secrets).map_err(|error| {
         tracing::warn!(event = "managed_secrets", %error, "the managed config secrets could not be stored");
         String::from("the managed plugin secrets could not be stored on this device")

@@ -15,7 +15,6 @@ use async_trait::async_trait;
 use serde_json::Value;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
-use tokio::sync::mpsc;
 
 fn sample_authed() -> AuthContext {
     AuthContext::for_test(
@@ -223,17 +222,6 @@ impl AdminClient for CaptureAdmin {
         _: &str,
         _: Option<&str>,
         _: Option<&str>,
-    ) -> Result<String> {
-        unimplemented!()
-    }
-    async fn call_agent_tool_task_stream(
-        &self,
-        _: &AuthContext,
-        _: &str,
-        _: &str,
-        _: Option<&str>,
-        _: Option<&str>,
-        _: mpsc::UnboundedSender<String>,
     ) -> Result<String> {
         unimplemented!()
     }
@@ -503,6 +491,8 @@ fn sample_buffered_ok() -> super::super::BufferedChatOutcome {
         wire_model: "openai/gpt-4o".into(),
         finish_reason: "stop".into(),
         text_already_streamed: false,
+        refusal_class: None,
+        policy_hold: None,
     }
 }
 

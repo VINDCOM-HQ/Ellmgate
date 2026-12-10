@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use secrecy::{ExposeSecret, SecretString};
-use tokio::sync::mpsc;
 use tracing::warn;
 
+use crate::audit_outbox::AuditRecord;
 use crate::auth::AuthedUser;
 use crate::auth_context::AuthContext;
 use crate::config::Config;
@@ -15,7 +15,6 @@ use crate::http_body_limit::read_body_capped;
 use crate::ids::{TenantId, UserId};
 use crate::mcp::{ResolvedMcpAccess, ResolvedMcpServer};
 use crate::providers::Credential;
-use crate::providers::common::REQUEST_TIMEOUT;
 
 pub use gateway_core::admin::*;
 
@@ -25,6 +24,8 @@ pub struct AdminRuntime {
     pub client: Arc<dyn AdminClient>,
     pub deployment_tenant: TenantId,
     pub usage_worker: tokio::task::JoinHandle<()>,
+    pub audit_outbox: Arc<crate::audit_outbox::AuditOutbox>,
+    pub audit_worker: tokio::task::JoinHandle<()>,
 }
 
 pub async fn build(
@@ -47,8 +48,8 @@ pub async fn build(
     .map_err(|error| anyhow::anyhow!(error))?;
     let deployment_tenant = TenantId::new(tenant_id);
     let outbox = Arc::new(crate::usage_outbox::UsageOutbox::new(
-        db,
-        kek,
+        db.clone(),
+        kek.clone(),
         deployment_tenant,
     ));
     outbox.bind_deployment().await?;
@@ -58,27 +59,39 @@ pub async fn build(
         client.http.clone(),
         client.base_url.clone(),
         SecretString::from(client.bearer()),
+        shutdown.clone(),
+    );
+    let audit_outbox = Arc::new(crate::audit_outbox::AuditOutbox::new(
+        db,
+        kek,
+        deployment_tenant,
+    ));
+    audit_outbox.refresh_backlog_metrics().await?;
+    crate::session_retention::shared().attach_outbox(audit_outbox.clone());
+    let audit_worker = audit_outbox.clone().spawn(
+        client.http.clone(),
+        client.base_url.clone(),
+        SecretString::from(client.bearer()),
         shutdown,
     );
     client.outbox = Some(outbox);
+    client.audit_outbox = Some(audit_outbox.clone());
     client.deployment_tenant = Some(deployment_tenant);
     Ok(AdminRuntime {
         client: Arc::new(client),
         deployment_tenant,
         usage_worker: worker,
+        audit_outbox,
+        audit_worker,
     })
 }
 
-const MAX_TASK_STREAM_PENDING_FRAME_BYTES: usize = 8 * 1024 * 1024;
-const MAX_TASK_STREAM_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
 const MAX_AGENT_TOOL_ERROR_BODY_BYTES: usize = 64 * 1024;
 pub(crate) const MAX_POLICY_PROMPT_UTF16_UNITS: usize = 2_000_000;
 const MAX_AGENT_TOOL_ARGUMENT_UTF16_UNITS: usize = 100_000;
 
 mod http_support;
 use http_support::*;
-mod task_stream;
-pub(crate) use task_stream::*;
 
 pub const CONSOLE_INTERNAL_PREFIX: &str = "/internal/v1/gateway";
 
@@ -93,6 +106,7 @@ pub struct HttpAdminClient {
     deployment_tenant: Option<TenantId>,
     http: reqwest::Client,
     outbox: Option<Arc<crate::usage_outbox::UsageOutbox>>,
+    audit_outbox: Option<Arc<crate::audit_outbox::AuditOutbox>>,
 }
 
 mod admin_client_1;
@@ -166,7 +180,10 @@ impl AdminClient for HttpAdminClient {
     }
 
     async fn post_audit(&self, event: AuditEvent) -> Result<()> {
-        self.post_audit_http(event).await
+        match &self.audit_outbox {
+            Some(outbox) => outbox.enqueue(AuditRecord::chat_outcome(&event)?).await,
+            None => self.post_audit_http(event).await,
+        }
     }
 
     async fn post_session_crypto_audit(&self, event: SessionCryptoAuditEvent) -> Result<()> {
@@ -174,11 +191,36 @@ impl AdminClient for HttpAdminClient {
     }
 
     async fn post_session_retention_audit(&self, event: SessionRetentionAuditEvent) -> Result<()> {
-        self.post_session_retention_audit_http(event).await
+        match &self.audit_outbox {
+            Some(outbox) => {
+                outbox
+                    .enqueue(AuditRecord::session_retention(&event)?)
+                    .await
+            }
+            None => self.post_session_retention_audit_http(event).await,
+        }
+    }
+
+    async fn post_session_delete_audit(&self, event: SessionDeleteAuditEvent) -> Result<()> {
+        match &self.audit_outbox {
+            Some(outbox) => outbox.enqueue(AuditRecord::session_delete(&event)?).await,
+            None => self.post_session_delete_audit_http(event).await,
+        }
+    }
+
+    async fn post_session_download_audit(&self, event: SessionDownloadAuditEvent) -> Result<()> {
+        self.post_session_download_audit_http(event).await
+    }
+
+    async fn post_audit_dropped(&self, event: AuditDroppedEvent) -> Result<()> {
+        self.post_audit_dropped_http(event).await
     }
 
     async fn post_tool_approval_audit(&self, event: ToolApprovalAuditEvent) -> Result<()> {
-        self.post_tool_approval_audit_http(event).await
+        match &self.audit_outbox {
+            Some(outbox) => outbox.enqueue(AuditRecord::tool_approval(&event)?).await,
+            None => self.post_tool_approval_audit_http(event).await,
+        }
     }
 
     async fn license_status(&self, tenant: TenantId) -> Result<LicenseStatus> {
@@ -470,24 +512,16 @@ impl AdminClient for HttpAdminClient {
             .await
     }
 
-    async fn call_agent_tool_task_stream(
+    async fn resolve_agent_task_plan(
         &self,
         auth: &AuthContext,
-        arguments: &str,
-        persona_name: &str,
-        provider_id: Option<&str>,
-        model_id: Option<&str>,
-        delta_tx: mpsc::UnboundedSender<String>,
-    ) -> Result<String> {
-        self.call_agent_tool_task_stream_http(
-            auth,
-            arguments,
-            persona_name,
-            provider_id,
-            model_id,
-            delta_tx,
-        )
-        .await
+        request: &AgentTaskResolutionRequest<'_>,
+    ) -> Result<AgentTaskPlan> {
+        self.resolve_agent_task_plan_http(auth, request).await
+    }
+
+    async fn fetch_tool_policy(&self, auth: &AuthContext) -> Result<ToolPolicy> {
+        self.fetch_tool_policy_http(auth).await
     }
 
     async fn register_session_export(
@@ -520,6 +554,31 @@ impl AdminClient for HttpAdminClient {
     ) -> Result<gateway_core::session_export::ShareAudienceResponse> {
         self.session_export_audience_http(caller_authorization, query)
             .await
+    }
+
+    async fn session_export_access(
+        &self,
+        export_id: uuid::Uuid,
+        owner: &gateway_core::session_export::SessionExportPrincipal,
+    ) -> Result<Option<gateway_core::session_export::SessionExportAudienceView>> {
+        self.session_export_access_http(export_id, owner).await
+    }
+
+    async fn update_session_export_access(
+        &self,
+        export_id: uuid::Uuid,
+        owner: &gateway_core::session_export::SessionExportPrincipal,
+        audience: &gateway_core::session_export::ShareGrants,
+    ) -> Result<gateway_core::session_export::SessionExportAudienceChange> {
+        self.update_session_export_access_http(export_id, owner, audience)
+            .await
+    }
+
+    async fn session_export_policy(
+        &self,
+        caller_authorization: &str,
+    ) -> Result<gateway_core::session_export::SharePolicySummary> {
+        self.session_export_policy_http(caller_authorization).await
     }
 }
 
@@ -762,12 +821,16 @@ mod contract_fixture_checks;
 mod contract_fixture_samples;
 
 #[cfg(test)]
-#[path = "admin_task_stream_tests.rs"]
-mod task_stream_tests;
+#[path = "admin_agent_tool_rejection_tests.rs"]
+mod agent_tool_rejection_tests;
 
 #[cfg(test)]
 #[path = "admin_quota_client_tests.rs"]
 mod quota_client_tests;
+
+#[cfg(test)]
+#[path = "admin_agent_tools_rule_id_tests.rs"]
+mod agent_tools_rule_id_tests;
 
 #[cfg(test)]
 #[path = "admin_integration_key_client_tests.rs"]

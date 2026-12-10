@@ -10,6 +10,7 @@
     disabled = false,
     showContextWarning = false,
     compacting = false,
+    summarizeDisabled = false,
     onSummarize,
   }: {
     models?: AssistantModelOption[]
@@ -18,6 +19,7 @@
     disabled?: boolean
     showContextWarning?: boolean
     compacting?: boolean
+    summarizeDisabled?: boolean
     onSummarize?: () => void
   } = $props()
 
@@ -26,7 +28,11 @@
     selectedModel ? contextUsagePercent(promptTokens, selectedModel.contextLimit) : null,
   )
   const usageLabel = $derived(
-    selectedModel ? formatContextUsageLabel(promptTokens, selectedModel.contextLimit) : "—",
+    !selectedModel
+      ? "—"
+      : promptTokens <= 0
+        ? "Context not measured yet"
+        : formatContextUsageLabel(promptTokens, selectedModel.contextLimit),
   )
   const modelSelectDisabled = $derived(disabled || models.length <= 1)
 
@@ -84,12 +90,14 @@
     <button
       type="button"
       class="console-assistant-summarize-btn"
-      disabled={disabled || compacting}
+      disabled={disabled || compacting || summarizeDisabled}
+      aria-label="Shorten chat"
+      title="Shorten this chat so it fits the model"
       onclick={() => {
         onSummarize()
       }}
     >
-      {compacting ? "Summarizing…" : "Summarize"}
+      {compacting ? "Shortening…" : "Shorten chat"}
     </button>
   {/if}
 </div>

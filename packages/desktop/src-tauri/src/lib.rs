@@ -172,7 +172,6 @@ fn with_desktop_plugins(app: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
 
 fn on_ready(app: &tauri::AppHandle) {
     app.manage(sign_in::SignInSession::default());
-    app.manage(enrollment::PendingSlot::default());
     app.manage(EnterpriseMode(true));
     #[cfg(windows)]
     app.manage(window_chrome::SnapTargetSlot::default());

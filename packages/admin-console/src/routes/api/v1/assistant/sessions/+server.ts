@@ -1,7 +1,8 @@
 import type { RequestEvent } from "@sveltejs/kit"
 import { AssistantApi } from "@vindcom/platform-core/assistant/assistant-api"
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm"
 import { db } from "#db"
-import { chatSessionTable } from "#schema"
+import { chatMessagePartTable, chatMessageTable, chatSessionTable } from "#schema"
 import type { AuthContext } from "#lib/server/auth.ts"
 import { getMergedPermissionFlags } from "#lib/server/department-auth.ts"
 import { handleError, ApiError, parseBody } from "#lib/server/api-utils.ts"
@@ -11,12 +12,53 @@ import { NO_STORE, requireAssistantCaller } from "#lib/server/assistant-route.ts
 import { toAssistantSession } from "#lib/server/assistant-wire.ts"
 import {
   assertConsoleAssistantReady,
+  getConsoleAssistantPersonaName,
   resolveConsoleAssistant,
   resolveMatchedRoleIds,
 } from "#lib/server/assistant-persona.ts"
 import { isConsoleAssistantModelAllowed, listConsoleAssistantModels } from "#lib/server/assistant-models.ts"
+import { describeChat, isAutomaticTitle } from "#lib/server/assistant-session-title.ts"
 
 const DEFAULT_TITLE = "Console assistant"
+const SESSION_LIST_LIMIT = 30
+
+type ChatOpening = { user?: string; assistant?: string }
+
+function listedTitle(stored: string, opening: ChatOpening | undefined): string {
+  const description = describeChat(opening?.user, opening?.assistant)
+  if (!description || !isAutomaticTitle(stored, opening?.user, opening?.assistant)) return stored
+  return description
+}
+
+async function openings(tenantId: string, sessionIds: readonly string[]): Promise<Map<string, ChatOpening>> {
+  if (sessionIds.length === 0) return new Map()
+  const rows = await db()
+    .select({
+      sessionId: chatMessageTable.sessionId,
+      role: chatMessageTable.role,
+      content: chatMessagePartTable.content,
+    })
+    .from(chatMessageTable)
+    .innerJoin(chatMessagePartTable, eq(chatMessagePartTable.messageId, chatMessageTable.id))
+    .where(
+      and(
+        eq(chatMessageTable.tenantId, tenantId),
+        eq(chatMessagePartTable.type, "text"),
+        inArray(chatMessageTable.sessionId, [...sessionIds]),
+      ),
+    )
+    .orderBy(asc(chatMessageTable.sortKey))
+  const lines = new Map<string, ChatOpening>()
+  for (const row of rows) {
+    const opening = lines.get(row.sessionId) ?? {}
+    const text = (row.content ?? "").replace(/\s+/g, " ").trim()
+    if (!text) continue
+    if (row.role === "user" && !opening.user) opening.user = text
+    if (row.role === "assistant" && !opening.assistant) opening.assistant = text
+    lines.set(row.sessionId, opening)
+  }
+  return lines
+}
 
 async function createSession(
   auth: AuthContext,
@@ -54,6 +96,41 @@ async function createSession(
     .returning()
   if (!row) throw new Error("Assistant session was not stored")
   return toAssistantSession(row)
+}
+
+async function listSessions(auth: AuthContext, userId: string): Promise<AssistantApi.Session[]> {
+  const personaName = await getConsoleAssistantPersonaName(auth.tenantId)
+  if (!personaName) return []
+  const rows = await db()
+    .select()
+    .from(chatSessionTable)
+    .where(
+      and(
+        eq(chatSessionTable.tenantId, auth.tenantId),
+        eq(chatSessionTable.userId, userId),
+        eq(chatSessionTable.persona, personaName),
+        isNull(chatSessionTable.archivedAt),
+      ),
+    )
+    .orderBy(desc(chatSessionTable.updatedAt))
+    .limit(SESSION_LIST_LIMIT)
+  const lines = await openings(
+    auth.tenantId,
+    rows.map((row) => row.id),
+  )
+  return rows.map((row) => {
+    const session = toAssistantSession(row)
+    return { ...session, title: listedTitle(session.title, lines.get(row.id)) }
+  })
+}
+
+export const GET = async ({ request }: RequestEvent) => {
+  try {
+    const { auth, userId } = await requireAssistantCaller(request)
+    return Response.json({ data: await listSessions(auth, userId) }, { headers: NO_STORE })
+  } catch (e) {
+    return handleError(e)
+  }
 }
 
 export const POST = async ({ request }: RequestEvent) => {

@@ -1,44 +1,16 @@
 import { z } from "zod"
 import { Policy } from "@vindcom/platform-core/schemas/policy"
+import { PolicySurface } from "@vindcom/platform-core/schemas/policy-surface"
 import { compareRuleRank, mostSpecific } from "#lib/server/rule-specificity.ts"
 
 type PermissionValue = string | Record<string, string>
 
 export type GatewayToolRule = {
+  readonly ruleId?: string
   readonly permission: string
   readonly pattern: string
   readonly action: Policy.Action
   readonly intent?: string
-}
-
-const STAR = "*"
-const ANY_ONE = "?"
-
-function globMatches(value: string, glob: string): boolean {
-  const text = [...value]
-  const pattern = [...glob]
-  let position = 0
-  let cursor = 0
-  let star = -1
-  let consumed = 0
-  while (position < text.length) {
-    const symbol = pattern.at(cursor)
-    if (symbol === STAR) {
-      star = cursor
-      consumed = position
-      cursor += 1
-    } else if (symbol !== undefined && (symbol === ANY_ONE || symbol === text.at(position))) {
-      position += 1
-      cursor += 1
-    } else if (star >= 0) {
-      cursor = star + 1
-      consumed += 1
-      position = consumed
-    } else {
-      return false
-    }
-  }
-  return pattern.slice(cursor).every((symbol) => symbol === STAR)
 }
 
 type PersonaRule = { readonly permission: string; readonly pattern: string; readonly action: Policy.Action }
@@ -64,7 +36,7 @@ export function isGatewayToolPermitted(
   permission: Record<string, PermissionValue> | null | undefined,
 ): boolean {
   if (!permission) return true
-  const applicable = personaRules(permission).filter((rule) => globMatches(toolId, rule.permission))
+  const applicable = personaRules(permission).filter((rule) => PolicySurface.globMatches(toolId, rule.permission))
   const blanket = mostSpecific(applicable.filter((rule) => rule.pattern === EVERY_TARGET))
   if (blanket === undefined || blanket.action !== "deny") return true
   return applicable.some((rule) => rule.action !== "deny" && compareRuleRank(rule, blanket) > 0)
@@ -100,7 +72,7 @@ function patternVariants(pattern: string): string[] {
 }
 
 function textPatternMatches(text: string, pattern: string): boolean {
-  return patternVariants(pattern).some((variant) => globMatches(text, variant))
+  return patternVariants(pattern).some((variant) => PolicySurface.globMatches(text, variant))
 }
 
 function coversEveryTarget(pattern: string): boolean {
@@ -110,7 +82,7 @@ function coversEveryTarget(pattern: string): boolean {
 function coversPattern(later: string, earlier: string): boolean {
   if (coversEveryTarget(later)) return true
   if (later.includes("?")) return later === earlier
-  return patternVariants(earlier).every((variant) => globMatches(variant, later))
+  return patternVariants(earlier).every((variant) => PolicySurface.globMatches(variant, later))
 }
 
 const ToolArguments = z.record(z.string(), z.json())
@@ -136,11 +108,12 @@ export function gatewayToolTarget(toolId: string, rawArguments: string): string 
 }
 
 function normalisedRule(rule: GatewayToolRule): GatewayToolRule {
-  return { permission: rule.permission, pattern: normalisedTarget(rule.pattern), action: rule.action }
+  const identity = rule.ruleId === undefined ? {} : { ruleId: rule.ruleId }
+  return { ...identity, permission: rule.permission, pattern: normalisedTarget(rule.pattern), action: rule.action }
 }
 
 export function policyRulesForTool(toolId: string, rules: readonly GatewayToolRule[]): GatewayToolRule[] {
-  return rules.filter((rule) => rule.intent === undefined && globMatches(toolId, rule.permission)).map(normalisedRule)
+  return rules.filter((rule) => rule.intent === undefined && PolicySurface.globMatches(toolId, rule.permission)).map(normalisedRule)
 }
 
 export function policyActionForCall(toolId: string, target: string, rules: readonly GatewayToolRule[]): Policy.Action {

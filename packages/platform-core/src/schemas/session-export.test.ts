@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { SessionExport } from "./session-export"
 import { Jcs } from "../util/jcs"
+import { ManagedConfigSections } from "../config/managed-config-v2-sections"
 import manifest from "./session-export-fixtures/manifest.json"
 
 const fixturesDir = join(import.meta.dir, "session-export-fixtures")
@@ -119,6 +120,33 @@ describe("session export upload envelope and policy", () => {
   it("ships a default policy that parses and keeps reasoning out", () => {
     expect(SessionExport.Policy.parse(SessionExport.DEFAULT_POLICY)).toEqual(SessionExport.DEFAULT_POLICY)
     expect(SessionExport.DEFAULT_POLICY.includeReasoning).toBe(false)
+  })
+
+  it("allows people to download their own chats by default", () => {
+    expect(SessionExport.DEFAULT_POLICY.ownerCanDownload).toBe(true)
+    expect(SessionExport.chatDownloadAllowed(SessionExport.DEFAULT_POLICY)).toBe(true)
+  })
+
+  it("reads a stored policy without the download setting as allowed", () => {
+    const { ownerCanDownload: _dropped, ...older } = SessionExport.DEFAULT_POLICY
+    const parsed = SessionExport.Policy.parse(older)
+    expect(parsed.ownerCanDownload).toBeUndefined()
+    expect(SessionExport.chatDownloadAllowed(parsed)).toBe(true)
+  })
+
+  it("forbids downloads only when the setting is off", () => {
+    const off = SessionExport.Policy.parse({ ...SessionExport.DEFAULT_POLICY, ownerCanDownload: false })
+    expect(SessionExport.chatDownloadAllowed(off)).toBe(false)
+    expect(SessionExport.Policy.safeParse({ ...SessionExport.DEFAULT_POLICY, ownerCanDownload: "no" }).success).toBe(
+      false,
+    )
+  })
+
+  it("keeps the download setting out of the block sent to the apps", () => {
+    const engine = SessionExport.enginePolicy({ ...SessionExport.DEFAULT_POLICY, ownerCanDownload: false })
+    expect("ownerCanDownload" in engine).toBe(false)
+    expect(ManagedConfigSections.SessionExports.safeParse(engine).success).toBe(true)
+    expect(ManagedConfigSections.SessionExports.safeParse(SessionExport.DEFAULT_POLICY).success).toBe(false)
   })
 
   it("rejects a default TTL above the maximum and a bundle cap above 25 MiB", () => {

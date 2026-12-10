@@ -100,6 +100,7 @@ describe("POST /api/v1/enrollments/[id]/revocation", () => {
     expect(audits).toEqual([
       expect.objectContaining({ action: "enrollment_token_revoke", resource: "enrollment_token", resourceId: MINE }),
     ])
+    expect(audits[0]?.details).toEqual({ change: { v: 1, fields: ["revoked", "revokedAt", "revokedBy"], masked: [] } })
   })
 
   it("is idempotent: a repeat answers 200 and writes no second audit record", async () => {

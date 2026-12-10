@@ -10,6 +10,8 @@ TMPFILES=/usr/lib/tmpfiles.d/ellmgate.conf
 APPARMOR_SOURCE=/usr/lib/ellmgate/ellmgate.apparmor
 APPARMOR_PROFILE=/etc/apparmor.d/ellmgate
 
+@ELLMGATE_MACHINE_SERVICES@
+
 prepare_log_directory() {
   "$LOG_FOLDER" "$LOGS" 0 0
   if command -v systemd-tmpfiles >/dev/null 2>&1; then
@@ -42,6 +44,7 @@ case "${1:-}" in
     if [ -n "${ELLMGATE_TOKEN_FILE:-}" ]; then
       "$HELPER" redeem "$CLI" "$ELLMGATE_TOKEN_FILE"
     fi
+    start_ellmgate_machine_services
     ;;
   abort-upgrade | abort-remove | abort-deconfigure) ;;
   *)

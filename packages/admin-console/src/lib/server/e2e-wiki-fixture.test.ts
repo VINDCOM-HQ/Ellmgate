@@ -7,11 +7,14 @@ import {
   E2E_WIKI_ENTERPRISE_TENANT_ID,
   E2E_WIKI_FIXTURE_ENV,
   assertE2eWikiFixtureBootSafe,
+  E2E_WIKI_AI_FIXTURE_GROUP,
+  E2E_WIKI_FIXTURE_GROUP,
+  e2eWikiFixtureGroups,
+  e2eWikiFixtureIdentity,
   isE2eWikiFixtureEnabled,
   mintE2eWikiFixtureSession,
   resolveE2eWikiFixtureLicense,
 } from "./e2e-wiki-fixture"
-import { wikiLayoutDenyReason, WIKI_ENTITLEMENT_DENY_MESSAGE } from "./wiki-entitlement"
 
 describe("e2e wiki fixture license bridge", () => {
   it("is disabled unless E2E_WIKI_FIXTURE=1", () => {
@@ -32,26 +35,17 @@ describe("e2e wiki fixture license bridge", () => {
       const community = resolveE2eWikiFixtureLicense(E2E_WIKI_COMMUNITY_TENANT_ID)
       expect(community).not.toBeNull()
       expect(community!.tier).toBe("community")
-      expect(community!.features.hiveMind).toBe(false)
-      expect(community!.featureAccess.hiveMind).toBe("needs_enterprise")
-      expect(
-        wikiLayoutDenyReason({
-          hasTenantSession: true,
-          features: community!.features,
-        }),
-      ).toBe(WIKI_ENTITLEMENT_DENY_MESSAGE)
+      for (const route of License.ENTERPRISE_NAV_ROUTES) {
+        expect(`${route.href}:${License.hasFeature(community!.features, route.feature)}`).toBe(`${route.href}:false`)
+        expect(`${route.href}:${community!.featureAccess[route.feature]}`).toBe(`${route.href}:needs_enterprise`)
+      }
 
       const enterprise = resolveE2eWikiFixtureLicense(E2E_WIKI_ENTERPRISE_TENANT_ID)
       expect(enterprise).not.toBeNull()
       expect(enterprise!.tier).toBe("enterprise")
-      expect(enterprise!.features.hiveMind).toBe(true)
-      expect(License.hasFeature(enterprise!.features, "hiveMind")).toBe(true)
-      expect(
-        wikiLayoutDenyReason({
-          hasTenantSession: true,
-          features: enterprise!.features,
-        }),
-      ).toBeNull()
+      for (const route of License.ENTERPRISE_NAV_ROUTES) {
+        expect(`${route.href}:${License.hasFeature(enterprise!.features, route.feature)}`).toBe(`${route.href}:true`)
+      }
 
       expect(resolveE2eWikiFixtureLicense("11111111-1111-4111-8111-111111111111")).toBeNull()
     } finally {
@@ -91,13 +85,47 @@ describe("e2e wiki fixture environment guard", () => {
     try {
       expect(isE2eWikiFixtureEnabled()).toBe(false)
       expect(resolveE2eWikiFixtureLicense(E2E_WIKI_ENTERPRISE_TENANT_ID)).toBeNull()
-      await expect(mintE2eWikiFixtureSession("enterprise")).rejects.toThrow()
+      await expect(mintE2eWikiFixtureSession({ role: "enterprise" })).rejects.toThrow()
     } finally {
       if (previous.flag === undefined) delete process.env[E2E_WIKI_FIXTURE_ENV]
       else process.env[E2E_WIKI_FIXTURE_ENV] = previous.flag
       if (previous.nodeEnv === undefined) delete process.env.NODE_ENV
       else process.env.NODE_ENV = previous.nodeEnv
     }
+  })
+})
+
+describe("e2e wiki fixture identity", () => {
+  it("gives every Playwright worker its own user, so one worker's sessions never evict another's", () => {
+    const first = e2eWikiFixtureIdentity({ role: "enterprise", worker: 0 })
+    const second = e2eWikiFixtureIdentity({ role: "enterprise", worker: 1 })
+    expect(first.subject).not.toBe(second.subject)
+    expect(first.email).not.toBe(second.email)
+    expect(e2eWikiFixtureIdentity({ role: "enterprise", worker: 1 })).toEqual(second)
+    expect(e2eWikiFixtureIdentity({ role: "community", worker: 1 }).subject).not.toBe(second.subject)
+  })
+
+  it("gives the AI Administrator variant its own user", () => {
+    const knowledge = e2eWikiFixtureIdentity({ role: "enterprise", worker: 2 })
+    const ai = e2eWikiFixtureIdentity({ role: "enterprise", worker: 2, withAiAdministrator: true })
+    expect(ai.subject).not.toBe(knowledge.subject)
+    expect(ai.email).not.toBe(knowledge.email)
+  })
+
+  it("holds only the Knowledge Administrator group unless the AI Administrator role is asked for", () => {
+    expect(e2eWikiFixtureGroups({ role: "enterprise" })).toEqual([E2E_WIKI_FIXTURE_GROUP])
+    expect(e2eWikiFixtureGroups({ role: "enterprise", withAiAdministrator: true })).toEqual([
+      E2E_WIKI_FIXTURE_GROUP,
+      E2E_WIKI_AI_FIXTURE_GROUP,
+    ])
+  })
+
+  it("keeps the shared user for a caller outside a Playwright worker", () => {
+    expect(e2eWikiFixtureIdentity({ role: "enterprise" })).toEqual({
+      subject: "e2e-wiki-enterprise-user",
+      email: "e2e-wiki-enterprise@example.test",
+      displayName: "E2E Wiki enterprise",
+    })
   })
 })
 

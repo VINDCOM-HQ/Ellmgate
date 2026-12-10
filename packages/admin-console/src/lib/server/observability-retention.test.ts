@@ -39,8 +39,18 @@ describe("planRetentionTargets", () => {
       application_log: daysBefore(30),
       trace_span: daysBefore(30),
       audit_trail: daysBefore(365),
+      audit_ingest_receipt: daysBefore(365),
       mcp_tool_call_capture: NOW.toISOString(),
     })
+  })
+
+  test("keeps audit ingest receipts at least as long as the audit trail", () => {
+    for (const auditTrailDays of [30, 365, 730]) {
+      const targets = retention.planRetentionTargets(NOW, [TENANT], [row({ auditTrailDays })])
+      const audit = targets.find((t) => t.table === "audit_trail")
+      const receipts = targets.find((t) => t.table === "audit_ingest_receipt")
+      expect(receipts?.before.getTime()).toBe(audit?.before.getTime() ?? Number.NaN)
+    }
   })
 
   test("purges captured MCP tool calls once their own retention expiry has passed", () => {
@@ -105,6 +115,19 @@ describe("purgeBatchSql", () => {
     expect(text).toContain("expired.chain_seq < coalesce")
     expect(text).toContain("order by expired.chain_seq nulls first")
     expect(query.params).toEqual([TENANT, daysBefore(365), daysBefore(365), 10])
+  })
+})
+
+describe("purgeBatchSql for audit ingest receipts", () => {
+  test("deletes receipts older than the audit cutoff for one tenant, skip-locked and bounded", () => {
+    const target = { table: "audit_ingest_receipt" as const, tenantId: TENANT, before: new Date(daysBefore(365)) }
+    const query = dialect.sqlToQuery(retention.purgeBatchSql(target, 25))
+    const text = query.sql.toLowerCase()
+    expect(text).toContain('delete from "audit_ingest_receipt"')
+    expect(text).toContain('"created_at" <')
+    expect(text).toContain("for update skip locked")
+    expect(query.params).toEqual([TENANT, daysBefore(365), 25])
+    expect(dialect.sqlToQuery(retention.purgeWithSiemAccountingSql(target, 25)).sql).toBe(query.sql)
   })
 })
 

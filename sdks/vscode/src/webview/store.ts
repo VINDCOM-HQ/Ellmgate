@@ -15,6 +15,8 @@ import type {
   SignInNotice,
   SignInStep,
 } from "../panel/protocol"
+import type { z } from "zod"
+import type { zBackgroundProcess, zPolicyHold } from "@ellmgate-ai/sdk/engine-zod"
 import { renderTurnRefusal } from "@ellmgate-ai/sdk/refusal-text"
 import { shadowAiReportView, type ShadowAiReportView } from "@ellmgate-ai/sdk/device-report-view"
 import { accountSuspendedMessage } from "./account-error"
@@ -23,6 +25,7 @@ import { deviceKeyRefusalMessage } from "./device-key-refusal"
 import { securityNotice } from "./security-notice"
 import { budgetNoticeText, noticeOnce } from "@ellmgate-ai/sdk/budget-notice"
 import { attachmentsRefusal, omittedNotice } from "../panel/attachment-rules"
+import { HOLD_SEND_BLOCKED, type ExecutionStatus } from "./policy-text"
 import {
   removeBlock,
   snapshotToMessages,
@@ -46,6 +49,10 @@ const MODE_ENTER_TARGETS: ReadonlyMap<string, string> = new Map([
 const MODE_EXIT_TOOLS: ReadonlySet<string> = new Set(["plan_exit", "spec_exit", "harness_exit"])
 
 export type ConnectionState = "idle" | "starting" | "ready" | "restarting" | "failed"
+
+export type BackgroundProcessView = z.infer<typeof zBackgroundProcess>
+
+export type PolicyHoldView = { readonly action?: z.infer<typeof zPolicyHold>["class"]; readonly pending: boolean }
 
 export interface ChatState {
   initialised: boolean
@@ -79,6 +86,12 @@ export interface ChatState {
   loginNotice?: string
   loginError?: string
   deviceReport?: ShadowAiReportView
+  policyHold?: PolicyHoldView
+  execution?: ExecutionStatus
+  backgroundProcesses: BackgroundProcessView[]
+  backgroundOpen: boolean
+  confirmingStop?: string
+  updateRequired: boolean
 }
 
 export type Action =
@@ -91,6 +104,11 @@ export type Action =
   | { kind: "refuseAttachments"; message: string }
   | { kind: "selectAgent"; agent: string }
   | { kind: "bootAction"; action: BootAction }
+  | { kind: "choosePolicy" }
+  | { kind: "sendRefused" }
+  | { kind: "toggleBackground" }
+  | { kind: "askStop"; processId: string }
+  | { kind: "cancelStop" }
 
 export const initialState: ChatState = {
   initialised: false,
@@ -112,12 +130,15 @@ export const initialState: ChatState = {
   loginPending: false,
   loginMethod: "password",
   loginStep: "credentials",
+  backgroundProcesses: [],
+  backgroundOpen: false,
+  updateRequired: false,
 }
 
 export function reduce(state: ChatState, action: Action): ChatState {
   switch (action.kind) {
     case "submit":
-      return state.transcriptFailed
+      return state.transcriptFailed || sendBlocked(state)
         ? state
         : { ...state, streaming: true, error: undefined, context: [], attachments: [] }
     case "dismissError":
@@ -136,9 +157,45 @@ export function reduce(state: ChatState, action: Action): ChatState {
       return action.action === "retry"
         ? { ...state, initialised: false, bootProblem: undefined, bootStage: "starting_engine" }
         : state
+    case "choosePolicy":
+      return {
+        ...state,
+        streaming: true,
+        error: undefined,
+        policyHold: state.policyHold ? { ...state.policyHold, pending: true } : undefined,
+      }
+    case "sendRefused":
+      return state.policyHold ? { ...state, error: HOLD_SEND_BLOCKED } : state
+    case "toggleBackground":
+      return { ...state, backgroundOpen: !state.backgroundOpen, confirmingStop: undefined }
+    case "askStop":
+      return { ...state, confirmingStop: action.processId }
+    case "cancelStop":
+      return { ...state, confirmingStop: undefined }
     case "host":
       return reduceHost(state, action.message)
   }
+}
+
+type PolicyHoldWire = z.infer<typeof zPolicyHold>
+
+function holdView(hold: PolicyHoldWire | null): PolicyHoldView | undefined {
+  return hold?.acknowledgementRequired ? { action: hold.class, pending: false } : undefined
+}
+
+function forSession(state: ChatState, sessionId: string): boolean {
+  return !state.activeSessionId || state.activeSessionId === sessionId
+}
+
+export function sendBlocked(state: ChatState): boolean {
+  return state.updateRequired || state.policyHold !== undefined
+}
+
+const ELEVATED_CLASS = "elevated_execution"
+
+export function policyRetryOffered(action: string | undefined, execution: ExecutionStatus | undefined): boolean {
+  if (action !== ELEVATED_CLASS) return true
+  return execution !== undefined && !(execution.elevated && execution.effective === "refuse")
 }
 
 export type BootScreen = "loading" | "problem" | "chat"
@@ -228,10 +285,18 @@ function reduceHost(state: ChatState, message: HostToWebviewMessage): ChatState 
             transcriptFailed: true,
             failedSessionId: message.sessionId ?? state.activeSessionId,
           }
-        : { ...state, error: panelFailureText(message.code), streaming: false }
+        : {
+            ...state,
+            error: panelFailureText(message.code),
+            streaming: false,
+            policyHold: state.policyHold ? { ...state.policyHold, pending: false } : undefined,
+          }
     case "session.reset":
       return {
         ...state,
+        policyHold: undefined,
+        backgroundProcesses: [],
+        confirmingStop: undefined,
         messages: [],
         activeSessionId: undefined,
         streaming: false,
@@ -255,6 +320,8 @@ function reduceHost(state: ChatState, message: HostToWebviewMessage): ChatState 
     case "session.loaded":
       return {
         ...state,
+        policyHold: message.activeId === state.activeSessionId ? state.policyHold : undefined,
+        backgroundProcesses: message.activeId === state.activeSessionId ? state.backgroundProcesses : [],
         messages: snapshotToMessages(message.messages),
         activeSessionId: message.activeId ?? state.activeSessionId,
         streaming: false,
@@ -271,6 +338,24 @@ function reduceHost(state: ChatState, message: HostToWebviewMessage): ChatState 
       return { ...state, error: message.message }
     case "engine.event.received":
       return reduceFrame(state, message.frame)
+    case "policy.hold.changed": {
+      if (!forSession(state, message.sessionId)) return state
+      const hold = holdView(message.hold)
+      return { ...state, policyHold: hold, streaming: hold ? false : state.streaming }
+    }
+    case "background_processes.changed": {
+      if (!forSession(state, message.sessionId)) return state
+      const remaining = message.processes.some((process) => process.id === state.confirmingStop)
+      return {
+        ...state,
+        backgroundProcesses: message.processes,
+        confirmingStop: remaining ? state.confirmingStop : undefined,
+      }
+    }
+    case "engine.update_required":
+      return { ...state, updateRequired: true, streaming: false }
+    case "execution.changed":
+      return { ...state, execution: message.execution ?? undefined }
   }
 }
 
@@ -330,6 +415,10 @@ function reduceFrame(state: ChatState, frame: EngineFrame): ChatState {
     case "approval.requested":
     case "question.requested":
       return { ...state, awaitingPermission: true }
+    case "session.policy_blocked": {
+      const hold = holdView(frame.data.hold)
+      return hold ? { ...state, policyHold: hold, streaming: false } : state
+    }
     case "approval.resolved":
     case "question.answered":
     case "question.dismissed":

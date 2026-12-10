@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { Department } from "@vindcom/platform-core/schemas/department"
 import { requireAnyPermission, assertDepartmentInTenant } from "#lib/server/department-auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, parseInput, handleError } from "#lib/server/api-utils.ts"
 import { getDepartmentById, updateDepartment } from "#lib/server/department-utils.ts"
 import type { RequestHandler } from "./$types"
@@ -26,9 +26,12 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
     const id = parseInput(DepartmentId, params.id)
     await assertDepartmentInTenant(auth.tenantId, id)
     const body = await parseBody(request, Department.Update.strict())
+    const previous = await getDepartmentById(auth.tenantId, id)
     const department = await updateDepartment(auth.tenantId, id, body)
-    await auditLog(auth, request, 200, {
-      forceLog: true,
+    await recordConsoleChange(auth, request, 200, {
+      resourceId: id,
+      before: previous,
+      after: department,
       details: { resource: "department", action: "update", departmentId: id },
     })
     return Response.json({ data: department })

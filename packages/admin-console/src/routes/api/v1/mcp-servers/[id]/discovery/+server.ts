@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { requireAuth, requireRole, validateCsrf } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, handleError, parseBody, apiErrorResponse } from "#lib/server/api-utils.ts"
 import { runMcpDiscovery, type McpDiscoveryErrorCode, type McpDiscoveryOutcome } from "#lib/server/mcp-discovery.ts"
 import { readMcpDiscoveryRecord } from "#lib/server/mcp-discovery-inventory.ts"
@@ -45,6 +45,11 @@ function requireUuid(value: string | undefined, label: string): string {
   return parsed.data
 }
 
+function catalogueFields(outcome: McpDiscoveryOutcome): string[] {
+  const changes = [outcome.added, outcome.removed, outcome.definitionDrift, outcome.descriptionDrift]
+  return changes.some((names) => names.length > 0) ? ["tools"] : []
+}
+
 function present(outcome: McpDiscoveryOutcome): Record<string, unknown> {
   return {
     status: outcome.status,
@@ -87,7 +92,8 @@ export const POST: RequestHandler = async ({ request, params }) => {
 
     const status = outcome.error ? (STATUS_BY_ERROR[outcome.error.code] ?? 502) : 200
 
-    await auditLog(auth, request, status, {
+    await recordConsoleChange(auth, request, status, {
+      fields: catalogueFields(outcome),
       details: {
         operation: "mcp.tools.refresh",
         mcpServerId: serverId,

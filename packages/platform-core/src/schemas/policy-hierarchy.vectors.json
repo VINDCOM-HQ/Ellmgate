@@ -1,0 +1,140 @@
+{
+  "order": [
+    "engine_contract",
+    "elevated",
+    "built_in",
+    "control",
+    "custom_rule",
+    "fallback",
+    "tighteners"
+  ],
+  "strictness": ["allow", "ask", "ask_every_time", "deny"],
+  "vectors": [
+    {
+      "name": "a config this engine cannot enforce refuses everything",
+      "input": { "contract": "unsupported", "custom": { "action": "allow" }, "fallback": { "action": "ask", "source": "default" } },
+      "expect": { "action": "deny", "allowForSession": false, "source": "engine_contract" }
+    },
+    {
+      "name": "a custom allow grants when nothing restricts",
+      "input": { "contract": "supported", "custom": { "action": "allow" }, "fallback": { "action": "ask", "source": "default" } },
+      "expect": { "action": "allow", "allowForSession": false, "source": "custom_rule" }
+    },
+    {
+      "name": "a custom ask offers the session",
+      "input": { "contract": "supported", "custom": { "action": "ask" }, "fallback": { "action": "allow", "source": "default" } },
+      "expect": { "action": "ask", "allowForSession": true, "source": "custom_rule" }
+    },
+    {
+      "name": "a custom ask every time never offers the session",
+      "input": { "contract": "supported", "custom": { "action": "ask_every_time" }, "fallback": { "action": "allow", "source": "default" } },
+      "expect": { "action": "ask_every_time", "allowForSession": false, "source": "custom_rule" }
+    },
+    {
+      "name": "a control deny is a floor a custom allow cannot lift",
+      "input": { "contract": "supported", "controls": "deny", "custom": { "action": "allow" }, "fallback": { "action": "ask", "source": "default" } },
+      "expect": { "action": "deny", "allowForSession": false, "source": "control" }
+    },
+    {
+      "name": "approval for every edit raises a custom ask to ask every time",
+      "input": { "contract": "supported", "controls": "ask_every_time", "custom": { "action": "ask" }, "fallback": { "action": "allow", "source": "default" } },
+      "expect": { "action": "ask_every_time", "allowForSession": false, "source": "control" }
+    },
+    {
+      "name": "a built-in protection is fixed whatever the custom rule",
+      "input": { "contract": "supported", "builtIn": "deny", "custom": { "action": "allow" }, "fallback": { "action": "allow", "source": "default" } },
+      "expect": { "action": "deny", "allowForSession": false, "source": "built_in" }
+    },
+    {
+      "name": "elevated refuse blocks",
+      "input": { "contract": "supported", "elevated": "refuse", "custom": { "action": "allow" }, "fallback": { "action": "allow", "source": "default" } },
+      "expect": { "action": "deny", "allowForSession": false, "source": "elevated" }
+    },
+    {
+      "name": "elevated allow with approval is at least ask every time",
+      "input": { "contract": "supported", "elevated": "approve", "custom": { "action": "allow" }, "fallback": { "action": "allow", "source": "default" } },
+      "expect": { "action": "ask_every_time", "allowForSession": false, "source": "elevated" }
+    },
+    {
+      "name": "with no custom rule the agent rule decides",
+      "input": { "contract": "supported", "fallback": { "action": "allow", "source": "agent" } },
+      "expect": { "action": "allow", "allowForSession": false, "source": "agent" }
+    },
+    {
+      "name": "with no custom or agent rule the tool's default decides",
+      "input": { "contract": "supported", "fallback": { "action": "ask", "source": "default" } },
+      "expect": { "action": "ask", "allowForSession": true, "source": "default" }
+    },
+    {
+      "name": "a personal allow never loosens a custom ask",
+      "input": {
+        "contract": "supported",
+        "custom": { "action": "ask" },
+        "fallback": { "action": "ask", "source": "default" },
+        "tighteners": [{ "action": "allow", "source": "local" }]
+      },
+      "expect": { "action": "ask", "allowForSession": true, "source": "custom_rule" }
+    },
+    {
+      "name": "a personal deny tightens a custom allow",
+      "input": {
+        "contract": "supported",
+        "custom": { "action": "allow" },
+        "fallback": { "action": "ask", "source": "default" },
+        "tighteners": [{ "action": "deny", "source": "local" }]
+      },
+      "expect": { "action": "deny", "allowForSession": false, "source": "local" }
+    },
+    {
+      "name": "plan mode cannot edit even when a custom rule allows",
+      "input": {
+        "contract": "supported",
+        "custom": { "action": "allow" },
+        "fallback": { "action": "allow", "source": "default" },
+        "tighteners": [{ "action": "deny", "source": "agent" }]
+      },
+      "expect": { "action": "deny", "allowForSession": false, "source": "agent" }
+    },
+    {
+      "name": "a web access ask tightens a custom allow and offers the session",
+      "input": {
+        "contract": "supported",
+        "custom": { "action": "allow" },
+        "fallback": { "action": "allow", "source": "default" },
+        "tighteners": [{ "action": "ask", "source": "web_access" }]
+      },
+      "expect": { "action": "ask", "allowForSession": true, "source": "web_access" }
+    },
+    {
+      "name": "an ask from a tightener and the custom rule is decided by the custom rule",
+      "input": {
+        "contract": "supported",
+        "custom": { "action": "ask" },
+        "fallback": { "action": "allow", "source": "default" },
+        "tighteners": [{ "action": "ask", "source": "local" }]
+      },
+      "expect": { "action": "ask", "allowForSession": true, "source": "custom_rule" }
+    },
+    {
+      "name": "the strictest floor wins over a lighter one",
+      "input": {
+        "contract": "supported",
+        "elevated": "approve",
+        "controls": "deny",
+        "custom": { "action": "allow" },
+        "fallback": { "action": "allow", "source": "default" }
+      },
+      "expect": { "action": "deny", "allowForSession": false, "source": "control" }
+    },
+    {
+      "name": "a custom deny decides when it is the strictest",
+      "input": { "contract": "supported", "controls": "ask_every_time", "custom": { "action": "deny" }, "fallback": { "action": "allow", "source": "default" } },
+      "expect": { "action": "deny", "allowForSession": false, "source": "custom_rule" }
+    },
+    {
+      "name": "the legacy ask for session is read as ask",
+      "input": { "contract": "supported", "custom": { "action": "ask_allow_session" }, "fallback": { "action": "allow", "source": "default" } },
+      "expect": { "action": "ask", "allowForSession": true, "source": "custom_rule" }
+    }
+  ]
+}

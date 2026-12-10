@@ -75,8 +75,7 @@ describe("PATCH /api/v1/agents-md/default", () => {
     expect(harness.audits[0]?.details).toEqual({
       section: "agents-md",
       entity: "default",
-      before: { templateId: TEMPLATE_A, name: "A", sha256: "c".repeat(64), bytes: 3 },
-      after: { templateId: TEMPLATE_B, name: "B", sha256: "c".repeat(64), bytes: 3 },
+      change: { v: 1, fields: ["templateId"], masked: [] },
     })
     expect(harness.published).toEqual([{ tenantId: TENANT, source: "agents-md" }])
   })
@@ -84,7 +83,7 @@ describe("PATCH /api/v1/agents-md/default", () => {
   it("clears the default with null", async () => {
     const response = await put({ templateId: null })
     expect((await response.json()).data).toEqual({ templateId: null })
-    expect(harness.audits[0]?.details?.after).toBeNull()
+    expect(harness.audits[0]?.details?.change).toEqual({ v: 1, fields: ["templateId"], masked: [] })
   })
 
   it("does not audit or publish when nothing changes", async () => {

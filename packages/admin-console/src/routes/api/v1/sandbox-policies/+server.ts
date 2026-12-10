@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm"
 import { db } from "#db"
 import { sandboxPolicyTable } from "#schema"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { createSandboxPolicySchema, scopeSchema } from "#lib/server/sandbox-policy-validation.ts"
@@ -76,16 +76,14 @@ export const POST: RequestHandler = async ({ request }) => {
         throw insertErr
       }
 
-      await auditLog(auth, request, 201, {
+      await recordConsoleChange(auth, request, 201, {
+        resourceId: policy.id,
+        before: null,
+        after: policy,
         details: {
           action: "sandbox_policy.create",
           policyId: policy.id,
           scope: policy.scope,
-          scopeId: policy.scopeId,
-          mode: policy.mode,
-          allowNetwork: policy.allowNetwork,
-          allowHostsCount: policy.allowHosts?.length ?? 0,
-          allowPathsCount: policy.allowPaths?.length ?? 0,
         },
       })
       void Promise.resolve(ConfigPublisher.publishConfigChanged(auth.tenantId, "sandbox_policy")).catch((err) =>

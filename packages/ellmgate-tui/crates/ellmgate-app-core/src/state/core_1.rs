@@ -100,6 +100,12 @@ impl AppState {
             last_plan_switch: None,
             pending_child_calls: Vec::new(),
             last_answered_permission: None,
+            policy_hold_choice: HoldChoice::Retry,
+            policy_hold_hidden: None,
+            policy_hold_acknowledging: None,
+            policy_hold_refused: None,
+            policy_stop_dismissed: None,
+            execution: None,
             prompt_history: Vec::new(),
             history_index: None,
             message_queue: Vec::new(),
@@ -216,6 +222,10 @@ impl AppState {
             AppEvent::RequeueMessage(text) => {
                 self.steering = false;
                 self.message_queue.push(text);
+                let refused_by_hold = self.take_hold_refusal();
+                if refused_by_hold || self.send_is_held() {
+                    return None;
+                }
                 self.toast("Steer failed, re-queued");
                 self.notify("Steer failed — message re-queued");
                 None
@@ -417,6 +427,10 @@ impl AppState {
                     ProvisionOutcome::Failed { reason, message } => {
                         ConfigState::Failed { reason, message }
                     }
+                    ProvisionOutcome::EngineUpdateRequired => {
+                        self.require_engine_update();
+                        ConfigState::EngineUpdateRequired
+                    }
                 };
                 if became_ready {
                     Some(Effect::ReloadCatalog)
@@ -429,6 +443,7 @@ impl AppState {
                     && self.auth_config.is_some()
                     && self.auth_state.is_authenticated()
                     && !self.config_state.is_in_progress()
+                    && self.config_state != ConfigState::EngineUpdateRequired
                 {
                     Some(Effect::RefreshConfig)
                 } else {
@@ -458,6 +473,7 @@ impl AppState {
                     ProvisionOutcome::NoModels { message } => {
                         self.config_state = ConfigState::NoModels { message };
                     }
+                    ProvisionOutcome::EngineUpdateRequired => self.require_engine_update(),
                     ProvisionOutcome::Failed { .. } => {}
                 }
                 if reload {

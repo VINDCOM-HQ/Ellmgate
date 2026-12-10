@@ -1,15 +1,20 @@
 import { test, expect } from "../../support/harness"
 import { openCommandPalette, searchBox } from "../../pages/dialogs"
+import { composerForm } from "../../pages/composer"
 import { choosePickerRow } from "../../pages/pickers"
-import { dom } from "../../support/dom-hooks"
+import { fileSearchAnswered } from "../../support/file-search"
+
+const QUERY = "package.json"
 
 test("picking a file in the palette attaches it to the prompt", async ({ page, openSession }) => {
   await openSession()
 
   const palette = await openCommandPalette(page)
-  await searchBox(palette).fill("package.json")
+  const searched = fileSearchAnswered(page, QUERY)
+  await searchBox(palette).fill(QUERY)
+  await searched
   await choosePickerRow(palette, { keyPrefix: "file:" })
   await expect(palette).toHaveCount(0)
 
-  await expect(page.locator(dom.composer).getByText("package.json").first()).toBeVisible()
+  await expect(composerForm(page).getByText(QUERY, { exact: true }).first()).toBeVisible()
 })

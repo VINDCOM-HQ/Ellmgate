@@ -118,20 +118,6 @@
       ]
     },
     {
-      "id": "hivemind.entitlement",
-      "caller": "hivemind",
-      "callee": "console",
-      "method": "GET",
-      "path": "/internal/v1/hivemind/entitlement",
-      "query": false,
-      "request": false,
-      "responseKind": "json",
-      "status": 200,
-      "paged": false,
-      "idempotencyKey": false,
-      "enterpriseSchema": null
-    },
-    {
       "id": "gateway.advisorConfig",
       "caller": "gateway",
       "callee": "console",
@@ -524,6 +510,20 @@
       "enterpriseSchema": null
     },
     {
+      "id": "gateway.users.toolPolicy",
+      "caller": "gateway",
+      "callee": "console",
+      "method": "GET",
+      "path": "/internal/v1/gateway/users/{userId}/tool-policy",
+      "query": false,
+      "request": false,
+      "responseKind": "json",
+      "status": 200,
+      "paged": false,
+      "idempotencyKey": false,
+      "enterpriseSchema": null
+    },
+    {
       "id": "gateway.users.agentTools.call",
       "caller": "gateway",
       "callee": "console",
@@ -531,7 +531,21 @@
       "path": "/internal/v1/gateway/users/{userId}/agent-tools/calls",
       "query": false,
       "request": true,
-      "responseKind": "event-stream-or-json",
+      "responseKind": "json",
+      "status": 200,
+      "paged": false,
+      "idempotencyKey": false,
+      "enterpriseSchema": null
+    },
+    {
+      "id": "gateway.users.agentTools.taskResolution",
+      "caller": "gateway",
+      "callee": "console",
+      "method": "POST",
+      "path": "/internal/v1/gateway/users/{userId}/agent-tools/task-resolutions",
+      "query": false,
+      "request": true,
+      "responseKind": "json",
       "status": 200,
       "paged": false,
       "idempotencyKey": false,
@@ -662,6 +676,38 @@
       "paged": false,
       "idempotencyKey": false,
       "enterpriseSchema": null
+    },
+    {
+      "id": "gateway.sessionExports.audience.get",
+      "caller": "gateway",
+      "callee": "console",
+      "method": "GET",
+      "path": "/internal/v1/gateway/session-exports/{exportId}/audience",
+      "query": false,
+      "request": false,
+      "responseKind": "json",
+      "status": 200,
+      "paged": false,
+      "idempotencyKey": false,
+      "enterpriseSchema": null
+    },
+    {
+      "id": "gateway.sessionExports.audience.update",
+      "caller": "gateway",
+      "callee": "console",
+      "method": "PATCH",
+      "path": "/internal/v1/gateway/session-exports/{exportId}/audience",
+      "query": false,
+      "request": true,
+      "responseKind": "json",
+      "status": 200,
+      "paged": false,
+      "idempotencyKey": false,
+      "enterpriseSchema": null,
+      "refusals": [
+        "legal_hold",
+        "export_inactive"
+      ]
     },
     {
       "id": "gateway.evals.claim",
@@ -804,11 +850,53 @@
       "enterpriseSchema": null
     },
     {
+      "id": "gateway.auditDroppedEvents",
+      "caller": "gateway",
+      "callee": "console",
+      "method": "POST",
+      "path": "/internal/v1/gateway/audit-dropped-events",
+      "query": false,
+      "request": true,
+      "responseKind": "json",
+      "status": 202,
+      "paged": false,
+      "idempotencyKey": true,
+      "enterpriseSchema": null
+    },
+    {
       "id": "gateway.sessionCryptoAuditEvents",
       "caller": "gateway",
       "callee": "console",
       "method": "POST",
       "path": "/internal/v1/gateway/session-crypto-audit-events",
+      "query": false,
+      "request": true,
+      "responseKind": "json",
+      "status": 202,
+      "paged": false,
+      "idempotencyKey": true,
+      "enterpriseSchema": null
+    },
+    {
+      "id": "gateway.sessionDeleteAuditEvents",
+      "caller": "gateway",
+      "callee": "console",
+      "method": "POST",
+      "path": "/internal/v1/gateway/session-delete-audit-events",
+      "query": false,
+      "request": true,
+      "responseKind": "json",
+      "status": 202,
+      "paged": false,
+      "idempotencyKey": true,
+      "enterpriseSchema": null
+    },
+    {
+      "id": "gateway.sessionDownloadAuditEvents",
+      "caller": "gateway",
+      "callee": "console",
+      "method": "POST",
+      "path": "/internal/v1/gateway/session-download-audit-events",
       "query": false,
       "request": true,
       "responseKind": "json",

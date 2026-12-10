@@ -2201,6 +2201,7 @@
           "not_found",
           "origin_forbidden",
           "payload_too_large",
+          "policy_hold",
           "session_busy",
           "session_expired",
           "session_lease_lost",
@@ -2324,6 +2325,163 @@
           "internal_error",
           "invalid_id",
           "invalid_request",
+          "invalid_workspace",
+          "not_found",
+          "origin_forbidden",
+          "session_expired",
+          "storage_busy",
+          "storage_fault",
+          "storage_locked",
+          "storage_unavailable",
+          "unauthorized"
+        ]
+      }
+    },
+    "/api/v1/sessions/{sessionId}/policy-hold/acknowledgement": {
+      "post": {
+        "operationId": "acknowledgePolicyHold",
+        "summary": "Acknowledge the session's policy hold so it can take turns again",
+        "tags": ["Sessions"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          },
+          {
+            "$ref": "#/components/parameters/sessionId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content",
+            "headers": {
+              "x-ellmgate-api-revision": {
+                "$ref": "#/components/headers/ApiRevision"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-ellmgate-error-codes": [
+          "client_api_unsupported",
+          "engine_update_required",
+          "internal_error",
+          "invalid_id",
+          "invalid_workspace",
+          "not_found",
+          "origin_forbidden",
+          "session_expired",
+          "storage_busy",
+          "storage_fault",
+          "storage_locked",
+          "storage_unavailable",
+          "unauthorized"
+        ]
+      }
+    },
+    "/api/v1/sessions/{sessionId}/background-processes": {
+      "get": {
+        "operationId": "listBackgroundProcesses",
+        "summary": "The session's running background processes",
+        "tags": ["Sessions"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          },
+          {
+            "$ref": "#/components/parameters/sessionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "BackgroundProcessList",
+            "headers": {
+              "x-ellmgate-api-revision": {
+                "$ref": "#/components/headers/ApiRevision"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundProcessList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-ellmgate-error-codes": [
+          "client_api_unsupported",
+          "engine_update_required",
+          "internal_error",
+          "invalid_id",
+          "invalid_workspace",
+          "not_found",
+          "origin_forbidden",
+          "session_expired",
+          "storage_busy",
+          "storage_fault",
+          "storage_locked",
+          "storage_unavailable",
+          "unauthorized"
+        ]
+      }
+    },
+    "/api/v1/sessions/{sessionId}/background-processes/{processId}": {
+      "delete": {
+        "operationId": "stopBackgroundProcess",
+        "summary": "Stop a background process of the session",
+        "tags": ["Sessions"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          },
+          {
+            "$ref": "#/components/parameters/sessionId"
+          },
+          {
+            "$ref": "#/components/parameters/processId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content",
+            "headers": {
+              "x-ellmgate-api-revision": {
+                "$ref": "#/components/headers/ApiRevision"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-ellmgate-error-codes": [
+          "client_api_unsupported",
+          "engine_update_required",
+          "internal_error",
+          "invalid_id",
           "invalid_workspace",
           "not_found",
           "origin_forbidden",
@@ -2961,6 +3119,7 @@
           "not_signed_in",
           "origin_forbidden",
           "payload_too_large",
+          "policy_hold",
           "session_busy",
           "session_expired",
           "session_lease_lost",
@@ -3256,6 +3415,7 @@
           "not_signed_in",
           "origin_forbidden",
           "payload_too_large",
+          "policy_hold",
           "session_busy",
           "session_expired",
           "session_lease_lost",
@@ -6399,6 +6559,9 @@
           },
           "rewind": {
             "$ref": "#/components/schemas/SessionRewind"
+          },
+          "policyHold": {
+            "$ref": "#/components/schemas/PolicyHold"
           }
         },
         "required": ["id", "workspaceId", "workspacePath", "slug", "title", "engineVersion", "createdAt", "updatedAt"],
@@ -6468,6 +6631,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "allowForSession": {
+            "type": "boolean",
+            "description": "Whether the person may approve matching calls for the rest of the session; when false the client offers only once or deny, and alwaysPatterns is empty"
           },
           "forced": {
             "type": "boolean"
@@ -7268,6 +7435,7 @@
           "session.dlp.redacted",
           "session.attachments.omitted",
           "session.budget.warned",
+          "session.policy_blocked",
           "client.command.requested",
           "terminal.created",
           "terminal.changed",
@@ -7598,6 +7766,9 @@
             "$ref": "#/components/schemas/SessionBudgetWarnedFrame"
           },
           {
+            "$ref": "#/components/schemas/SessionPolicyBlockedFrame"
+          },
+          {
             "$ref": "#/components/schemas/ClientCommandRequestedFrame"
           },
           {
@@ -7668,6 +7839,7 @@
             "session.dlp.redacted": "#/components/schemas/SessionDlpRedactedFrame",
             "session.attachments.omitted": "#/components/schemas/SessionAttachmentsOmittedFrame",
             "session.budget.warned": "#/components/schemas/SessionBudgetWarnedFrame",
+            "session.policy_blocked": "#/components/schemas/SessionPolicyBlockedFrame",
             "client.command.requested": "#/components/schemas/ClientCommandRequestedFrame",
             "terminal.created": "#/components/schemas/TerminalCreatedFrame",
             "terminal.changed": "#/components/schemas/TerminalChangedFrame",
@@ -7864,7 +8036,13 @@
           },
           "reason": {
             "type": "string",
-            "enum": ["user_authorization_required", "credential_unavailable", "server_misconfigured", "server_unreachable", "excluded_by_governance"]
+            "enum": [
+              "user_authorization_required",
+              "credential_unavailable",
+              "server_misconfigured",
+              "server_unreachable",
+              "excluded_by_governance"
+            ]
           }
         },
         "required": ["sessionId", "toolName", "serverName", "reason"],
@@ -8007,7 +8185,13 @@
           },
           "reason": {
             "type": "string",
-            "enum": ["user_authorization_required", "credential_unavailable", "server_misconfigured", "server_unreachable", "excluded_by_governance"]
+            "enum": [
+              "user_authorization_required",
+              "credential_unavailable",
+              "server_misconfigured",
+              "server_unreachable",
+              "excluded_by_governance"
+            ]
           }
         },
         "required": ["serverName", "credentialMode", "reason"],
@@ -8972,6 +9156,93 @@
         "required": ["data"],
         "additionalProperties": false
       },
+      "ExecutionStatus": {
+        "type": "object",
+        "description": "Whether the engine runs with administrator or root rights and the organisation's elevated execution value for this person and device",
+        "properties": {
+          "elevated": {
+            "type": "boolean",
+            "description": "The engine process runs elevated; detection failures and unsupported systems count as elevated"
+          },
+          "kinds": {
+            "type": "array",
+            "description": "Privilege kinds found; elevatable, silent_elevation and root_equivalent_group are signals that do not make the engine elevated",
+            "items": {
+              "type": "string",
+              "enum": [
+                "system_account",
+                "service_account",
+                "administrators",
+                "full_token",
+                "high_integrity",
+                "privileged_group",
+                "privileged_right",
+                "root",
+                "capabilities",
+                "userns_root",
+                "undetermined",
+                "unsupported_os",
+                "elevatable",
+                "silent_elevation",
+                "root_equivalent_group"
+              ]
+            }
+          },
+          "effective": {
+            "type": "string",
+            "description": "Elevated execution value in effect: refuse, approve (allow with approval) or allow",
+            "enum": ["refuse", "approve", "allow"]
+          }
+        },
+        "required": ["elevated", "kinds", "effective"],
+        "additionalProperties": false
+      },
+      "PolicyHold": {
+        "type": "object",
+        "description": "The session stopped for the person to review an organisation block",
+        "properties": {
+          "class": {
+            "type": "string",
+            "description": "Kind of action that was blocked",
+            "enum": [
+              "file_delete",
+              "file_write",
+              "file_permission",
+              "file_read",
+              "network_outbound",
+              "network_listen",
+              "process_control",
+              "package_install",
+              "system_admin",
+              "privilege_escalation",
+              "arbitrary_code",
+              "container_exec",
+              "git_destructive",
+              "destructive_io",
+              "disk_write_bulk",
+              "opaque",
+              "read_only",
+              "no_shell",
+              "command",
+              "tool",
+              "elevated_execution"
+            ]
+          },
+          "heldAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["policy_blocked", "policy_block_limit", "session_limit"]
+          },
+          "acknowledgementRequired": {
+            "type": "boolean",
+            "description": "True when the person must acknowledge the hold (acknowledgePolicyHold) before the session takes another turn"
+          }
+        },
+        "required": ["class", "heldAt", "reason", "acknowledgementRequired"],
+        "additionalProperties": false
+      },
       "PromptMessage": {
         "type": "object",
         "description": "A user prompt. blocks is omitted in message.changed events",
@@ -9562,7 +9833,15 @@
           },
           "finishReason": {
             "type": "string",
-            "enum": ["stop", "length", "tool_calls", "content_filter", "unknown"]
+            "enum": [
+              "stop",
+              "length",
+              "tool_calls",
+              "content_filter",
+              "policy_blocked",
+              "policy_block_limit",
+              "unknown"
+            ]
           },
           "error": {
             "$ref": "#/components/schemas/TurnError"
@@ -10051,6 +10330,44 @@
           },
           "data": {
             "$ref": "#/components/schemas/SessionBudgetWarnedEvent"
+          }
+        },
+        "required": ["event", "workspace", "data"],
+        "additionalProperties": false
+      },
+      "SessionPolicyBlockedEvent": {
+        "type": "object",
+        "description": "A turn ended because the organisation policy blocked an action",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "messageId": {
+            "type": "string",
+            "pattern": "^mg_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "hold": {
+            "$ref": "#/components/schemas/PolicyHold"
+          }
+        },
+        "required": ["sessionId", "hold"],
+        "additionalProperties": false
+      },
+      "SessionPolicyBlockedFrame": {
+        "type": "object",
+        "description": "SSE frame of session.policy_blocked",
+        "properties": {
+          "event": {
+            "const": "session.policy_blocked"
+          },
+          "workspace": {
+            "type": ["string", "null"],
+            "description": "Absolute workspace path; null for engine-wide events"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SessionPolicyBlockedEvent"
           }
         },
         "required": ["event", "workspace", "data"],
@@ -10974,6 +11291,47 @@
         "required": ["messageId"],
         "additionalProperties": false
       },
+      "BackgroundProcess": {
+        "type": "object",
+        "description": "Processes a command left running after it finished; only the person can stop them",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^bp_[0-9a-f]{16}$"
+          },
+          "sessionId": {
+            "type": "string",
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "pid": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Process id of the command that started them"
+          },
+          "description": {
+            "type": "string"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": ["id", "sessionId", "pid", "description", "startedAt"],
+        "additionalProperties": false
+      },
+      "BackgroundProcessList": {
+        "type": "object",
+        "description": "The session's running background processes",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackgroundProcess"
+            }
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      },
       "SessionSecretDetectedEvent": {
         "type": "object",
         "description": "Secrets were found in a prompt (Enterprise)",
@@ -11380,7 +11738,15 @@
           },
           "finishReason": {
             "type": "string",
-            "enum": ["stop", "length", "tool_calls", "content_filter", "unknown"]
+            "enum": [
+              "stop",
+              "length",
+              "tool_calls",
+              "content_filter",
+              "policy_blocked",
+              "policy_block_limit",
+              "unknown"
+            ]
           },
           "snapshotRef": {
             "type": "string"
@@ -12096,6 +12462,40 @@
             "enum": ["error", "permission_rejected", "permission_denied", "question_dismissed", "policy_denied"]
           },
           "feedback": {
+            "type": "string"
+          },
+          "refusalSource": {
+            "type": "string",
+            "enum": ["organisation", "agent", "built_in"]
+          },
+          "refusalClass": {
+            "type": "string",
+            "description": "Kind of action an organisation block refused; never the rule",
+            "enum": [
+              "file_delete",
+              "file_write",
+              "file_permission",
+              "file_read",
+              "network_outbound",
+              "network_listen",
+              "process_control",
+              "package_install",
+              "system_admin",
+              "privilege_escalation",
+              "arbitrary_code",
+              "container_exec",
+              "git_destructive",
+              "destructive_io",
+              "disk_write_bulk",
+              "opaque",
+              "read_only",
+              "no_shell",
+              "command",
+              "tool",
+              "elevated_execution"
+            ]
+          },
+          "policyDetail": {
             "type": "string"
           },
           "metadata": {
@@ -14153,9 +14553,12 @@
                 "type": "null"
               }
             ]
+          },
+          "execution": {
+            "$ref": "#/components/schemas/ExecutionStatus"
           }
         },
-        "required": ["defaultModel", "compaction", "sessionExports", "effortPolicy", "logging"],
+        "required": ["defaultModel", "compaction", "sessionExports", "effortPolicy", "logging", "execution"],
         "additionalProperties": false
       },
       "EffortPolicy": {
@@ -14314,6 +14717,16 @@
         "schema": {
           "type": "string",
           "minLength": 1
+        }
+      },
+      "processId": {
+        "name": "processId",
+        "in": "path",
+        "required": true,
+        "description": "Background process id",
+        "schema": {
+          "type": "string",
+          "pattern": "^bp_[0-9a-f]{16}$"
         }
       },
       "IdempotencyKey": {
@@ -14600,6 +15013,9 @@
     "payload_too_large": {
       "statuses": [413]
     },
+    "policy_hold": {
+      "statuses": [409]
+    },
     "policy_mismatch": {
       "statuses": [409]
     },
@@ -14845,6 +15261,11 @@
       "scope": "workspace"
     },
     {
+      "name": "session.policy_blocked",
+      "data": "SessionPolicyBlockedEvent",
+      "scope": "workspace"
+    },
+    {
       "name": "client.command.requested",
       "data": "ClientCommandRequestedEvent",
       "scope": "workspace"
@@ -14918,6 +15339,10 @@
     "enterprise.permission.rejected",
     "enterprise.permission.auto_approve_blocked",
     "enterprise.shell.executed",
-    "agent.permission.denied"
+    "enterprise.tool_call.executed",
+    "agent.permission.denied",
+    "policy.repeated_block",
+    "execution.elevated_refused",
+    "execution.elevated_session"
   ]
 }

@@ -106,7 +106,7 @@
         {
           "surface": "desktop",
           "test": "packages/desktop/ui/src/pages/chat/policy-outcomes.test.tsx",
-          "name": "offers the engine's decisions and reports the one the user picks"
+          "name": "offers Allow for this session, scoped to this exact command, when the engine allows it"
         }
       ]
     },
@@ -126,12 +126,12 @@
         {
           "surface": "vscode",
           "test": "sdks/vscode/src/webview/control-outcome.test.ts",
-          "name": "a tool call refused by policy is shown as blocked by policy, with the engine's reason"
+          "name": "from the organisation says only that its policy blocked the call, with the rule in a collapsed disclosure"
         },
         {
           "surface": "desktop",
           "test": "packages/desktop/ui/src/pages/chat/policy-outcomes.test.tsx",
-          "name": "renders as blocked by policy in the turn's steps, with the engine's reason"
+          "name": "says only that the organisation's policy blocked it, and keeps the rule in a collapsed disclosure"
         }
       ]
     },

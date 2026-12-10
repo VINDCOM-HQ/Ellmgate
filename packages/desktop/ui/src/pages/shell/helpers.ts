@@ -26,10 +26,8 @@ export function sortSessions(now: number) {
 export const isRootVisibleSession = (session: AgentSession, directory: string) =>
   !session.parentId && !session.archivedAt && workspaceKey(session.workspacePath) === workspaceKey(directory)
 
-export const sortedRootSessions = (source: { session: AgentSession[]; path: { workspacePath: string } }, now: number) =>
-  source.session
-    .filter((session) => isRootVisibleSession(session, source.path.workspacePath))
-    .toSorted(sortSessions(now))
+export const sortedRootSessions = (sessions: readonly AgentSession[], directory: string, now: number) =>
+  sessions.filter((session) => isRootVisibleSession(session, directory)).toSorted(sortSessions(now))
 
 export const childMapByParent = (sessions: AgentSession[]) =>
   sessions.reduce((byParent, session) => {

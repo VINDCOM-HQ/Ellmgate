@@ -26,7 +26,8 @@
       "webThreatFeeds": true,
       "botHosts": true,
       "evaluations": true,
-      "gatewayRequestLog": true
+      "gatewayRequestLog": true,
+      "documentRendering": true
     }
   }
 }

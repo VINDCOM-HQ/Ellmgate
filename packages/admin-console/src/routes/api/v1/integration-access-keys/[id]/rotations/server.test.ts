@@ -45,8 +45,11 @@ mock.module("#lib/server/auth.ts", () => ({
   },
 }))
 
+const auditOptions: Array<Record<string, unknown> | undefined> = []
 mock.module("#lib/server/audit.ts", () => ({
-  auditLog: async () => undefined,
+  auditLog: async (_auth: unknown, _request: Request, _status: number, options?: Record<string, unknown>) => {
+    auditOptions.push(options)
+  },
 }))
 
 mock.module("#lib/server/integration-access-key.ts", () => ({
@@ -147,6 +150,20 @@ describe("POST /api/v1/integration-access-keys/:id/rotations", () => {
     expect(body.data.id).toBe(KEY)
     expect(body.data.plaintextToken).toBe("igk_new_secret")
     expect(body.data.tokenHash).toBeUndefined()
+    expect(auditOptions.at(-1)).toEqual(
+      expect.objectContaining({
+        resourceId: KEY,
+        forceLog: true,
+        details: {
+          change: {
+            v: 1,
+            fields: ["tokenHash", "previousTokenHash", "previousTokenExpiresAt", "rotatedAt"],
+            masked: ["tokenHash", "previousTokenHash", "previousTokenExpiresAt"],
+          },
+        },
+      }),
+    )
+    expect(JSON.stringify(auditOptions)).not.toContain("igk_new_secret")
   })
 
   it("preserves the immediate-rotation default for bodyless POSTs", async () => {

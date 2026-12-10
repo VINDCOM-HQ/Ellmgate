@@ -17,7 +17,9 @@ const demoScenarioTitles = scenarios.map((scenario) => scenario.title)
     </div>
 
     <div class="reveal">
-      <div id="product-demo-mount"></div>
+      <div class="demo-rise">
+        <div id="product-demo-mount"></div>
+      </div>
       <noscript>
         <div class="card card-pad">
           <p class="font-medium text-foreground">Three scenarios, the same in every app</p>
@@ -58,6 +60,24 @@ const demoScenarioTitles = scenarios.map((scenario) => scenario.title)
     if (mount.getBoundingClientRect().top < window.innerHeight) {
       renderDemo()
       observer.disconnect()
+    }
+  }
+
+  const rise = document.querySelector(".demo-rise")
+  const section = document.getElementById("demo")
+  if (rise && section) {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (reduced) rise.classList.add("is-up")
+    else {
+      const riseObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1]
+          if (!entry) return
+          rise.classList.toggle("is-up", entry.isIntersecting && entry.intersectionRatio >= 0.2)
+        },
+        { threshold: [0, 0.2, 0.45] },
+      )
+      riseObserver.observe(section)
     }
   }
 </script>

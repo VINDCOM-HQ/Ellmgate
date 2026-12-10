@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import type { MessageBlock, SessionMessage } from "@ellmgate-ai/sdk"
-import { latestSystemPrompt, roleCounts, splitInputTokens, tallyCharacters } from "./context-breakdown"
+import { latestSystemPrompt, splitInputTokens, tallyCharacters, type Tally } from "./context-breakdown"
 
 const message = (id: string, role: "user" | "assistant") => ({ id, role }) as unknown as SessionMessage
 const block = (shape: Record<string, unknown>) => shape as unknown as MessageBlock
+const tally = (shape: Partial<Tally>): Tally => ({ system: 0, conversation: 0, tool: 0, attachment: 0, ...shape })
 
 describe("tallyCharacters", () => {
-  test("attributes characters to each role", () => {
+  test("splits characters into instructions, conversation, tool results and attachments", () => {
     const blocks: Record<string, MessageBlock[]> = {
       u1: [
         block({ type: "text", text: "hello" }),
@@ -19,54 +20,59 @@ describe("tallyCharacters", () => {
         block({ type: "tool_call", progress: { status: "succeeded", input: { a: 1 }, output: "out" } }),
         block({ type: "tool_call", progress: { status: "queued", input: {}, rawInput: "rr" } }),
         block({ type: "tool_call", progress: { status: "failed", input: {}, errorMessage: "e", failure: "error" } }),
+        block({ type: "tool_call", progress: { status: "running", input: { a: 1, b: 2 } } }),
       ],
     }
-    const tally = tallyCharacters({
+    const counted = tallyCharacters({
       systemPrompt: "sys",
       messages: [message("u1", "user"), message("a1", "assistant")],
       blocksOf: (id) => blocks[id] ?? [],
     })
-    expect(tally).toEqual({ system: 3, user: 10, assistant: 6, tool: 16 + 3 + 2 + 1 })
+    expect(counted).toEqual({ system: 3, conversation: 5 + 2 + 4 + 2, tool: 16 + 3 + 2 + 1 + 32, attachment: 3 })
+  })
+
+  test("counts nothing for an empty session without instructions", () => {
+    expect(tallyCharacters({ systemPrompt: undefined, messages: [], blocksOf: () => [] })).toEqual(tally({}))
+  })
+
+  test("treats attachments without an excerpt as empty", () => {
+    const counted = tallyCharacters({
+      systemPrompt: undefined,
+      messages: [message("u1", "user")],
+      blocksOf: () => [block({ type: "attachment" }), block({ type: "agent_mention" }), block({ type: "image" })],
+    })
+    expect(counted).toEqual(tally({}))
   })
 })
 
 describe("splitInputTokens", () => {
   test("is empty without input tokens", () => {
-    expect(splitInputTokens({ system: 40, user: 0, assistant: 0, tool: 0 }, 0)).toEqual([])
+    expect(splitInputTokens(tally({ system: 40 }), 0)).toEqual([])
   })
 
   test("leaves the remainder as other when the estimate fits", () => {
-    const segments = splitInputTokens({ system: 40, user: 40, assistant: 0, tool: 0 }, 100)
+    const segments = splitInputTokens(tally({ system: 40, conversation: 40, attachment: 8 }), 100)
     expect(segments.map((segment) => [segment.key, segment.tokens])).toEqual([
       ["system", 10],
-      ["user", 10],
-      ["other", 80],
+      ["conversation", 10],
+      ["attachment", 2],
+      ["other", 78],
     ])
     expect(segments[0]?.percent).toBe("10%")
     expect(segments[0]?.width).toBe(10)
   })
 
   test("scales the estimate down when it exceeds the input", () => {
-    const segments = splitInputTokens({ system: 400, user: 400, assistant: 0, tool: 0 }, 100)
+    const segments = splitInputTokens(tally({ system: 400, tool: 400 }), 100)
     expect(segments.map((segment) => [segment.key, segment.tokens])).toEqual([
       ["system", 50],
-      ["user", 50],
+      ["tool", 50],
     ])
   })
 
   test("rounds percent labels to one decimal", () => {
-    const segments = splitInputTokens({ system: 4, user: 0, assistant: 0, tool: 0 }, 3)
+    const segments = splitInputTokens(tally({ system: 4 }), 3)
     expect(segments[0]?.percent).toBe("33.3%")
-  })
-})
-
-describe("roleCounts", () => {
-  test("counts messages by role", () => {
-    expect(roleCounts([message("a", "user"), message("b", "assistant"), message("c", "user")])).toEqual({
-      all: 3,
-      user: 2,
-      assistant: 1,
-    })
   })
 })
 

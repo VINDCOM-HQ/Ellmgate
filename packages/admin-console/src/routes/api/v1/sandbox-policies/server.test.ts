@@ -29,7 +29,13 @@ mock.module("#lib/server/auth.ts", () => ({
   requireAuth: access.requireAuth,
   requireRole: access.requireRole,
 }))
-mock.module("#lib/server/audit.ts", () => ({ ...actualAudit, auditLog: async () => undefined }))
+const audits: Array<Record<string, unknown> | undefined> = []
+mock.module("#lib/server/audit.ts", () => ({
+  ...actualAudit,
+  auditLog: async (_auth: unknown, _request: Request, _status: number, options?: Record<string, unknown>) => {
+    audits.push(options)
+  },
+}))
 mock.module("#lib/server/config-publisher.ts", () => ({
   ...actualPublisher,
   ConfigPublisher: { ...actualPublisher.ConfigPublisher, publishConfigChanged: () => undefined },
@@ -56,6 +62,7 @@ const validPolicy = { scope: "user", scopeId: "alice@corp.example", mode: "works
 
 beforeEach(() => {
   fake.writes.length = 0
+  audits.length = 0
   access.signIn(adminPrincipal())
 })
 
@@ -91,6 +98,10 @@ describe("/api/v1/sandbox-policies", () => {
     expect(response.status).toBe(201)
     const insert = fake.writes.find((write) => write.op === "insert")
     expect((insert?.values as { tenantId: string }).tenantId).toBe(HOME_TENANT_ID)
+    const change = (audits[0]?.details as { change?: { fields: string[]; masked: string[] } } | undefined)?.change
+    expect(change?.fields).toEqual(expect.arrayContaining(["scope", "scopeId", "mode"]))
+    expect(audits[0]).toMatchObject({ forceLog: true, details: { action: "sandbox_policy.create", scope: "user" } })
+    expect(JSON.stringify(audits)).not.toContain("alice@corp.example")
   })
 
   it("answers 400 to an invalid scope filter or body", async () => {

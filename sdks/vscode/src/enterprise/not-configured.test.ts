@@ -2,30 +2,30 @@ import { describe, expect, it } from "bun:test"
 import { join } from "node:path"
 import { NOT_CONFIGURED_MESSAGE } from "./not-configured"
 
-const ENROL_COMMAND_TITLE = "Ellmgate: Enrol Device"
-
-async function enrolCommandTitle(): Promise<string | undefined> {
+async function contributedCommands(): Promise<readonly string[]> {
   const manifestPath = join(import.meta.dir, "..", "..", "package.json")
   const manifest = (await Bun.file(manifestPath).json()) as {
     contributes: { commands: { command: string; title: string }[] }
   }
-  return manifest.contributes.commands.find((entry) => entry.command === "ellmgate.enrollment.enrol")?.title
+  return manifest.contributes.commands.map((entry) => entry.command)
 }
 
 describe("NOT_CONFIGURED_MESSAGE", () => {
   it("starts with the not-configured statement the launch gate surfaces", () => {
-    expect(NOT_CONFIGURED_MESSAGE.startsWith("Ellmgate is not configured.")).toBe(true)
+    expect(NOT_CONFIGURED_MESSAGE.startsWith("Ellmgate is not configured")).toBe(true)
   })
 
-  it("names the enrol command exactly as the extension contributes it", async () => {
-    expect(await enrolCommandTitle()).toBe(ENROL_COMMAND_TITLE)
-    expect(NOT_CONFIGURED_MESSAGE).toContain(`"${ENROL_COMMAND_TITLE}"`)
+  it("sends the person to their IT administrator instead of a command", () => {
+    expect(NOT_CONFIGURED_MESSAGE).toContain("Enrolment needs administrator rights.")
+    expect(NOT_CONFIGURED_MESSAGE).toContain("Ask your IT administrator to enrol this device.")
+    expect(NOT_CONFIGURED_MESSAGE).not.toMatch(/Enrol Device|enrolment token|enrolment link/i)
   })
 
-  it("points to the Admin Console enrolment token and to an administrator", () => {
-    expect(NOT_CONFIGURED_MESSAGE).toContain("enrolment token")
-    expect(NOT_CONFIGURED_MESSAGE).toContain("Admin Console")
-    expect(NOT_CONFIGURED_MESSAGE).toMatch(/ask your administrator/i)
+  it("contributes no command that enrols or unenrols the device", async () => {
+    const commands = await contributedCommands()
+    expect(commands).toContain("ellmgate.enrollment.status")
+    expect(commands).not.toContain("ellmgate.enrollment.enrol")
+    expect(commands).not.toContain("ellmgate.enrollment.unenrol")
   })
 
   it("does not send a release user to a setting a release build ignores", () => {

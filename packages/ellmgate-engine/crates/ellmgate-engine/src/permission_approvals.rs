@@ -4,6 +4,7 @@ use std::sync::{Mutex, OnceLock};
 use serde_json::Value;
 
 pub(crate) const SESSION_APPROVAL_ACTION: &str = "ask_allow_session";
+pub(crate) const ASK_EVERY_TIME: &str = "ask_every_time";
 
 static APPROVED: OnceLock<Mutex<HashMap<String, Vec<Value>>>> = OnceLock::new();
 
@@ -12,7 +13,7 @@ fn approved() -> &'static Mutex<HashMap<String, Vec<Value>>> {
 }
 
 pub(crate) fn remembers_for_session(action: &str) -> bool {
-    action == SESSION_APPROVAL_ACTION
+    action == "ask" || action == SESSION_APPROVAL_ACTION
 }
 
 pub(crate) fn snapshot(session_id: &str) -> Vec<Value> {

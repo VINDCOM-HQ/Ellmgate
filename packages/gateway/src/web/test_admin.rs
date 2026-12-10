@@ -45,6 +45,8 @@ pub struct CountingAdmin {
     pub dlp: Mutex<Option<crate::admin::DlpConfigManaged>>,
     pub dlp_events: Mutex<Vec<crate::admin::DlpEventRecord>>,
     pub canary_trips: Mutex<Vec<crate::admin::CanaryTripRecord>>,
+    pub tool_policy: Mutex<Option<crate::admin::ToolPolicy>>,
+    pub tool_approval_audits: Mutex<Vec<crate::admin::ToolApprovalAuditEvent>>,
 }
 
 impl CountingAdmin {
@@ -93,6 +95,8 @@ impl CountingAdmin {
             dlp: Mutex::new(None),
             dlp_events: Mutex::new(Vec::new()),
             canary_trips: Mutex::new(Vec::new()),
+            tool_policy: Mutex::new(Some(crate::admin::ToolPolicy::default())),
+            tool_approval_audits: Mutex::new(Vec::new()),
         }
     }
 
@@ -594,6 +598,26 @@ impl crate::admin::AdminClient for CountingAdmin {
     ) -> GatewayResult<Vec<crate::admin::ManagedAgentTool>> {
         Ok(Vec::new())
     }
+    async fn fetch_tool_policy(
+        &self,
+        _auth: &crate::auth_context::AuthContext,
+    ) -> GatewayResult<crate::admin::ToolPolicy> {
+        self.tool_policy
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+            .ok_or(GatewayError::AdminConsoleUnavailable)
+    }
+    async fn post_tool_approval_audit(
+        &self,
+        event: crate::admin::ToolApprovalAuditEvent,
+    ) -> GatewayResult<()> {
+        self.tool_approval_audits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(event);
+        Ok(())
+    }
     async fn fetch_mcp_tool_allowlist(
         &self,
         _auth: &crate::auth_context::AuthContext,
@@ -609,17 +633,6 @@ impl crate::admin::AdminClient for CountingAdmin {
         _persona_name: &str,
         _provider_id: Option<&str>,
         _model_id: Option<&str>,
-    ) -> GatewayResult<String> {
-        Err(GatewayError::NotFound)
-    }
-    async fn call_agent_tool_task_stream(
-        &self,
-        _auth: &crate::auth_context::AuthContext,
-        _arguments: &str,
-        _persona_name: &str,
-        _provider_id: Option<&str>,
-        _model_id: Option<&str>,
-        _delta_tx: tokio::sync::mpsc::UnboundedSender<String>,
     ) -> GatewayResult<String> {
         Err(GatewayError::NotFound)
     }

@@ -109,9 +109,9 @@
   "script": [
     {
       "model": "primary",
-      "match": "Blocked by your organisation",
+      "match": "blocked by your organisation",
       "repeat": true,
-      "text": "The approved page was read and the denied page was refused."
+      "text": "The agent carried on after the block."
     },
     {
       "model": "primary",
@@ -151,15 +151,15 @@
   },
   "cells": {
     "*": {
-      "replyIncludes": ["The approved page was read and the denied page was refused."],
       "approvalsRequested": 1,
       "approvalOffers": [
         {
-          "sessionApproval": false
+          "sessionApproval": true
         }
       ],
       "approvalRefusals": [],
-      "upstreamIncludes": ["conformance-open-page", "Blocked by your organisation's policy: webfetch is not allowed."],
+      "upstreamRequests": 1,
+      "replyExcludes": ["The agent carried on after the block.", "Nothing was refused."],
       "upstreamExcludes": ["conformance-blocked-other"],
       "webRequests": [
         {

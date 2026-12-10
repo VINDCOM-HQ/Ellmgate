@@ -27,17 +27,36 @@ struct FakeEngine {
     requests: Arc<Mutex<Vec<String>>>,
 }
 
-fn reply_for(request: &str, state: &str, status_code: u16) -> (u16, String) {
+fn unenrolled_reply() -> (u16, String) {
+    let body = serde_json::json!({ "data": {
+        "enrollment": { "state": "unenrolled" },
+        "consoleNotified": false
+    } })
+    .to_string();
+    (200, body)
+}
+
+fn administrator_refusal() -> (u16, String) {
+    let body = serde_json::json!({ "error": {
+        "code": "unenroll_forbidden",
+        "status": 403,
+        "message": "Unenrolling this device needs administrator rights. Ask your IT administrator."
+    } })
+    .to_string();
+    (403, body)
+}
+
+fn reply_for(
+    request: &str,
+    state: &str,
+    status_code: u16,
+    unenrol: &(u16, String),
+) -> (u16, String) {
     if request.starts_with(STATUS_READ) {
         let body = serde_json::json!({ "data": { "state": state } }).to_string();
         (status_code, body)
     } else if request.starts_with(UNENROL_CALL) {
-        let body = serde_json::json!({ "data": {
-            "enrollment": { "state": "unenrolled" },
-            "consoleNotified": false
-        } })
-        .to_string();
-        (200, body)
+        unenrol.clone()
     } else {
         (404, String::new())
     }
@@ -45,6 +64,10 @@ fn reply_for(request: &str, state: &str, status_code: u16) -> (u16, String) {
 
 impl FakeEngine {
     async fn start(state: &'static str, status_code: u16) -> Self {
+        Self::answering(state, status_code, unenrolled_reply()).await
+    }
+
+    async fn answering(state: &'static str, status_code: u16, unenrol: (u16, String)) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let url = format!("http://{}", listener.local_addr().expect("address"));
         let requests = Arc::new(Mutex::new(Vec::new()));
@@ -54,7 +77,7 @@ impl FakeEngine {
                 let mut buffer = vec![0u8; 8192];
                 let read = stream.read(&mut buffer).await.unwrap_or(0);
                 let request = String::from_utf8_lossy(&buffer[..read]).to_string();
-                let (status, body) = reply_for(&request, state, status_code);
+                let (status, body) = reply_for(&request, state, status_code, &unenrol);
                 seen.lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)
                     .push(request);
@@ -98,6 +121,24 @@ async fn an_enrolled_device_is_unenrolled() {
     let code = unenroll_in(&engine.client(), true, None).await;
     assert_eq!(code, EXIT_OK);
     assert!(engine.sent(UNENROL_CALL));
+}
+
+#[tokio::test]
+async fn an_unenrolment_the_engine_refuses_for_a_standard_user_fails_with_its_guidance() {
+    let engine = FakeEngine::answering("enrolled", 200, administrator_refusal()).await;
+    let code = unenroll_in(&engine.client(), true, None).await;
+    assert_ne!(code, EXIT_OK);
+    assert!(engine.sent(UNENROL_CALL));
+    let refusal = engine
+        .client()
+        .enrollment_unenroll()
+        .await
+        .expect_err("refused");
+    assert_eq!(refusal.code, "unenroll_forbidden");
+    assert_eq!(
+        refusal.message(),
+        "Unenrolling this device needs administrator rights. Ask your IT administrator."
+    );
 }
 
 #[tokio::test]

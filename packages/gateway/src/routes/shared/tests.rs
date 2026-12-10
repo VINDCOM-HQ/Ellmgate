@@ -12,7 +12,10 @@ use crate::crypto::{self, RootKek};
 use crate::db::Db;
 use crate::ids::{TenantId, UserId};
 use ellmgate_gateway_api::share::{DepartmentGrant, ShareGrants};
-use gateway_core::session_export::{SessionExportAuthorization, SessionExportRegistration};
+use gateway_core::session_export::{
+    SessionExportAudienceChange, SessionExportAudienceView, SessionExportAuthorization,
+    SessionExportRegistration, SessionExportStatus, ShareAudienceEntry,
+};
 
 #[derive(Default)]
 struct FakeConsole {
@@ -25,6 +28,48 @@ struct FakeConsole {
     allowed_views: Mutex<Vec<(Uuid, String)>>,
     denied_views: Mutex<Vec<(Uuid, String)>>,
     deleted: Mutex<Vec<Uuid>>,
+    grants: Mutex<Option<ShareGrants>>,
+    updates: Mutex<Vec<ShareGrants>>,
+}
+
+impl FakeConsole {
+    fn owns(&self, export_id: Uuid, owner: &SessionExportPrincipal) -> bool {
+        let known = self.issued.lock().unwrap().last() == Some(&export_id);
+        let owner_subject = self
+            .registrations
+            .lock()
+            .unwrap()
+            .last()
+            .map(|registration| registration.owner_subject.clone());
+        known && owner_subject.as_deref() == Some(owner.subject.as_str())
+    }
+
+    fn view(&self, export_id: Uuid) -> SessionExportAudienceView {
+        let grants = self.grants.lock().unwrap().clone().unwrap_or_default();
+        let status = if self.revoked.load(Ordering::SeqCst) {
+            SessionExportStatus::Revoked
+        } else {
+            SessionExportStatus::Live
+        };
+        SessionExportAudienceView {
+            export_id,
+            purpose: SharePurpose::Colleague,
+            status,
+            expires_at: Utc::now() + Duration::days(60),
+            legal_hold: self.legal_hold.load(Ordering::SeqCst),
+            audience: grants
+                .users
+                .iter()
+                .map(|id| ShareAudienceEntry {
+                    kind: ellmgate_gateway_api::share::ShareAudienceKind::User,
+                    id: *id,
+                    name: Some("Colleague".into()),
+                    email: None,
+                    include_sub_departments: false,
+                })
+                .collect(),
+        }
+    }
 }
 
 #[async_trait]
@@ -40,6 +85,7 @@ impl ShareConsole for FakeConsole {
         let mut audience = self.audience.lock().unwrap();
         audience.clear();
         audience.extend(request.audience.users.iter().map(Uuid::to_string));
+        *self.grants.lock().unwrap() = Some(request.audience.clone());
         self.registrations.lock().unwrap().push(request.clone());
         self.issued.lock().unwrap().push(export_id);
         Ok(SessionExportRegistration {
@@ -104,6 +150,44 @@ impl ShareConsole for FakeConsole {
         }
         self.deleted.lock().unwrap().push(export_id);
         Ok(SessionExportDeletion::Deleted)
+    }
+
+    async fn access(
+        &self,
+        export_id: Uuid,
+        owner: &SessionExportPrincipal,
+    ) -> Result<Option<SessionExportAudienceView>> {
+        if self.outage.load(Ordering::SeqCst) {
+            return Err(GatewayError::AdminConsoleUnavailable);
+        }
+        Ok(self.owns(export_id, owner).then(|| self.view(export_id)))
+    }
+
+    async fn update_access(
+        &self,
+        export_id: Uuid,
+        owner: &SessionExportPrincipal,
+        audience: &ShareGrants,
+    ) -> Result<SessionExportAudienceChange> {
+        if self.outage.load(Ordering::SeqCst) {
+            return Err(GatewayError::AdminConsoleUnavailable);
+        }
+        if !self.owns(export_id, owner) {
+            return Ok(SessionExportAudienceChange::NotFound);
+        }
+        if self.legal_hold.load(Ordering::SeqCst) {
+            return Ok(SessionExportAudienceChange::LegalHold);
+        }
+        if self.revoked.load(Ordering::SeqCst) {
+            return Ok(SessionExportAudienceChange::Inactive);
+        }
+        self.updates.lock().unwrap().push(audience.clone());
+        *self.grants.lock().unwrap() = Some(audience.clone());
+        let mut members = self.audience.lock().unwrap();
+        members.clear();
+        members.extend(audience.users.iter().map(Uuid::to_string));
+        drop(members);
+        Ok(SessionExportAudienceChange::Updated(self.view(export_id)))
     }
 }
 
@@ -568,3 +652,6 @@ async fn an_empty_chat_cannot_be_shared() {
     assert!(matches!(outcome, Err(GatewayError::BadRequest(_))));
     assert!(console.registrations.lock().unwrap().is_empty());
 }
+
+#[path = "access_tests.rs"]
+mod access;

@@ -1,7 +1,7 @@
 {
   "publisher": "vindcom",
   "name": "ellmgate",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "displayName": "Ellmgate",
   "description": "Chat with the Ellmgate agent in VS Code, governed by your organisation's Admin Console",
   "categories": [
@@ -105,14 +105,6 @@
         "command": "ellmgate.mcp.revokeCredential",
         "title": "Ellmgate: Revoke My Sign-In for This MCP Server",
         "icon": "$(trash)"
-      },
-      {
-        "command": "ellmgate.enrollment.enrol",
-        "title": "Ellmgate: Enrol Device"
-      },
-      {
-        "command": "ellmgate.enrollment.unenrol",
-        "title": "Ellmgate: Unenrol Device"
       },
       {
         "command": "ellmgate.enrollment.status",

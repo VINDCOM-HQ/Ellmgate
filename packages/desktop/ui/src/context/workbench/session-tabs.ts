@@ -4,7 +4,6 @@ export type SessionTabs = {
 }
 
 export const REVIEW_TAB = "review"
-export const CONTEXT_TAB = "context"
 
 const EMPTY: SessionTabs = { all: [] }
 
@@ -23,7 +22,6 @@ export function withTabList(current: SessionTabs | undefined, all: readonly stri
 export function withTabOpened(current: SessionTabs | undefined, tab: string): SessionTabs {
   const base = current ?? EMPTY
   if (tab === REVIEW_TAB) return { all: base.all, active: tab }
-  if (tab === CONTEXT_TAB) return { all: [tab, ...without(base.all, tab)], active: tab }
   if (base.all.includes(tab)) return { all: base.all, active: tab }
   return { all: [...base.all, tab], active: tab }
 }

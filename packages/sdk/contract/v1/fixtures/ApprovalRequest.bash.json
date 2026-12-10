@@ -13,6 +13,7 @@
   "alwaysPatterns": [
     "git push *"
   ],
+  "allowForSession": true,
   "toolCall": {
     "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
     "callId": "tc_01jcz8k3m5n6p7q8r9s0t00001"

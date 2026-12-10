@@ -164,7 +164,7 @@ describe("PATCH /api/v1/language-policy", () => {
     expect(savedTenants).toEqual([])
   })
 
-  it("saves for the caller's own tenant, audits before and after, and publishes the change", async () => {
+  it("saves for the caller's own tenant, audits the changed fields by name, and publishes the change", async () => {
     const response = await put({
       enabled: true,
       language: "en-AU",
@@ -191,8 +191,27 @@ describe("PATCH /api/v1/language-policy", () => {
     expect(savedTenants).toEqual([TENANT])
     expect(published).toEqual([{ tenantId: TENANT, source: "language-policy" }])
     expect(audits).toEqual([
-      { status: 200, details: { section: "language-policy", before: LanguagePolicy.DEFAULTS, after: expected } },
+      {
+        status: 200,
+        details: {
+          section: "language-policy",
+          change: {
+            v: 1,
+            fields: [
+              "language",
+              "formality",
+              "forbiddenCharacters",
+              "forbiddenPhrases",
+              "styleGuide",
+              "enabled",
+              "spelling",
+            ],
+            masked: [],
+          },
+        },
+      },
     ])
+    expect(JSON.stringify(audits)).not.toContain("Use short sentences.")
   })
 
   it("clears the spelling override when spelling is null", async () => {

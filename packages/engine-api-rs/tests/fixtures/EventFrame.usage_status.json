@@ -9,7 +9,7 @@
       "tier": "enterprise",
       "licensed": true,
       "features": {
-        "hivemind": true
+        "auditTrail": true
       },
       "expiresAt": "2027-11-17T00:00:00.000Z",
       "status": "active",

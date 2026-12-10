@@ -259,6 +259,8 @@ async fn a_bot_cannot_modify_a_session_it_did_not_start() {
         let deleted = sessions::delete_one(
             AuthContext::oidc(world.bot.clone()),
             State(world.db.clone()),
+            State(fake_admin()),
+            State(crate::audit_outbox::AuditOutboxHandle::default()),
             Path(foreign),
         )
         .await;

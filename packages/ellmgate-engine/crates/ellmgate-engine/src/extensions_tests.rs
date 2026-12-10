@@ -70,3 +70,20 @@ fn with_audit_sink_replaces_only_the_audit_sink() {
     assert!(std::ptr::addr_eq(installed, other));
     assert_eq!(extensions.edition, COMMUNITY_EDITION);
 }
+
+#[test]
+fn the_community_extensions_render_no_documents() {
+    let installed: *const dyn OfficeRenderHooks = EngineExtensions::community().office_render;
+    let community: *const dyn OfficeRenderHooks = &CommunityOfficeRenderHooks;
+    assert!(std::ptr::addr_eq(installed, community));
+}
+
+#[test]
+fn with_office_render_replaces_only_the_document_renderer() {
+    static OTHER: CommunityOfficeRenderHooks = CommunityOfficeRenderHooks;
+    let extensions = EngineExtensions::community().with_office_render(&OTHER);
+    let installed: *const dyn OfficeRenderHooks = extensions.office_render;
+    let other: *const dyn OfficeRenderHooks = &OTHER;
+    assert!(std::ptr::addr_eq(installed, other));
+    assert_eq!(extensions.edition, COMMUNITY_EDITION);
+}

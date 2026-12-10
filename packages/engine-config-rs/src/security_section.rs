@@ -119,9 +119,33 @@ pub struct ShadowAiSources {
     pub browser_extensions: bool,
     pub model_files: bool,
     pub sdk_packages: bool,
+    #[serde(default, skip_serializing_if = "is_off")]
+    pub ai_agents: bool,
+    #[serde(default, skip_serializing_if = "is_off")]
+    pub mcp_servers: bool,
+    #[serde(default, skip_serializing_if = "is_off")]
+    pub agent_plugins: bool,
+    #[serde(default, skip_serializing_if = "is_off")]
+    pub api_keys: bool,
+    #[serde(default, skip_serializing_if = "is_off")]
+    pub agent_posture: bool,
+    #[serde(default, skip_serializing_if = "is_off")]
+    pub account_type: bool,
+}
+
+const fn is_off(value: &bool) -> bool {
+    !*value
 }
 
 impl ShadowAiSources {
+    pub const OPTIONAL_KEYS: [&'static str; 6] = [
+        "aiAgents",
+        "mcpServers",
+        "agentPlugins",
+        "apiKeys",
+        "agentPosture",
+        "accountType",
+    ];
     pub const KEYS: [&'static str; 7] = [
         "installedApps",
         "cliTools",
@@ -143,6 +167,12 @@ impl Default for ShadowAiSources {
             browser_extensions: false,
             model_files: true,
             sdk_packages: false,
+            ai_agents: false,
+            mcp_servers: false,
+            agent_plugins: false,
+            api_keys: false,
+            agent_posture: false,
+            account_type: false,
         }
     }
 }
@@ -156,6 +186,8 @@ pub struct ShadowAiDiscovery {
     pub sources: ShadowAiSources,
     #[serde(default)]
     pub sdk_package_paths: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub work_email_domains: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

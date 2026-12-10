@@ -47,7 +47,12 @@ function mergeOlder(held: readonly SessionMessage[], older: readonly SessionMess
   return [...merged.values()].sort(byOrder)
 }
 
-export function createMessageHistory() {
+export type MessageHistoryOptions = {
+  readonly maxHeld?: number
+}
+
+export function createMessageHistory(options: MessageHistoryOptions = {}) {
+  const maxHeld = options.maxHeld ?? MAX_HELD_MESSAGES
   const [meta, setMeta] = createStore<HistoryFlags>({
     loaded: {},
     loading: {},
@@ -78,7 +83,7 @@ export function createMessageHistory() {
     const heldIds = new Set(held.map((entry) => entry.id))
     const added = page.messages.map(withoutBlocks).filter((entry) => !heldIds.has(entry.id))
     const messages = mergeOlder(held, added)
-    const capped = page.older !== null && messages.length >= MAX_HELD_MESSAGES
+    const capped = page.older !== null && messages.length >= maxHeld
     batch(() => {
       request.onPrepend?.(added)
       request.setStore("message", request.sessionId, reconcile(messages, { key: "id" }))

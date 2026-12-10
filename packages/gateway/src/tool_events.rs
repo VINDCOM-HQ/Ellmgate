@@ -20,6 +20,7 @@ pub struct ToolTurnRecord {
     pub is_mcp: bool,
     pub mcp_transport_failure: Option<crate::mcp::McpToolError>,
     pub approval_required: bool,
+    pub policy_block: Option<crate::tool_policy::ToolPolicyRefusal>,
 }
 
 pub struct PersistToolEventInput<'a> {

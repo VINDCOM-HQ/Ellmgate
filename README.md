@@ -28,7 +28,8 @@
   <a href="#the-agent">The Agent</a> &middot;
   <a href="#messaging-integrations">Integrations</a> &middot;
   <a href="#deployment">Deployment</a> &middot;
-  <a href="#documentation">Docs</a> &middot;
+  <a href="#run-from-source">Run from Source</a> &middot;
+  <a href="https://docs.ellmgate.ai/">Docs</a> &middot;
   <a href="SECURITY.md">Security</a>
 </p>
 
@@ -38,6 +39,36 @@
   <img src="https://img.shields.io/badge/surfaces-CLI%20%C2%B7%20Desktop%20%C2%B7%20Web%20%C2%B7%20VS%20Code%20%C2%B7%20Teams%20%C2%B7%20Slack%20%C2%B7%20Discord%20(Enterprise)-10b981" alt="Surfaces" />
   <img src="https://img.shields.io/badge/licence-fair--code-22c55e" alt="Licence" />
 </p>
+
+<br/>
+
+<p align="center">
+  <img src="assets/readme/marketing-hero.jpg" alt="Govern every AI agent your teams run. The Ellmgate admin console dashboard beside a terminal session." width="960" />
+</p>
+
+<br/>
+
+---
+
+<br/>
+
+## Documentation
+
+The full documentation is at **[docs.ellmgate.ai](https://docs.ellmgate.ai/)**.
+
+| Section            | Start here                                                                                                                                                                                                                                         |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Getting started    | [How Ellmgate works](https://docs.ellmgate.ai/platform/platform-overview/) · [Install Ellmgate](https://docs.ellmgate.ai/platform/getting-started/) · [Enrol and sign in](https://docs.ellmgate.ai/getting-started/enrol-and-sign-in/)             |
+| Deploy and operate | [Requirements](https://docs.ellmgate.ai/deploy/requirements/) · [Install with Docker Compose](https://docs.ellmgate.ai/deploy/docker-compose/) · [Upgrades](https://docs.ellmgate.ai/deploy/upgrades/)                                             |
+| Admin Console      | [Tour of the console](https://docs.ellmgate.ai/admin-console/getting-started/) · [Models](https://docs.ellmgate.ai/admin-console/models/) · [Policies](https://docs.ellmgate.ai/admin-console/policies/)                                           |
+| Desktop            | [Installation](https://docs.ellmgate.ai/desktop/installation/) · [Getting started](https://docs.ellmgate.ai/desktop/getting-started/)                                                                                                              |
+| Terminal (TUI)     | [Overview](https://docs.ellmgate.ai/tui/) · [Installation](https://docs.ellmgate.ai/tui/installation/)                                                                                                                                             |
+| VS Code            | [Overview](https://docs.ellmgate.ai/vscode/) · [Installation](https://docs.ellmgate.ai/vscode/installation/)                                                                                                                                       |
+| WebUI              | [Getting started](https://docs.ellmgate.ai/webui/getting-started/) · [Deploying the WebUI](https://docs.ellmgate.ai/webui/deployment/)                                                                                                             |
+| Build from source  | [Run from source](https://docs.ellmgate.ai/build/run-from-source/) · [Build release images and packages](https://docs.ellmgate.ai/build/)                                                                                                          |
+| Reference          | [Environment variables](https://docs.ellmgate.ai/reference/environment-variables/) · [Ports and endpoints](https://docs.ellmgate.ai/reference/ports-and-endpoints/) · [Engine API and SDK](https://docs.ellmgate.ai/reference/engine-api-and-sdk/) |
+
+The documentation source is in [`packages/webdocs`](packages/webdocs/). For contributing, see the [Developer Guide](./DEVELOPMENT.md) and [CONTRIBUTING.md](./CONTRIBUTING.md); for the threat model, see [SECURITY.md](./SECURITY.md).
 
 <br/>
 
@@ -159,7 +190,7 @@ flowchart TB
 
 1. **Admins** deploy the Admin Console and configure providers, models, policies, and roles.
 2. **Admins** issue one-time enrolment links or MDM installer packages.
-3. **Developers** enrol Desktop, VS Code or the TUI, sign in, and start coding. In Community Edition they sign in with a local account on the admin console, which acts as the OIDC issuer. With an Enterprise licence, sign-in goes through your **identity provider** (Entra ID, Google, Okta, Auth0, Keycloak or any OIDC provider).
+3. **Developers** [enrol](https://docs.ellmgate.ai/getting-started/enrol-and-sign-in/) Desktop, VS Code or the TUI, sign in, and start coding. In Community Edition they sign in with a local account on the admin console, which acts as the OIDC issuer. With an Enterprise licence, sign-in goes through your **[identity provider](https://docs.ellmgate.ai/platform/identity-and-sso/)** (Entra ID, Google, Okta, Auth0, Keycloak or any OIDC provider).
 4. **No API keys on developer machines.** Ever.
 
 ### Enrolment &amp; auth flow
@@ -202,6 +233,10 @@ sequenceDiagram
 ## Admin Console
 
 A dedicated SvelteKit dashboard that gives your platform team full control over the AI agent fleet.
+
+<p align="center">
+  <img src="assets/readme/admin-console.png" alt="Ellmgate admin console dashboard: active agents, users, roles, policies, token usage, recent activity, and quick actions." width="960" />
+</p>
 
 <table>
 <tr>
@@ -282,6 +317,10 @@ Configure any combination of 15+ providers in the admin console. Developers see 
 
 A rich terminal interface (TUI) where developers interact with AI. Built in Rust with Ratatui (`packages/ellmgate-tui`); it runs the same Rust engine (`packages/ellmgate-engine`) that Desktop and VS Code use.
 
+<p align="center">
+  <img src="assets/readme/product-demo.png" alt="Ellmgate terminal demo: a tool call blocked by policy, permitted work, and a usage limit, with Desktop, VS Code, and Web beside it." width="960" />
+</p>
+
 ### Agent Modes
 
 Ellmgate ships with purpose-built agent personas, each tuned for a different workflow:
@@ -307,7 +346,7 @@ The agent does not just chat; it **acts**. It reads your codebase, makes edits, 
 | **Web**        | `webfetch` · `websearch`                                                                   | Fetch web content through the gateway; live web search          |
 | **Agentic**    | `task` · `teammate` · `skill` · `question` · `todowrite`                                   | Delegate to sub-agents, run managed skills, ask, track progress |
 | **Modes**      | `plan_enter` · `plan_exit` · `spec_enter` · `spec_exit` · `harness_enter` · `harness_exit` | Switch the session into and out of plan, spec and harness modes |
-| **Memory**     | `remember` · `recall` · `hive_mind_search`                                                 | Memory (when enabled), HiveMind (Enterprise)                    |
+| **Memory**     | `remember` · `recall`                                                                      | Memory (when enabled)                                           |
 | **Office**     | `office_write`                                                                             | Generate Word, Excel and PowerPoint documents                   |
 
 `question` and the mode tools are registered for the interactive clients (TUI, Desktop and the web app). Declarative plugins configured by your admins add their own tools.
@@ -337,17 +376,17 @@ Every conversation is persistent and powerful:
 
 ### Model Context Protocol (MCP)
 
-Extend the agent with MCP servers: databases, APIs, documentation or custom tools, used as naturally as built-in tools. MCP servers are configured centrally in the Admin Console ([MCP Servers](https://docs.ellmgate.ai)), approved by an administrator and delivered to each agent in its signed managed configuration. Servers that need each person's own sign-in use per-user OAuth, so credentials never live in a project file.
+Extend the agent with MCP servers: databases, APIs, documentation or custom tools, used as naturally as built-in tools. MCP servers are configured centrally in the Admin Console ([MCP Servers](https://docs.ellmgate.ai/admin-console/mcp-servers/)), approved by an administrator and delivered to each agent in its signed managed configuration. Servers that need each person's own sign-in use [per-user OAuth](https://docs.ellmgate.ai/admin-console/mcp-per-user-oauth/), so credentials never live in a project file.
 
 ### Centrally managed configuration
 
 The Admin Console is the only configuration source. Each agent receives a signed managed configuration, verifies it against the pinned config-signing key and refuses anything it cannot verify; it reads no project or user configuration file and no configuration environment variables in release builds. Everything that shapes the agent is managed in the console:
 
-- **Agents and personas**: [Agents](https://docs.ellmgate.ai) and [Personas](https://docs.ellmgate.ai)
-- **Slash commands**: [Commands](https://docs.ellmgate.ai)
-- **Skills**: [Skills](https://docs.ellmgate.ai)
-- **Policies**: [Policies](https://docs.ellmgate.ai) and [Sandbox Policies](https://docs.ellmgate.ai)
-- **AGENTS.md templates**: an administrator can assign a template, which the agent adds to its system prompt from the signed copy ([the Ellmgate documentation](https://docs.ellmgate.ai))
+- **Agents and personas**: [Agents](https://docs.ellmgate.ai/configure/agents/) and [Personas](https://docs.ellmgate.ai/admin-console/personas/)
+- **Slash commands**: [Commands](https://docs.ellmgate.ai/admin-console/skills-and-commands/#commands)
+- **Skills**: [Skills](https://docs.ellmgate.ai/admin-console/skills-and-commands/#skills)
+- **Policies**: [Policies](https://docs.ellmgate.ai/admin-console/policies/) and [Sandbox Policies](https://docs.ellmgate.ai/admin-console/sandbox-policies/)
+- **AGENTS.md templates**: an administrator can assign a template, which the agent adds to its system prompt from the signed copy ([AGENTS.md Templates](https://docs.ellmgate.ai/admin-console/agents-md/))
 
 <br/>
 
@@ -402,7 +441,7 @@ The admin console settings that matter most:
 
 **First sign-in:** open `ADMIN_CONSOLE_URL/setup`. Setup asks for a one-time **setup code**, which the console prints once to its log on first boot. Read it with `docker logs <console container>` (or `docker compose logs admin-console`), then create the owner account. Community Edition uses local sign-in; signing in through an external identity provider (Entra ID, Okta, Google and others) is an Enterprise capability.
 
-The full walk-through, including the Redis TLS certificates and the gateway trust pin, is in [Platform Getting Started](packages/webdocs/src/content/docs/platform/getting-started.mdx).
+The full walk-through, including the Redis TLS certificates and the gateway trust pin, is in [Install with Docker Compose](https://docs.ellmgate.ai/deploy/docker-compose/). To build the three server images from this repository instead of pulling them, see [Server Images](https://docs.ellmgate.ai/build/server-images/).
 
 **Requirements:** Docker with Compose v2 (PostgreSQL 15+ and Redis 7+ are bundled in the compose file)
 
@@ -416,7 +455,7 @@ The Community server images are published to Docker Hub, tagged with the release
 - [vindcomofficial/ellmgate-gateway-community](https://hub.docker.com/r/vindcomofficial/ellmgate-gateway-community)
 - [vindcomofficial/ellmgate-webui-community](https://hub.docker.com/r/vindcomofficial/ellmgate-webui-community)
 
-Installation, upgrade and device management steps are in the official documentation at [docs.ellmgate.ai](https://docs.ellmgate.ai).
+See the documentation for [installation](https://docs.ellmgate.ai/platform/getting-started/), [upgrades](https://docs.ellmgate.ai/deploy/upgrades/) and [device enrolment](https://docs.ellmgate.ai/admin-console/device-enrollment/).
 
 ### Agent Distribution
 
@@ -424,7 +463,7 @@ Once the admin console is running, distribute the agent to developers:
 
 1. **Desktop** and the **VS Code extension** (which bundles the TUI in its terminal), enrolled with a one-time enrolment link or an MDM installer package.
 
-2. **Standalone TUI**: ships with the engine in the Windows MSI and in the Linux `ellmgate` deb and rpm, so servers and desktops without the Desktop app can use it. Developers can also run it from source (`bun run dev:tui-rs`).
+2. **Standalone TUI**: ships with the engine in the Windows MSI and in the Linux `ellmgate` deb and rpm, so servers and desktops without the Desktop app can use it. Developers can also [run it from source](#run-from-source) (`bun run dev:tui-rs`).
 
 <details>
 <summary><strong>Platform support</strong></summary>
@@ -478,7 +517,7 @@ Ellmgate is built for environments where security is non-negotiable.
 | Token lifecycle      | Short-lived enrolment and session tokens; proactive refresh 2 min before expiry; OS keystore at rest                                                                                                                                                        |
 | Audit logging        | Every action recorded in the Postgres `audit_trail` (signed with HMAC), including Desktop and VS Code sign-ins through the engine; a copy in the device OS log is an Enterprise feature                                                                   |
 
-For the full threat model: [SECURITY.md](./SECURITY.md)
+For the full threat model: [SECURITY.md](./SECURITY.md). For how credentials, configuration, devices and audit records are protected: [Security Overview](https://docs.ellmgate.ai/platform/security-overview/).
 
 To report a vulnerability: **support@vindcom.com.au** (see [SECURITY.md](./SECURITY.md))
 
@@ -578,10 +617,8 @@ ellmgate/
 │   ├── ui/                     # Shared UI components (SolidJS + Kobalte + Tailwind)
 │   ├── util/                   # Shared utilities (zero-dep helpers)
 │   └── script/                 # Build &amp; release scripts
-├── sdks/
-│   └── vscode/                 # VS Code extension (^1.94.0)
-└── docs/
-    └── architecture/           # Architecture documentation
+└── sdks/
+    └── vscode/                 # VS Code extension (^1.94.0)
 ```
 
 <br/>
@@ -590,44 +627,31 @@ ellmgate/
 
 <br/>
 
-## Documentation
+## Run from Source
 
-The official documentation is at **[docs.ellmgate.ai](https://docs.ellmgate.ai)**.
+No published image or package is needed: you can run every part of Ellmgate Community Edition from a clone of this repository. The step-by-step guide, with exact commands for Windows, macOS and Linux, is **[Run from Source](https://docs.ellmgate.ai/build/run-from-source/)**. It covers PostgreSQL and Redis, the admin console and its first owner account, the gateway, the WebUI, enrolling your development device, and the TUI, Desktop and VS Code extension.
 
-| Resource                                               | Description                                            |
-| ------------------------------------------------------ | ------------------------------------------------------ |
-| [Ellmgate documentation](https://docs.ellmgate.ai)     | Official documentation for every Ellmgate surface      |
-| [Documentation source](packages/webdocs/)              | The source of docs.ellmgate.ai, built with Starlight   |
-| [Developer Guide](./DEVELOPMENT.md)                    | Getting started with local development                 |
-| [Security Model](./SECURITY.md)                        | Threat model and security controls                     |
-
-<br/>
-
----
-
-<br/>
-
-## Development
+**Prerequisites:** [Bun](https://bun.sh) 1.4.3 &middot; Rust 1.93 (rustup) &middot; PostgreSQL 15 or later and Redis 7, or Docker or Podman to run them &middot; Node.js 22 for the VS Code extension only. On Windows, Git for Windows with `sh` on `PATH` and the Visual Studio C++ build tools.
 
 ```bash
 git clone https://github.com/VINDCOM-HQ/ellmgate.git
 cd ellmgate
-bun install
+bun install --frozen-lockfile
 ```
 
-See [DEVELOPMENT.md](./DEVELOPMENT.md) for the full developer guide, including per-package build instructions, database setup, environment variables, and testing.
-
-**Quick start:**
+Once PostgreSQL, Redis and the `.env` files are set up as the guide describes, run each of these in its own terminal from the repository root:
 
 ```bash
-bun dev                                    # Run the TUI agent
-bun run --cwd packages/admin-console dev   # Run the admin console
-bun run --cwd packages/desktop tauri dev   # Run the desktop app
-bun turbo test                             # Run tests
-bun turbo typecheck                        # Type checking
+bun run setup:local-db                     # Create the console and gateway roles and databases
+bun run --cwd packages/admin-console dev   # Admin console on http://localhost:5000 (first owner at /setup)
+cd packages/gateway && cargo run           # Gateway on http://localhost:8787
+bun run dev:webui                          # WebUI on http://localhost:4455
+bun run dev:tui-rs                         # TUI; builds and starts the engine
+bun run dev:desktop                        # Desktop app (Tauri)
+bun run serve:agent                        # Engine on its own, on http://127.0.0.1:4096
 ```
 
-**Prerequisites:** [Bun](https://bun.sh) 1.4.3 &middot; Rust (stable; the engine, TUI and gateway are Rust) &middot; Node.js 22+ &middot; PostgreSQL 15+ &middot; Redis 7+ (admin console)
+To run the server as containers built from this repository rather than pulled from Docker Hub, see [Server Images](https://docs.ellmgate.ai/build/server-images/). For release packages and installers, see [Build from Source](https://docs.ellmgate.ai/build/). [DEVELOPMENT.md](./DEVELOPMENT.md) is the contributor guide: tests (`bun turbo test`), type checks (`bun turbo typecheck`), migrations and code style.
 
 <br/>
 
@@ -641,6 +665,8 @@ Ellmgate is self-hosted and single-tenant: one deployment serves one organisatio
 
 - **Community Edition** is the baseline. It includes the agent clients, the Admin Console, the gateway and the governance controls in this repository.
 - **Enterprise Edition** adds capabilities such as enterprise SSO, the messaging bot hosts, HiveMind and advanced gateway controls. Enterprise capabilities need an Enterprise licence activation; their source lives outside the Community tree.
+
+See [Licensing and Activation](https://docs.ellmgate.ai/platform/licensing-and-activation/) and [Editions and Data Handling](https://docs.ellmgate.ai/enterprise/).
 
 For Enterprise licensing enquiries: **contact@vindcom.com.au**
 

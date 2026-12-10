@@ -495,6 +495,10 @@ describe("PATCH /api/v1/mcp-grants — whole-principal replace", () => {
     expect(auditCalls[0]?.details?.operation).toBe("mcp.grant.set")
     expect(auditCalls[0]?.details?.allowCount).toBe(2)
     expect(auditCalls[0]?.details?.denyCount).toBe(1)
+    const change = auditCalls[0]?.details?.change as { fields: string[]; masked: string[] } | undefined
+    expect(change?.fields).toContain("toolGrants")
+    expect(change?.masked).toEqual([])
+    expect(JSON.stringify(auditCalls)).not.toContain(TOOL_A1)
   })
 
   test("republishes the config so a revoked principal loses its inventory", async () => {

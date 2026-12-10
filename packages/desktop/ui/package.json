@@ -9,7 +9,8 @@
     "./vite": "./vite.ts"
   },
   "scripts": {
-    "e2e:server": "vite --config e2e/harness/vite.config.ts",
+    "e2e:dev": "vite --config e2e/harness/vite.config.ts",
+    "e2e:server": "vite build --config e2e/harness/vite.config.ts && vite preview --config e2e/harness/vite.config.ts",
     "typecheck": "tsgo -b --force",
     "test": "bun run test:unit",
     "test:unit": "bun test --preload ./happydom.ts ./src && bun run test:script && bun run test:e2e-helpers",

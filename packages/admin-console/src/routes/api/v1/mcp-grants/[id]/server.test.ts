@@ -134,6 +134,7 @@ describe("DELETE /api/v1/mcp-grants/[id]", () => {
     expect(deletes[0]).toBe("mcp_server_grant")
     expect(auditCalls[0]?.details?.operation).toBe("mcp.grant.delete")
     expect(auditCalls[0]?.details?.level).toBe("server")
+    expect(auditCalls[0]?.details?.change).toEqual({ v: 1, fields: ["effect"], masked: [] })
     expect(published).toBe(1)
   })
 

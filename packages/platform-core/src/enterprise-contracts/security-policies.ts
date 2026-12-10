@@ -281,4 +281,8 @@ export type SecurityPoliciesConsoleModule = CanaryTokensConsoleModule & {
   ) => Promise<ConfigPackSectionResult>
   readonly listDlpEvents: (query: DlpEventListQuery) => Promise<readonly DlpEventListRow[]>
   readonly recordDlpEvent: (input: DlpEventInput) => Promise<void>
+  readonly configAuditShape: (
+    tenantId: string,
+    host: SecurityPoliciesConsoleHost,
+  ) => Promise<Readonly<Record<string, unknown>> | null>
 }

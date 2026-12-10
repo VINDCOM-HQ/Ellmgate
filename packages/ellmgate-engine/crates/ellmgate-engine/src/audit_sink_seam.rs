@@ -7,8 +7,36 @@ pub struct AuditRecord<'a> {
     pub record: &'a str,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AuditDestination {
+    #[default]
+    Console,
+    Both,
+    OsLog,
+}
+
+impl AuditDestination {
+    #[must_use]
+    pub const fn writes_os_log(self) -> bool {
+        matches!(self, Self::Both | Self::OsLog)
+    }
+
+    #[must_use]
+    pub const fn uploads_records(self) -> bool {
+        matches!(self, Self::Both | Self::Console)
+    }
+}
+
 pub trait AuditSinkHooks: Send + Sync {
     fn record(&self, record: &AuditRecord<'_>);
+
+    fn destination(&self) -> AuditDestination {
+        AuditDestination::Console
+    }
+
+    fn full_detail(&self) -> bool {
+        false
+    }
 }
 
 pub struct CommunityAuditSinkHooks;

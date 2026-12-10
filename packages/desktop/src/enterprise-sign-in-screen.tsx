@@ -2,7 +2,6 @@ import { type Accessor, Match, Show, Switch } from "solid-js"
 import { EnterpriseLogo } from "@ellmgate-ai/ui/brand/logo"
 import type { SignInState } from "./bindings"
 import { CommunitySignInForm } from "./community-sign-in-form"
-import { EnrollmentForm } from "./enrollment/enrollment-form"
 import { t } from "./l10n"
 import { TronBackdrop } from "./tron-backdrop"
 import { useSignInAppearance } from "./auth-appearance"
@@ -52,7 +51,6 @@ function EnrolmentCard(props: { error: string | null }) {
         body={t("desktop.enrollment.firstRun.body")}
       />
       <Show when={props.error}>{(message) => <AuthNotice>{message()}</AuthNotice>}</Show>
-      <EnrollmentForm />
     </AuthCard>
   )
 }

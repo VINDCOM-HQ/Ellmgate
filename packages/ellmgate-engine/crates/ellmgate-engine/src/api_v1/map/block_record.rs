@@ -120,6 +120,18 @@ fn tool_state(progress: &ToolCallProgress) -> Value {
             if let Some(feedback) = &failed.feedback {
                 state.insert("feedback".into(), json!(feedback));
             }
+            if let Some(source) = failed.refusal_source {
+                state.insert(
+                    "refusalSource".into(),
+                    json!(crate::tool_refusal::refusal_source_wire(source)),
+                );
+            }
+            if let Some(class) = failed.refusal_class {
+                state.insert("refusalClass".into(), json!(class.as_str()));
+            }
+            if let Some(detail) = &failed.policy_detail {
+                state.insert("policyDetail".into(), json!(detail));
+            }
             state.insert(
                 "time".into(),
                 json!({ "start": failed.started_at.as_millis(), "end": failed.ended_at.as_millis() }),

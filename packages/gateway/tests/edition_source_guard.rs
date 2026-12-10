@@ -8,9 +8,6 @@ const MINIMUM_SCANNED_FILES: usize = 100;
 
 const ENTERPRISE_IDENTIFIERS: &[&str] = &[
     "courier",
-    "hivemind",
-    "hive_mind",
-    "HIVEMIND_",
     "subject_context",
     "subject-context",
     "OutboundMasker",
@@ -42,7 +39,6 @@ const ENTERPRISE_IDENTIFIERS: &[&str] = &[
 const PERMANENT_COMMUNITY_CONTROLS: &[&str] = &[
     "strip_enterprise_wiki_context_messages",
     "<enterprise-wiki-context>",
-    "hivemind_unavailable",
 ];
 
 const REQUIRED_COMMUNITY_CONTROLS: &[&str] = &["strip_enterprise_wiki_context_messages"];
@@ -618,13 +614,12 @@ fn permanent_community_controls_never_count_as_enterprise_hits() {
         identifiers_in("fn fetch_enterprise_wiki_context() {}"),
         vec!["enterprise_wiki_context"]
     );
-    assert!(identifiers_in("BadRequest(\"hivemind_unavailable\".into())").is_empty());
-    assert_eq!(identifiers_in("fn hivemind_client() {}"), vec!["hivemind"]);
+    assert_eq!(identifiers_in("fn courier_client() {}"), vec!["courier"]);
 }
 
 #[test]
 fn lowercase_identifiers_match_any_case_and_mixed_case_identifiers_match_exactly() {
-    assert_eq!(identifiers_in("struct HiveMindClient;"), vec!["hivemind"]);
+    assert_eq!(identifiers_in("struct CourierClient;"), vec!["courier"]);
     assert!(identifiers_in("struct outboundmasker;").is_empty());
     assert_eq!(
         identifiers_in("struct OutboundMasker;"),

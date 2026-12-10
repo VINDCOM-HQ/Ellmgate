@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test"
+import { errorResponse } from "@vindcom/platform-core/http/error-body"
 import { createGatewayClient, GatewayRequestError } from "./gateway-client"
 
 const originalFetch = globalThis.fetch
@@ -124,6 +125,7 @@ describe("WebUI sharing goes through the Gateway with an explicit audience", () 
         allowedPurposes: ["colleague", "support"],
         audience: { users: true, roles: true, departments: true, includeSubDepartments: true },
         supportRoleIds: [],
+        ownerCanDownload: true,
       },
     })
     const audience = await client().getShareAudience("be a")
@@ -143,5 +145,81 @@ describe("WebUI sharing goes through the Gateway with an explicit audience", () 
     expect(failure).toBeInstanceOf(GatewayRequestError)
     expect((failure as GatewayRequestError).status).toBe(502)
     expect((failure as GatewayRequestError).code).toBe("upstream_failed")
+  })
+
+  it("reads and replaces the owner's audience on the chat's shares resource", async () => {
+    const access = {
+      shareId: SHARE_ID,
+      exportId: EXPORT_ID,
+      purpose: "colleague",
+      sharedAt: "2026-10-01T00:00:00Z",
+      expiresAt: "2026-10-31T00:00:00Z",
+      audience: [{ kind: "user", id: USER_ID, name: "Bea", email: "bea@example.test" }],
+    }
+    const captured = stub(access)
+    const read = await client().getShareAccess("sess-1")
+    expect(captured[0]).toEqual({ url: "http://gateway.test/api/v1/sessions/sess-1/shares", method: "GET", body: null })
+    expect(read.audience[0]?.name).toBe("Bea")
+    const request = { grants: { users: [USER_ID], roles: [], departments: [] } }
+    await client().updateShareAccess("sess-1", request)
+    expect(captured[1]?.method).toBe("PATCH")
+    expect(captured[1]?.url).toBe("http://gateway.test/api/v1/sessions/sess-1/shares")
+    expect(JSON.parse(captured[1]?.body ?? "{}")).toEqual(request)
+  })
+
+  it("refuses an audience update with fields outside the contract before sending it", async () => {
+    const captured = stub({})
+    const widened = { grants: { users: [USER_ID], roles: [], departments: [] }, expiresAt: "2030-01-01T00:00:00Z" }
+    await expect(Promise.resolve().then(() => client().updateShareAccess("sess-1", widened))).rejects.toThrow()
+    expect(captured).toEqual([])
+  })
+
+  it("reads whether sharing is allowed from the gateway's share policy", async () => {
+    const captured = stub({
+      sharingAllowed: false,
+      downloadAllowed: true,
+      policy: {
+        enabled: false,
+        defaultTtlDays: 30,
+        maxTtlDays: 90,
+        allowedPurposes: ["colleague"],
+        audience: { users: true, roles: true, departments: true, includeSubDepartments: true },
+        supportRoleIds: [],
+        ownerCanDownload: true,
+      },
+    })
+    const view = await client().getSharePolicy()
+    expect(captured[0]?.url).toBe("http://gateway.test/api/v1/share-policy")
+    expect(view.sharingAllowed).toBe(false)
+    expect(view.downloadAllowed).toBe(true)
+  })
+
+  it("downloads a chat from the gateway's download resource and keeps the Markdown as sent", async () => {
+    const download = {
+      sessionId: "7d3f1c2a-4b5e-4f60-8a71-9c8d0e1f2a3b",
+      title: "Quarterly planning",
+      format: "markdown",
+      mediaType: "text/markdown",
+      exportedAt: "2026-12-09T03:15:00Z",
+      messageCount: 2,
+      content: "# Quarterly planning",
+    }
+    const captured = stub(download)
+    const reply = await client().downloadSession("sess-1")
+    expect(captured[0]).toEqual({ url: "http://gateway.test/api/v1/sessions/sess-1/download", method: "GET", body: null })
+    expect(reply.content).toBe(download.content)
+    expect(reply.messageCount).toBe(2)
+  })
+
+  it("names a download refused by policy with its code and the organisation's message", async () => {
+    globalThis.fetch = (async () =>
+      errorResponse({ status: 403, code: "chat_download_disabled", message: "refused" })) as typeof fetch
+    const failure = await client()
+      .downloadSession("sess-1")
+      .catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(GatewayRequestError)
+    expect((failure as GatewayRequestError).status).toBe(403)
+    expect((failure as GatewayRequestError).code).toBe("chat_download_disabled")
+    expect((failure as GatewayRequestError).message).toContain("does not allow downloading chats")
   })
 })

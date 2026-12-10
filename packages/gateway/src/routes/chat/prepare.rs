@@ -148,6 +148,7 @@ pub(crate) async fn prepare_start_stream_params(
     )
     .await?;
 
+    crate::policy_hold::begin_turn(&db, &authed, body.session_id).await?;
     let history_owner = ensure_session_provisioned(&db, &kek, &authed, body.session_id).await?;
 
     let context_policy = crate::context_policy::for_turn(
@@ -532,8 +533,9 @@ pub(crate) async fn prepare_start_stream_params(
         }
     }
 
-    let client_owns_tool_loop = body.tools.is_some();
+    let client_owns_tool_loop = body.tools.is_some() || authed.claims_engine_client();
     let mut agent_tool_registry: Option<SharedAgentToolRegistry> = None;
+    let mut tools_unavailable = false;
 
     if !client_owns_tool_loop {
         let mut registry = AgentToolRegistry::build(
@@ -551,6 +553,15 @@ pub(crate) async fn prepare_start_stream_params(
             },
         )
         .await;
+        registry.enable_subagent_model(crate::subagent_model::SubagentModelScope {
+            providers: providers.clone(),
+            content_scanner: content_scanner.clone(),
+            selected: selected.clone(),
+            session_id: body.session_id,
+            request_log_surface,
+            caller: caller.clone(),
+            max_tokens: sampling.max_tokens,
+        });
         registry.apply_tool_preferences(&body.tool_preferences);
         if let Some(permission) = persona_permission.as_ref() {
             registry.apply_persona_permissions(permission);
@@ -599,6 +610,7 @@ pub(crate) async fn prepare_start_stream_params(
                 user_messages.insert(0, ChatMessage::text(MessageRole::System, tool_hint));
             }
         }
+        tools_unavailable = registry.tools_unavailable();
         if !registry.is_empty() {
             agent_tool_registry = Some(Arc::new(registry));
         }
@@ -774,6 +786,7 @@ pub(crate) async fn prepare_start_stream_params(
         attachment_count,
         attachment_bytes,
         attachments_omitted,
+        tools_unavailable,
         tools,
         tool_choice,
         top_p: sampling.top_p,

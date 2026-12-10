@@ -1,8 +1,5 @@
 import { License } from "@vindcom/platform-core/schemas/license"
-import { WIKI_ADMIN_PATHS } from "./server/wiki-entitlement"
 import { GLOBAL_ADMINISTRATOR_PERMISSIONS } from "#lib/built-in-roles.ts"
-import { readFileSync } from "node:fs"
-import { join } from "node:path"
 import { describe, expect, it } from "bun:test"
 import {
   buildInitialExpandedSubsections,
@@ -79,20 +76,17 @@ describe("sidebar-nav", () => {
   })
 
   it("keeps /wiki/settings entitlement-protected without making a redirect a navigation destination", () => {
-    const settingsRoute = readFileSync(
-      join((import.meta as ImportMeta & { dir: string }).dir, "../routes/wiki/settings/+page.server.ts"),
-      "utf8",
-    )
-    expect(settingsRoute).toContain("redirect(308")
-    expect(settingsRoute).toContain("/wiki/operations/runtime")
-    expect(WIKI_ADMIN_PATHS.includes("/wiki/settings")).toBe(true)
+    expect(License.enterpriseNavRouteFor("/wiki/settings")).not.toBeNull()
     expect(sidebarNav.some((entry) => entry.href.split("?")[0] === "/wiki/settings")).toBe(false)
   })
 
-  it("marks wiki routes as needing Enterprise hiveMind when feature access is unavailable", () => {
+  it("marks wiki routes as needing their Enterprise feature when feature access is unavailable", () => {
     for (const href of ["/wiki", "/wiki/graph", "/wiki/review", "/wiki/audit", "/wiki/policy", "/wiki/settings"]) {
-      expect(enterpriseFeatureAccessForHref({ hiveMind: "needs_enterprise" }, href)).toBe("needs_enterprise")
-      expect(enterpriseFeatureAccessForHref({ hiveMind: "available" }, href)).toBe("available")
+      const feature = License.enterpriseNavRouteFor(href)?.feature
+      expect(feature).toBeDefined()
+      if (feature === undefined) continue
+      expect(enterpriseFeatureAccessForHref({ [feature]: "needs_enterprise" }, href)).toBe("needs_enterprise")
+      expect(enterpriseFeatureAccessForHref({ [feature]: "available" }, href)).toBe("available")
     }
   })
 

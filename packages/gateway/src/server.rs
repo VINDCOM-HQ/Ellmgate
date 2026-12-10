@@ -66,6 +66,7 @@ struct BackgroundWork {
     trust_sync: Option<tokio::task::JoinHandle<()>>,
     usage_shutdown: CancellationToken,
     usage_worker: tokio::task::JoinHandle<()>,
+    audit_worker: tokio::task::JoinHandle<()>,
 }
 
 async fn finish_shutdown(
@@ -83,7 +84,15 @@ async fn finish_shutdown(
     work.trust_shutdown.cancel();
     work.usage_shutdown.cancel();
     work.device.cancel.cancel();
-    let ((), eval_stopped, trust_stopped, usage_stopped, feed_stopped, audit_stopped) = tokio::join!(
+    let (
+        (),
+        eval_stopped,
+        trust_stopped,
+        usage_stopped,
+        audit_outbox_stopped,
+        feed_stopped,
+        audit_stopped,
+    ) = tokio::join!(
         crate::web::events::shutdown(deadline.step_limit(BACKGROUND_STEP_CAP)),
         deadline.join_task("evaluation worker", BACKGROUND_STEP_CAP, work.eval_worker),
         deadline.join_task("trusted issuer sync", BACKGROUND_STEP_CAP, work.trust_sync),
@@ -91,6 +100,11 @@ async fn finish_shutdown(
             "usage outbox worker",
             BACKGROUND_STEP_CAP,
             Some(work.usage_worker)
+        ),
+        deadline.join_task(
+            "audit outbox worker",
+            BACKGROUND_STEP_CAP,
+            Some(work.audit_worker)
         ),
         deadline.join_task("revocation feed", BACKGROUND_STEP_CAP, work.device.feed),
         deadline.join_task(
@@ -105,6 +119,7 @@ async fn finish_shutdown(
             && eval_stopped
             && trust_stopped
             && usage_stopped
+            && audit_outbox_stopped
             && feed_stopped
             && audit_stopped,
         unfinished_tasks,
@@ -227,6 +242,8 @@ async fn serve_gateway() -> Result<Duration> {
         client: admin_client,
         deployment_tenant,
         usage_worker,
+        audit_outbox,
+        audit_worker,
     } = admin::build(&config, db.clone(), kek.clone(), usage_shutdown.clone())
         .await
         .context("durable usage accounting")?;
@@ -313,6 +330,7 @@ async fn serve_gateway() -> Result<Duration> {
         ))),
         console_token: ConsoleToGatewayToken(config.console_to_gateway_token.clone()),
         deployment_tenant: DeploymentTenant(deployment_tenant),
+        audit_outbox: crate::audit_outbox::AuditOutboxHandle::new(audit_outbox),
         title_model: config.title_model.clone(),
         mcp_oauth,
         mcp_credentials: mcp_credential_vault,
@@ -409,6 +427,7 @@ async fn serve_gateway() -> Result<Duration> {
             trust_sync,
             usage_shutdown,
             usage_worker,
+            audit_worker,
         },
     )
     .await;
@@ -535,6 +554,9 @@ fn build_cors(origins: &[String]) -> CorsLayer {
             header::HeaderName::from_static(crate::budget_warning::BUDGET_WARNING_HEADER),
             header::HeaderName::from_static(
                 crate::routes::chat::turn_files::ATTACHMENTS_OMITTED_HEADER,
+            ),
+            header::HeaderName::from_static(
+                crate::routes::chat::turn_files::TOOLS_UNAVAILABLE_HEADER,
             ),
         ])
 }

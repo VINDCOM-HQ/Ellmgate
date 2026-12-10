@@ -1,6 +1,6 @@
 import type { dict } from "@/i18n/en"
 import type { ModelKey, ModelRef, ModelReplacement } from "./model-availability"
-import type { DeviceKeyReason, TurnRefusal } from "./turn-refusal"
+import type { DeviceKeyReason, NoticeRefusal, TurnRefusal } from "./turn-refusal"
 
 export type NoticeKey = keyof typeof dict
 
@@ -33,7 +33,7 @@ export function replacementNotice(event: ModelReplacement, t: NoticeTranslate): 
 }
 
 export function refusalNotice(
-  refusal: TurnRefusal,
+  refusal: NoticeRefusal,
   input: { t: NoticeTranslate; resolve: (key: ModelKey) => ModelRef | undefined },
 ): ModelNotice {
   const { t } = input

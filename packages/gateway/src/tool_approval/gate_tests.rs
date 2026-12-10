@@ -115,6 +115,7 @@ fn ask(session_approval: bool) -> ApprovalAsk<'static> {
         server_name: "lookup",
         arguments: r#"{"q": "needle"}"#,
         session_approval,
+        decided_by: "id:rule-1",
     }
 }
 
@@ -242,10 +243,23 @@ async fn a_policy_change_revokes_the_session_approval() {
 }
 
 #[tokio::test]
+async fn a_session_approval_is_scoped_to_the_rule_that_decided_the_ask() {
+    let turn = turn();
+    let arguments = r#"{"q":"needle"}"#;
+    assert_ne!(
+        turn.approvals
+            .session_key("lookup", "lookup_find", arguments, "id:rule-1"),
+        turn.approvals
+            .session_key("lookup", "lookup_find", arguments, "id:rule-2")
+    );
+}
+
+#[tokio::test]
 async fn a_session_approval_covers_only_the_same_arguments_on_the_same_server() {
     let turn = turn();
     let key = |server: &str, arguments: &str| {
-        turn.approvals.session_key(server, "lookup_find", arguments)
+        turn.approvals
+            .session_key(server, "lookup_find", arguments, "id:rule-1")
     };
     assert_ne!(
         key("lookup", r#"{"q":"needle"}"#),
@@ -296,6 +310,7 @@ async fn a_truncated_summary_never_offers_a_session_approval() {
                 server_name: "lookup",
                 arguments: &long,
                 session_approval: true,
+                decided_by: "id:rule-1",
             },
             channel.as_ref(),
         )

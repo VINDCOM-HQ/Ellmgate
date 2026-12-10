@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use axum::Json;
 use axum::body::Bytes;
@@ -10,11 +11,17 @@ use ellmgate_gateway_api::common::Data;
 use serde::Deserialize;
 
 use crate::admin::AdminClient;
+use crate::agent_tools::{MANAGED_TOOL_SERVER, WEB_FETCH_TOOL, WEB_SEARCH_TOOL};
 use crate::auth_context::AuthContext;
 use crate::error::GatewayError;
 use crate::ratelimit::RateLimiter;
 use crate::routes::house_reply::data;
 use crate::state::{ConsoleToGatewayToken, DeploymentTenant};
+use crate::tool_approval::audit::AdminApprovalAudit;
+use crate::tool_policy::{GatewayTool, GatewayToolKind, ToolEffect};
+use crate::tool_policy_gate::{
+    ContentFetchGuard, DirectCall, PolicyHops, authorise_direct_call, request_id,
+};
 use crate::web::client_events::{
     WEB_EVENTS_BUDGET_PER_MINUTE, WEB_EVENTS_OPERATION, WEB_EVENTS_TENANT_BUDGET_PER_MINUTE,
     WEB_EVENTS_TENANT_OPERATION, WEB_EVENTS_TENANT_PRINCIPAL, parse_client_events,
@@ -31,12 +38,24 @@ pub async fn post_search(
     body: Bytes,
 ) -> Result<Json<Data<WebSearchResponse>>, WebError> {
     let request = parse_search_request(&body)?;
+    let arguments = serde_json::json!({ "query": request.query }).to_string();
+    let authorised = authorise_web_call(&admin, &authed, WEB_SEARCH_TOOL, &arguments).await?;
     let caller = WebCaller {
         admin: &admin,
         rate_limiter: &rate_limiter,
         authed: &authed,
     };
-    let response = crate::web::service().search(&caller, request).await?;
+    let audit = AdminApprovalAudit::new(admin.clone(), authed.clone(), request_id(), None);
+    let audited = AtomicBool::new(false);
+    let content = ContentFetchGuard::new(
+        &authorised.policy,
+        MANAGED_TOOL_SERVER,
+        Some(&audit),
+        &audited,
+    );
+    let response = crate::web::service()
+        .search(&caller, request, &content)
+        .await?;
     Ok(data(response))
 }
 
@@ -47,13 +66,38 @@ pub async fn post_fetch(
     body: Bytes,
 ) -> Result<Json<Data<WebFetchResponse>>, WebError> {
     let request = parse_fetch_request(&body)?;
+    let arguments = serde_json::json!({ "url": request.url.as_str() }).to_string();
+    let authorised = authorise_web_call(&admin, &authed, WEB_FETCH_TOOL, &arguments).await?;
     let caller = WebCaller {
         admin: &admin,
         rate_limiter: &rate_limiter,
         authed: &authed,
     };
-    let response = crate::web::service().fetch(&caller, request).await?;
+    let audit = AdminApprovalAudit::new(admin.clone(), authed.clone(), request_id(), None);
+    let hops = PolicyHops::new(
+        &authorised.policy,
+        authorised.rule_key,
+        MANAGED_TOOL_SERVER,
+        Some(&audit),
+    );
+    let response = crate::web::service().fetch(&caller, request, &hops).await?;
     Ok(data(response))
+}
+
+async fn authorise_web_call(
+    admin: &Arc<dyn AdminClient>,
+    authed: &AuthContext,
+    tool_name: &str,
+    arguments: &str,
+) -> Result<DirectCall, WebError> {
+    let tool = GatewayTool {
+        name: tool_name,
+        kind: GatewayToolKind::of_managed(tool_name),
+        effect: ToolEffect::Unknown,
+    };
+    authorise_direct_call(admin, authed, &tool, MANAGED_TOOL_SERVER, arguments)
+        .await
+        .map_err(WebError::from_gateway)
 }
 
 pub async fn post_events(

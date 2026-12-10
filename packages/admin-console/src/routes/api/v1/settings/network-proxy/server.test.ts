@@ -197,10 +197,13 @@ describe("/api/v1/settings/network-proxy", () => {
     expect(audit?.resourceId).toBe(TENANT)
     expect(audit?.action).toBe("network_proxy.updated")
     expect(audit?.details).toMatchObject({
-      changed: ["enabled", "bypass", "credentialsConfigured"],
       credentials: "replaced",
-      after: { enabled: true, url: "http://proxy.corp.example:8080", credentialsConfigured: true },
+      change: { v: 1, fields: ["enabled", "bypass", "credentialsConfigured", "credentials"] },
     })
+    const change = (audit?.details as { change: { masked: string[] } }).change
+    expect(change.masked).toEqual(expect.arrayContaining(["credentialsConfigured", "credentials"]))
+    expect(audit?.details).not.toHaveProperty("after")
+    expect(JSON.stringify(audit)).not.toContain("proxy.corp.example")
     expect(JSON.stringify(audit)).not.toContain(PASSWORD)
     expect(JSON.stringify(audit)).not.toContain(USERNAME)
   })
@@ -215,17 +218,17 @@ describe("/api/v1/settings/network-proxy", () => {
   test("audits sharing credentials with agent tools as its own change", async () => {
     await put({ ...VALID, shareCredentialsWithTools: true })
     expect(saved[0]?.update.shareCredentialsWithTools).toBe(true)
-    expect((audits[0]?.details as { changed: string[] }).changed).toContain("shareCredentialsWithTools")
+    expect((audits[0]?.details as { change: { fields: string[] } }).change.fields).toContain(
+      "shareCredentialsWithTools",
+    )
     expect((await put({ ...VALID, shareCredentialsWithTools: "yes" })).status).toBe(400)
   })
 
   test("audits letting the proxy resolve names as its own change and accepts only a boolean", async () => {
     await put({ ...VALID, proxyResolvesNames: true })
     expect(saved[0]?.update.proxyResolvesNames).toBe(true)
-    const details = audits[0]?.details as { changed: string[]; before: object; after: object }
-    expect(details.changed).toContain("proxyResolvesNames")
-    expect(details.before).toMatchObject({ proxyResolvesNames: false })
-    expect(details.after).toMatchObject({ proxyResolvesNames: true })
+    const details = audits[0]?.details as { change: { fields: string[] } }
+    expect(details.change.fields).toContain("proxyResolvesNames")
     for (const value of ["yes", 1, null]) {
       expect((await put({ ...VALID, proxyResolvesNames: value })).status).toBe(400)
     }

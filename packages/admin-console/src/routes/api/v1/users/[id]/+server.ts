@@ -7,7 +7,7 @@ import { requireAnyPermission } from "#lib/server/department-auth.ts"
 import { userPublicColumns } from "#lib/server/user-public-columns.ts"
 import { USER_DIRECTORY_PERMISSIONS } from "#lib/access-permissions.ts"
 import { isVisibleInDirectory, resolveUserDirectoryUserIds } from "#lib/server/user-directory-scope.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, parseInput, handleError, ApiError, apiErrorResponse } from "#lib/server/api-utils.ts"
 import { isIntegrationServiceUser } from "#lib/server/integration-service-user.ts"
 import { isHiddenServiceAccount } from "#lib/server/service-principal.ts"
@@ -32,6 +32,8 @@ const updateUserSchema = z
   .partial()
 
 const userIdSchema = z.string().uuid()
+
+const USER_STATE_KEYS = ["enabled", "credentialVersion", "tokensValidAfter"]
 
 export const GET: RequestHandler = async ({ request, params }) => {
   try {
@@ -109,12 +111,24 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
     const { credentialVersion, tokensValidAfter, ...updated } = row
 
     if (enabling) {
-      await auditLog(auth, request, 200, { action: "user.enable", resource: "user", resourceId: existing.id })
+      await recordConsoleChange(auth, request, 200, {
+        action: "user.enable",
+        resource: "user",
+        resourceId: existing.id,
+        before: existing,
+        after: row,
+        keys: USER_STATE_KEYS,
+      })
       return Response.json({ data: updated })
     }
 
     if (!disabling) {
-      await auditLog(auth, request, 200)
+      await recordConsoleChange(auth, request, 200, {
+        resourceId: existing.id,
+        before: existing,
+        after: row,
+        keys: USER_STATE_KEYS,
+      })
       return Response.json({ data: updated })
     }
 
@@ -125,10 +139,13 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
         (subject): subject is string => typeof subject === "string",
       ),
     })
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       resource: "user",
       resourceId: existing.id,
       action: "user.disable",
+      before: existing,
+      after: row,
+      keys: USER_STATE_KEYS,
       details: CredentialEpoch.revocationAuditDetails(revoked, { credentialVersion, tokensValidAfter }),
     })
     return Response.json({ data: updated })
@@ -201,7 +218,7 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
       })
     })
 
-    await auditLog(auth, request, 204)
+    await recordConsoleChange(auth, request, 204, { resourceId: existing.id, before: existing, after: null })
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })
   } catch (e) {
     return handleError(e)

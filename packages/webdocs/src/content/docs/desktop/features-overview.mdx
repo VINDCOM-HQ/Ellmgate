@@ -21,12 +21,12 @@ Show or hide it with **Ctrl+B** or the panel button at its top. Drag its edge to
 
 ### Chats
 
-**Chats** lists every session from every project you opened, most recent first.
+**Chats** lists every session from every project you opened, most recent first, including projects you have not opened since the app started.
 
-- **New chat** starts a session in the project you used last.
+- **New chat** starts a chat in your home folder, with tools off until you pick a working folder.
 - **Filter chats…** narrows the list by title.
 - Hover over a session to see a preview of its prompts; choose one to jump straight to it.
-- The archive button on a hovered session archives it, which removes it from the list.
+- The archive button on a hovered session archives it, which removes it from the list. The delete button beside it deletes the session for good after you confirm.
 
 ### Projects
 
@@ -34,15 +34,14 @@ Show or hide it with **Ctrl+B** or the panel button at its top. Drag its edge to
 
 - Choose a project to work in it.
 - Drag projects to change their order.
-- Right-click a project for **Edit** and **Close**. **Edit** opens **Project details**, where you set the **Name**, an **Icon** image, a **Colour**, and a **Setup script** that runs each time a new [workspace](/desktop/sessions#workspaces) is created. **Close** removes the project from the sidebar; its sessions are kept.
+- Hover a project and select the remove button, or right-click it, to **Remove from list**; right-click also offers **Edit**. **Edit** opens **Project details**, where you set the **Name**, an **Icon** image, a **Colour**, and a **Setup script** that runs each time a new [workspace](/desktop/sessions#workspaces) is created. **Remove from list** removes the project from the sidebar only: its folder, files and sessions are kept, and opening the folder again brings it back.
 
 ### Bottom of the sidebar
 
-| Control       | What it does                                          |
-| ------------- | ----------------------------------------------------- |
-| Gear          | Opens [Settings](/desktop/settings) (**Ctrl+,**) |
-| Question mark | Opens an email to Ellmgate support                    |
-| Your initials | Shows your name and email address, and **Sign out**   |
+| Control       | What it does                                        |
+| ------------- | --------------------------------------------------- |
+| Gear          | Opens [Settings](/desktop/settings) (**Ctrl+,**)    |
+| Your initials | Shows your name and email address, and **Sign out** |
 
 ---
 
@@ -53,7 +52,7 @@ Show or hide it with **Ctrl+B** or the panel button at its top. Drag its edge to
 | Back and forward          | Move through the sessions and screens you visited                                                                                                                                                            |
 | **Search in** _project_   | Opens a search box for commands, sessions and project files (**Ctrl+P**). Picking a file attaches the whole file to the prompt.                                                                              |
 | **Status**                | Opens **Connection status** with three tabs: **Servers** (the engine this window uses), **MCP** (the MCP servers offered to you, with **Manage MCP**) and **Plugins** ("Your Admin Console manages plugins") |
-| **Share**                 | Shares a redacted snapshot of the session. Shown only when your organisation allows sharing. See [Sharing Sessions](/desktop/sharing-sessions).                                                         |
+| **Share**                 | Shares a redacted snapshot of the session. Shown only when your organisation allows sharing. See [Sharing Sessions](/desktop/sharing-sessions).                                                              |
 | Minimise, maximise, close | Drawn by Ellmgate on Windows. On Windows 11, hover over maximise for Snap Layouts.                                                                                                                           |
 
 Double-click the title bar to maximise or restore the window. Closing the window quits Ellmgate and stops its engine. The window remembers its size and position.
@@ -109,19 +108,19 @@ The prompt box sits at the bottom of the conversation, or in the middle of an em
 
 ### Mentions
 
-Type `@` to open a list of sub-agents, recently used files and files that match what you type. **Up** and **Down** move through it; **Enter** or **Tab** inserts the mention. Mentioning a sub-agent hands the work to it. See [Agents](/configure/agents).
+Type `@` to open a list of sub-agents, recently used files and files that match what you type. **Up** and **Down** move through it; **Enter** or **Tab** inserts the mention. When nothing in the list matches, such as the `@` in an email address, **Enter** closes the list and sends the prompt. Mentioning a sub-agent hands the work to it. See [Agents](/configure/agents).
 
 ### Commands and skills
 
 Type `/` to list the commands you can run. Each one shows a badge for where it comes from:
 
-| Badge    | Source                                                                           |
-| -------- | -------------------------------------------------------------------------------- |
+| Badge    | Source                                                                      |
+| -------- | --------------------------------------------------------------------------- |
 | `custom` | A command your organisation published. See [Commands](/configure/commands). |
 | `skill`  | A skill. See [Skills](/configure/skills).                                   |
-| `mcp`    | A prompt offered by an MCP server                                                |
-| `plugin` | A plugin your organisation installed                                             |
-| none     | A built-in Desktop command                                                       |
+| `mcp`    | A prompt offered by an MCP server                                           |
+| `plugin` | A plugin your organisation installed                                        |
+| none     | A built-in Desktop command                                                  |
 
 Built-in commands include `/new`, `/model`, `/agent`, `/mcp`, `/undo`, `/redo`, `/compact`, `/fork`, `/tasks`, `/kill`, `/steps`, `/memory`, `/workspace`, `/share` and `/shared`. Each one matches an entry in the command palette.
 
@@ -164,11 +163,11 @@ If a model you used is withdrawn, a notice says the model "is no longer offered 
 
 The send button stays disabled, with a reason, when:
 
-| Message                         | Meaning                                                                                                                    |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| **Pick an agent and a model**   | The session has no agent or model yet                                                                                      |
-| **Configuration still loading** | Your organisation's configuration is still being applied. Wait a moment.                                                   |
-| **Model not offered**           | Your deployment does not offer the model you picked. Pick another and send again.                                          |
+| Message                         | Meaning                                                                                                               |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Pick an agent and a model**   | The session has no agent or model yet                                                                                 |
+| **Configuration still loading** | Your organisation's configuration is still being applied. Wait a moment.                                              |
+| **Model not offered**           | Your deployment does not offer the model you picked. Pick another and send again.                                     |
 | **Device key not available**    | The device cannot check your configuration. See [Troubleshooting](/desktop/troubleshooting#device-key-not-available). |
 
 ---
@@ -177,16 +176,51 @@ The send button stays disabled, with a reason, when:
 
 When the agent wants to do something your organisation's policy says to ask about, an **Approval needed** card appears above the prompt box. It names the permission (such as `edit`, `bash` or an MCP tool) and lists the files, commands or patterns involved.
 
-| Button                | Effect                                                                                          |
-| --------------------- | ----------------------------------------------------------------------------------------------- |
-| **Allow this time**   | Allow this one request                                                                          |
-| **Always allow**      | Allow it and later requests in this session that match the pattern shown, where policy lets you |
-| **Deny**              | Refuse the request                                                                              |
-| **Deny and explain…** | Type what the agent should do instead, then **Send**                                            |
+| Button                     | Effect                                                                             |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| **Allow this time**        | Allow this one request                                                             |
+| **Allow for this session** | Allow this exact command (or request) again without asking, until the session ends |
+| **Deny**                   | Refuse the request                                                                 |
+| **Deny and explain…**      | Type what the agent should do instead, then **Send**                               |
 
-A call your organisation's policy stopped shows **Blocked by policy** in the working steps, with "Reason:" and the reason the agent was given. A call you denied shows **Rejected by you**, with "Your reason:" when you explained. Both follow the language you chose in Settings, and reasons are shown as plain text, cut after 400 characters.
+**Allow for this session** appears only when your organisation's rule is a plain "ask". A line under the card says it covers only this exact command; a different command, or the same one under another rule, still asks. When the rule is "ask every time", for destructive actions, and when your organisation requires approval for every edit, the card offers only **Allow this time** and **Deny**, with no other notice. If an older engine refuses the session approval, the same card stays open without that option so you can allow once or deny.
+
+A call your organisation's policy stopped shows only **Blocked by your organisation's policy** in the working steps. The chat never names the rule. When the engine knows which rule or check stopped the call, a collapsed **Policy details** row under it holds that, like the collapsed **Thinking** row; open it if you need to know which rule to ask your administrator about. A call stopped by the agent's own permissions (for example in plan mode) or by a built-in rule shows **Blocked by policy**, with "Reason:" and the rule. A call you denied shows **Rejected by you**, with "Your reason:" when you explained. All of these follow the language you chose in Settings, and reasons and details are shown as plain text, cut after 400 characters.
 
 A card titled **Repeated tool call** means the agent keeps calling the same tool with the same input. Allowing it covers that one call. [Permissions](/configure/permissions) explains the rules behind every card.
+
+### When your organisation's policy stops the agent
+
+Your organisation can set its policy to end the turn when it blocks an action. The conversation then shows a calm notice under that turn, for example "Your organisation's policy blocked deleting files. The agent stopped so you can review." It names only the kind of action, never the rule. Under the latest turn it offers two choices:
+
+| Button                  | Effect                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| **Retry**               | Sends "Try that again." The agent tries again, and the policy checks every call again |
+| **Continue without it** | Sends "Continue without that action." The agent carries on without the blocked action |
+
+You can also type a new message instead. When your organisation lets the agent carry on after a block and it is blocked again too often in one turn, the notice reads "Your organisation's policy blocked deleting files again, so the agent stopped." and offers no choices; send a new message to carry on.
+
+If the policy blocks the agent several times in one chat, the chat is paused. A **Paused by your organisation's policy** card appears above the prompt box with the same two choices. Each one first lifts the pause, then sends its message. Until you choose, **Send** shows "This chat is paused. Choose Retry or Continue without it before you send anything else." and keeps what you typed. If the pause cannot be lifted, the card stays and a message says "The chat could not be resumed. Check your connection and try again."
+
+### Running with administrator rights
+
+When Ellmgate runs with administrator or root rights (Run as administrator, `sudo` or a service account), a **Running with administrator rights** banner stays above the prompt box. It says what your organisation allows on this device:
+
+| Banner text                                                                                                                                                                                                                                         | What it means                                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `Ellmgate is running with administrator rights, so your organisation has turned off commands and local files. Close Ellmgate and start it as a normal user. If this machine must run elevated, ask your administrator to allow it for this device.` | The default. Chat, web search, web fetch and your organisation's MCP tools still work; commands and file tools do not |
+| `Ellmgate is running with administrator rights. Your organisation allows commands and local files with approval, so every tool call asks you first.`                                                                                                | Every command and file tool asks you first, and you cannot approve it for the rest of the chat                        |
+| `Ellmgate is running with administrator rights. Your organisation allows commands and local files to run with those rights.`                                                                                                                        | Your organisation allows it on this device; its other policies still apply                                            |
+
+There is no banner when Ellmgate runs as a normal user. Under the default, a turn that tried a command or file tool ends with "Your organisation's policy blocked running commands or using files with administrator rights. The agent stopped so you can review." and offers only **Continue without it**, because trying again would be blocked the same way. Close Ellmgate and start it normally to use those tools again. Your administrator sets this on the [Elevated execution](/admin-console/elevated-execution) page.
+
+### Background processes
+
+A command the agent or you ran can leave a program running, such as a dev server. When the current chat has any, a **Background processes** row with their number appears above the prompt box. Open it to see each one with what started it and when, and choose **Stop** to end one; a dialog asks you to confirm. Nothing is shown when there are none. Your organisation's policy never stops them for you; only you can. After Ellmgate restarts, processes that are still running are no longer listed.
+
+### Update needed
+
+If your organisation's policy needs a newer version of Ellmgate than the one on this device, an **Update needed** card replaces the prompt box: "Your organisation's policy needs a newer version of Ellmgate. Ask your IT team to update it." Ellmgate does not keep retrying; ask IT to update the app.
 
 ---
 
@@ -245,10 +279,10 @@ On macOS the app adds a menu bar. Windows and Linux use the command palette inst
 
 ## Links That Open Ellmgate
 
-| Link                                  | What it does                                                             |
-| ------------------------------------- | ------------------------------------------------------------------------ |
-| `ellmgate://enroll?console=…`         | Starts [enrolment](/desktop/enterprise-login#enrolling-this-device) |
-| `ellmgate://open-project?directory=…` | Opens that folder as a project                                           |
+| Link                                  | What it does                                                                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `ellmgate://enroll?console=…`         | Refused: enrolment needs your IT administrator ([Enrolling This Device](/desktop/enterprise-login#enrolling-this-device)) |
+| `ellmgate://open-project?directory=…` | Opens that folder as a project                                                                                            |
 
 ---
 

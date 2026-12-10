@@ -22,8 +22,8 @@ Usage: ellmgate-engine enroll --machine --token-file <path> [--require-tpm] [--r
        ellmgate-engine enrollment attest --machine [--replace] [--require-tpm] [--json]
        ellmgate-engine enrollment user-keys --machine [--json]
 
-User enrolment needs the person at the device to confirm the deployment fingerprint;
-use `ellmgate-tui enroll`, the Desktop app or the VS Code extension for it.";
+Enrolling or unenrolling this device needs administrator rights. For a user-scope
+enrolment from an elevated administrator session, use `ellmgate-tui enroll`.";
 
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum Command {
@@ -188,7 +188,7 @@ fn confirmed_interactively() -> bool {
     std::io::stdin().lock().read_line(&mut answer).is_ok() && answer.trim() == "yes"
 }
 
-const TRUST_SET_ASIDE_NOTE: &str = "This device is not enrolled for the current user because its local trust data could not be opened and was set aside. If the admin console still lists this device, ask your IT administrator to revoke it; run `ellmgate-tui enroll` to enrol again.";
+const TRUST_SET_ASIDE_NOTE: &str = "This device is not enrolled for the current user because its local trust data could not be opened and was set aside. Ask your IT administrator to enrol this device again; if the admin console still lists it, they can revoke the old enrolment first.";
 
 fn trust_set_aside_note(status: &Value, set_aside: bool) -> Option<&'static str> {
     let unenrolled = status.get("state").and_then(Value::as_str) == Some("unenrolled");
@@ -438,7 +438,7 @@ mod tests {
         );
         assert_eq!(trust_set_aside_note(&unenrolled, false), None);
         assert_eq!(trust_set_aside_note(&enrolled, true), None);
-        assert!(TRUST_SET_ASIDE_NOTE.contains("ellmgate-tui enroll"));
+        assert!(TRUST_SET_ASIDE_NOTE.contains("IT administrator"));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 import { AgentsMd } from "@vindcom/platform-core/schemas/agents-md"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { handleError, parseBody } from "#lib/server/api-utils.ts"
 import { withNoStore } from "#lib/server/gateway-tenant-directory.ts"
 import { noStoreJson, publishAgentsMdChange } from "#lib/server/agents-md/http.ts"
@@ -21,8 +21,10 @@ export const PATCH: RequestHandler = async ({ request }) => {
     const auth = await requireRole(request, "manage_ai")
     const body = await parseBody(request, AgentsMd.RoleAssignments)
     const change = await replaceAgentsMdRoleAssignments(auth.tenantId, body.assignments)
-    await auditLog(auth, request, 200, {
-      details: { section: "agents-md", entity: "role-assignments", before: change.before, after: change.after },
+    await recordConsoleChange(auth, request, 200, {
+      before: { assignments: change.before },
+      after: { assignments: change.after },
+      details: { section: "agents-md", entity: "role-assignments" },
     })
     publishAgentsMdChange(auth.tenantId)
     return noStoreJson(change.after)

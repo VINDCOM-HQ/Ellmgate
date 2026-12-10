@@ -4,6 +4,8 @@ import { SubagentTaskBadges } from "@/components/subagent-task-badges"
 import { WebuiMessageActionTooltip } from "@/components/webui-message-action-tooltip"
 import { SlashCommandMenu, type SlashMenuItem } from "@/components/slash-command-menu"
 import { SolarSendPlain2 } from "@/components/solar-linear-icons"
+import { PolicyStopNotice } from "@/components/policy-stop-notice"
+import type { PolicyChoice, PolicyStopView } from "@/utils/policy-turn-notice"
 import { slashTokenAtCaret } from "@/utils/slash-token"
 import type { WebuiHealth } from "@/app-helpers"
 import {
@@ -29,6 +31,11 @@ export type ChatComposerProps = {
   compactionNotice?: () => string | null
   budgetNotice?: () => string | null
   attachmentNotice?: () => string | null
+  policyNotice?: () => string | null
+  policyStop?: () => PolicyStopView | null
+  policyBusy?: () => boolean
+  onPolicyChoice?: (choice: PolicyChoice) => void
+  toolsNotice?: () => string | null
   composerHint?: () => string | null
   sealedUnavailableCount?: () => number
   onPurgeUnavailable?: () => void
@@ -180,6 +187,28 @@ export function ChatComposer(props: ChatComposerProps) {
           {props.composerHint?.()}
         </p>
       </Show>
+      <Show
+        when={props.policyStop?.()}
+        fallback={
+          <Show when={props.policyNotice?.()}>
+            <p
+              class="rounded-md border border-info bg-info-soft px-3 py-2 type-body-sm text-foreground"
+              role="status"
+              data-testid="policy-stop-notice"
+            >
+              {props.policyNotice?.()}
+            </p>
+          </Show>
+        }
+      >
+        {(view) => (
+          <PolicyStopNotice
+            view={view()}
+            busy={(props.policyBusy?.() ?? false) || props.sending()}
+            onChoose={props.onPolicyChoice}
+          />
+        )}
+      </Show>
       <Show when={props.compactionNotice?.()}>
         <p
           class="rounded-md border border-info bg-info-soft px-3 py-2 type-body-sm text-foreground"
@@ -205,6 +234,15 @@ export function ChatComposer(props: ChatComposerProps) {
           data-testid="attachment-notice"
         >
           {props.attachmentNotice?.()}
+        </p>
+      </Show>
+      <Show when={props.toolsNotice?.()}>
+        <p
+          class="rounded-md border border-info bg-info-soft px-3 py-2 type-body-sm text-foreground"
+          role="status"
+          data-testid="tools-unavailable-notice"
+        >
+          {props.toolsNotice?.()}
         </p>
       </Show>
       <Show when={props.dlpNotice?.()}>

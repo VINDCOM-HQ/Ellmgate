@@ -119,7 +119,7 @@ describe("PATCH /api/v1/token-limits/:id", () => {
     expect((await patch("not-a-uuid", { name: "x" })).status).toBe(404)
   })
 
-  it("clears the end date when null is sent and audits before/after", async () => {
+  it("clears the end date when null is sent and audits the changed field", async () => {
     const res = await patch(HOME_LIMIT, { endsAt: null })
     expect(res.status).toBe(200)
     const update = fake.writes.find((write) => write.op === "update")
@@ -127,10 +127,8 @@ describe("PATCH /api/v1/token-limits/:id", () => {
     expect(audits[0]?.options).toMatchObject({
       resource: "token_limit",
       resourceId: HOME_LIMIT,
-      details: {
-        before: { endsAt: "2026-12-01T00:00:00.000Z" },
-        after: { endsAt: null },
-      },
+      forceLog: true,
+      details: { change: { v: 1, fields: ["endsAt"], masked: [] } },
     })
   })
 
@@ -165,7 +163,7 @@ describe("DELETE /api/v1/token-limits/:id", () => {
     expect(audits[0]?.options).toMatchObject({
       resource: "token_limit",
       resourceId: HOME_LIMIT,
-      details: { after: null },
+      details: { change: expect.objectContaining({ v: 1, fields: expect.arrayContaining(["maxTokens"]) }) },
     })
   })
 })

@@ -19,12 +19,12 @@ This page covers everything on the WebUI chat screen. To sign in and send a firs
 
 ## The Chat Screen
 
-| Area         | What it holds                                                                                                                                                                            |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sidebar      | **New chat**, the **Projects** list, your chats under **Sessions**, and your name, which opens the profile menu (theme and **Sign out**). See [Chats and Sharing](/webui/sessions). |
-| Context line | Above the conversation: the model the next message uses and whether web search is on.                                                                                                    |
-| Conversation | Your messages and the replies, with actions under each one.                                                                                                                              |
-| Composer     | The message box and the buttons around it. It sits in the middle of an empty chat and at the bottom once the chat has messages.                                                          |
+| Area         | What it holds                                                                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sidebar      | **New chat**, your chats under **Sessions**, and your name, which opens the profile menu (theme and **Sign out**). See [Chats and Sharing](/webui/sessions). |
+| Context line | Above the conversation: the model the next message uses and whether web search is on.                                                                        |
+| Conversation | Your messages and the replies, with actions under each one.                                                                                                  |
+| Composer     | The message box and the buttons around it. It sits in the middle of an empty chat and at the bottom once the chat has messages.                              |
 
 <Screenshot
   light={webuiChatReplyLight}
@@ -40,7 +40,7 @@ Drag the handle at the top of the composer (**Drag to resize composer**) to make
 
 | Control                 | What it does                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------- |
-| **+** (**Add to chat**) | **Add files or photos**, **Add to project** and **Use style**                                     |
+| **+** (**Add to chat**) | **Add files or photos** and **Use style**                                                         |
 | **Agent**               | Choose the persona for your next message                                                          |
 | **Tools**               | Turn **Web search** on or off                                                                     |
 | Context usage           | How much of the model's context window the chat uses, with **Summarize** to free space            |
@@ -115,7 +115,19 @@ Select **+**, then **Use style**, to change how replies are written: **Normal**,
 
 ## Tools
 
-The WebUI's tools run on your organisation's gateway, never on your computer, so there are no permission prompts. What a persona may use is set by your administrator: a tool the persona is not allowed to use is never called, whatever you choose in the composer.
+The WebUI's tools run on your organisation's gateway, never on your computer, so there are no file edits or shell commands. What a persona may use is set by your administrator: a tool the persona is not allowed to use is never called, whatever you choose in the composer.
+
+### Tool approvals
+
+When your organisation's policy asks before a tool runs, such as an MCP tool, the chat shows **Allow _tool_ on _server_?** with the arguments of the call and "The agent is paused until you answer."
+
+| Button                     | Effect                                                                                                         |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Allow this time**        | Runs this one call                                                                                             |
+| **Allow for this session** | Runs this call and the exact same call (this tool with these same arguments) again without asking in this chat |
+| **Deny**                   | Refuses the call                                                                                               |
+
+**Allow for this session** appears only when the rule that asked allows it. When your administrator requires approval every time, the button is not offered, or the WebUI says "Your administrator requires approval every time this tool is used." and you answer with **Allow this time** or **Deny**.
 
 ### Web search
 
@@ -224,6 +236,21 @@ Your organisation's policies apply to every message:
 - With Enterprise Edition data protection, a notice such as "1 sensitive value was redacted before this reached the model." tells you when part of your message was hidden from the model.
 - When you reach a usage limit, the WebUI shows "Usage limit reached:" followed by the limit and when it resets. See [Troubleshooting](/webui/troubleshooting#chat-errors).
 - A rate limit, a used up budget, a model or tool your organisation does not allow, and a web address its web access policy blocks each have their own message naming the control and what to do next. The WebUI never shows the gateway's own text for these refusals. A refusal it does not recognise gets a general message such as "The turn failed. Please try again."
+
+### When your organisation's policy stops the agent
+
+Web search and web fetch are on by default and always go through your organisation's web filtering. Your administrator can turn them off for you with the **No network** control, and can block MCP and plugin tools with **Read-Only** or a rule. When the agent tries something the policy blocks, including a web address the web filtering refuses, the WebUI names only the kind of action, never the rule.
+
+If your organisation ends the turn on a block, a notice above the message box says, for example, "Your organisation's policy blocked network access. The agent stopped so you can review." It offers two choices:
+
+| Button                  | Effect                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------- |
+| **Retry**               | Sends "Try that again." so the agent tries the action again under the current policy  |
+| **Continue without it** | Sends "Continue without that action." so the agent goes on without the blocked action |
+
+You can also ignore the notice and send your own message.
+
+If the policy blocks the agent several times in one chat, the chat is paused. A **Paused by your organisation's policy** card offers the same two choices; either one resumes the chat first and then sends its message. Until you choose, sending, retrying and editing are paused, and whatever you typed stays in the message box.
 
 ---
 

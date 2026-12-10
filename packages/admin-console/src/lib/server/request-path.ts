@@ -47,6 +47,10 @@ export function isSafeMethod(method: string): boolean {
   return SAFE_METHODS.has(method.toUpperCase())
 }
 
+export function requiresNoStore(input: { guardedPath: boolean; method: string; hasSessionCookie: boolean }): boolean {
+  return input.guardedPath || input.hasSessionCookie || !isSafeMethod(input.method)
+}
+
 export function requiresCsrfCheck(pathname: string, method: string): boolean {
   if (!isGuardedPath(pathname) || pathname === "/health" || pathname === "/ready") return false
   if (isSafeMethod(method)) return false

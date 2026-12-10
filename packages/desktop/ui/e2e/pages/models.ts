@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test"
 import { dom, pickerRowWithKey } from "../support/dom-hooks"
 import { runSlashCommand } from "./composer"
 import { escapeAndExpectClosed, openSettingsTab } from "./dialogs"
+import { en } from "../support/ui-strings"
 
 export type ModelEntry = { readonly key: string; readonly name: string; readonly modelId: string }
 
@@ -32,7 +33,7 @@ export function modelRow(picker: Locator, key: string): Locator {
 
 export async function openModelsSettings(page: Page, search: string) {
   const settings = await openSettingsTab(page, "Models")
-  const searchField = settings.getByPlaceholder("Search models")
+  const searchField = settings.getByPlaceholder(en["models.picker.filter"])
   await expect(searchField).toBeVisible()
   await searchField.fill(search)
 

@@ -51,14 +51,15 @@ pub(crate) async fn verify_runtime_identity(
         let nonce = config_signature::new_nonce().ok_or_else(|| {
             RuntimeIdentityError::Rejected(anyhow::anyhow!("Could not create a request nonce"))
         })?;
-        let request =
-            crate::house_headers::house(state.client.post(format!("{base_url}{BOOTSTRAP_PATH}")))
-                .bearer_auth(bearer)
-                .header("Accept", "application/json")
-                .header(config_signature::NONCE_HEADER, &nonce)
-                .timeout(Duration::from_secs(BOOTSTRAP_TIMEOUT_SECS))
-                .header("Content-Type", "application/json")
-                .body(crate::device_api::bootstrap::BootstrapRequest::new(fresh_sign_in).body());
+        let request = crate::provision::with_config_contract(crate::house_headers::house(
+            state.client.post(format!("{base_url}{BOOTSTRAP_PATH}")),
+        ))
+        .bearer_auth(bearer)
+        .header("Accept", "application/json")
+        .header(config_signature::NONCE_HEADER, &nonce)
+        .timeout(Duration::from_secs(BOOTSTRAP_TIMEOUT_SECS))
+        .header("Content-Type", "application/json")
+        .body(crate::device_api::bootstrap::BootstrapRequest::new(fresh_sign_in).body());
         let response = crate::enrollment::managed::attach(request, proof.as_ref())
             .send()
             .await

@@ -4,7 +4,7 @@ import { SecurityConfig } from "@vindcom/platform-core/schemas/security-config"
 import { requireLicenseFeature } from "#lib/server/license-features.ts"
 import { loadSecurityPolicies } from "#lib/server/enterprise/loaders/security-policies.ts"
 import { createSecurityPoliciesHost } from "#lib/server/enterprise/hosts/security-policies-host.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordAuditEntryChange } from "#lib/server/console-change.ts"
 import type { RequestHandler } from "./$types"
 
 export const GET: RequestHandler = async ({ request }) => {
@@ -33,7 +33,7 @@ export const PATCH: RequestHandler = async ({ request }) => {
         tenantId: auth.tenantId,
         licence: { features: license.features },
         update,
-        audit: (entry) => auditLog(auth, request, 200, entry),
+        audit: (entry) => recordAuditEntryChange(auth, request, 200, entry),
       },
       createSecurityPoliciesHost(),
     )

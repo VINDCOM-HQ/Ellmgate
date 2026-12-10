@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { onMount } from "svelte"
-  import { Filter, RotateCcw } from "@lucide/svelte"
+  import { onMount, type Component } from "svelte"
+  import { ChevronDown, ChevronRight, Filter, RotateCcw } from "@lucide/svelte"
   import { consoleFetch } from "#lib/console-fetch.ts"
   import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
   import { AUDIT_SOURCES, AUDIT_SOURCE_LABELS, type AuditSource } from "#lib/audit-source.ts"
   import { auditActionLabel, type AuditActorView } from "#lib/utils/audit-display.ts"
   import { EMPTY_AUDIT_LOG_FILTERS, auditLogListUrl, type AuditLogFilterForm } from "./audit-log-query.ts"
+  import { auditChangeOf, changedFieldsText } from "./audit-change-view.ts"
+  import { loadConsoleChangeView } from "#lib/enterprise-ui/loaders/console-changes.ts"
 
   interface AuditEntry {
     id: string
@@ -16,6 +18,7 @@
     ipAddress: string | null
     createdAt: string
     source: AuditSource
+    details?: Record<string, unknown> | null
   }
 
   const PAGE_SIZE = 50
@@ -33,6 +36,12 @@
   let nextCursor = $state<string | null>(null)
   let loading = $state(true)
   let failure = $state<string | null>(null)
+  let ChangeDetail = $state<Component<{ auditId: string }> | null>(null)
+  let expanded = $state<string | null>(null)
+
+  function toggleChange(id: string) {
+    expanded = expanded === id ? null : id
+  }
 
   async function load(filters: AuditLogFilterForm, cursor: string | null) {
     loading = true
@@ -68,6 +77,14 @@
 
   onMount(() => {
     void load(applied, null)
+    loadConsoleChangeView("change-detail").then(
+      (view) => {
+        ChangeDetail = view
+      },
+      () => {
+        ChangeDetail = null
+      },
+    )
   })
 </script>
 
@@ -144,6 +161,7 @@
       </thead>
       <tbody class="divide-y divide-[var(--ellmgate-border)]">
         {#each entries as entry (entry.id)}
+          {@const change = auditChangeOf(entry.details)}
           <tr>
             <td class="px-4 py-2.5 tabular-nums text-[var(--ellmgate-text-secondary)]">
               {new Date(entry.createdAt).toLocaleString()}
@@ -164,9 +182,41 @@
             </td>
             <td class="px-4 py-2.5 text-[var(--ellmgate-text)]">
               {entry.resource}{entry.resourceId ? ` / ${entry.resourceId.slice(0, 8)}...` : ""}
+              {#if change}
+                <span class="mt-1 block text-xs text-[var(--ellmgate-text-secondary)]" data-testid="audit-changed-fields">
+                  {changedFieldsText(change)}
+                </span>
+                {#if change.masked.size > 0}
+                  <span class="block text-xs text-[var(--ellmgate-text-secondary)]">
+                    Values never recorded for {[...change.masked].join(", ")}
+                  </span>
+                {/if}
+                {#if ChangeDetail && change.valuesRecorded}
+                  <button
+                    type="button"
+                    class="btn-ghost mt-1 px-0 text-xs"
+                    aria-expanded={expanded === entry.id}
+                    onclick={() => toggleChange(entry.id)}
+                  >
+                    {#if expanded === entry.id}
+                      <ChevronDown class="h-3.5 w-3.5" />
+                    {:else}
+                      <ChevronRight class="h-3.5 w-3.5" />
+                    {/if}
+                    Before and after
+                  </button>
+                {/if}
+              {/if}
             </td>
             <td class="px-4 py-2.5 font-mono text-xs text-[var(--ellmgate-text-secondary)]">{entry.ipAddress ?? "--"}</td>
           </tr>
+          {#if ChangeDetail && expanded === entry.id}
+            <tr data-testid="audit-change-detail">
+              <td colspan="6" class="bg-[var(--ellmgate-background)] px-4 py-3">
+                <ChangeDetail auditId={entry.id} />
+              </td>
+            </tr>
+          {/if}
         {/each}
       </tbody>
     </table>

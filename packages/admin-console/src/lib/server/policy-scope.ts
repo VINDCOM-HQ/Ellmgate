@@ -1,7 +1,16 @@
 import { flattenPolicyRules } from "#lib/server/agent-utils.ts"
 import { bySpecificity } from "#lib/server/rule-specificity.ts"
+import { SCOPE_RANK, policyScopeFor, type PolicyCaller } from "#lib/policy-targeting.ts"
+import {
+  deliveredRuleIds,
+  derivedRuleId,
+  distinctRuleIds,
+  ruleContentKey,
+  toolPermissionRuleId,
+} from "#lib/server/policy-rule-ids.ts"
 
 export type ScopedToolPermissionRow = {
+  readonly id?: string
   readonly roleId: string
   readonly toolId: string
   readonly pattern: string | null
@@ -10,6 +19,7 @@ export type ScopedToolPermissionRow = {
 }
 
 export type ScopedPolicyRow = {
+  readonly id?: string
   readonly enabled: boolean
   readonly roleIds: readonly string[] | null
   readonly userIds?: readonly string[] | null
@@ -17,37 +27,19 @@ export type ScopedPolicyRow = {
   readonly rules: unknown
 }
 
-export type PolicyCaller = {
-  readonly roleIds: readonly string[]
-  readonly userId: string | null
+export type { PolicyCaller, PolicyScope } from "#lib/policy-targeting.ts"
+export { isGlobalPolicy, policyScopeFor } from "#lib/policy-targeting.ts"
+
+export type DirectToolRule = {
+  readonly ruleId?: string
+  readonly permission: string
+  readonly pattern: string
+  readonly action: string
 }
-
-export type PolicyScope = "global" | "role" | "user"
-
-export type DirectToolRule = { readonly permission: string; readonly pattern: string; readonly action: string }
 
 export type ScopedRule = ReturnType<typeof flattenPolicyRules>[number] | DirectToolRule
 
-const SCOPE_RANK: Readonly<Record<PolicyScope, number>> = { global: 0, role: 1, user: 2 }
-
-type PolicyTargets = Pick<ScopedPolicyRow, "roleIds" | "userIds">
-
-function targetsOf(policy: PolicyTargets): { roleIds: readonly string[]; userIds: readonly string[] } {
-  return { roleIds: policy.roleIds ?? [], userIds: policy.userIds ?? [] }
-}
-
-export function isGlobalPolicy(policy: PolicyTargets): boolean {
-  const targets = targetsOf(policy)
-  return targets.roleIds.length === 0 && targets.userIds.length === 0
-}
-
-export function policyScopeFor(policy: PolicyTargets, caller: PolicyCaller): PolicyScope | null {
-  const targets = targetsOf(policy)
-  if (targets.roleIds.length === 0 && targets.userIds.length === 0) return "global"
-  if (caller.userId !== null && targets.userIds.includes(caller.userId)) return "user"
-  if (targets.roleIds.some((id) => caller.roleIds.includes(id))) return "role"
-  return null
-}
+export type IdentifiedRule = ScopedRule & { readonly ruleId: string }
 
 export function policyAppliesTo(policy: ScopedPolicyRow, caller: PolicyCaller): boolean {
   return policy.enabled && policyScopeFor(policy, caller) !== null
@@ -63,7 +55,13 @@ export function applicablePolicies<T extends ScopedPolicyRow>(policies: readonly
     .map((entry) => entry.policy)
 }
 
-const ACTION_SEVERITY: Readonly<Record<string, number>> = { allow: 0, ask_allow_session: 1, ask: 2, deny: 3 }
+const ACTION_SEVERITY: Readonly<Record<string, number>> = {
+  allow: 0,
+  ask_allow_session: 1,
+  ask: 2,
+  ask_every_time: 3,
+  deny: 4,
+}
 
 function severityOf(action: string): number {
   return ACTION_SEVERITY[action] ?? ACTION_SEVERITY.deny
@@ -264,7 +262,11 @@ function specificityOrdered(rules: readonly ScopedRule[]): ScopedRule[] {
 function tiedPolicyRules(policies: readonly ScopedPolicyRow[], caller: PolicyCaller): ScopedRule[] {
   const tieOf = (policy: ScopedPolicyRow): string => `${policy.priority ?? 0}:${policyScopeFor(policy, caller)}`
   return groupConsecutive(applicablePolicies(policies, caller), tieOf).flatMap((group) =>
-    resolveTiedMembers(group.map((policy) => specificityOrdered(flattenPolicyRules([policy])))),
+    resolveTiedMembers(
+      group.map((policy) =>
+        specificityOrdered(flattenPolicyRules([{ rules: deliveredRuleIds(policy.id ?? "", policy.rules) }])),
+      ),
+    ),
   )
 }
 
@@ -276,16 +278,24 @@ function directToolRules(
   return groupConsecutive(rows, (row) => String(row.priority ?? 0)).flatMap((group) =>
     resolveTiedMembers(
       group.map((row): DirectToolRule[] => [
-        { permission: row.toolId, pattern: row.pattern ?? "*", action: row.action },
+        { ruleId: toolPermissionRuleId(row), permission: row.toolId, pattern: row.pattern ?? "*", action: row.action },
       ]),
     ),
   )
+}
+
+function identified(rule: ScopedRule, index: number): IdentifiedRule {
+  return rule.ruleId === undefined
+    ? { ...rule, ruleId: derivedRuleId("unidentified", String(index), ruleContentKey(rule)) }
+    : { ...rule, ruleId: rule.ruleId }
 }
 
 export function callerToolRules(
   toolPermissions: readonly ScopedToolPermissionRow[],
   policies: readonly ScopedPolicyRow[],
   caller: PolicyCaller,
-): ScopedRule[] {
-  return [...directToolRules(toolPermissions, caller.roleIds), ...tiedPolicyRules(policies, caller)]
+): IdentifiedRule[] {
+  return distinctRuleIds(
+    [...directToolRules(toolPermissions, caller.roleIds), ...tiedPolicyRules(policies, caller)].map(identified),
+  )
 }

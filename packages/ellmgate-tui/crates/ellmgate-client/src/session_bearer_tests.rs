@@ -149,3 +149,33 @@ async fn the_recorded_reauthentication_refusal_needs_a_fresh_sign_in() {
         .expect_err("refused");
     assert!(error.requires_sign_in());
 }
+
+#[test]
+fn every_failure_has_a_distinct_audit_code_that_is_never_free_text() {
+    let failures = [
+        SessionBearerError::Invalid,
+        SessionBearerError::UntrustedConsole,
+        SessionBearerError::IdentityMismatch,
+        SessionBearerError::DeploymentMismatch {
+            console_host: Some(String::from("console.example.com")),
+        },
+        SessionBearerError::EnrollmentRevoked,
+        SessionBearerError::EnrolledDeviceRequired,
+        SessionBearerError::SessionExpired,
+        SessionBearerError::ReauthenticationRequired,
+        SessionBearerError::StorageUnavailable,
+        SessionBearerError::RequestFailed,
+    ];
+    let codes: std::collections::HashSet<&str> = failures
+        .iter()
+        .map(SessionBearerError::audit_code)
+        .collect();
+    assert_eq!(codes.len(), failures.len());
+    for code in codes {
+        assert!(
+            ellmgate_engine_api::client_audit::ClientAuditReason::parse(code).is_ok(),
+            "{code}"
+        );
+        assert!(!code.contains("console.example.com"));
+    }
+}

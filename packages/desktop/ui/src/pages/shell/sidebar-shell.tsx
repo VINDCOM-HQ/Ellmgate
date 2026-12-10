@@ -33,8 +33,6 @@ export type SidebarContentProps = {
   settingsLabel: Accessor<string>
   settingsKeybind: Accessor<string | undefined>
   onOpenSettings: () => void
-  helpLabel: Accessor<string>
-  onOpenHelp: () => void
   sidebarHovering: Accessor<boolean>
   nav: Accessor<HTMLElement | undefined>
   hoverSession: Accessor<string | undefined>
@@ -42,6 +40,7 @@ export type SidebarContentProps = {
   clearHoverProjectSoon: () => void
   prefetchSession: (session: AgentSession, priority?: "high" | "low") => void
   archiveSession: (session: AgentSession) => Promise<void>
+  deleteSession: (session: AgentSession) => void
 }
 
 function SidebarTab(props: { tab: SidebarTabId; label: string }) {
@@ -105,6 +104,7 @@ export const SidebarContent = (props: SidebarContentProps): JSX.Element => {
             clearHoverProjectSoon={props.clearHoverProjectSoon}
             prefetchSession={props.prefetchSession}
             archiveSession={props.archiveSession}
+            deleteSession={props.deleteSession}
           />
         </Show>
         <Show when={bench.sidebar.tab() === "projects"}>
@@ -138,7 +138,6 @@ export const SidebarContent = (props: SidebarContentProps): JSX.Element => {
             aria-label={props.settingsLabel()}
           />
         </ShortcutTip>
-        <GlyphButton glyph="help" look="quiet" size="md" onClick={props.onOpenHelp} aria-label={props.helpLabel()} />
         <div class="ml-auto min-w-0">
           <DropdownMenu placement={props.mobile ? "top-end" : "right-end"}>
             <DropdownMenu.Trigger

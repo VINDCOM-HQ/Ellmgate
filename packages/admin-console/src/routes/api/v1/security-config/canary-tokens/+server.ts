@@ -4,7 +4,7 @@ import { requireLicenseFeature } from "#lib/server/license-features.ts"
 import { loadSecurityPolicies } from "#lib/server/enterprise/loaders/security-policies.ts"
 import { createCanarySealer } from "#lib/server/enterprise/hosts/canary-sealer.ts"
 import { CANARY_NO_STORE, CreateDecoyCanary } from "#lib/server/canary-token-http.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import type { RequestHandler } from "./$types"
 
 export const GET: RequestHandler = async ({ request }) => {
@@ -26,11 +26,14 @@ export const POST: RequestHandler = async ({ request }) => {
     const policies = await loadSecurityPolicies()
     const body = await parseBody(request, CreateDecoyCanary)
     const created = await policies.createDecoyCanary(auth.tenantId, body.label, createCanarySealer())
-    await auditLog(auth, request, 201, {
+    await recordConsoleChange(auth, request, 201, {
       action: "canary_token.create",
       resource: "canary_token",
       resourceId: created.token.id,
-      details: { kind: "decoy", label: created.token.label },
+      before: null,
+      after: created.token,
+      fields: ["tokenValue"],
+      details: { kind: "decoy" },
     })
     return Response.json({ data: created }, { status: 201, headers: CANARY_NO_STORE })
   } catch (e) {

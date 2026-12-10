@@ -29,7 +29,7 @@ export async function openSessionActions(page: Page, sessionId: string): Promise
   const menu = sessionActionsMenu(page)
   if (await menu.isVisible().catch(() => false)) return menu
 
-  const trigger = scroller.getByRole("button", { name: /more options/i }).first()
+  const trigger = scroller.getByRole("button", { name: /more actions/i }).first()
   await expect(trigger).toBeVisible()
   await trigger.click()
   await expect(menu).toBeVisible()

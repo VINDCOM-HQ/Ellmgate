@@ -1,7 +1,9 @@
 import z from "zod"
 
 export namespace InternalRoute {
-  export const Service = z.enum(["console", "gateway", "hivemind"])
+  export const CONSOLE = "console"
+  export const GATEWAY = "gateway"
+  export const Service = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/)
   export type Service = z.infer<typeof Service>
 
   export const Method = z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"])

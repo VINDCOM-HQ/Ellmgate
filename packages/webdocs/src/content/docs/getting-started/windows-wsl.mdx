@@ -14,7 +14,7 @@ Use WSL when your project and tool chain live in Linux.
 To WSL, Ellmgate is a Linux machine of its own:
 
 1. **Install the Linux package in the distribution.** Ask IT for the `ellmgate` deb or rpm package and install it inside WSL. It puts `ellmgate-tui` and the engine in `/usr/bin` and needs no graphical libraries.
-2. **Enrol the distribution.** It is a separate device from Windows, with its own enrolment, device key and credentials. Use the link or token from IT: `ellmgate-tui enroll --link-file ~/ellmgate-link.txt`. See [Enrolling this device](/tui/enterprise-mode#enrolling-this-device).
+2. **Enrol the distribution.** It is a separate device from Windows, with its own enrolment, device key and credentials. Enrolling needs administrator rights in the distribution, so IT (or you, if you are root there) runs `sudo ellmgate-tui enroll --link-file ~/ellmgate-link.txt` with the link from IT. See [Enrolling this device](/tui/enterprise-mode#enrolling-this-device).
 3. **Run it from your project.**
 
    ```bash

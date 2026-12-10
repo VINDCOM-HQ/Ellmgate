@@ -11,6 +11,7 @@ export type ComposerKeyDeps = {
   mode: () => ComposerMode
   setMode: (mode: ComposerMode) => void
   popover: () => Popover
+  popoverHasChoice: () => boolean
   setPopover: (popover: Popover) => void
   composing: () => boolean
   working: () => boolean
@@ -84,6 +85,14 @@ const softBreak: Handler = (event, deps) => {
 const imeEnter: Handler = (event, deps) =>
   event.key === "Enter" && (event.isComposing || deps.composing() || event.keyCode === 229)
 
+const emptyPopoverChoice: Handler = (event, deps) => {
+  if (!deps.popover() || deps.popoverHasChoice()) return false
+  if (event.key !== "Enter" && event.key !== "Tab") return false
+  deps.setPopover(null)
+  if (event.key === "Enter") deps.submit(event)
+  return consume(event)
+}
+
 const popoverNavigation: Handler = (event, deps) => {
   if (!deps.popover()) return false
   const arrows = event.key === "ArrowUp" || event.key === "ArrowDown" || event.key === "Enter"
@@ -138,6 +147,7 @@ const AFTER_PLACEHOLDER_FIX: Handler[] = [
   leaveShell,
   softBreak,
   imeEnter,
+  emptyPopoverChoice,
   popoverNavigation,
   cancelChord,
   historyArrows,

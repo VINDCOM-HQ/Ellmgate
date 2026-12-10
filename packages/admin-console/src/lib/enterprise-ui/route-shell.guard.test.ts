@@ -6,7 +6,6 @@ import { License } from "@vindcom/platform-core/schemas/license"
 const ROUTES_DIR = join(import.meta.dir, "..", "..", "routes")
 
 const ENTERPRISE_TREES = [
-  "/wiki",
   "/observability",
   "/evals",
   "/account/connections",
@@ -17,7 +16,9 @@ const MAX_SHELL_LINES = 15
 
 const VIEW_HOST = "EnterpriseViewHost"
 
-const GATE_CALLS = ["requireEnterprisePage(", "loadWikiPage("] as const
+const GATE_CALLS = ["requireEnterprisePage(", "loadExtensionPage("] as const
+
+const EXTENSION_MOUNT = "/[...enterprisePath]"
 
 const SERVER_LIB_DIR = join(import.meta.dir, "..", "server")
 
@@ -31,9 +32,19 @@ const AUTHENTICATING_GATES: Readonly<Record<(typeof GATE_CALLS)[number], readonl
       mustCall: ["requireAnyPermission(", "requireLicenseFeature("],
     },
   ],
-  "loadWikiPage(": [
-    { file: "wiki-route.ts", fn: "loadWikiPage", mustCall: ["requireWikiAction("] },
-    { file: "wiki-route.ts", fn: "requireWikiAction", mustCall: ["requireAuth(", "requireLicenseFeature("] },
+  "loadExtensionPage(": [
+    {
+      file: "console-extension-route.ts",
+      fn: "loadExtensionPage",
+      mustCall: ["requireExtensionViewer(", "requireExtensionLicence("],
+    },
+    { file: "console-extension-route.ts", fn: "requireExtensionViewer", mustCall: ["requireAuth("] },
+    { file: "console-extension-route.ts", fn: "requireExtensionLicence", mustCall: ["refuseEnterpriseFeature("] },
+    {
+      file: "console-extension-route.ts",
+      fn: "runExtensionAction",
+      mustCall: ["requireAuth(", "requireLicenseFeature("],
+    },
   ],
 }
 
@@ -135,6 +146,7 @@ function enterpriseRoutes(): Array<{ route: string; files: RouteFiles }> {
       seen.set(entry.route, entry.dir)
     }
   }
+  seen.set(EXTENSION_MOUNT, join(ROUTES_DIR, EXTENSION_MOUNT.slice(1)))
   return [...seen.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([route, dir]) => ({
@@ -159,7 +171,7 @@ const USER_SHELL_SERVER =
 describe("Enterprise route shells", () => {
   it("discovers the Enterprise routes from the navigation map and the Enterprise trees", () => {
     const routes = enterpriseRoutes().map((entry) => entry.route)
-    expect(routes).toContain("/wiki")
+    expect(routes).toContain(EXTENSION_MOUNT)
     expect(routes).toContain("/shadow-ai")
     expect(routes).toContain("/gateway-ops")
     expect(routes.some((route) => route.startsWith("/observability/"))).toBe(true)
@@ -218,7 +230,7 @@ ${USER_SHELL_SERVER}`,
   })
 
   it("does not accept the bare Enterprise module loader as a gate", () => {
-    const server = "export const load = () => loadWikiHiveMind()"
+    const server = "export const load = () => loadConsoleExtensions()"
     expect(shellProblems("/wiki/overview", { page: SHELL_PAGE, server })).toEqual([
       "+page.server.ts does not call the Enterprise page gate",
     ])

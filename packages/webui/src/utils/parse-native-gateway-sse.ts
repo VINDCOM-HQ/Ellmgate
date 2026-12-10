@@ -48,7 +48,12 @@ export function turnEventToDelta(turn: TurnEvent): GatewayChatDelta {
     case "turn.usage.reported":
       return { type: "usage", ...turn.data }
     case "turn.finished":
-      return { type: "done", finishReason: turn.data.finishReason }
+      return {
+        type: "done",
+        finishReason: turn.data.finishReason,
+        refusalClass: turn.data.refusalClass,
+        policyHold: turn.data.policyHold,
+      }
     case "turn.failed":
       return failureDelta(turn.data)
     case "session.context.compacted":

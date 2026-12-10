@@ -23,6 +23,13 @@ const ruleIssues = (rules: readonly PolicyRule[], base: string): Issue[] =>
     ...nonEmpty(rule.pattern, `${base}/${index}/pattern`),
   ])
 
+const ruleIdIssues = (rules: readonly PolicyRule[], base: string): Issue[] =>
+  rules.flatMap((rule, index) =>
+    rule.ruleId !== undefined && rules.findIndex((other) => other.ruleId === rule.ruleId) < index
+      ? [issue(`${base}/${index}/ruleId`, "duplicate_name", `rule id ${rule.ruleId} appears more than once`)]
+      : [],
+  )
+
 function duplicates(names: readonly string[], base: string, field: string): Issue[] {
   return names.flatMap((name, index) =>
     names.indexOf(name) < index
@@ -198,6 +205,7 @@ export function semanticIssues(config: Body, prefix: string): Issue[] {
   return [
     ...nonEmpty(config.version, `${prefix}/version`),
     ...ruleIssues(config.toolPermissions, `${prefix}/toolPermissions`),
+    ...ruleIdIssues(config.toolPermissions, `${prefix}/toolPermissions`),
     ...personaIssues(config, prefix),
     ...modelIssues(config, prefix),
     ...toolSurfaceIssues(config, prefix),

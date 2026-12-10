@@ -1,0 +1,26 @@
+{
+  "operationId": "stopBackgroundProcess",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "processId": "bp_00000000000000ff"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "not_found",
+        "message": "Not found",
+        "status": 404,
+        "details": {
+          "resource": "background_process"
+        }
+      }
+    }
+  }
+}

@@ -7,8 +7,9 @@ use uuid::Uuid;
 use crate::error::{BadRequestInfo, ForbiddenReason, GatewayError, Result};
 use crate::http_body_limit::read_body_capped;
 use gateway_core::session_export::{
+    SessionExportAudienceChange, SessionExportAudienceUpdate, SessionExportAudienceView,
     SessionExportAuthorization, SessionExportDeletion, SessionExportPrincipal,
-    SessionExportRegisterRequest, SessionExportRegistration, ShareAudienceResponse,
+    SessionExportRegisterRequest, SessionExportRegistration, ShareAudienceResponse, ShareGrants,
     SharePolicySummary,
 };
 
@@ -17,6 +18,7 @@ const MAX_CONSOLE_MESSAGE_CHARS: usize = 300;
 const SESSION_EXPORTS_DISABLED_CODE: &str = "session_exports_disabled";
 const INVALID_REQUEST_CODE: &str = "invalid_request";
 const LEGAL_HOLD_CODE: &str = "legal_hold";
+const EXPORT_INACTIVE_CODE: &str = "export_inactive";
 pub(super) const USER_DISABLED_CODE: &str = "user_disabled";
 pub(super) const TENANT_DISABLED_CODE: &str = "tenant_disabled";
 const PURPOSE_NOT_ALLOWED_CODE: &str = "purpose_not_allowed";
@@ -108,6 +110,8 @@ struct ConsoleSharePolicy {
     allowed_purposes: Vec<gateway_core::session_export::SharePurpose>,
     audience: ConsoleAudienceKinds,
     support_role_ids: Vec<Uuid>,
+    #[serde(default)]
+    owner_can_download: bool,
 }
 
 impl From<ConsoleSharePolicy> for SharePolicySummary {
@@ -124,6 +128,7 @@ impl From<ConsoleSharePolicy> for SharePolicySummary {
                 include_sub_departments: policy.audience.include_sub_departments,
             },
             support_role_ids: policy.support_role_ids,
+            owner_can_download: policy.owner_can_download,
         }
     }
 }
@@ -318,7 +323,111 @@ pub(super) async fn delete(
         return Ok(SessionExportDeletion::LegalHold);
     }
     warn!(status = %status, code = ?error.code(), "admin-console session export delete rejected");
+    if refused_for_this_export(status) {
+        return Ok(SessionExportDeletion::Refused {
+            status: status.as_u16(),
+        });
+    }
     Err(GatewayError::AdminConsoleUnavailable)
+}
+
+fn refused_for_this_export(status: StatusCode) -> bool {
+    status.is_client_error()
+        && !matches!(
+            status,
+            StatusCode::UNAUTHORIZED | StatusCode::REQUEST_TIMEOUT | StatusCode::TOO_MANY_REQUESTS
+        )
+}
+
+fn owner_request(
+    endpoint: &ConsoleEndpoint<'_>,
+    builder: reqwest::RequestBuilder,
+    owner: &SessionExportPrincipal,
+) -> reqwest::RequestBuilder {
+    crate::request_correlation::house(builder)
+        .header("authorization", &endpoint.bearer)
+        .header("x-user-subject", owner.subject.as_str())
+        .header("x-user-groups", owner.groups.join(","))
+}
+
+fn matching_view(
+    view: SessionExportAudienceView,
+    export_id: Uuid,
+    operation: &'static str,
+) -> Result<SessionExportAudienceView> {
+    if view.export_id == export_id {
+        return Ok(view);
+    }
+    warn!(
+        operation,
+        "admin-console session export audience named another export"
+    );
+    Err(GatewayError::AdminConsoleUnavailable)
+}
+
+pub(super) async fn access(
+    endpoint: ConsoleEndpoint<'_>,
+    export_id: Uuid,
+    owner: &SessionExportPrincipal,
+) -> Result<Option<SessionExportAudienceView>> {
+    let url = export_url(&endpoint, Some(export_id), "/audience");
+    let response = owner_request(&endpoint, endpoint.http.get(url), owner)
+        .send()
+        .await
+        .map_err(unavailable("access"))?;
+    let status = response.status();
+    if status == StatusCode::NOT_FOUND {
+        return Ok(None);
+    }
+    if status.is_success() {
+        let view = read_json(response, "access").await?;
+        return matching_view(view, export_id, "access").map(Some);
+    }
+    Err(rejection(
+        status,
+        read_console_error(response).await,
+        "access",
+    ))
+}
+
+pub(super) async fn update_access(
+    endpoint: ConsoleEndpoint<'_>,
+    export_id: Uuid,
+    owner: &SessionExportPrincipal,
+    audience: &ShareGrants,
+) -> Result<SessionExportAudienceChange> {
+    let url = export_url(&endpoint, Some(export_id), "/audience");
+    let body = SessionExportAudienceUpdate {
+        audience: audience.clone(),
+    };
+    let response = owner_request(&endpoint, endpoint.http.patch(url), owner)
+        .json(&body)
+        .send()
+        .await
+        .map_err(unavailable("update_access"))?;
+    let status = response.status();
+    if status == StatusCode::NOT_FOUND {
+        return Ok(SessionExportAudienceChange::NotFound);
+    }
+    if status.is_success() {
+        let view = read_json(response, "update_access").await?;
+        return matching_view(view, export_id, "update_access")
+            .map(SessionExportAudienceChange::Updated);
+    }
+    let error = read_console_error(response).await;
+    match (status, error.code()) {
+        (StatusCode::CONFLICT, Some(LEGAL_HOLD_CODE)) => Ok(SessionExportAudienceChange::LegalHold),
+        (StatusCode::CONFLICT, Some(EXPORT_INACTIVE_CODE)) => {
+            Ok(SessionExportAudienceChange::Inactive)
+        }
+        _ => Err(rejection(status, error, "update_access")),
+    }
+}
+
+pub(super) async fn policy(endpoint: ConsoleEndpoint<'_>) -> Result<SharePolicySummary> {
+    let policy: PolicyEnvelope =
+        caller_get(&endpoint, "/api/v1/session-export-policy", None, "policy").await?;
+    Ok(policy.policy.into())
 }
 
 async fn caller_get<T: DeserializeOwned>(
@@ -375,3 +484,7 @@ mod wire_tests;
 #[cfg(test)]
 #[path = "session_export_http_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "session_export_access_http_tests.rs"]
+mod access_tests;

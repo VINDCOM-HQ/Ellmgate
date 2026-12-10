@@ -242,6 +242,18 @@ describe("PATCH /api/v1/mcp-servers/[id]/tools", () => {
     await post({ tools: [{ id: TOOL_A, definitionHash: HASH_A, state: "approved" }] })
     expect(auditCalls[0]?.details?.applied).toBe(1)
     expect(auditCalls[0]?.details?.rejected).toBe(0)
+    expect(auditCalls[0]?.details?.change).toEqual({
+      v: 1,
+      fields: ["state", "definitionHash", "approvedBy"],
+      masked: [],
+    })
+  })
+
+  test("names no changed field when every requested tool is rejected", async () => {
+    storedTools = [toolRow(TOOL_A)]
+    await post({ tools: [{ id: TOOL_B, definitionHash: HASH_B, state: "approved" }] })
+    expect(auditCalls[0]?.details?.applied).toBe(0)
+    expect(auditCalls[0]?.details?.change).toEqual({ v: 1, fields: [], masked: [] })
   })
 
   test("responses are not cacheable", async () => {

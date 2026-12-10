@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "license": "SEE LICENSE IN ../../licence.md",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",

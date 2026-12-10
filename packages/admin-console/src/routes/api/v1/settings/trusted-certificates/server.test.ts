@@ -148,7 +148,7 @@ describe("/api/v1/settings/trusted-certificates", () => {
       resource: "trusted_certificates",
       resourceId: TENANT,
       action: "trusted_certificates.updated",
-      details: { before: [], after: ["AA:BB"] },
+      details: { change: { v: 1, fields: ["certificates"], masked: [] } },
     })
     expect(JSON.stringify(audits[0])).not.toContain(PEM.split("\n")[1] ?? "")
     expect(published).toEqual([{ tenantId: TENANT, source: "trusted-certificates" }])

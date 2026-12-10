@@ -3,7 +3,7 @@ import { eq, and } from "drizzle-orm"
 import { db } from "#db"
 import { agentPersonaTable } from "#schema"
 import { requireAuth, requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, parseInput, handleError, apiErrorResponse } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { clearConsoleAssistantPersonaIfMatches } from "#lib/server/assistant-persona.ts"
@@ -100,7 +100,7 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
       await clearConsoleAssistantPersonaIfMatches(auth.tenantId, existing.name)
     }
 
-    await auditLog(auth, request, 200)
+    await recordConsoleChange(auth, request, 200, { resourceId: personaId, before: existing, after: updated ?? null })
     ConfigPublisher.publishConfigChanged(auth.tenantId, "personas")
     return Response.json({ data: updated! })
   } catch (e) {
@@ -139,7 +139,7 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
 
     await clearConsoleAssistantPersonaIfMatches(auth.tenantId, deleted.name)
 
-    await auditLog(auth, request, 204)
+    await recordConsoleChange(auth, request, 204, { resourceId: deleted.id, before: deleted, after: null })
     ConfigPublisher.publishConfigChanged(auth.tenantId, "personas")
     return new Response(null, { status: 204 })
   } catch (e) {

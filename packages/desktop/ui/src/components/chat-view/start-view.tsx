@@ -1,26 +1,10 @@
-import { Show } from "solid-js"
+import { Match, Switch } from "solid-js"
 import { useLocale } from "@/context/locale/locale"
 import { useEnterpriseBranding } from "@/context/enterprise-branding"
-import { useConversations } from "@/context/conversation/conversation-store"
 import { useActions } from "@/context/actions/actions"
 import { EnterpriseLogo } from "@ellmgate-ai/ui/brand/logo"
 import { HomeBackdrop } from "@/components/home-backdrop"
-
-function normalizePath(value: string): string {
-  return value.length > 1 ? value.replace(/\/+$/, "") : value
-}
-
-function useWorkingFolder() {
-  const chats = useConversations()
-  const directory = () => normalizePath(chats.data.path.workspacePath ?? "")
-  const chatOnly = () => {
-    const dir = directory()
-    const home = normalizePath(chats.data.path.homePath ?? "")
-    return dir === "" || dir === "/" || dir === home
-  }
-  const name = () => directory().split("/").filter(Boolean).pop() ?? directory()
-  return { directory, chatOnly, name }
-}
+import { useComposerFolder } from "@/components/composer/composer-folder"
 
 export function StartBackdrop() {
   return (
@@ -30,36 +14,44 @@ export function StartBackdrop() {
   )
 }
 
+const CHIP_FRAME = "flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 shadow-lift"
+
 function FolderChip() {
   const i18n = useLocale()
   const actions = useActions()
-  const folder = useWorkingFolder()
+  const folder = useComposerFolder()
   return (
-    <Show
-      when={folder.chatOnly()}
+    <Switch
       fallback={
         <button
           type="button"
           class="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 type-body-sm text-muted-foreground shadow-lift transition-colors hover:border-border-strong hover:text-foreground"
-          title={folder.directory()}
+          title={folder.label().path}
           onClick={() => actions.trigger("project:browse")}
         >
           <span>{i18n.t("start.folderLabel")}</span>
-          <span class="font-medium text-foreground">{folder.name()}</span>
+          <span class="font-medium text-foreground">{folder.label().name}</span>
         </button>
       }
     >
-      <div class="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 shadow-lift">
-        <span class="type-body-sm text-muted-foreground">{i18n.t("start.chatOnly")}</span>
-        <button
-          type="button"
-          class="type-label-sm text-link hover:underline"
-          onClick={() => actions.trigger("project:browse")}
-        >
-          {i18n.t("start.pickFolder")}
-        </button>
-      </div>
-    </Show>
+      <Match when={folder.label().resolving}>
+        <div class={CHIP_FRAME} data-state="resolving" aria-busy="true">
+          <span class="type-body-sm text-muted-foreground">{i18n.t("compose.folder.resolving")}</span>
+        </div>
+      </Match>
+      <Match when={folder.label().chatOnly}>
+        <div class={CHIP_FRAME}>
+          <span class="type-body-sm text-muted-foreground">{i18n.t("start.chatOnly")}</span>
+          <button
+            type="button"
+            class="type-label-sm text-link hover:underline"
+            onClick={() => actions.trigger("project:browse")}
+          >
+            {i18n.t("start.pickFolder")}
+          </button>
+        </div>
+      </Match>
+    </Switch>
   )
 }
 

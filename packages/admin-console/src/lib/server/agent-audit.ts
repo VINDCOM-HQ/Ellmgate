@@ -1,5 +1,8 @@
 import z from "zod"
-import type { AgentAuditBatchPayload } from "@vindcom/platform-core/enterprise-contracts/audit-upstream-batch"
+import type {
+  AgentAuditAgentType,
+  AgentAuditEventEnvelope,
+} from "@vindcom/platform-core/enterprise-contracts/audit-upstream-batch"
 
 export interface AuditActorContext {
   tenantId: string
@@ -19,10 +22,39 @@ export interface AuditTrailRow {
   createdAt: Date
 }
 
+export type DeviceRecordDetail =
+  | { readonly verification: "unsigned" }
+  | { readonly verification: "invalid"; readonly problem: string }
+  | {
+      readonly verification: "verified"
+      readonly hash: string
+      readonly prev: string
+      readonly key: string
+      readonly link: string
+      readonly line?: string
+    }
+
+export interface DeviceAuditRowEntry {
+  readonly sequence: number
+  readonly event: AgentAuditEventEnvelope
+  readonly deviceRecord?: DeviceRecordDetail
+}
+
+export interface DeviceAuditRowBatch {
+  readonly deviceId: string
+  readonly agentType: AgentAuditAgentType
+  readonly events: readonly DeviceAuditRowEntry[]
+}
+
 const DeviceMachine = z.object({ osVersion: z.string(), agentVersion: z.string(), agentType: z.string() })
 const EventDetails = z.record(z.string(), z.unknown())
 
 const WITHHELD_DETAIL_KEYS: ReadonlySet<string> = new Set(["email", "displayName", "ipAddress", "hostname"])
+
+export function hasWithheldDetail(details: unknown): boolean {
+  const parsed = EventDetails.safeParse(details)
+  return parsed.success && Object.keys(parsed.data).some((key) => WITHHELD_DETAIL_KEYS.has(key))
+}
 
 function withheldDetails(details: unknown): Record<string, unknown> {
   const parsed = EventDetails.safeParse(details)
@@ -37,7 +69,7 @@ function deviceMachine(machine: unknown): Record<string, unknown> {
 
 export function buildAuditRows(
   actor: AuditActorContext,
-  batch: AgentAuditBatchPayload,
+  batch: DeviceAuditRowBatch,
   now: Date = new Date(),
 ): AuditTrailRow[] {
   return batch.events.map((entry) => ({
@@ -57,6 +89,7 @@ export function buildAuditRows(
       eventAction: entry.event.action,
       machine: deviceMachine(entry.event.machine),
       eventDetails: withheldDetails(entry.event.details),
+      ...(entry.deviceRecord ? { deviceRecord: entry.deviceRecord } : {}),
       ...(actor.deviceScope ? { caller: actor.deviceScope.caller, enrollment: actor.deviceScope.enrollment } : {}),
     },
     createdAt: now,

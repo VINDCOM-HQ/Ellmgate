@@ -9,15 +9,15 @@ Ellmgate is a single-tenant, self-hosted deployment. One deployment serves one o
 
 ## Server Components
 
-| Component     | Image                                                         | Needed for                                                      | Edition    |
-| ------------- | ------------------------------------------------------------- | --------------------------------------------------------------- | ---------- |
-| Admin Console | Built from `packages/admin-console/Dockerfile`                | Configuration, sign-in, device enrolment, audit                 | Community  |
-| Gateway       | Built from `packages/gateway/Dockerfile`                      | Every model request, quotas and budgets, MCP tool calls         | Community  |
-| PostgreSQL    | `pgvector/pgvector:pg17` (pinned digest)                      | The console and gateway databases                               | Community  |
-| Redis         | `redis:7-alpine` (pinned digest)                              | Console sessions, gateway rate limits, caches and replay data   | Community  |
-| SearXNG       | `searxng/searxng` (pinned digest)                             | The search index behind AI web search; only the gateway uses it | Community  |
-| WebUI         | Built from `packages/webui/Dockerfile`                        | The browser chat client (optional)                              | Community  |
-| Bot hosts     | `vindcomofficial/ellmgate-engine-headless` and adapter images | Teams, Slack and Discord bots                                   | Enterprise |
+| Component     | Image                                          | Needed for                                                      | Edition    |
+| ------------- | ---------------------------------------------- | --------------------------------------------------------------- | ---------- |
+| Admin Console | Built from `packages/admin-console/Dockerfile` | Configuration, sign-in, device enrolment, audit                 | Community  |
+| Gateway       | Built from `packages/gateway/Dockerfile`       | Every model request, quotas and budgets, MCP tool calls         | Community  |
+| PostgreSQL    | `pgvector/pgvector:pg17` (pinned digest)       | The console and gateway databases                               | Community  |
+| Redis         | `redis:7-alpine` (pinned digest)               | Console sessions, gateway rate limits, caches and replay data   | Community  |
+| SearXNG       | `searxng/searxng` (pinned digest)              | The search index behind AI web search; only the gateway uses it | Community  |
+| WebUI         | Built from `packages/webui/Dockerfile`         | The browser chat client (optional)                              | Community  |
+| Bot hosts     | Supplied with Enterprise Edition               | Teams, Slack and Discord bots                                   | Enterprise |
 
 Use the Ellmgate images from your organisation's registry, or build them on the host from the repository; see [Server Images](/build/server-images). The builds run inside containers, so the host needs no compilers.
 
@@ -121,7 +121,7 @@ Generate each with `openssl rand -hex 32` and keep them in your secret store, no
 | -------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Windows  | MSI (x64)         | Desktop, engine, TUI, network proxy and sandbox                                                                                                                                                                                                                                                                                                                                  |
 | macOS    | pkg (universal)   | Desktop, engine, TUI, network proxy and keychain helper                                                                                                                                                                                                                                                                                                                          |
-| Linux    | deb and rpm (x64) | `ellmgate`: engine, TUI and network proxy, no GUI libraries, as a deb (Debian 12, Ubuntu 22.04 and 24.04) and an rpm (RHEL 8, 9 and 10, AlmaLinux, Rocky Linux; no EPEL needed). `ellmgate-desktop`: Desktop, deb only (Debian 12, Ubuntu 22.04 and 24.04), needs WebKitGTK 4.1. There is no Desktop for RHEL; use the TUI or VS Code there. This is the supported set for 1.0.0 |
+| Linux    | deb and rpm (x64) | `ellmgate`: engine, TUI and network proxy, no GUI libraries, as a deb (Debian 12, Ubuntu 22.04 and 24.04) and an rpm (RHEL 8, 9 and 10, AlmaLinux, Rocky Linux; no EPEL needed). `ellmgate-desktop`: Desktop, deb only (Debian 12, Ubuntu 22.04 and 24.04), needs WebKitGTK 4.1. There is no Desktop for RHEL; use the TUI or VS Code there. This is the supported set for 1.1.0 |
 | VS Code  | VSIX              | Uses the engine installed by the OS package                                                                                                                                                                                                                                                                                                                                      |
 
 Every install is managed: it takes its configuration only from your Admin Console. See [Device Enrolment](/admin-console/device-enrollment) and [MDM Deployment](/admin-console/mdm-deployment).

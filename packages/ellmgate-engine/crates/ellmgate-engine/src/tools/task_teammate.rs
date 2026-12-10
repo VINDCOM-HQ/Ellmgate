@@ -602,6 +602,7 @@ pub async fn execute_task(
         });
     }
 
+    crate::abort::link_child(parent_session_id, &child_session_id);
     let result = run_child_loop(state, directory, &child_session_id, worktree, cwd).await?;
     let text = final_text(&result);
 

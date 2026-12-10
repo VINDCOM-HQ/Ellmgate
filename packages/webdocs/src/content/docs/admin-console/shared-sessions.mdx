@@ -68,6 +68,10 @@ Select a title to open the viewer. It shows:
 
 Revoking cannot be undone; the owner shares again to give access back. Delete is refused while the export is on legal hold.
 
+The owner of a web app share manages it from the web app as well: **Manage access** in the chat menu lists who can open it, adds people, roles or departments, removes one entry, and stops sharing. Every change goes through this console and follows the same policy as a new share: the audience kinds you allow, the support-role rule, and the people, roles and departments that exist. A share must keep at least one entry; the owner stops sharing instead of removing the last one. The expiry cannot be changed there. While an export is on legal hold, or once it is revoked or expired, its audience cannot be changed. Each change is recorded as `session_export.gateway_update`, and the web app hides **Share** when the policy is off or lets nobody be reached.
+
+A web app conversation that was shared keeps its shared copy in the gateway. Deleting the conversation in the web app first deletes its export here. While that export is on legal hold the web app refuses to delete the conversation (409 `legal_hold`) and keeps both the conversation and the export; the person can archive it instead. Deleting all conversations is refused the same way if any of them has a held export: the web app checks every export first, so no export is deleted, no conversation loses its share and no conversation is deleted. Every conversation delete in the web app is recorded as `gateway.session.delete`.
+
 ---
 
 ## What the Console Checks at Upload
@@ -99,20 +103,23 @@ Uploads can carry an `Idempotency-Key` header. Retrying with the same key and th
 
 Set the policy on the **Session Exports** tab of [Settings](/admin-console/settings) (**System → Settings**), then click **Save policy**. Anyone signed in can read it; saving needs **Manage the platform**. People without it see **Only administrators can change this policy. You are viewing the current values.** Desktop, terminal and VS Code apps receive the policy with their configuration on their next refresh, and hide sharing when it is off.
 
-| Setting                          | Default                                                  | Notes                                                                                    |
-| -------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| **Sharing enabled**              | On                                                       | Off stops new exports. Existing exports stay readable until they expire.                 |
-| **Maximum size (MiB)**           | 10 MiB                                                   | 0.0625 (64 KiB) to 25 MiB.                                                               |
-| **Default expiry (days)**        | 30                                                       | 1 up to the maximum expiry.                                                              |
-| **Maximum expiry (days)**        | 90                                                       | 1 to 90. Above 90 days, up to 3650, needs Enterprise and applies to the archive purpose. |
-| **Allowed purposes**             | Colleague, Support                                       | Archive needs Enterprise.                                                                |
-| **Who people can share with**    | Named users, Roles, Departments, Include sub-departments | Each can be turned off.                                                                  |
-| **Support roles**                | None                                                     | The only audience for support exports. Create roles on the Roles page first.             |
-| **Include reasoning**            | Off                                                      | Off removes model reasoning before the export is sealed.                                 |
-| **Tool output**                  | Keep, truncated                                          | Or **Remove**.                                                                           |
-| **Secrets found at upload**      | Redact and accept                                        | Or **Reject the upload**.                                                                |
-| **Owners can delete**            | On                                                       | Administrators can always delete unless an export is on legal hold.                      |
-| **Administrator content access** | All exports (audited)                                    | Or **Support and legal hold only**.                                                      |
+**People can download their own chats** governs the web app's **Export**, which downloads a Markdown copy of one of the person's own conversations. It is part of Community Edition and on by default, so existing deployments keep downloads. The web app checks the policy each time someone exports, so turning it off takes effect at once: **Export** disappears from the chat menu and any download already in flight is refused. It does not depend on **Sharing enabled**. Each download is recorded in the [Audit Trail](/admin-console/audit-trail) as `gateway.session.download`, with the conversation id and message count but never its title or content.
+
+| Setting                                 | Default                                                  | Notes                                                                                    |
+| --------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Sharing enabled**                     | On                                                       | Off stops new exports. Existing exports stay readable until they expire.                 |
+| **Maximum size (MiB)**                  | 10 MiB                                                   | 0.0625 (64 KiB) to 25 MiB.                                                               |
+| **Default expiry (days)**               | 30                                                       | 1 up to the maximum expiry.                                                              |
+| **Maximum expiry (days)**               | 90                                                       | 1 to 90. Above 90 days, up to 3650, needs Enterprise and applies to the archive purpose. |
+| **Allowed purposes**                    | Colleague, Support                                       | Archive needs Enterprise.                                                                |
+| **Who people can share with**           | Named users, Roles, Departments, Include sub-departments | Each can be turned off.                                                                  |
+| **Support roles**                       | None                                                     | The only audience for support exports. Create roles on the Roles page first.             |
+| **Include reasoning**                   | Off                                                      | Off removes model reasoning before the export is sealed.                                 |
+| **Tool output**                         | Keep, truncated                                          | Or **Remove**.                                                                           |
+| **Secrets found at upload**             | Redact and accept                                        | Or **Reject the upload**.                                                                |
+| **Owners can delete**                   | On                                                       | Administrators can always delete unless an export is on legal hold.                      |
+| **People can download their own chats** | On                                                       | Off hides **Export** in the web app and refuses downloads. Every download is audited.    |
+| **Administrator content access**        | All exports (audited)                                    | Or **Support and legal hold only**.                                                      |
 
 ---
 
@@ -134,6 +141,7 @@ Every action is written to the [Audit Trail](/admin-console/audit-trail) with re
 | `session_export.policy_read`, `.policy_update`                             | The policy is read or changed                                    |
 | `session_export.audience_candidates`                                       | An app looks up people, roles or departments to share with       |
 | `session_export.gateway_register`, `.gateway_authorize`, `.gateway_delete` | The web app shares, opens or deletes a conversation              |
+| `session_export.gateway_view`, `.gateway_update`                           | The owner reads or changes who can open a web app share          |
 | `session_export.purge`                                                     | The background purge deletes expired or revoked exports          |
 
 Uploads are limited to 10 a minute and 100 a day per user, and transcript reads to 60 a minute per user.

@@ -88,6 +88,13 @@ mock.module("vscode", () => ({
     constructor(public id: string) {}
   },
   TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
+  StatusBarAlignment: { Left: 1, Right: 2 },
+  ViewColumn: { Active: -1, Beside: -2 },
+  ProgressLocation: { Notification: 15 },
+  ExtensionMode: { Production: 1, Development: 2, Test: 3 },
+  FileType: { File: 1, Directory: 2 },
+  authentication: {},
+  workspace: {},
   Uri: { parse: (value: string) => ({ toString: () => value, value }) },
   env: {
     openExternal: (uri: { value: string }) => {

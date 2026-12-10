@@ -1,10 +1,9 @@
 ---
 title: "Enrolment and Sign-in"
-description: "Enrol the device, sign in with single sign-on or a Community Edition account, and what happens when your session ends, your access is paused or you sign out of the Ellmgate Desktop App."
+description: "Check the device enrolment, sign in with single sign-on or a Community Edition account, and what happens when your session ends, your access is paused or you sign out of the Ellmgate Desktop App."
 ---
 
 import Screenshot from "../../../components/Screenshot.astro"
-import desktopEnrolDark from "../../../assets/screenshots/desktop/enrol-dark.webp"
 import desktopSignInDark from "../../../assets/screenshots/desktop/sign-in-dark.webp"
 import desktopSignInSsoDark from "../../../assets/screenshots/desktop/sign-in-sso-dark.webp"
 
@@ -14,33 +13,11 @@ The Desktop App works only on an enrolled device, signed in to your organisation
 
 ## Enrolling This Device
 
-Your IT team may have enrolled the device already. If not, the window shows **Enrol this device** with the text "Ellmgate is not connected to an admin console yet."
+Only an administrator of the device can enrol or unenrol it. Your IT team enrols the device through device management or from an administrator shell; see [Enrolment and Sign-in](/getting-started/enrol-and-sign-in#who-enrols-the-device). The Desktop App has no enrolment form and no unenrol action.
 
-### Start enrolment
+If the device is not enrolled, the window shows **Enrol this device** with the text "Ellmgate is not connected to an admin console yet. Enrolment needs administrator rights. Ask your IT administrator to enrol this device." Opening an `ellmgate://enroll` link shows the same guidance as a notice; the link never reaches the engine, and nothing is enrolled.
 
-Use one of these:
-
-<Screenshot
-  light={desktopEnrolDark}
-  alt="Ellmgate Desktop asking to enrol this device with the link or token from your administrator."
-/>
-
-- **Open the enrolment link** IT sent you (`ellmgate://enroll?console=…`). The Desktop App opens and starts enrolment.
-- **Paste it in the window.** On **Enrol this device**, choose **Enrolment link** and paste the link, or choose **Address and token** and enter the **Admin console address** and the **Enrolment token**. Then choose **Enrol device**.
-- **Settings → Device** has the same form, with the current enrolment status.
-
-The link and the token are secrets. The fields hide what you type and are cleared after each attempt.
-
-### Confirm the console, then the fingerprint
-
-1. **Admin console.** Before contacting anything, the app asks **Enrol with this admin console?** and shows the address in its ASCII form. A warning appears if the address uses international characters, a stronger one if it mixes letters from different alphabets, and another if it does not use HTTPS. Choose **Continue** only if it is your organisation's console.
-2. **Deployment fingerprint.** The app contacts the console and shows **Confirm the deployment fingerprint** in a system dialog, outside the app window. Compare the 32-character fingerprint with the one your administrator gave you (Admin Console, **Device enrolment**, **This deployment**). Nothing is saved until you confirm.
-   - If they match, choose **Fingerprints match, enrol**.
-   - If they differ, choose **They do not match, cancel**. The pending enrolment is withdrawn at the console.
-
-Only one enrolment prompt is shown at a time, and an enrolment link works once. After the first enrolment the app shows "This device is enrolled. Ellmgate is restarting to apply it." and restarts. Then sign in.
-
-### Status and unenrolling
+### Enrolment status
 
 **Settings → Device** shows:
 
@@ -48,16 +25,14 @@ Only one enrolment prompt is shown at a time, and an enrolment link works once. 
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Status                 | **Enrolled**, **Not enrolled**, **Waiting for confirmation**, **Revoked** or **Enrolled to a different deployment** |
 | Admin console          | The console the device is enrolled with                                                                             |
-| Deployment fingerprint | The fingerprint you confirmed                                                                                       |
+| Deployment fingerprint | The fingerprint confirmed when the device was enrolled                                                              |
 | Enrolled by            | **You**, or **Your organisation (managed)**                                                                         |
 | Enrolled at            | When the device was enrolled                                                                                        |
 | Device key             | Whether your sign-in on this device is registered and attested                                                      |
 
-If you enrolled the device yourself and your organisation allows it, choose **Unenrol this device**, then **Confirm unenrol**. This removes the enrolment, the cached configuration and your sign-in for your account, and restarts the app. **Keep enrolment** cancels.
+Below the status, a device that is not enrolled or was revoked shows "Enrolment needs administrator rights. Ask your IT administrator to enrol this device." An enrolled device shows "Only your IT administrator can change or remove this device's enrolment."
 
-A device your organisation enrolled shows "Your organisation manages this device's enrolment. Ask IT to change it." instead.
-
-If your organisation revokes the device, the app signs you out, deletes the stored sign-in and returns to **Enrol this device**. Ask IT for a new enrolment link.
+If your organisation revokes the device, the app signs you out, deletes the stored sign-in and returns to **Enrol this device**. Ask your IT administrator to enrol the device again.
 
 ---
 
@@ -126,7 +101,7 @@ If your organisation blocks your use, a dialog titled **Ellmgate is paused** cov
 | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | "Usage limit reached. Contact your administrator to continue."                      | Wait for the reset time shown, or ask your administrator to raise the limit. |
 | "Your account has been suspended by your organisation."                             | Ask your administrator.                                                      |
-| "This device's registration was revoked. Ask your administrator to enrol it again." | Ask IT for a new enrolment link.                                             |
+| "This device's registration was revoked. Ask your administrator to enrol it again." | Ask your IT administrator to enrol the device again.                         |
 | "This Ellmgate deployment has no active licence. Contact your administrator."       | An administrator activates a licence in the admin console.                   |
 
 When the block has an end time, the dialog shows **Resets** with the date and time. The app keeps checking and resumes by itself as soon as the block is lifted. **Sign out** is still available.
@@ -146,7 +121,7 @@ To sign in as someone else, sign out first. If the app says "Restart Ellmgate to
 
 ## One Deployment per Device
 
-An Ellmgate deployment serves one organisation, and the device is enrolled with that deployment's admin console. To use a different deployment, unenrol the device (if your organisation allows it) and enrol it with the other console, or ask IT.
+An Ellmgate deployment serves one organisation, and the device is enrolled with that deployment's admin console. To use a different deployment, ask your IT administrator: only an administrator can unenrol the device and enrol it with the other console.
 
 ---
 

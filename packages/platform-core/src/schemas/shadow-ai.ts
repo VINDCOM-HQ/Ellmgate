@@ -6,6 +6,7 @@ export namespace ShadowAi {
   export const MAX_FINDINGS = 500
   export const MAX_SERVED_MODELS = 32
   export const MAX_FLEET_VERSIONS = 20
+  export const MAX_COUNT = 10_000
 
   export const Source = ShadowAiCatalogue.Source
   export type Source = ShadowAiCatalogue.Source
@@ -14,7 +15,7 @@ export namespace ShadowAi {
     .string()
     .max(200)
     .regex(
-      /^(app|cli|server|ide|browser|model|sdk)\.[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*(\/[A-Za-z0-9][A-Za-z0-9._:+@-]{0,99})?$/,
+      /^(custom\.)?(app|cli|server|ide|browser|model|sdk|agent|mcp|plugin|key)\.[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*(\/[A-Za-z0-9][A-Za-z0-9._:+@-]{0,99})?$/,
     )
   export type ComponentId = z.infer<typeof ComponentId>
 
@@ -22,7 +23,10 @@ export namespace ShadowAi {
     .string()
     .min(1)
     .max(128)
-    .regex(/^[^\u0000-\u001f\u007f\\/]+(\/[^\u0000-\u001f\u007f\\/]+)?$/)
+    .regex(
+      /^[^\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\\/]+(\/[^\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\\/]+)?$/,
+    )
+  const PlainText = z.string().regex(/^[^\u0000-\u001f\u007f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]*$/)
   const ShortLabel = z
     .string()
     .min(1)
@@ -57,6 +61,23 @@ export namespace ShadowAi {
 
   export const Ecosystem = z.enum(["npm", "pypi"])
 
+  export const Exposure = z.enum(["loopback", "network"])
+  export type Exposure = z.infer<typeof Exposure>
+
+  export const Bypass = z.enum(["blocked", "allowed", "default", "unknown"])
+  export type Bypass = z.infer<typeof Bypass>
+
+  export const Routing = z.enum(["ellmgate", "other", "vendor", "unknown"])
+  export type Routing = z.infer<typeof Routing>
+
+  export const Account = z.enum(["work", "personal", "unknown"])
+  export type Account = z.infer<typeof Account>
+
+  export const Posture = z
+    .strictObject({ bypass: Bypass.optional(), routing: Routing.optional() })
+    .refine((posture) => posture.bypass !== undefined || posture.routing !== undefined, "Posture needs a value")
+  export type Posture = z.infer<typeof Posture>
+
   export const PackageName = z
     .string()
     .max(214)
@@ -66,7 +87,7 @@ export namespace ShadowAi {
     componentId: ComponentId,
     catalogueId: ShadowAiCatalogue.Id,
     name: Label,
-    vendor: z.string().max(128),
+    vendor: PlainText.max(128),
     source: Source,
     version: ShortLabel.optional(),
     firstSeenAt: z.string().datetime(),
@@ -74,6 +95,10 @@ export namespace ShadowAi {
     served: z.array(ServedModel).max(MAX_SERVED_MODELS).optional(),
     ecosystem: Ecosystem.optional(),
     package: PackageName.optional(),
+    count: z.number().int().min(1).max(MAX_COUNT).optional(),
+    exposure: Exposure.optional(),
+    posture: Posture.optional(),
+    account: Account.optional(),
   })
   export type Finding = z.infer<typeof Finding>
 
@@ -84,7 +109,7 @@ export namespace ShadowAi {
       schemaVersion: z.literal(REPORT_SCHEMA_VERSION),
       catalogueVersion: ShadowAiCatalogue.Version,
       inventory: z.literal("full"),
-      hostname: z.string().min(1).max(255),
+      hostname: PlainText.min(1).max(255),
       platform: Platform,
       scannedAt: z.string().datetime(),
       sources: z.array(Source).max(Source.options.length),
@@ -106,6 +131,12 @@ export namespace ShadowAi {
             code: "custom",
             path: ["findings", index, "componentId"],
             message: "Each component appears once in a report",
+          })
+        if ((finding.posture !== undefined || finding.account !== undefined) && finding.source !== "ai_agent")
+          context.addIssue({
+            code: "custom",
+            path: ["findings", index, "source"],
+            message: "Only an AI agent finding carries posture or an account type",
           })
         if (!finding.componentId.startsWith(finding.catalogueId))
           context.addIssue({

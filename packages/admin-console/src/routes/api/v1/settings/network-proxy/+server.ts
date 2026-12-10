@@ -1,36 +1,13 @@
 import { NetworkProxy } from "@vindcom/platform-core/schemas/network-proxy"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
 import { handleError, parseBody } from "#lib/server/api-utils.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { resolveAdminActor } from "#lib/server/enrollment/admin-actor.ts"
 import { loadNetworkProxySettings, saveNetworkProxySettings } from "#lib/server/network-proxy-settings.ts"
 import type { RequestHandler } from "./$types"
 
 const NO_STORE = { "Cache-Control": "no-store" }
-const AUDITED_FIELDS = [
-  "enabled",
-  "url",
-  "bypass",
-  "credentialsConfigured",
-  "shareCredentialsWithTools",
-  "proxyResolvesNames",
-] as const
-
-function auditView(settings: NetworkProxy.Settings) {
-  return {
-    enabled: settings.enabled,
-    url: settings.url,
-    bypass: settings.bypass,
-    credentialsConfigured: settings.credentialsConfigured,
-    shareCredentialsWithTools: settings.shareCredentialsWithTools,
-    proxyResolvesNames: settings.proxyResolvesNames,
-  }
-}
-
-function changedFields(before: NetworkProxy.Settings, after: NetworkProxy.Settings): string[] {
-  return AUDITED_FIELDS.filter((field) => JSON.stringify(before[field]) !== JSON.stringify(after[field]))
-}
 
 export const GET: RequestHandler = async ({ request }) => {
   try {
@@ -48,16 +25,14 @@ export const PATCH: RequestHandler = async ({ request }) => {
     const update = await parseBody(request, NetworkProxy.Update)
     const actor = await resolveAdminActor(auth)
     const saved = await saveNetworkProxySettings(auth.tenantId, update, actor.userUuid)
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       resource: "network_proxy",
       resourceId: auth.tenantId,
       action: "network_proxy.updated",
-      details: {
-        changed: changedFields(saved.before, saved.after),
-        credentials: saved.credentials,
-        before: auditView(saved.before),
-        after: auditView(saved.after),
-      },
+      before: saved.before,
+      after: saved.after,
+      fields: saved.credentials === "kept" ? [] : ["credentials"],
+      details: { credentials: saved.credentials },
     })
     void ConfigPublisher.publishConfigChanged(auth.tenantId, "network-proxy")
     return Response.json({ data: saved.after }, { headers: NO_STORE })

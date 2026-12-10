@@ -76,10 +76,10 @@ Choose the mode that fits your organisation's security posture:
 
 Under **Enforcement**, choose how the domain rules are applied:
 
-| Setting                                      | Behaviour                                                                                                                                                                                                 |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Enforce** (default)                        | Blocked sites are refused and blocked search results are withheld. Each block is recorded in the activity log.                                                                                            |
-| **Observe only (log what would be blocked)** | Nothing is blocked by the domain rules. Every search, fetch, shell command or MCP tool call the rules would have blocked goes ahead and is recorded in the activity log with the outcome **Would block**. |
+| Setting                                      | Behaviour                                                                                                                                                                                                                 |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Enforce** (default)                        | Blocked sites are refused and blocked search results are withheld. Each block is recorded in the activity log, and a refused site counts as a policy block under **When a policy blocks an action** on the Policies page. |
+| **Observe only (log what would be blocked)** | Nothing is blocked by the domain rules. Every search, fetch, shell command or MCP tool call the rules would have blocked goes ahead and is recorded in the activity log with the outcome **Would block**.                 |
 
 Observe only is for trying out a new or stricter policy before switching it on. Save the policy in observe mode, let people work normally for a few days, review the **Would block** entries in the activity log, adjust the lists, then switch back to **Enforce**.
 

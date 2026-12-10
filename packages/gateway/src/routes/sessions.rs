@@ -29,6 +29,7 @@ use crate::routes::chat::{enforce_active, enforce_license, extract_caller_meta};
 use crate::routes::house_reply::{Cursor, created, data, page_of, page_size};
 use crate::sealed_read;
 
+pub use super::session_delete::{delete_all, delete_one};
 pub use super::session_messages::{list_messages, load_session_messages};
 pub use super::session_update::update;
 use crate::session_compaction;
@@ -67,6 +68,8 @@ pub(super) fn row_to_summary(
         created_at: row.created_at,
         updated_at: row.updated_at,
         sealed_content_unavailable,
+        shared: row.shared,
+        policy_hold: row.hold.hold(),
     }
 }
 
@@ -101,7 +104,7 @@ pub async fn create(
              tenant_id, user_id, title_ct, title_nonce,
              persona_id, model_id, provider_id, bot_host_id, history_owner
          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         RETURNING id, title_ct, title_nonce, tags_ct, tags_nonce, model_id, provider_id, active_leaf_id, archived_at, folder_id, created_at, updated_at",
+         RETURNING id, title_ct, title_nonce, tags_ct, tags_nonce, model_id, provider_id, active_leaf_id, archived_at, folder_id, created_at, updated_at, false AS shared, policy_hold_reason, policy_hold_class, policy_hold_at",
     )
     .bind(authed.tenant().as_uuid())
     .bind(authed.user().as_uuid())
@@ -135,13 +138,13 @@ pub async fn list(
     crate::session_retention::spawn_sweep(db.clone(), admin, authed.tenant(), None);
     let mut scoped = db.scope(&authed).await?;
 
-    let rows = sqlx::query_as::<_, SessionRow>(
-        "SELECT id, title_ct, title_nonce, tags_ct, tags_nonce, model_id, provider_id, active_leaf_id, archived_at, folder_id, created_at, updated_at
+    let rows = sqlx::query_as::<_, SessionRow>(&format!(
+        "SELECT {SESSION_COLUMNS}
          FROM chat_sessions
          WHERE ($1::timestamptz IS NULL OR (updated_at, id) < ($1, $2))
          ORDER BY updated_at DESC, id DESC
-         LIMIT $3",
-    )
+         LIMIT $3"
+    ))
     .bind(after.map(|cursor| cursor.at))
     .bind(after.map(|cursor| cursor.id))
     .bind(i64::from(size) + 1)
@@ -170,11 +173,11 @@ pub async fn get(
     let _sid = SessionId::new(session_id);
     let mut scoped = db.scope(&authed).await?;
 
-    let row = sqlx::query_as::<_, SessionRow>(
-        "SELECT id, title_ct, title_nonce, tags_ct, tags_nonce, model_id, provider_id, active_leaf_id, archived_at, folder_id, created_at, updated_at
+    let row = sqlx::query_as::<_, SessionRow>(&format!(
+        "SELECT {SESSION_COLUMNS}
          FROM chat_sessions
-         WHERE id = $1",
-    )
+         WHERE id = $1"
+    ))
     .bind(session_id)
     .fetch_optional(scoped.tx().as_mut())
     .await?
@@ -183,33 +186,6 @@ pub async fn get(
     scoped.commit().await?;
 
     Ok(data(row_to_summary(row, &kek, &authed)))
-}
-
-pub async fn delete_one(
-    authed: AuthContext,
-    State(db): State<Db>,
-    Path(session_id): Path<Uuid>,
-) -> Result<StatusCode> {
-    let mut scoped = db.scope(&authed).await?;
-    let result = sqlx::query("DELETE FROM chat_sessions WHERE id = $1")
-        .bind(session_id)
-        .execute(scoped.tx().as_mut())
-        .await?;
-    scoped.commit().await?;
-
-    if result.rows_affected() == 0 {
-        return Err(GatewayError::NotFound);
-    }
-    Ok(StatusCode::NO_CONTENT)
-}
-
-pub async fn delete_all(authed: AuthedUser, State(db): State<Db>) -> Result<StatusCode> {
-    let mut scoped = db.scope(&authed).await?;
-    sqlx::query("DELETE FROM chat_sessions")
-        .execute(scoped.tx().as_mut())
-        .await?;
-    scoped.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
 }
 
 fn sanitize_header_filename(name: &str) -> String {
@@ -290,7 +266,7 @@ pub async fn get_attachment(
         .map_err(|e| GatewayError::Internal(anyhow::anyhow!("attachment response: {e}")))
 }
 
-pub(super) const SESSION_COLUMNS: &str = "id, title_ct, title_nonce, tags_ct, tags_nonce, model_id, provider_id, active_leaf_id, archived_at, folder_id, created_at, updated_at";
+pub(super) const SESSION_COLUMNS: &str = "id, title_ct, title_nonce, tags_ct, tags_nonce, model_id, provider_id, active_leaf_id, archived_at, folder_id, created_at, updated_at, EXISTS (SELECT 1 FROM chat_shares live_share WHERE live_share.session_id = chat_sessions.id AND live_share.owner_user_id = (SELECT gw_user()) AND live_share.revoked_at IS NULL AND live_share.expires_at > now()) AS shared, policy_hold_reason, policy_hold_class, policy_hold_at";
 
 #[derive(sqlx::FromRow)]
 pub(super) struct SessionRow {
@@ -306,6 +282,9 @@ pub(super) struct SessionRow {
     folder_id: Option<Uuid>,
     created_at: chrono::DateTime<chrono::Utc>,
     updated_at: chrono::DateTime<chrono::Utc>,
+    shared: bool,
+    #[sqlx(flatten)]
+    hold: crate::policy_hold::HoldColumns,
 }
 
 pub async fn summarize(

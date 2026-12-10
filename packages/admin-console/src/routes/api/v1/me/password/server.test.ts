@@ -15,7 +15,13 @@ const BEARER_HEADERS = { authorization: "Bearer community-token" }
 const CURRENT_PASSWORD = "violet kettle harbour 47"
 const NEW_PASSWORD = "Tr0ub4dor&3-new-password"
 
-type AuditCall = { resource?: string; resourceId?: string; action?: string; details?: Record<string, unknown> }
+type AuditCall = {
+  resource?: string
+  resourceId?: string
+  action?: string
+  forceLog?: boolean
+  details?: Record<string, unknown>
+}
 type Caller = "session" | "bearer"
 
 const state = {
@@ -35,6 +41,7 @@ const state = {
 }
 const TOKENS_VALID_AFTER = new Date("2026-10-22T05:00:01.000Z")
 const CREDENTIAL_VERSION = 5
+const PASSWORD_CHANGE = { v: 1, fields: ["password"], masked: ["password"] }
 const audits: AuditCall[] = []
 const setPasswordCalls: {
   userUuid: string
@@ -216,6 +223,7 @@ describe("PUT /api/v1/me/password for a local member with a browser session", ()
         resource: "user_password",
         resourceId: USER_UUID,
         action: "password.change",
+        forceLog: true,
         details: {
           forcedChange: false,
           currentPasswordVerified: true,
@@ -223,6 +231,7 @@ describe("PUT /api/v1/me/password for a local member with a browser session", ()
           refreshTokensRevoked: 3,
           credentialVersion: CREDENTIAL_VERSION,
           tokensValidAfter: TOKENS_VALID_AFTER.toISOString(),
+          change: PASSWORD_CHANGE,
         },
       },
     ])
@@ -242,6 +251,7 @@ describe("PUT /api/v1/me/password for a local member with a browser session", ()
       refreshTokensRevoked: 3,
       credentialVersion: CREDENTIAL_VERSION,
       tokensValidAfter: TOKENS_VALID_AFTER.toISOString(),
+      change: PASSWORD_CHANGE,
     })
   })
 
@@ -258,6 +268,7 @@ describe("PUT /api/v1/me/password for a local member with a browser session", ()
       refreshTokensRevoked: 3,
       credentialVersion: CREDENTIAL_VERSION,
       tokensValidAfter: TOKENS_VALID_AFTER.toISOString(),
+      change: PASSWORD_CHANGE,
     })
     expect(clearedCookies).toHaveLength(1)
   })
@@ -282,6 +293,7 @@ describe("PUT /api/v1/me/password for a local member with a browser session", ()
       refreshTokenRevocationFailed: true,
       credentialVersion: CREDENTIAL_VERSION,
       tokensValidAfter: TOKENS_VALID_AFTER.toISOString(),
+      change: PASSWORD_CHANGE,
     })
   })
 

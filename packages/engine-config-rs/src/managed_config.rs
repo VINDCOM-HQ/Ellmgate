@@ -7,8 +7,8 @@ use crate::logging_section::ManagedLogging;
 use crate::models::{ApprovedModel, GatewaySettings, ProviderDefault};
 use crate::permissions::PolicyRule;
 use crate::policy_sections::{
-    AdvisorSettings, AgentsMdTemplate, MemoryPolicySettings, MemorySettings, ModelRates,
-    UsageLimit, WebSearchSettings,
+    AdvisorSettings, AgentsMdTemplate, DocumentSettings, MemoryPolicySettings, MemorySettings,
+    ModelRates, UsageLimit, WebSearchSettings,
 };
 use crate::runtime_sections::{
     Extensions, NetworkProxySettings, SandboxSettings, SessionExportsSettings, SessionTimeouts,
@@ -17,6 +17,8 @@ use crate::sections::{DeclarativePlugin, ManagedCommand, ManagedMcpServer, Manag
 use crate::security_section::SecuritySettings;
 
 pub const FORMAT_VERSION: u32 = 2;
+
+pub const ENGINE_CONTRACT: u32 = 2;
 
 pub const RETIRED_KEYS: [&str; 10] = [
     "$schema",
@@ -55,8 +57,12 @@ pub struct ManagedConfigV2 {
     pub format_version: u32,
     pub version: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required_engine_contract: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub license_blocked_reason: Option<LicenseBlockedReason>,
     pub tool_permissions: Vec<PolicyRule>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub controls: Vec<crate::permissions::PolicyControl>,
     pub approved_models: Vec<ApprovedModel>,
     pub provider_defaults: Vec<ProviderDefault>,
     pub enabled_providers: Vec<String>,
@@ -98,8 +104,71 @@ pub struct ManagedConfigV2 {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trusted_ca_certificates: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_block: Option<crate::permissions::PolicyBlock>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elevated_execution: Option<crate::elevated_execution::ElevatedExecution>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub logging: Option<ManagedLogging>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub documents: Option<DocumentSettings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audit_fingerprint: Option<AuditFingerprintKey>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audit_recording: Option<AuditRecording>,
     pub extensions: Extensions,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AuditDestination {
+    #[default]
+    Both,
+    OsLog,
+    Console,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AuditDetail {
+    #[default]
+    Decisions,
+    Full,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuditRecording {
+    pub detail: AuditDetail,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination: Option<AuditDestination>,
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuditFingerprintKey {
+    #[serde(default)]
+    pub scheme: u32,
+    pub version: u32,
+    pub key: String,
+}
+
+pub const AUDIT_FINGERPRINT_SCHEME: u32 = 2;
+
+impl Drop for AuditFingerprintKey {
+    fn drop(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.key);
+    }
+}
+
+impl std::fmt::Debug for AuditFingerprintKey {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("AuditFingerprintKey")
+            .field("scheme", &self.scheme)
+            .field("version", &self.version)
+            .field("key", &"redacted")
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

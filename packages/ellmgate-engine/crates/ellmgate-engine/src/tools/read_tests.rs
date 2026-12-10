@@ -165,3 +165,124 @@ fn execute_reports_the_line_window_in_metadata() {
     assert_eq!(result.metadata_json()["truncated"], json!(true));
     assert!(result.output.starts_with("a.txt: lines 11-15 of 30\n"));
 }
+
+fn office_fixture(root: &std::path::Path, file: &str, spec: serde_json::Value) {
+    let args = json!({ "filePath": root.join(file).to_string_lossy(), "spec": spec });
+    crate::tools::office_write::execute(&args, &context(root))
+        .unwrap_or_else(|error| panic!("{error}"));
+}
+
+#[test]
+fn word_documents_are_read_as_located_blocks() {
+    let scratch = ScratchDir::new("ellmgate-read-docx").unwrap_or_else(|error| panic!("{error}"));
+    let root = dunce::simplified(scratch.path()).to_path_buf();
+    office_fixture(
+        &root,
+        "report.docx",
+        json!({ "format": "docx", "paragraphs": [
+            { "type": "heading", "level": 1, "text": "Summary" },
+            { "type": "paragraph", "text": "Exposure fell 4%." }
+        ] }),
+    );
+    let result = execute(&json!({ "filePath": "report.docx" }), &context(&root))
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert!(
+        result.output.starts_with("report.docx: lines 1-"),
+        "{}",
+        result.output
+    );
+    assert!(
+        result.output.contains("Word document, 2 blocks"),
+        "{}",
+        result.output
+    );
+    assert!(
+        result.output.contains("b1  [Heading1] Summary"),
+        "{}",
+        result.output
+    );
+    assert!(
+        result.output.contains("b2  [Normal] Exposure fell 4%."),
+        "{}",
+        result.output
+    );
+}
+
+#[test]
+fn workbooks_are_read_by_cell_and_a_range_narrows_them() {
+    let scratch = ScratchDir::new("ellmgate-read-xlsx").unwrap_or_else(|error| panic!("{error}"));
+    let root = dunce::simplified(scratch.path()).to_path_buf();
+    office_fixture(
+        &root,
+        "model.xlsx",
+        json!({ "format": "xlsx", "sheets": [
+            { "name": "Inputs", "data": [["Item", "Value"], ["Growth", 0.04]] },
+            { "name": "Other", "data": [["skip"]] }
+        ] }),
+    );
+    let result = execute(
+        &json!({ "filePath": "model.xlsx", "range": "Inputs!A2:B2" }),
+        &context(&root),
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
+    assert!(
+        result.output.contains("row 2  A2 \"Growth\" | B2 0.04"),
+        "{}",
+        result.output
+    );
+    assert!(!result.output.contains("skip"), "{}", result.output);
+    assert!(!result.output.contains("\"Item\""), "{}", result.output);
+}
+
+#[test]
+fn presentations_and_pdfs_are_read_as_text() {
+    let scratch = ScratchDir::new("ellmgate-read-pptx").unwrap_or_else(|error| panic!("{error}"));
+    let root = dunce::simplified(scratch.path()).to_path_buf();
+    office_fixture(
+        &root,
+        "deck.pptx",
+        json!({ "format": "pptx", "slides": [{ "title": "Market outlook" }] }),
+    );
+    office_fixture(
+        &root,
+        "pack.pdf",
+        json!({ "format": "pdf", "pages": [{ "content": [{ "type": "text", "text": "Board pack" }] }] }),
+    );
+    let deck = execute(&json!({ "filePath": "deck.pptx" }), &context(&root))
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert!(
+        deck.output.contains("PowerPoint presentation, 1 slide"),
+        "{}",
+        deck.output
+    );
+    assert!(deck.output.contains("Market outlook"), "{}", deck.output);
+    let pack = execute(&json!({ "filePath": "pack.pdf" }), &context(&root))
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert!(pack.output.contains("PDF, 1 page"), "{}", pack.output);
+    assert!(pack.output.contains("Board pack"), "{}", pack.output);
+}
+
+#[test]
+fn an_office_file_that_cannot_be_parsed_is_refused_with_the_reason() {
+    let scratch = ScratchDir::new("ellmgate-read-bad").unwrap_or_else(|error| panic!("{error}"));
+    let root = dunce::simplified(scratch.path()).to_path_buf();
+    std::fs::write(root.join("broken.docx"), b"not a zip")
+        .unwrap_or_else(|error| panic!("{error}"));
+    let error = execute(&json!({ "filePath": "broken.docx" }), &context(&root))
+        .err()
+        .map(|error| error.to_string())
+        .unwrap_or_default();
+    assert!(error.contains("broken.docx could not be read"), "{error}");
+}
+
+#[test]
+fn other_binary_files_are_still_refused() {
+    let scratch = ScratchDir::new("ellmgate-read-bin").unwrap_or_else(|error| panic!("{error}"));
+    let root = dunce::simplified(scratch.path()).to_path_buf();
+    std::fs::write(root.join("blob.bin"), b"ab\0cd").unwrap_or_else(|error| panic!("{error}"));
+    let error = execute(&json!({ "filePath": "blob.bin" }), &context(&root))
+        .err()
+        .map(|error| error.to_string())
+        .unwrap_or_default();
+    assert!(error.contains("holds binary data"), "{error}");
+}

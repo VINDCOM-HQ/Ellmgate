@@ -45,6 +45,11 @@ try {
   }
   const testFiles = Bun.argv.slice(gateway ? 3 : 2)
   if (testFiles.length === 0) throw new Error("Specify focused test files")
+  const blankedDatabaseUrls = Object.fromEntries(
+    Object.keys(process.env)
+      .filter((key) => key.endsWith("_DATABASE_URL"))
+      .map((key) => [key, ""]),
+  )
   const child = Bun.spawn(
     gateway
       ? ["cargo", "test", "--offline", "--locked", "--no-default-features", "--lib", ...testFiles]
@@ -54,11 +59,11 @@ try {
       stdio: ["inherit", "inherit", "inherit"],
       env: {
         ...process.env,
+        ...blankedDatabaseUrls,
         ADMIN_CONSOLE_DOTENV_DISABLED: "1",
         DATABASE_URL: scratchUrl.toString(),
         USAGE_MIGRATION_TEST_DATABASE_URL: scratchUrl.toString(),
         OBSERVABILITY_TEST_DATABASE_URL: scratchUrl.toString(),
-        HIVEMIND_DATABASE_URL: "",
         GATEWAY_DATABASE_URL: "",
         GATEWAY_TEST_DATABASE_URL: gateway ? scratchUrl.toString() : "",
         REDIS_URL: "",

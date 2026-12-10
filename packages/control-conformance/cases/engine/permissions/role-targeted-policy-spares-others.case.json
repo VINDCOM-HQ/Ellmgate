@@ -94,7 +94,7 @@
         ],
         "roleIds": ["{{principal:member.role0}}"],
         "userIds": [],
-        "priority": 100,
+        "priority": 110,
         "enabled": true
       },
       "capture": [

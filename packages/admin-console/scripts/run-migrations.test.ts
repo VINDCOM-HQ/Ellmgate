@@ -7,7 +7,11 @@ import {
   formatPgvectorUnavailableError,
   isAlreadyExistsError,
   loadChainFiles,
+  migrationNumber,
+  PGVECTOR_REQUIRED_MANIFEST,
   planMigrationChains,
+  RENAMED_MIGRATIONS,
+  withRenamedMigrations,
   type MigrationChain,
   isPgvectorUnavailableError,
   migrationRequiresPgvector,
@@ -16,22 +20,50 @@ import {
 } from "./run-migrations"
 
 const COMMUNITY_MIGRATIONS_DIR = join(import.meta.dir, "..", "migrations")
-const RETIRED_V05_DROP_MIGRATION = "0133_drop_v05_hivemind_ci"
+const RENAMED_RETIRED_SCHEMA_MIGRATION = "0133_retired_v05_schema"
 
-describe("retired HiveMind v0.5 schema", () => {
-  const shipped = readdirSync(COMMUNITY_MIGRATIONS_DIR).filter((file) => file.endsWith(".sql"))
+describe("renamed migrations", () => {
+  const shipped = readdirSync(COMMUNITY_MIGRATIONS_DIR)
+    .filter((file) => file.endsWith(".sql"))
+    .map((file) => file.replace(/\.sql$/, ""))
 
-  it("ships no migration that creates the retired hive_mind or ci tables", () => {
-    const creators = shipped.filter((file) =>
-      /create\s+table\s+(if\s+not\s+exists\s+)?"?(hive_mind_|ci_[a-z])/i.test(
-        readFileSync(join(COMMUNITY_MIGRATIONS_DIR, file), "utf8"),
-      ),
-    )
-    expect(creators).toEqual([])
+  it("ships every renamed migration under a number no other Community migration uses", () => {
+    for (const name of RENAMED_MIGRATIONS) {
+      expect(shipped).toContain(name)
+      expect(shipped.filter((file) => migrationNumber(file) === migrationNumber(name))).toEqual([name])
+    }
   })
 
-  it("keeps the drop migration for installs that never ran it", () => {
-    expect(shipped).toContain(`${RETIRED_V05_DROP_MIGRATION}.sql`)
+  it("keeps the retired schema migration number as a recorded no-op", () => {
+    expect(RENAMED_MIGRATIONS.has(RENAMED_RETIRED_SCHEMA_MIGRATION)).toBe(true)
+    const statements = parseMigrationStatements(
+      readFileSync(join(COMMUNITY_MIGRATIONS_DIR, `${RENAMED_RETIRED_SCHEMA_MIGRATION}.sql`), "utf8"),
+    )
+    expect(statements).toEqual(["SELECT 1;"])
+  })
+})
+
+describe("withRenamedMigrations", () => {
+  const renamed = new Set(["0133_new_name"])
+
+  it("treats a renamed migration as applied when its number is already recorded under the earlier name", () => {
+    const tracked = withRenamedMigrations(new Set(["0132_a", "0133_earlier_name"]), renamed)
+    expect(tracked.has("0133_new_name")).toBe(true)
+    expect(tracked.has("0133_earlier_name")).toBe(true)
+  })
+
+  it("leaves a renamed migration pending when its number was never recorded", () => {
+    expect(withRenamedMigrations(new Set(["0132_a"]), renamed).has("0133_new_name")).toBe(false)
+  })
+
+  it("matches only the listed names, never another file that shares a recorded number", () => {
+    expect(withRenamedMigrations(new Set(["0133_earlier_name"]), renamed).has("0133_other")).toBe(false)
+  })
+
+  it("splits the number at the first underscore", () => {
+    expect(migrationNumber("0133_retired_v05_schema")).toBe("0133")
+    expect(migrationNumber("ee-0022_drop_retired_v05_schema")).toBe("ee-0022")
+    expect(migrationNumber("0001")).toBe("0001")
   })
 })
 
@@ -89,7 +121,7 @@ describe("isAlreadyExistsError", () => {
     ).toBe(true)
   })
 
-  it("keeps the narrow set the whole-file HiveMind runner relies on", () => {
+  it("keeps the narrow set the whole-file migration runners rely on", () => {
     for (const code of ["42P06", "42723", "42712", "42P04", "42P03", "42P05"]) {
       expect(isAlreadyExistsError({ code })).toBe(false)
     }
@@ -130,12 +162,9 @@ describe("migrationRequiresPgvector", () => {
     expect(migrationRequiresPgvector("CREATE INDEX i ON t USING hnsw (embedding vector_cosine_ops);")).toBe(true)
   })
 
-  it("flags the retired HiveMind v0.5 drop migration the Community chain still ships", () => {
-    const dropRetired = readFileSync(join(COMMUNITY_MIGRATIONS_DIR, `${RETIRED_V05_DROP_MIGRATION}.sql`), "utf8")
-    expect(migrationRequiresPgvector(dropRetired)).toBe(true)
-    expect(migrationRequiresPgvector("DROP TABLE IF EXISTS hive_mind_chunk CASCADE;")).toBe(true)
-    expect(migrationRequiresPgvector("DROP TABLE IF EXISTS ci_scene CASCADE;")).toBe(true)
-    expect(migrationRequiresPgvector("DROP TABLE IF EXISTS collective_intel_metric CASCADE;")).toBe(true)
+  it("leaves table names alone: only vector features or the chain manifest defer a migration", () => {
+    expect(migrationRequiresPgvector("DROP TABLE IF EXISTS retired_chunk CASCADE;")).toBe(false)
+    expect(migrationRequiresPgvector("UPDATE t SET permission = permission || '{}'::jsonb;")).toBe(false)
   })
 
   it("does not flag core migrations or built-in tsvector full-text search", () => {
@@ -244,13 +273,45 @@ describe("planMigrationChains", () => {
   })
 
   it("ignores a tracked migration whose file no longer ships", async () => {
-    const community = chainDir("orphan-community", ["0088_kept.sql", "0133_drop.sql"])
+    const community = chainDir("orphan-community", ["0088_kept.sql", "0134_next.sql"])
     const loaded = await loadChainFiles([chain("community", community)])
-    const pending = planMigrationChains(
-      loaded,
-      new Set(["0088_kept", "0089_add-hive-mind", "0132_ci_gone", "0133_drop"]),
-    )
+    const pending = planMigrationChains(loaded, new Set(["0088_kept", "0089_retired", "0132_retired", "0134_next"]))
     expect(pending).toEqual([])
+  })
+
+  it("does not rerun a renamed migration recorded under its earlier name", async () => {
+    const community = chainDir("renamed-community", [
+      "0132_a.sql",
+      `${RENAMED_RETIRED_SCHEMA_MIGRATION}.sql`,
+      "0134_b.sql",
+    ])
+    const loaded = await loadChainFiles([chain("community", community)])
+    const pending = planMigrationChains(loaded, new Set(["0132_a", "0133_earlier_name"]))
+    expect(pending.map((m) => m.name)).toEqual(["0134_b"])
+  })
+
+  it("runs a renamed migration on a database that never recorded its number", async () => {
+    const community = chainDir("renamed-fresh", ["0132_a.sql", `${RENAMED_RETIRED_SCHEMA_MIGRATION}.sql`])
+    const pending = planMigrationChains(await loadChainFiles([chain("community", community)]), new Set(["0132_a"]))
+    expect(pending.map((m) => m.name)).toEqual([RENAMED_RETIRED_SCHEMA_MIGRATION])
+  })
+
+  it("marks migrations named in the chain manifest as needing pgvector", async () => {
+    const enterprise = chainDir("manifest-enterprise", ["0003_relocated.sql", "ee-0001_new.sql"])
+    writeFileSync(join(enterprise, PGVECTOR_REQUIRED_MANIFEST), JSON.stringify(["0003_relocated"]))
+    const pending = planMigrationChains(await loadChainFiles([chain("enterprise", enterprise)]), new Set())
+    expect(pending.map((m) => [m.name, m.requiresPgvector])).toEqual([
+      ["0003_relocated", true],
+      ["ee-0001_new", false],
+    ])
+  })
+
+  it("refuses a chain manifest that is not a list of migration names", async () => {
+    const enterprise = chainDir("manifest-broken", ["ee-0001_new.sql"])
+    writeFileSync(join(enterprise, PGVECTOR_REQUIRED_MANIFEST), JSON.stringify({ names: [] }))
+    await expect(loadChainFiles([chain("enterprise", enterprise)])).rejects.toThrow(
+      "must be a JSON array of migration names",
+    )
   })
 
   it("refuses to plan when a file name collides across chains", async () => {

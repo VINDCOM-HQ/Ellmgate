@@ -12,7 +12,7 @@ The WebUI is a static web application served by a small web server container on 
 ## Before You Start
 
 1. **Gateway.** Your gateway must be reachable from your users' browsers over HTTPS.
-2. **Admin console.** It must be reachable from the browsers too, and must allow the WebUI's origin: add the WebUI address to `ADDITIONAL_CORS_ORIGINS` on the admin console. In development, `http://localhost:4455` is allowed already.
+2. **Admin console.** It must be reachable from the browsers too, and must allow the WebUI's origin: add the WebUI address to `ADDITIONAL_CORS_ORIGINS` on the admin console. A development console, and a console whose own address is loopback HTTP (`http://localhost` or `http://127.0.0.1`), already allows `http://localhost:4455` and `http://127.0.0.1:4455`.
 3. **Models and personas.** Enable models for the roles that will use the WebUI on [Models](/admin-console/models), and publish personas on [Personas](/admin-console/personas). A persona must be enabled and not hidden to appear in the WebUI.
 4. **Single sign-on (Enterprise Edition only).** Register the WebUI as its own single-page application with your identity provider, with the redirect URI `https://<webui-host>/auth/callback`, and enter its client ID as **WebUI client ID** on the admin console's Identity Provider page. See [WebUI app registration](/platform/identity-and-sso#webui-app-registration). Enterprise Edition is launching soon.
 

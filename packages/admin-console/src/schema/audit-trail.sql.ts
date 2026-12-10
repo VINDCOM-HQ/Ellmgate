@@ -1,4 +1,5 @@
 import { pgTable, uuid, varchar, timestamp, jsonb, index, bigint } from "drizzle-orm/pg-core"
+import { sql } from "drizzle-orm"
 import { tenantTable } from "./tenant.sql"
 
 export const auditTrailTable = pgTable(
@@ -28,6 +29,12 @@ export const auditTrailTable = pgTable(
     index("audit_resource_idx").on(table.tenantId, table.resource),
     index("audit_created_idx").on(table.tenantId, table.createdAt),
     index("audit_tenant_action_created_idx").on(table.tenantId, table.action, table.createdAt),
+    index("audit_pattern_fingerprint_idx")
+      .on(table.tenantId, sql`((${table.details} -> 'eventDetails') ->> 'pattern')`)
+      .where(sql`((${table.details} -> 'eventDetails') ->> 'pattern') IS NOT NULL`),
+    index("audit_username_hash_idx")
+      .on(table.tenantId, sql`(${table.details} ->> 'usernameHash')`)
+      .where(sql`(${table.details} ->> 'usernameHash') IS NOT NULL`),
   ],
 )
 

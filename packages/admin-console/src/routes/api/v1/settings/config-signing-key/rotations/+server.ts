@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { handleError, parseBody, apiErrorResponse } from "#lib/server/api-utils.ts"
 import {
   ConfigSigningKeyRotationError,
@@ -16,9 +16,13 @@ export const POST: RequestHandler = async ({ request }) => {
     const auth = await requireRole(request, "manage_platform")
     await parseBody(request, StepRequest)
     const row = await prepareRotation(auth.tenantId)
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       resource: "config_signing_key",
+      resourceId: row.id,
+      resourceKey: row.kid,
       action: "config_signing_key.rotation_prepared",
+      before: null,
+      after: row,
       details: { kid: row.kid },
     })
     return Response.json(

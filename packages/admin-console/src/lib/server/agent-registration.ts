@@ -3,6 +3,7 @@ import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-or
 import { db } from "#db"
 import { agentRegistrationTable } from "#schema"
 import { INTEGRATION_AGENT_TYPE } from "#lib/server/integration-service-user.ts"
+import type { ElevatedExecution } from "@vindcom/platform-core/schemas/elevated-execution"
 import {
   deviceSecretMatches,
   generateDeviceCredential,
@@ -18,6 +19,9 @@ export interface RegistrationInput {
   rawHostname: string
   agentVersion: string
   engineVersion?: string | null
+  configStatus?: string | null
+  configContract?: number | null
+  execution?: ElevatedExecution.Reported
   agentType: string
   clientId: string | null
   sessionCount: number
@@ -90,11 +94,20 @@ async function findHostRegistrations(tx: Tx, input: RegistrationInput): Promise<
     )
 }
 
+function executionColumns(execution: ElevatedExecution.Reported | undefined, now: Date) {
+  return execution === undefined
+    ? { executionElevated: null, executionKinds: null, executionReportedAt: null }
+    : { executionElevated: execution.elevated, executionKinds: [...execution.kinds], executionReportedAt: now }
+}
+
 function refreshedFields(input: RegistrationInput, machineUpn: string | null) {
   return {
     hostname: input.hostname,
     agentVersion: input.agentVersion,
     engineVersion: input.engineVersion ?? null,
+    configStatus: input.configStatus ?? null,
+    configContract: input.configContract ?? null,
+    ...executionColumns(input.execution, input.now),
     agentType: input.agentType,
     clientId: input.clientId,
     sessionCount: input.sessionCount,

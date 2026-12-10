@@ -55,6 +55,7 @@ engine_events! {
     SessionDlpRedacted => "session.dlp.redacted": SessionDlpRedactedEvent,
     SessionAttachmentsOmitted => "session.attachments.omitted": SessionAttachmentsOmittedEvent,
     SessionBudgetWarned => "session.budget.warned": SessionBudgetWarnedEvent,
+    SessionPolicyBlocked => "session.policy_blocked": SessionPolicyBlockedEvent,
     ClientCommandRequested => "client.command.requested": ClientCommandRequestedEvent,
     TerminalCreated => "terminal.created": TerminalCreatedEvent,
     TerminalChanged => "terminal.changed": TerminalChangedEvent,

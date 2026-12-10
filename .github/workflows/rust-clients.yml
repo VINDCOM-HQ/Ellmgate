@@ -20,6 +20,7 @@ on:
       - packages/product-version-rs/**
       - packages/windows-resource-rs/**
       - packages/safe-remove-rs/**
+      - packages/office-rs/**
       - packages/process-self-rs/**
       - packages/sandbox-netproxy/**
       - packages/web-category-pack/**
@@ -43,6 +44,7 @@ on:
       - packages/product-version-rs/**
       - packages/windows-resource-rs/**
       - packages/safe-remove-rs/**
+      - packages/office-rs/**
       - packages/process-self-rs/**
       - packages/sandbox-netproxy/**
       - packages/web-category-pack/**

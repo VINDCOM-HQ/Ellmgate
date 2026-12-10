@@ -23,7 +23,14 @@ import {
   ownedDirectories,
   payloadFor,
   LOGDIR_HELPER,
+  MACHINE_SERVICE_DIRECTORY,
+  MACHINE_SERVICES_MARKER,
+  MACHINE_UNITS_MARKER,
+  machineServicePayload,
+  machineUnitNames,
+  renderMachineServices,
   SELINUX_MODULE,
+  SYSTEMD_UNIT_DIRECTORY,
   SETUID_FILES,
   PACKAGE_FORMATS,
   PACKAGES,
@@ -49,6 +56,7 @@ const DESKTOP = "/b/desktop"
 const LINUX = path.join(REPO_ROOT, "packaging/linux")
 const read = (relative: string) => readFileSync(path.join(LINUX, relative), "utf8")
 const STOP = read("stop-engines.sh")
+const SERVICES = read("machine-services.sh")
 const GUI_LIBRARIES = /webkit|gtk|appindicator|notify/i
 const BASE_SCRIPT_FILES = [...BASE_DEB_SCRIPTS, ...BASE_RPM_SCRIPTS].map(([, file]) => file)
 
@@ -107,7 +115,7 @@ describe("ellmgate payload", () => {
     const removal = prerm.slice(prerm.indexOf("  remove)"), prerm.indexOf("upgrade | failed-upgrade | deconfigure)"))
     expect(removal).toContain("unload_apparmor_profile")
     expect(prerm).toContain('apparmor_parser -R "$APPARMOR_PROFILE"')
-    expect(read("deb/postrm")).toContain('remove) rm -f "$APPARMOR_PROFILE" ;;')
+    expect(read("deb/postrm")).toContain('  remove)\n    rm -f "$APPARMOR_PROFILE"\n')
     for (const [, file] of BASE_RPM_SCRIPTS) expect(read(file)).not.toContain("apparmor")
   })
 
@@ -313,10 +321,14 @@ describe("maintainer scripts", () => {
 
   it("stops engines before files are replaced or removed", () => {
     expect(read("deb/preinst")).toMatch(/install \| upgrade\) stop_ellmgate_engines/)
-    expect(read("deb/prerm")).toMatch(/upgrade \| failed-upgrade \| deconfigure\) stop_ellmgate_engines/)
-    expect(read("deb/prerm")).toMatch(/ {2}remove\)\n\s+stop_ellmgate_engines/)
+    expect(read("deb/prerm")).toMatch(
+      /upgrade \| failed-upgrade \| deconfigure\)\n\s+stop_ellmgate_machine_services\n\s+stop_ellmgate_engines/,
+    )
+    expect(read("deb/prerm")).toMatch(/ {2}remove\)\n\s+disable_ellmgate_machine_services\n\s+stop_ellmgate_engines/)
     expect(read("rpm/pre.sh")).toContain('if [ "${1:-1}" -ge 2 ]; then\n  stop_ellmgate_engines')
-    expect(read("rpm/preun.sh")).toContain('if [ "${1:-0}" -eq 0 ]; then\n  stop_ellmgate_engines')
+    expect(read("rpm/preun.sh")).toContain(
+      'if [ "${1:-0}" -eq 0 ]; then\n  disable_ellmgate_machine_services\n  stop_ellmgate_engines',
+    )
   })
 
   it("unenrols only on final removal, never on an upgrade of the same package name", () => {
@@ -435,7 +447,8 @@ describe("maintainer scripts", () => {
 
   it("renders deb and rpm scripts that the shell parses", async () => {
     for (const file of [...BASE_SCRIPT_FILES, "legacy/rpm-postun.sh"]) {
-      const rendered = renderScript(read(file), STOP)
+      const rendered = renderScript(read(file), STOP, SERVICES)
+      expect(rendered).not.toContain(MACHINE_SERVICES_MARKER)
       const child = Bun.spawn(["sh", "-n"], { stdin: new TextEncoder().encode(rendered), stderr: "pipe" })
       expect(await child.exited).toBe(0)
     }
@@ -585,5 +598,108 @@ describe("ellmgate-desktop branding", () => {
     expect(spec).toContain(`Vendor: ${VENDOR}\n`)
     expect(spec).toContain(`License: ${LICENCE}\n`)
     expect(VENDOR).toBe("VINDCOM")
+  })
+})
+
+describe("machine services", () => {
+  const AGENT = { name: "ellmgate-example-service", binary: "/b/service", unit: "/b/service.service" }
+
+  it("adds no service files to a package built without machine services", () => {
+    const payload = basePayload(BINARIES, REPO_ROOT)
+    expect(payload.some((file) => file.target.startsWith(SYSTEMD_UNIT_DIRECTORY))).toBe(false)
+    expect(payload.filter((file) => file.target.startsWith(`${MACHINE_SERVICE_DIRECTORY}/`)).map((file) => file.target)).toEqual([
+      LOGDIR_HELPER,
+    ])
+  })
+
+  it("installs each service binary under libexec and its unit in the systemd unit folder", () => {
+    const payload = basePayload({ ...BINARIES, machineServices: [AGENT] }, REPO_ROOT)
+    const added = payload.filter((file) => file.source.startsWith("/b/service"))
+    expect(added.map((file) => [file.target, file.source, file.mode])).toEqual([
+      [`${MACHINE_SERVICE_DIRECTORY}/ellmgate-example-service`, "/b/service", 0o755],
+      [`${SYSTEMD_UNIT_DIRECTORY}/ellmgate-example-service.service`, "/b/service.service", 0o644],
+    ])
+    expect(SETUID_FILES).not.toContain(`${MACHINE_SERVICE_DIRECTORY}/ellmgate-example-service`)
+  })
+
+  it("refuses a service whose name the maintainer scripts would not manage", () => {
+    for (const name of ["example", "ellmgate-", "ellmgate-Agent", "ellmgate-a/../b", "ellmgate-a b"]) {
+      expect(() => machineServicePayload([{ ...AGENT, name }])).toThrow("must be named ellmgate-<name>")
+    }
+  })
+
+  it("starts services after enrolment and stops them before unenrolment or file replacement", () => {
+    const postinst = read("deb/postinst")
+    const configure = postinst.slice(postinst.indexOf("  configure)"), postinst.indexOf("  abort-upgrade"))
+    expect(configure.trimEnd().endsWith("start_ellmgate_machine_services\n    ;;")).toBe(true)
+    expect(read("rpm/post.sh").trimEnd().endsWith("start_ellmgate_machine_services")).toBe(true)
+    const prerm = read("deb/prerm")
+    const removal = prerm.slice(prerm.indexOf("  remove)"))
+    expect(removal.indexOf("disable_ellmgate_machine_services")).toBeLessThan(removal.indexOf("unenroll"))
+    const preun = read("rpm/preun.sh")
+    expect(preun.indexOf("disable_ellmgate_machine_services")).toBeLessThan(preun.indexOf("unenroll"))
+    expect(read("deb/postrm").match(/reload_ellmgate_machine_services/g)?.length).toBe(2)
+    expect(read("rpm/postun.sh")).toContain('if [ "${1:-0}" -eq 0 ]; then\n  reload_ellmgate_machine_services\nfi')
+  })
+
+  it("manages only the units the package was built with and does nothing on hosts without systemd", () => {
+    expect(SERVICES).toContain(`ELLMGATE_MACHINE_UNITS='${MACHINE_UNITS_MARKER}'`)
+    expect(SERVICES).not.toContain("/usr/lib/systemd/system")
+    expect(SERVICES).not.toContain("ellmgate-*.service; do")
+    expect(SERVICES).toContain("[ -d /run/systemd/system ]")
+    for (const name of [
+      "start_ellmgate_machine_services",
+      "stop_ellmgate_machine_services",
+      "disable_ellmgate_machine_services",
+      "reload_ellmgate_machine_services",
+    ]) {
+      expect(SERVICES).toContain(`${name}() {`)
+    }
+  })
+
+  async function runHelpers(helpers: string): Promise<string> {
+    const script = `${helpers}
+systemctl() { echo "systemctl $*" >&3; }
+{ start_ellmgate_machine_services; disable_ellmgate_machine_services; } 3>&1
+`
+    const child = Bun.spawn(["sh", "-c", script], { stdout: "pipe", stderr: "pipe" })
+    expect(await child.exited).toBe(0)
+    return new Response(child.stdout).text()
+  }
+
+  it("runs the helper functions to no effect when the package carries no unit", async () => {
+    for (const helpers of [renderMachineServices(SERVICES, []), SERVICES]) {
+      const out = await runHelpers(helpers)
+      expect(out).not.toContain("enable")
+      expect(out).not.toContain("restart")
+      expect(out).not.toContain("disable")
+    }
+  })
+
+  it("acts on exactly the rendered units and never on another unit in the systemd folder", async () => {
+    const rendered = renderMachineServices(SERVICES, machineUnitNames([AGENT]))
+    expect(rendered).not.toContain(MACHINE_UNITS_MARKER)
+    expect(rendered).toContain("ELLMGATE_MACHINE_UNITS='ellmgate-example-service.service'")
+    const out = await runHelpers(rendered)
+    expect(out).toContain("systemctl enable ellmgate-example-service.service")
+    expect(out).toContain("systemctl disable ellmgate-example-service.service")
+    expect(out.match(/systemctl (enable|disable) /g)?.length).toBe(2)
+  })
+
+  it("renders the unit list into every maintainer script that manages services", () => {
+    for (const file of BASE_SCRIPT_FILES) {
+      const rendered = renderScript(read(file), STOP, SERVICES, ["ellmgate-example-service.service"])
+      expect(rendered).not.toContain(MACHINE_UNITS_MARKER)
+      if (read(file).includes(MACHINE_SERVICES_MARKER)) {
+        expect(rendered).toContain("ELLMGATE_MACHINE_UNITS='ellmgate-example-service.service'")
+      }
+    }
+  })
+
+  it("refuses a unit name the scripts would not manage", () => {
+    for (const unit of ["other.service", "ellmgate-a b.service", "ellmgate-x", "ellmgate-$(id).service", "ellmgate-'.service"]) {
+      expect(() => renderMachineServices(SERVICES, [unit])).toThrow("must be named ellmgate-<name>.service")
+    }
+    expect(() => machineUnitNames([{ ...AGENT, name: "ellmgate-a;b" }])).toThrow("must be named ellmgate-<name>")
   })
 })

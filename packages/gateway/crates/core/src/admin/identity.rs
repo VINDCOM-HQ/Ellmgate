@@ -110,6 +110,12 @@ impl PersonaApp {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ManagedToolPolicyRule {
+    #[serde(
+        default,
+        rename = "ruleId",
+        deserialize_with = "super::policy_rule_id::optional_policy_rule_id"
+    )]
+    pub rule_id: Option<String>,
     pub permission: String,
     pub pattern: String,
     pub action: String,

@@ -45,7 +45,7 @@ const fake = createFakeDb({
   ],
 })
 
-mock.module("#db", () => ({ db: fake.db }))
+mock.module("#db", () => ({ db: fake.db, withTenantDbTransaction: fake.withTenantDbTransaction }))
 import * as actualAuth from "#lib/server/auth.ts"
 mock.module("#lib/server/auth.ts", () => ({
   ...actualAuth,
@@ -88,7 +88,8 @@ describe("policy user targets on the policy routes", () => {
   it("stores roles and users of the tenant and defaults users to none", async () => {
     expect((await create({ roleIds: [HOME_ROLE], userIds: [ALICE, BOB, ALICE] })).status).toBe(201)
     expect(writes("insert")[0]?.values).toMatchObject({ roleIds: [HOME_ROLE], userIds: [ALICE, BOB] })
-    expect(audits[0]?.details).toEqual({ targetRoleCount: 1, targetUserCount: 2 })
+    expect(audits[0]?.details).toMatchObject({ targetRoleCount: 1, targetUserCount: 2 })
+    expect((audits[0]?.details as { change?: { fields: string[] } }).change?.fields).toContain("userIds")
 
     expect((await create({})).status).toBe(201)
     expect(writes("insert")[1]?.values).toMatchObject({ roleIds: [], userIds: [] })
@@ -99,7 +100,7 @@ describe("policy user targets on the policy routes", () => {
     expect(response.status).toBe(200)
     expect(writes("update")[0]?.values).toEqual({ userIds: [BOB] })
     expect(equalityFilters(writes("update")[0]?.condition)).toContainEqual({ key: "tenantId", value: HOME_TENANT_ID })
-    expect(audits[0]?.details).toEqual({ targetUserCount: 1 })
+    expect(audits[0]?.details).toEqual({ targetUserCount: 1, change: { v: 1, fields: ["userIds"], masked: [] } })
   })
 
   it("refuses a user or role of another tenant, or one that does not exist (IDOR)", async () => {

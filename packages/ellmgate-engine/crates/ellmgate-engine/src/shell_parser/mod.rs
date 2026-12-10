@@ -59,10 +59,20 @@ impl Intent {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum IntentOrigin {
+    #[default]
+    Shell,
+    ToolCall,
+}
+
+#[derive(Debug, Clone, Default)]
 pub struct NormalisedCommand {
     pub intents: Vec<Intent>,
+    pub scoped: Vec<Intent>,
     pub raw: String,
+    pub origin: IntentOrigin,
+    pub opaque: bool,
 }
 
 pub const DEFAULT_PROTECTED_PATHS: &[&str] = &[

@@ -7,6 +7,7 @@ on:
       - packages/ellmgate-engine/**
       - packages/sandbox-netproxy/**
       - packages/safe-remove-rs/**
+      - packages/office-rs/**
       - packages/process-self-rs/**
       - packages/engine-api-rs/**
       - packages/sse-rs/**
@@ -25,6 +26,7 @@ on:
       - packages/ellmgate-engine/**
       - packages/sandbox-netproxy/**
       - packages/safe-remove-rs/**
+      - packages/office-rs/**
       - packages/process-self-rs/**
       - packages/engine-api-rs/**
       - packages/sse-rs/**

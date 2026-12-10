@@ -28,11 +28,11 @@ impl From<RuleAction> for ToolVerdict {
     fn from(action: RuleAction) -> Self {
         match action {
             RuleAction::Allow => Self::Allow,
-            RuleAction::Ask => Self::Ask {
-                session_approval: false,
-            },
-            RuleAction::AskAllowSession => Self::Ask {
+            RuleAction::Ask | RuleAction::AskAllowSession => Self::Ask {
                 session_approval: true,
+            },
+            RuleAction::AskEveryTime => Self::Ask {
+                session_approval: false,
             },
             RuleAction::Deny => Self::Deny,
         }
@@ -112,7 +112,7 @@ impl PersonaToolRules {
         let matching = self.rules.iter().filter_map(|rule| {
             let action = RuleAction::parse(&rule.action);
             (tool_argument_key::text_pattern_matches(wire_name, &rule.permission)
-                && target.matches_rule(&rule.pattern, action))
+                && tool_argument_key::tool_rule_matches(wire_name, &target, &rule.pattern, action))
             .then_some(MatchedRule {
                 permission: &rule.permission,
                 pattern: &rule.pattern,

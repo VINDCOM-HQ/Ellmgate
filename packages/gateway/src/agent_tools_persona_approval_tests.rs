@@ -185,6 +185,7 @@ fn plugin_call(arguments: &str) -> PersonaCall<'_> {
         arguments,
         server_name: "conformance-plugin",
         session_offer: false,
+        decided_by: "",
     }
 }
 
@@ -434,7 +435,8 @@ async fn a_policy_ask_and_a_persona_ask_ask_once_and_offer_the_session_only_when
     for (policy_session, persona_action, offered) in [
         (true, "ask_allow_session", true),
         (false, "ask_allow_session", false),
-        (true, "ask", false),
+        (true, "ask", true),
+        (true, "ask_every_time", false),
     ] {
         let asking = with_a_prompt(rules(vec![("webfetch", action(persona_action))]));
         let (outcome, channel) = answered_under(

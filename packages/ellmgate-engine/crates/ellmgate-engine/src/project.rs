@@ -1,23 +1,45 @@
 use std::path::{Path, PathBuf};
 
+const GLOBAL: &str = "global";
+
 pub fn resolve_project_id(directory: &str) -> String {
     if directory.is_empty() {
-        return String::from("global");
+        return String::from(GLOBAL);
     }
     let Some(git_path) = find_git(Path::new(directory)) else {
-        return String::from("global");
+        return String::from(GLOBAL);
     };
-    if git_path.is_dir()
-        && let Ok(cached) = std::fs::read_to_string(git_path.join("ellmgate"))
+    let cache = crate::project_id_cache::IdCache::for_marker(&git_path);
+    if let Some(cached) = cache
+        .as_ref()
+        .and_then(crate::project_id_cache::IdCache::read)
     {
-        let trimmed = cached.trim();
-        if crate::ids::IdKind::Project.accepts(trimmed) {
-            return trimmed.to_string();
-        }
+        return cached;
     }
-    root_commit(directory)
-        .filter(|root| crate::ids::IdKind::Project.accepts(root))
-        .unwrap_or_else(|| String::from("global"))
+    let Some(root) =
+        root_commit(directory).filter(|root| crate::ids::IdKind::Project.accepts(root))
+    else {
+        return String::from(GLOBAL);
+    };
+    if let Some(cache) = &cache {
+        cache.write(&root);
+    }
+    root
+}
+
+pub(crate) async fn warm_project_id(directory: &str) {
+    if directory.is_empty() {
+        return;
+    }
+    let owned = directory.to_string();
+    let _ = crate::blocking::spawn_blocking(move || resolve_project_id(&owned)).await;
+}
+
+pub(crate) async fn worktree_off_runtime(directory: &str) -> String {
+    let owned = directory.to_string();
+    crate::blocking::spawn_blocking(move || worktree(&owned))
+        .await
+        .unwrap_or_else(|_| directory.to_string())
 }
 
 pub fn is_git(directory: &str) -> bool {
@@ -51,8 +73,10 @@ pub fn worktree(directory: &str) -> String {
         && let Ok(text) = String::from_utf8(out.stdout)
     {
         let top = text.trim();
-        if !top.is_empty() {
-            return top.to_string();
+        if !top.is_empty()
+            && let Some(native) = crate::git_path::native(top)
+        {
+            return native;
         }
     }
     directory.to_string()
@@ -191,3 +215,7 @@ mod tests {
         ));
     }
 }
+
+#[cfg(test)]
+#[path = "project_worktree_tests.rs"]
+mod worktree_tests;

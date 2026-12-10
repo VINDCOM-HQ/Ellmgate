@@ -28,5 +28,3 @@ export function isOverallHealthy(input: { desktop: boolean; mcpIssue: boolean; s
   if (input.desktop) return true
   return input.serverHealthy === true
 }
-
-export const countPrefix = (count: number) => (count > 0 ? `${count} ` : "")

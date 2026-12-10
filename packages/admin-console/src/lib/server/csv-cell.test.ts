@@ -9,6 +9,18 @@ describe("csv cells", () => {
     },
   )
 
+  it.each([" =1+1", "  @SUM(A1)", "\u3000=1+1", "\ufeff=1+1", "\u0000=1+1", "x\n=cmd", "line one\r\nline two"])(
+    "neutralises a formula hidden behind whitespace, control characters or a line break in %p",
+    (value) => {
+      expect(neutraliseCsvFormula(value).startsWith("'")).toBe(true)
+    },
+  )
+
+  it("drops stray control characters but keeps tabs and line breaks", () => {
+    expect(csvCell("a\u0000b\u0007c")).toBe("abc")
+    expect(csvCell("plain words")).toBe("plain words")
+  })
+
   it("leaves ordinary text alone", () => {
     expect(csvCell("Engineering")).toBe("Engineering")
   })

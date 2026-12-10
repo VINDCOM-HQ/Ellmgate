@@ -241,6 +241,18 @@ impl WebError {
         )
     }
 
+    pub fn tool_policy_blocked() -> Self {
+        Self::new(
+            StatusCode::FORBIDDEN,
+            gateway_core::error::TOOL_POLICY_BLOCKED_CODE,
+            gateway_core::error::TOOL_POLICY_BLOCKED_MESSAGE,
+        )
+    }
+
+    pub fn refused(refusal: gateway_core::service_refusal::ServiceRefusal) -> Self {
+        Self::new(refusal.status(), refusal.code(), refusal.message())
+    }
+
     pub fn policy_unavailable() -> Self {
         Self::unavailable(Unavailability::PolicyUnavailable)
     }
@@ -284,7 +296,15 @@ impl WebError {
                 Self::invalid(info.param.as_deref().unwrap_or_default(), info.detail)
             }
             GatewayError::AdminConsoleUnavailable => Self::policy_unavailable(),
+            GatewayError::Forbidden(gateway_core::error::ForbiddenReason::ToolPolicyBlocked) => {
+                Self::tool_policy_blocked()
+            }
             GatewayError::Forbidden(reason) => Self::invalid("", reason.client_message()),
+            GatewayError::Refused(refusal)
+                if refusal.code() == crate::tool_approval::APPROVAL_REQUIRED.code() =>
+            {
+                Self::refused(refusal)
+            }
             GatewayError::Refused(refusal) if refusal.status().is_client_error() => {
                 Self::invalid("", refusal.message())
             }

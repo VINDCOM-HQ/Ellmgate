@@ -1,4 +1,4 @@
-import type { ToolFailureCode } from "./tool-denial"
+import type { ToolFailureCode, ToolRefusalSource } from "./tool-denial"
 
 export type ToolStatus = "pending" | "running" | "completed" | "error"
 
@@ -10,6 +10,9 @@ export interface ToolInfo {
   error?: string
   failure?: ToolFailureCode
   feedback?: string
+  refusalSource?: ToolRefusalSource
+  policyDetail?: string
+  refusalClass?: string
   awaitingPermission?: boolean
 }
 
@@ -21,11 +24,14 @@ export interface TranscriptPart {
   tool?: ToolInfo
 }
 
+export type PolicyStopReason = "policy_blocked" | "policy_block_limit"
+
 export interface TranscriptMessage {
   id: string
   order: number
   role: "user" | "assistant"
   parts: TranscriptPart[]
+  policyStop?: PolicyStopReason
 }
 
 export interface WireBlock {
@@ -43,6 +49,9 @@ export interface WireBlock {
     errorMessage?: unknown
     failure?: unknown
     feedback?: unknown
+    refusalSource?: unknown
+    policyDetail?: unknown
+    refusalClass?: unknown
   }
 }
 
@@ -52,6 +61,7 @@ export interface WireMessage {
   role?: unknown
   order?: unknown
   blocks?: unknown
+  finishReason?: unknown
 }
 
 export function str(value: unknown): string | undefined {
@@ -76,6 +86,16 @@ const TOOL_FAILURES: readonly ToolFailureCode[] = [
 
 function failureOf(value: unknown): ToolFailureCode | undefined {
   return TOOL_FAILURES.find((failure) => failure === value)
+}
+
+const REFUSAL_SOURCES: readonly ToolRefusalSource[] = ["organisation", "agent", "built_in"]
+
+function refusalSourceOf(value: unknown): ToolRefusalSource | undefined {
+  return REFUSAL_SOURCES.find((source) => source === value)
+}
+
+function policyStopOf(value: unknown): PolicyStopReason | undefined {
+  return value === "policy_blocked" || value === "policy_block_limit" ? value : undefined
 }
 
 function toolStatusOf(value: unknown): ToolStatus {
@@ -105,6 +125,9 @@ export function blockToPart(block: WireBlock): TranscriptPart | undefined {
       error: str(block.progress?.errorMessage),
       failure: failureOf(block.progress?.failure),
       feedback: str(block.progress?.feedback),
+      refusalSource: refusalSourceOf(block.progress?.refusalSource),
+      policyDetail: str(block.progress?.policyDetail),
+      refusalClass: str(block.progress?.refusalClass),
     },
   }
 }
@@ -120,7 +143,13 @@ export function wireToMessage(raw: WireMessage): TranscriptMessage | undefined {
       return part ? [part] : []
     })
     .sort(byOrder)
-  return { id, order: orderOf(raw.order), role: raw.role === "user" ? "user" : "assistant", parts }
+  return {
+    id,
+    order: orderOf(raw.order),
+    role: raw.role === "user" ? "user" : "assistant",
+    parts,
+    policyStop: policyStopOf(raw.finishReason),
+  }
 }
 
 export function snapshotToMessages(raw: unknown[]): TranscriptMessage[] {
@@ -138,11 +167,14 @@ export function upsertMessage(messages: TranscriptMessage[], raw: WireMessage): 
   if (!id) return messages
   const role: TranscriptMessage["role"] = raw.role === "user" ? "user" : "assistant"
   const order = orderOf(raw.order)
+  const policyStop = policyStopOf(raw.finishReason)
   const existing = messages.find((message) => message.id === id)
   if (existing) {
-    return messages.map((message) => (message.id === id ? { ...message, role, order } : message)).sort(byOrder)
+    return messages
+      .map((message) => (message.id === id ? { ...message, role, order, policyStop } : message))
+      .sort(byOrder)
   }
-  return [...messages, { id, order, role, parts: [] }].sort(byOrder)
+  return [...messages, { id, order, role, parts: [], policyStop }].sort(byOrder)
 }
 
 export function upsertBlock(messages: TranscriptMessage[], block: WireBlock): TranscriptMessage[] {
@@ -164,4 +196,25 @@ export function removeBlock(messages: TranscriptMessage[], messageId: string, bl
   return messages.map((message) =>
     message.id === messageId ? { ...message, parts: message.parts.filter((part) => part.id !== blockId) } : message,
   )
+}
+
+export type TurnPolicyStop = { readonly reason: PolicyStopReason; readonly action: string | undefined }
+
+function organisationClass(part: TranscriptPart): string | undefined {
+  const tool = part.tool
+  return tool?.status === "error" && tool.refusalSource === "organisation" ? tool.refusalClass : undefined
+}
+
+export function policyStops(messages: readonly TranscriptMessage[]): ReadonlyMap<string, TurnPolicyStop> {
+  const stops = new Map<string, TurnPolicyStop>()
+  const turn: { classes: string[] } = { classes: [] }
+  for (const message of messages) {
+    if (message.role === "user") {
+      turn.classes = []
+      continue
+    }
+    turn.classes = [...turn.classes, ...message.parts.flatMap((part) => organisationClass(part) ?? [])]
+    if (message.policyStop) stops.set(message.id, { reason: message.policyStop, action: turn.classes.at(-1) })
+  }
+  return stops
 }

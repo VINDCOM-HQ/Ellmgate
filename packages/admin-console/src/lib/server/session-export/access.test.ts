@@ -3,6 +3,7 @@ import { SessionExport } from "@vindcom/platform-core/schemas/session-export"
 import {
   canAccessExport,
   exportAuthority,
+  gatewayDeleteVerdict,
   departmentAncestryFromPath,
   parseExportId,
   type ExportAction,
@@ -224,5 +225,35 @@ describe("exportAuthority", () => {
       isAdmin: false,
       isContentReader: false,
     })
+  })
+})
+
+describe("gatewayDeleteVerdict", () => {
+  const ownerCannotDelete = { ...POLICY, ownerCanDelete: false }
+  const verdict = (who: ExportActor, rec: ExportRecord, policy = POLICY) =>
+    gatewayDeleteVerdict(who, rec, canAccessExport(who, rec, [], "delete", policy, NOW))
+
+  it("tells the owner a held copy is held even when owners may not delete", () => {
+    expect(verdict(actor({ userId: OWNER }), record({ legalHold: true }), ownerCannotDelete)).toBe("held")
+  })
+
+  it("tells the owner a held copy is held when owners may delete", () => {
+    expect(verdict(actor({ userId: OWNER }), record({ legalHold: true }))).toBe("held")
+  })
+
+  it("tells an admin a held copy is held", () => {
+    expect(verdict(actor({ userId: ALICE, isAdmin: true }), record({ legalHold: true }))).toBe("held")
+  })
+
+  it("does not reveal a held copy to someone with no right to it", () => {
+    expect(verdict(actor(), record({ legalHold: true }))).toBe("deny")
+  })
+
+  it("denies the owner an unheld copy when owners may not delete", () => {
+    expect(verdict(actor({ userId: OWNER }), record(), ownerCannotDelete)).toBe("deny")
+  })
+
+  it("deletes an unheld copy for the owner when owners may delete", () => {
+    expect(verdict(actor({ userId: OWNER }), record())).toBe("delete")
   })
 })

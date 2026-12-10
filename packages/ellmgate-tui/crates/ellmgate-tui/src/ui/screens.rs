@@ -283,6 +283,7 @@ pub(super) fn draw_config_gate(
         ConfigState::LicenseBlocked { .. } => " Licence blocked ",
         ConfigState::NoModels { .. } => " No models configured ",
         ConfigState::Failed { .. } => " Configuration error ",
+        ConfigState::EngineUpdateRequired => " Update required ",
         ConfigState::Ready => " Ready ",
     };
     let block = Block::new()
@@ -325,6 +326,14 @@ pub(super) fn draw_config_gate(
                 "Check your connection, then Enter / r retry \u{b7} q quit",
                 theme.dim,
             )));
+        }
+        ConfigState::EngineUpdateRequired => {
+            lines.push(Line::from(Span::styled(
+                ellmgate_app_core::policy_text::ENGINE_UPDATE_REQUIRED_MESSAGE,
+                theme.text,
+            )));
+            lines.push(Line::from(""));
+            lines.push(Line::from(Span::styled("q quit", theme.dim)));
         }
         ConfigState::Ready => {}
     }

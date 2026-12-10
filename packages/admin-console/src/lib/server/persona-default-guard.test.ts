@@ -31,9 +31,7 @@ const tenant = (extra: Record<string, unknown> = {}) => ({
 describe("PersonaDefaultGuard.refusal", () => {
   it("refuses deleting the last usable primary persona", () => {
     const rows = [persona("build"), persona("helper", { mode: "subagent" })]
-    expect(PersonaDefaultGuard.refusal(tenant(), rows, { kind: "delete", id: "build-id" })).toContain(
-      "no usable agent",
-    )
+    expect(PersonaDefaultGuard.refusal(tenant(), rows, { kind: "delete", id: "build-id" })).toContain("no usable agent")
   })
 
   it("refuses disabling, hiding or demoting the last usable primary persona", () => {

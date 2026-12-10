@@ -4,7 +4,7 @@ import { z } from "zod"
 import { db } from "#db"
 import { agentRegistrationTable } from "#schema"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, handleError, parseInput } from "#lib/server/api-utils.ts"
 import { isIntegrationAgentType } from "#lib/server/integration-service-user.ts"
 import { isUuidString } from "#lib/server/idp-directory.ts"
@@ -13,7 +13,7 @@ import { integrationPrincipalManaged } from "#lib/server/principal-refusals.ts"
 
 const agentIdSchema = z.string().uuid()
 
-type Registration = { id: string; userId: string; agentType: string; revokedAt: Date | null }
+type Registration = { id: string; userId: string; agentType: string; revokedAt: Date | null; revokedBy: string | null }
 
 async function loadRegistration(tenantId: string, agentId: string): Promise<Registration> {
   const [registration] = await db()
@@ -22,6 +22,7 @@ async function loadRegistration(tenantId: string, agentId: string): Promise<Regi
       userId: agentRegistrationTable.userId,
       agentType: agentRegistrationTable.agentType,
       revokedAt: agentRegistrationTable.revokedAt,
+      revokedBy: agentRegistrationTable.revokedBy,
     })
     .from(agentRegistrationTable)
     .where(and(eq(agentRegistrationTable.id, agentId), eq(agentRegistrationTable.tenantId, tenantId)))
@@ -42,9 +43,10 @@ export const POST: RequestHandler = async ({ request, params }) => {
     }
 
     const revokedAt = new Date(nowMs())
+    const revokedBy = isUuidString(auth.userId) ? auth.userId : null
     const [updated] = await db()
       .update(agentRegistrationTable)
-      .set({ revokedAt, revokedBy: isUuidString(auth.userId) ? auth.userId : null })
+      .set({ revokedAt, revokedBy })
       .where(
         and(
           eq(agentRegistrationTable.id, agentId),
@@ -54,16 +56,14 @@ export const POST: RequestHandler = async ({ request, params }) => {
       )
       .returning({ revokedAt: agentRegistrationTable.revokedAt })
 
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       action: "revoke",
       resource: "agent_registration",
       resourceId: agentId,
-      details: {
-        userId: registration.userId,
-        agentType: registration.agentType,
-        before: { revoked: false },
-        after: { revoked: true },
-      },
+      before: registration,
+      after: { ...registration, revokedAt: updated?.revokedAt ?? revokedAt, revokedBy },
+      fields: ["revokedAt"],
+      details: { userId: registration.userId, agentType: registration.agentType },
     })
     return Response.json({ data: { id: agentId, revokedAt: (updated?.revokedAt ?? revokedAt).toISOString() } })
   } catch (e) {
@@ -92,17 +92,14 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
         ),
       )
 
-    await auditLog(auth, request, 204, {
+    await recordConsoleChange(auth, request, 204, {
       action: "restore",
       resource: "agent_registration",
       resourceId: agentId,
-      details: {
-        userId: registration.userId,
-        agentType: registration.agentType,
-        revokedAt: registration.revokedAt.toISOString(),
-        before: { revoked: true },
-        after: { revoked: false },
-      },
+      before: registration,
+      after: { ...registration, revokedAt: null, revokedBy: null },
+      fields: ["revokedAt"],
+      details: { userId: registration.userId, agentType: registration.agentType },
     })
     return new Response(null, { status: 204 })
   } catch (e) {

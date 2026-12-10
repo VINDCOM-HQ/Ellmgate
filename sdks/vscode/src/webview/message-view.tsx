@@ -2,9 +2,21 @@ import { renderMarkdown } from "./markdown"
 import { logoMark } from "./logo"
 import { ChevronRightIcon } from "./icons"
 import type { ToolInfo, TranscriptMessage, TranscriptPart } from "./store"
-import { classifyToolDenial, denialDetail, type ToolDenial } from "./tool-denial"
+import { policyStops, type TurnPolicyStop } from "./transcript-map"
+import { PolicyBlockNotice, type PolicyChoiceOffer } from "./policy-view"
+import {
+  classifyToolDenial,
+  denialDetail,
+  denialPolicyDetail,
+  POLICY_DETAIL_SUMMARY,
+  type ToolDenial,
+} from "./tool-denial"
 
-export function Transcript(props: { messages: TranscriptMessage[]; streaming: boolean }) {
+export function Transcript(props: {
+  messages: TranscriptMessage[]
+  streaming: boolean
+  policyChoice?: PolicyChoiceOffer
+}) {
   if (props.messages.length === 0) {
     return props.streaming ? (
       <div class="eg-transcript">
@@ -14,17 +26,30 @@ export function Transcript(props: { messages: TranscriptMessage[]; streaming: bo
   }
   const lastIndex = props.messages.length - 1
   const awaitingAssistant = props.streaming && props.messages[lastIndex]?.role !== "assistant"
+  const stops = policyStops(props.messages)
+  const offer = props.streaming ? undefined : props.policyChoice
   return (
     <div class="eg-transcript">
       {props.messages.map((message, index) => (
-        <MessageRow key={message.id} message={message} active={props.streaming && index === lastIndex} />
+        <MessageRow
+          key={message.id}
+          message={message}
+          active={props.streaming && index === lastIndex}
+          stop={stops.get(message.id)}
+          offer={index === lastIndex ? offer : undefined}
+        />
       ))}
       {awaitingAssistant ? <StreamingCue /> : null}
     </div>
   )
 }
 
-function MessageRow(props: { message: TranscriptMessage; active: boolean }) {
+function MessageRow(props: {
+  message: TranscriptMessage
+  active: boolean
+  stop?: TurnPolicyStop
+  offer?: PolicyChoiceOffer
+}) {
   const { message } = props
   if (message.role === "user") {
     return (
@@ -43,6 +68,7 @@ function MessageRow(props: { message: TranscriptMessage; active: boolean }) {
       <img class="eg-agent-logo" src={logoMark} alt="Ellmgate" draggable={false} />
       <div class="eg-agent-body">
         {showTyping ? <TypingDots /> : message.parts.map((part) => <AssistantPart key={part.id} part={part} />)}
+        {props.stop ? <PolicyBlockNotice stop={props.stop} offer={props.offer} /> : null}
       </div>
     </div>
   )
@@ -73,11 +99,32 @@ function AssistantPart(props: { part: TranscriptPart }) {
   return null
 }
 
+function toolDenialOf(tool: ToolInfo): ToolDenial | undefined {
+  if (tool.status !== "error") return undefined
+  return classifyToolDenial({
+    failure: tool.failure,
+    feedback: tool.feedback,
+    errorMessage: tool.error,
+    refusalSource: tool.refusalSource,
+    policyDetail: tool.policyDetail,
+  })
+}
+
+function PolicyDetail(props: { detail: string }) {
+  return (
+    <details class="eg-reasoning eg-tool-policy-detail">
+      <summary>{POLICY_DETAIL_SUMMARY}</summary>
+      <div class="eg-reasoning-body">{props.detail}</div>
+    </details>
+  )
+}
+
 function ToolCard(props: { tool: ToolInfo }) {
   const { tool } = props
-  const denial = tool.status === "error" ? classifyToolDenial(tool.failure, tool.feedback, tool.error) : undefined
+  const denial = toolDenialOf(tool)
   const modifier = denial?.label ?? tool.status
   const detail = denial ? denialDetail(denial) : undefined
+  const policyDetail = denial ? denialPolicyDetail(denial) : undefined
   return (
     <div class={`eg-tool eg-tool--${modifier}`}>
       <div class="eg-tool-head">
@@ -95,6 +142,7 @@ function ToolCard(props: { tool: ToolInfo }) {
       ) : tool.status === "error" && tool.error ? (
         <div class="eg-tool-denial">{clamp(tool.error)}</div>
       ) : null}
+      {policyDetail ? <PolicyDetail detail={policyDetail} /> : null}
       {tool.output ? <pre class="eg-tool-output">{clamp(tool.output)}</pre> : null}
     </div>
   )

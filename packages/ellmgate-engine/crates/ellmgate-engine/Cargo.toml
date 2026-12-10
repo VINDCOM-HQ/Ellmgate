@@ -85,9 +85,10 @@ ellmgate-declarative = { path = "../../../declarative-rs" }
 ellmgate-eid = { path = "../../../eid-rs", features = ["serde"] }
 ellmgate-engine-store = { path = "../../../engine-store-rs" }
 ellmgate-engine-config = { path = "../../../engine-config-rs" }
+ellmgate-office = { path = "../../../office-rs" }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1.1", features = ["fs"] }
+rustix = { version = "1.1", features = ["fs", "process", "thread"] }
 libc = "0.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]

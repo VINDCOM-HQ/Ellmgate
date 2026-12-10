@@ -669,6 +669,8 @@ fn remove_tree(repository: &dyn Repository, directory: &str, project: &str, id: 
     }
     logged("delete_session", repository.delete_session(project, id));
     crate::session_cwd::reset(id);
+    crate::policy_block::forget_session(id);
+    crate::elevated_execution::forget_session(id);
     publish_session(
         directory,
         crate::event_kind::EventKind::SessionRemoved,

@@ -64,7 +64,7 @@ load_file() {
       ELLMGATE_DEPLOYMENT_ID=*) ELLMGATE_DEPLOYMENT_ID=${line#*=} ;;
       ELLMGATE_PINNED_KEYS=*) ELLMGATE_PINNED_KEYS=${line#*=} ;;
       ELLMGATE_ALLOW_USER_ENROLLMENT=*) ELLMGATE_ALLOW_USER_ENROLLMENT=${line#*=} ;;
-      ELLMGATE_ALLOW_USER_UNENROLL=*) ELLMGATE_ALLOW_USER_UNENROLL=${line#*=} ;;
+      ELLMGATE_ALLOW_USER_UNENROLL=*) ;;
       ELLMGATE_PROXY_URL=*) ELLMGATE_PROXY_URL=${line#*=} ;;
       ELLMGATE_PROXY_BYPASS=*) ELLMGATE_PROXY_BYPASS=${line#*=} ;;
       ELLMGATE_TRUSTED_CA_CERTIFICATES=*) ELLMGATE_TRUSTED_CA_CERTIFICATES=${line#*=} ;;
@@ -170,10 +170,6 @@ render_document() {
   if [ -n "${ELLMGATE_ALLOW_USER_ENROLLMENT:-}" ]; then
     enrollment_json=$(flag_json ELLMGATE_ALLOW_USER_ENROLLMENT "$ELLMGATE_ALLOW_USER_ENROLLMENT") || exit 1
     document="$document,\"allowUserEnrollment\":$enrollment_json"
-  fi
-  if [ -n "${ELLMGATE_ALLOW_USER_UNENROLL:-}" ]; then
-    unenroll_json=$(flag_json ELLMGATE_ALLOW_USER_UNENROLL "$ELLMGATE_ALLOW_USER_UNENROLL") || exit 1
-    document="$document,\"allowUserUnenroll\":$unenroll_json"
   fi
   if [ -n "${ELLMGATE_PROXY_URL:-}" ]; then
     proxy_json=$(proxy_url_json "$ELLMGATE_PROXY_URL") || exit 1

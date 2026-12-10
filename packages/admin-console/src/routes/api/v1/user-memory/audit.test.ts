@@ -101,7 +101,10 @@ describe("user memory audit", () => {
       resource: "user_memory",
       resourceId: MEMORY_ID,
       action: "memory.create",
-      details: { after: { category: "preference", source: "explicit" }, contentLength: SECRET_CONTENT.length },
+      details: {
+        contentLength: SECRET_CONTENT.length,
+        change: { v: 1, fields: ["content", "category", "source", "confidence"], masked: ["content", "category", "source", "confidence"] },
+      },
     })
     const serialised = JSON.stringify(audits)
     expect(serialised).not.toContain("4242")
@@ -116,11 +119,11 @@ describe("user memory audit", () => {
       resource: "user_memory",
       resourceId: DB_USER_ID,
       action: "memory.clear",
-      details: { before: { count: 3 }, after: { count: 0 } },
+      details: { clearedCount: 3, change: { v: 1, fields: ["memories"], masked: ["memories"] } },
     })
   })
 
-  it("audits a profile update with before and after but only keyword counts", async () => {
+  it("audits a profile update by field name and only a keyword count", async () => {
     profiles.before = profileFixture()
     const res = await profile.PATCH(jsonRequest("PATCH", { expertiseLevel: "senior", domainKeywords: ["a", "b", "c"] }))
     expect(res.status).toBe(200)
@@ -129,9 +132,8 @@ describe("user memory audit", () => {
       resourceId: PROFILE_ID,
       action: "profile.update",
       details: {
-        before: { expertiseLevel: "mid", domainKeywordCount: 2 },
-        after: { expertiseLevel: "senior", domainKeywordCount: 3 },
-        changed: ["expertiseLevel", "domainKeywordCount"],
+        domainKeywordCount: 3,
+        change: { v: 1, fields: ["expertiseLevel", "domainKeywords"], masked: ["expertiseLevel", "domainKeywords"] },
       },
     })
     expect(JSON.stringify(audits)).not.toContain("nightjar")

@@ -45,18 +45,19 @@ They call the engine only when it is present (or, on Windows, given or found), a
 
 ## Machine Policy Values
 
-Every platform carries the same eight values:
+Every platform carries the same seven values:
 
-| Value                   | Windows (`HKLM\SOFTWARE\Policies\Ellmgate`, 64-bit view) | macOS profile | `enrollment.json` field         | Required | Meaning                                                                                    |
-| ----------------------- | -------------------------------------------------------- | ------------- | ------------------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `ConsoleUrl`            | `REG_SZ`                                                 | string        | `consoleUrl` (string)           | Yes      | HTTPS URL of your admin console                                                            |
-| `ExpectedDeploymentId`  | `REG_SZ`                                                 | string        | `expectedDeploymentId`          | No       | Lowercase UUID of the deployment the device must be bound to                               |
-| `PinnedKeys`            | `REG_SZ` holding JSON text                               | string (JSON) | `pinnedKeys` (array)            | No       | One to four configuration-signing keys `[{"kid":"k1_…","publicKey":"…"}]`                  |
-| `AllowUserEnrollment`   | `REG_DWORD` 0 or 1                                       | boolean       | `allowUserEnrollment`           | No       | `0`/false: only the machine enrolment record is trusted. Default true                      |
-| `AllowUserUnenroll`     | `REG_DWORD` 0 or 1                                       | boolean       | `allowUserUnenroll`             | No       | `0`/false: users cannot unenrol; an administrator must. Default true                       |
-| `ProxyUrl`              | `REG_SZ`                                                 | string        | `proxyUrl` (string)             | No       | First-contact proxy, `http://` or `https://` with a host and optional port, no credentials |
-| `ProxyBypass`           | `REG_SZ` holding JSON text                               | string (JSON) | `proxyBypass` (array)           | No       | Hosts reached without the proxy, for example `["corp.example.com","10.0.0.0/8","<local>"]` |
-| `TrustedCaCertificates` | `REG_SZ` holding JSON text                               | string (JSON) | `trustedCaCertificates` (array) | No       | One to ten PEM certificate authorities, line breaks written as `\n`                        |
+| Value                   | Windows (`HKLM\SOFTWARE\Policies\Ellmgate`, 64-bit view) | macOS profile | `enrollment.json` field         | Required | Meaning                                                                                                                 |
+| ----------------------- | -------------------------------------------------------- | ------------- | ------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `ConsoleUrl`            | `REG_SZ`                                                 | string        | `consoleUrl` (string)           | Yes      | HTTPS URL of your admin console                                                                                         |
+| `ExpectedDeploymentId`  | `REG_SZ`                                                 | string        | `expectedDeploymentId`          | No       | Lowercase UUID of the deployment the device must be bound to                                                            |
+| `PinnedKeys`            | `REG_SZ` holding JSON text                               | string (JSON) | `pinnedKeys` (array)            | No       | One to four configuration-signing keys `[{"kid":"k1_…","publicKey":"…"}]`                                               |
+| `AllowUserEnrollment`   | `REG_DWORD` 0 or 1                                       | boolean       | `allowUserEnrollment`           | No       | `0`/false: only the machine enrolment record is trusted, and an elevated per-account enrolment is refused. Default true |
+| `ProxyUrl`              | `REG_SZ`                                                 | string        | `proxyUrl` (string)             | No       | First-contact proxy, `http://` or `https://` with a host and optional port, no credentials                              |
+| `ProxyBypass`           | `REG_SZ` holding JSON text                               | string (JSON) | `proxyBypass` (array)           | No       | Hosts reached without the proxy, for example `["corp.example.com","10.0.0.0/8","<local>"]`                              |
+| `TrustedCaCertificates` | `REG_SZ` holding JSON text                               | string (JSON) | `trustedCaCertificates` (array) | No       | One to ten PEM certificate authorities, line breaks written as `\n`                                                     |
+
+The `AllowUserUnenroll` value (`allowUserUnenroll` in `enrollment.json`, `ELLMGATE_ALLOW_USER_UNENROLL` for the MSI, the policy helper and Salt) is retired: only an administrator can unenrol a device. A policy that still carries it stays valid and the engine ignores the value. Upgrading the enrolment policy MSI removes the registry value an earlier version wrote; a Group Policy object that set it from an older ADMX keeps writing it until you remove that setting.
 
 ### Where to copy the values
 
@@ -83,7 +84,7 @@ Rules the engine enforces:
 
 1. Copy `packaging/mdm/windows/admx/Ellmgate.admx` to `\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions\` and `en-US/Ellmgate.adml` to the `en-US` folder beneath it (or to `%WINDIR%\PolicyDefinitions` for local policy).
 2. In the Group Policy Management Editor open **Computer Configuration → Administrative Templates → Ellmgate → Device enrolment**.
-3. Enable **Admin console URL** and enter the URL. Optionally enable **Pinned configuration-signing keys** (JSON text, single line), **Expected deployment ID**, **Allow user enrolment** and **Allow user unenrolment** (Disabled writes `0`).
+3. Enable **Admin console URL** and enter the URL. Optionally enable **Pinned configuration-signing keys** (JSON text, single line), **Expected deployment ID**, **Allow user enrolment** (Disabled writes `0`). **Allow user unenrolment** is retired and has no effect.
 
 Each text value is its own policy with a required text box, so an unconfigured value is absent rather than an empty string (which the engine would reject).
 
@@ -109,7 +110,6 @@ Intune Settings Catalog custom OMA-URI policies are not needed; the ingested tem
 | `ELLMGATE_DEPLOYMENT_ID`           | Lowercase UUID from the console's **This deployment** card (recommended; required for machine token redemption)                                                                                                                                                                                                                                                                                                                                                  |
 | `ELLMGATE_PINNED_KEYS`             | Optional JSON text, written verbatim as `REG_SZ`                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `ELLMGATE_ALLOW_USER_ENROLLMENT`   | Optional `0` or `1`                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `ELLMGATE_ALLOW_USER_UNENROLL`     | Optional `0` or `1`                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `ELLMGATE_PROXY_URL`               | Optional first-contact proxy written as `ProxyUrl`. Must start with `http://` or `https://` and must not contain credentials (no `@`)                                                                                                                                                                                                                                                                                                                            |
 | `ELLMGATE_PROXY_BYPASS`            | Optional JSON text written as `ProxyBypass`, for example `["corp.example.com","<local>"]`                                                                                                                                                                                                                                                                                                                                                                        |
 | `ELLMGATE_TRUSTED_CA_CERTIFICATES` | Optional JSON text written as `TrustedCaCertificates` (one to ten PEM certificates, line breaks as `\n`)                                                                                                                                                                                                                                                                                                                                                         |
@@ -282,7 +282,6 @@ ellmgate:
     deployment_id: 11111111-1111-4111-8111-111111111111
     pinned_keys: k1_i0AcqmKP3IJDfwws:7oyJqESFKdRpNQ3gCWCgbcP_MYvjjSZ3agiUTuSy6kU
     allow_user_enrollment: "false"
-    allow_user_unenroll: "false"
 ```
 
 The states hold no token: pillar names only the path of a token file that your secret tooling places as `root:root 0600` before the run (for example a `file.managed` from an encrypted pillar, in your own state). The helper refuses any other ownership or mode and deletes the file after redemption, whatever the outcome. Without a token file on a machine that is not enrolled, `enrol.sls` fails visibly rather than skipping.
@@ -313,7 +312,7 @@ Use this when a device leaves service, is reassigned, or must move to a differen
    - macOS: Jamf `decommission.sh`, then unscope the profile.
    - Linux: `apt-get purge ellmgate` or `dnf remove ellmgate` (both run the unenrolment); after `dnf remove`, also remove `/etc/ellmgate/enrollment.json` and `enrollment-record.json` through configuration management, because rpm has no purge.
 3. **Remove policy.** Unassign the GPO, Intune profile or configuration profile. The MSI removes `HKLM\SOFTWARE\Policies\Ellmgate` itself.
-4. **Users' local data.** Per-user anchors, device credentials and cached configuration are removed by user-scope unenrolment, or when the user profile is deleted.
+4. **Users' local data.** Per-user anchors, device credentials and cached configuration are removed by a user-scope unenrolment run from an elevated shell, or when the user profile is deleted.
 5. **Verify.** `ellmgate-engine enrollment status --machine --json` reports `unenrolled`; the device no longer appears as active in the console.
 
 To move a fleet to a rebuilt console without the recovery key, publish the new `ConsoleUrl`, `ExpectedDeploymentId` and `PinnedKeys`, then re-enrol with fresh machine records; a stored anchor for the old deployment is replaced only by a newer enrolment record, never by policy alone.

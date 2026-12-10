@@ -53,7 +53,8 @@ pub async fn session_unrevert(
         let Some(root) = capture_root(&state) else {
             return RepoError::Locked.into_response();
         };
-        let worktree = crate::project::worktree(&directory);
+        crate::snapshot_queue::settle_directory(&state, &directory).await;
+        let worktree = crate::project::worktree_off_runtime(&directory).await;
         let directory = directory.clone();
         let _ = crate::blocking::spawn_blocking(move || {
             crate::tree_capture::restore(&root, &worktree, &directory, &snapshot)
@@ -215,6 +216,7 @@ pub async fn session_revert(
     let Some(target_message) = input.get("messageId").and_then(Value::as_str) else {
         return Json(session).into_response();
     };
+    crate::snapshot_queue::settle_directory(&state, &directory).await;
     let all = assemble_messages(&state, &directory, &id);
     let Some(plan) = plan_revert(
         &all,
@@ -231,7 +233,7 @@ pub async fn session_revert(
         .and_then(|revert| revert.get("snapshot"))
         .and_then(Value::as_str)
         .map(str::to_string);
-    let worktree = crate::project::worktree(&directory);
+    let worktree = crate::project::worktree_off_runtime(&directory).await;
     let (snapshot, result) =
         undo_files(root, worktree, directory.clone(), existing, plan.patches).await;
     if !result.ok {
@@ -333,6 +335,9 @@ pub async fn session_revert_preview(
     let directory = config::request_directory(&headers);
     let message_id = input.get("messageId").and_then(Value::as_str).unwrap_or("");
     let tracked = snapshots_tracked(&directory);
+    if tracked {
+        crate::snapshot_queue::settle_directory(&state, &directory).await;
+    }
     let all = assemble_messages(&state, &directory, &id);
     let Some(target_idx) = all.iter().position(|message| {
         message
@@ -345,9 +350,17 @@ pub async fn session_revert_preview(
             .into_response();
     };
     let range = &all[target_idx..];
-    let worktree = crate::project::worktree(&directory);
     let diffs = match (tracked, crate::tree_capture::root_for(&state.storage)) {
-        (true, Some(root)) => compute_diff(&root, &worktree, &directory, range),
+        (true, Some(root)) => {
+            let messages = range.to_vec();
+            let directory = directory.clone();
+            crate::blocking::spawn_blocking(move || {
+                let worktree = crate::project::worktree(&directory);
+                compute_diff(&root, &worktree, &directory, &messages)
+            })
+            .await
+            .unwrap_or_default()
+        }
         _ => Vec::new(),
     };
     Json(json!({

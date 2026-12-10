@@ -343,6 +343,9 @@ describe("POST /api/v1/mcp-oauth-clients — the pasted application, the spec's 
     expect(entry?.details?.operation).toBe("mcp.oauth_client.create")
     expect(JSON.stringify(entry?.details)).not.toContain("super-secret-value")
     expect(JSON.stringify(entry?.details)).not.toContain("3MVG9.abc")
+    const change = entry?.details?.change as { fields: string[]; masked: string[] } | undefined
+    expect(change?.fields).toEqual(expect.arrayContaining(["label", "issuer", "clientId", "clientSecret"]))
+    expect(change?.masked).toContain("clientSecret")
   })
 
   test("a public pre-registered client may skip the secret only by declaring no auth method", async () => {

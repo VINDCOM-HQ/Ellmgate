@@ -7,6 +7,7 @@ pub const SPECIFICITY_PARITY_FIXTURE: &str =
 const ALLOW: &str = "allow";
 const ASK: &str = "ask";
 const ASK_ALLOW_SESSION: &str = "ask_allow_session";
+const ASK_EVERY_TIME: &str = "ask_every_time";
 const DENY: &str = "deny";
 const STAR: char = '*';
 const QUESTION: char = '?';
@@ -16,6 +17,7 @@ pub enum RuleAction {
     Allow,
     AskAllowSession,
     Ask,
+    AskEveryTime,
     Deny,
 }
 
@@ -25,9 +27,20 @@ impl RuleAction {
         match action {
             ALLOW => Self::Allow,
             ASK => Self::Ask,
+            ASK_EVERY_TIME => Self::AskEveryTime,
             ASK_ALLOW_SESSION => Self::AskAllowSession,
             _ => Self::Deny,
         }
+    }
+
+    #[must_use]
+    pub const fn offers_session_approval(self) -> bool {
+        matches!(self, Self::Ask | Self::AskAllowSession)
+    }
+
+    #[must_use]
+    pub const fn prompts(self) -> bool {
+        matches!(self, Self::Ask | Self::AskAllowSession | Self::AskEveryTime)
     }
 
     #[must_use]
@@ -41,6 +54,7 @@ impl RuleAction {
             Self::Allow => ALLOW,
             Self::AskAllowSession => ASK_ALLOW_SESSION,
             Self::Ask => ASK,
+            Self::AskEveryTime => ASK_EVERY_TIME,
             Self::Deny => DENY,
         }
     }

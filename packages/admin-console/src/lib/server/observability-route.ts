@@ -4,8 +4,8 @@ import type {
   ObservabilityRouteHandler,
 } from "@vindcom/platform-core/enterprise-contracts/observability-console"
 import { handleError } from "#lib/server/api-utils.ts"
-import { auditLog } from "#lib/server/audit.ts"
 import type { AuthContext } from "#lib/server/auth.ts"
+import { consoleChangeSink } from "#lib/server/console-change.ts"
 import { getMergedPermissionFlags } from "#lib/server/department-auth.ts"
 import { requireObservabilityConsole } from "#lib/server/enterprise/loaders/observability-console.ts"
 import { resolveObservabilityAccess } from "#lib/server/observability-access.ts"
@@ -39,7 +39,7 @@ export function observabilityRouteContext(
     permissionFlags: () => getMergedPermissionFlags(auth),
     observabilityAccess: () => resolveObservabilityAccess(auth),
     evidenceAccess: () => resolveObservabilityEvidenceAccess(auth),
-    audit: (status, entry) => auditLog(auth, event.request, status, entry),
+    audit: consoleChangeSink(auth, event.request),
   }
 }
 

@@ -30,6 +30,9 @@ impl AuthState {
     }
 }
 
+pub const ENGINE_UPDATE_REQUIRED_MESSAGE: &str =
+    "Your organisation's policy needs a newer version of Ellmgate. Ask your IT team to update it.";
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum ConfigState {
     #[default]
@@ -45,6 +48,7 @@ pub enum ConfigState {
         reason: String,
         message: String,
     },
+    EngineUpdateRequired,
 }
 
 impl ConfigState {
@@ -74,6 +78,7 @@ impl ConfigState {
             ConfigState::LicenseBlocked { message }
             | ConfigState::NoModels { message }
             | ConfigState::Failed { message, .. } => Some(message.as_str()),
+            ConfigState::EngineUpdateRequired => Some(ENGINE_UPDATE_REQUIRED_MESSAGE),
             _ => None,
         }
     }
@@ -138,5 +143,14 @@ mod tests {
             assert!(state.message().is_some());
         }
         assert_eq!(not_activated.message(), Some("activate a licence"));
+    }
+
+    #[test]
+    fn an_engine_update_blocks_without_a_retry() {
+        let state = ConfigState::EngineUpdateRequired;
+        assert!(state.blocks_ui());
+        assert!(!state.is_retryable());
+        assert!(!state.is_in_progress());
+        assert_eq!(state.message(), Some(ENGINE_UPDATE_REQUIRED_MESSAGE));
     }
 }

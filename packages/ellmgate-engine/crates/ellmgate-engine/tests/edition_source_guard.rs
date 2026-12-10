@@ -7,9 +7,6 @@ const MINIMUM_SCANNED_FILES: usize = 100;
 
 const ENTERPRISE_IDENTIFIERS: &[&str] = &[
     "courier",
-    "hivemind",
-    "hive_mind",
-    "HIVEMIND_",
     "subject_context",
     "subject-context",
     "OutboundMasker",
@@ -43,6 +40,11 @@ const ENTERPRISE_IDENTIFIERS: &[&str] = &[
     "ReportEventW",
     "openlog",
     "/dev/log",
+    "typst",
+    "_office_render::",
+    "office-render-rs",
+    "EnterpriseOfficeRender",
+    "documentRendering",
 ];
 
 const PERMANENT_COMMUNITY_CONTROLS: &[&str] = &[
@@ -51,15 +53,6 @@ const PERMANENT_COMMUNITY_CONTROLS: &[&str] = &[
 ];
 
 const EXPECTED_HITS: &[(&str, &str)] = &[("src/event_kind.rs", "session.secret.detected")];
-
-const TOOL_SEAM_EXPECTED_HITS: &[(&str, &str)] = &[
-    ("src/agent.rs", "hive_mind"),
-    ("src/prompt/turn.rs", "hive_mind"),
-    ("src/tool_catalog.rs", "hive_mind"),
-    ("src/tool_catalog.rs", "hivemind"),
-    ("src/tools/mod.rs", "hive_mind"),
-    ("src/tools/mod.rs", "hivemind"),
-];
 
 const TEST_ONLY_DIRECTORY_NAMES: &[&str] = &["tests", "test_support"];
 const TEST_ONLY_FILE_NAMES: &[&str] = &["tests.rs", "test_support.rs"];
@@ -512,7 +505,7 @@ fn actual_hits(scan: &CrateScan) -> BTreeSet<(String, String)> {
 }
 
 fn all_expected_hits() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
-    EXPECTED_HITS.iter().chain(TOOL_SEAM_EXPECTED_HITS.iter())
+    EXPECTED_HITS.iter()
 }
 
 fn expected_hits() -> BTreeSet<(String, String)> {
@@ -564,7 +557,7 @@ fn every_listed_enterprise_hit_still_occurs_so_the_allowlist_only_shrinks() {
         .collect();
     assert!(
         stale.is_empty(),
-        "remove these entries from EXPECTED_HITS or TOOL_SEAM_EXPECTED_HITS, they no longer occur:\n{}",
+        "remove these entries from EXPECTED_HITS, they no longer occur:\n{}",
         as_allowlist_lines(&stale)
     );
 }
@@ -579,7 +572,7 @@ fn expected_hits_name_only_denied_identifiers_without_duplicates() {
     assert_eq!(
         expected_hits().len(),
         all_expected_hits().count(),
-        "EXPECTED_HITS and TOOL_SEAM_EXPECTED_HITS have duplicate entries"
+        "EXPECTED_HITS has duplicate entries"
     );
 }
 
@@ -599,7 +592,7 @@ fn permanent_community_controls_never_count_as_enterprise_hits() {
 
 #[test]
 fn lowercase_identifiers_match_any_case_and_mixed_case_identifiers_match_exactly() {
-    assert_eq!(identifiers_in("struct HiveMindClient;"), vec!["hivemind"]);
+    assert_eq!(identifiers_in("struct CourierClient;"), vec!["courier"]);
     assert!(identifiers_in("struct outboundmasker;").is_empty());
     assert_eq!(
         identifiers_in("struct OutboundMasker;"),

@@ -1,5 +1,49 @@
 import { describe, expect, it } from "bun:test"
-import { definedEnvironment, passthroughArgs, reservePorts, waitUntilHealthy } from "./e2e-local-support"
+import {
+  definedEnvironment,
+  passthroughArgs,
+  reservePorts,
+  waitUntilHealthy,
+  warmSnapshotStore,
+  type SnapshotStorePort,
+} from "./e2e-local-support"
+
+type PortCalls = { created: string[]; deleted: string[] }
+
+function snapshotPort(messageId: string | undefined, checkpointId: string | undefined) {
+  const calls: PortCalls = { created: [], deleted: [] }
+  const port: SnapshotStorePort = {
+    firstMessageId: async () => messageId,
+    createCheckpoint: async (anchor) => {
+      calls.created.push(anchor)
+      return checkpointId
+    },
+    deleteCheckpoint: async (id) => {
+      calls.deleted.push(id)
+    },
+  }
+  return { calls, port }
+}
+
+describe("warmSnapshotStore", () => {
+  it("captures the project once through a checkpoint on the seeded message, then removes it", async () => {
+    const { calls, port } = snapshotPort("mg_seed", "cp_warm")
+    expect(await warmSnapshotStore(port)).toBe(true)
+    expect(calls).toEqual({ created: ["mg_seed"], deleted: ["cp_warm"] })
+  })
+
+  it("reports nothing warmed when the engine takes no snapshot of the project", async () => {
+    const { calls, port } = snapshotPort("mg_seed", undefined)
+    expect(await warmSnapshotStore(port)).toBe(false)
+    expect(calls).toEqual({ created: ["mg_seed"], deleted: [] })
+  })
+
+  it("refuses to run without a seeded message to anchor the checkpoint", async () => {
+    const { calls, port } = snapshotPort(undefined, "cp_warm")
+    await expect(warmSnapshotStore(port)).rejects.toThrow("the seeded session has no message")
+    expect(calls).toEqual({ created: [], deleted: [] })
+  })
+})
 
 describe("reservePorts", () => {
   it("returns distinct usable ports", () => {

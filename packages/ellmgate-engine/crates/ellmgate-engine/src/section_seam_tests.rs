@@ -57,11 +57,33 @@ fn the_hooks_read_the_typed_extensions_of_the_signed_cache() {
 }
 
 #[test]
-fn extensions_that_do_not_match_the_schema_are_not_applied() {
-    let managed = json!({ "extensions": { "unknownSection": { "enabled": true } } });
-    assert_eq!(managed_extensions(&managed), Extensions::default());
+fn a_named_extension_section_reaches_the_hooks_unchanged() {
+    let managed = json!({ "extensions": { "exampleExtension": { "enabled": true } } });
+    let extensions = managed_extensions(&managed);
+    assert_eq!(
+        extensions.section("exampleExtension"),
+        json!({ "enabled": true }).as_object()
+    );
     let result = applied(&managed, &EchoSections { key: "orgSearch" });
-    assert_eq!(result.get("orgSearch"), Some(&json!({})));
+    assert_eq!(
+        result.get("orgSearch"),
+        Some(&json!({ "exampleExtension": { "enabled": true } }))
+    );
+}
+
+#[test]
+fn extensions_that_do_not_match_the_schema_are_not_applied() {
+    for extensions in [
+        json!({ "Bad-Name": { "enabled": true } }),
+        json!({ "exampleExtension": true }),
+        json!({ "exampleExtension": ["enabled"] }),
+        json!({ "shadowAiCatalogue": "latest" }),
+    ] {
+        let managed = json!({ "extensions": extensions });
+        assert_eq!(managed_extensions(&managed), Extensions::default());
+        let result = applied(&managed, &EchoSections { key: "orgSearch" });
+        assert_eq!(result.get("orgSearch"), Some(&json!({})));
+    }
 }
 
 #[test]

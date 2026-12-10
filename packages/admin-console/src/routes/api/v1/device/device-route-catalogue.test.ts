@@ -10,6 +10,7 @@ const VERB_SEGMENT =
 
 const GATED: ReadonlyArray<string> = [
   "POST /api/v1/device/audit-events",
+  "POST /api/v1/device/audit-reports",
   "POST /api/v1/device/bootstrap",
   "HEAD /api/v1/device/config",
   "GET /api/v1/device/config",
@@ -26,6 +27,9 @@ const PROOF_PROTOCOL: ReadonlyArray<string> = [
   "POST /api/v1/device/machine-attestations",
   "POST /api/v1/device/user-keys",
   "POST /api/v1/device/user-key-relinquishments",
+  "POST /api/v1/device/agent-heartbeats",
+  "GET /api/v1/device/agent-policies",
+  "POST /api/v1/device/agent-inventories",
 ]
 
 const BOT_HOST: ReadonlyArray<string> = [

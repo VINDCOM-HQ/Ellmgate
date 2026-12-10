@@ -69,6 +69,12 @@ $serviceControls = if ($controlTables.Count -gt 0) {
     [ordered]@{ name = $row[0]; event = [int]$row[1] }
   }
 }
+$configTables = Get-Rows $database 'SELECT `Name` FROM `_Tables` WHERE `Name` = ''MsiServiceConfig''' 1
+$serviceConfigs = if ($configTables.Count -gt 0) {
+  foreach ($row in (Get-Rows $database 'SELECT `Name`, `Event`, `ConfigType`, `Argument` FROM `MsiServiceConfig`' 4)) {
+    [ordered]@{ name = $row[0]; event = [int]$row[1]; configType = [int]$row[2]; argument = $row[3] }
+  }
+}
 
 $result = [ordered]@{
   properties    = $properties
@@ -81,6 +87,7 @@ $result = [ordered]@{
   files         = @($files)
   services      = @($services)
   serviceControls = @($serviceControls)
+  serviceConfigs = @($serviceConfigs)
 }
 
 $result | ConvertTo-Json -Depth 6

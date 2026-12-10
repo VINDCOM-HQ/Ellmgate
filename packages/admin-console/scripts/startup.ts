@@ -8,13 +8,12 @@ import postgres from "postgres"
 import Redis from "ioredis"
 import { ensureDatabase, runMigrationChains } from "./run-migrations"
 import { consoleMigrationChains } from "./enterprise-console-migrations"
-import { findHiveMindMigrationsDir, runHiveMindMigrations } from "./run-hivemind-migrations"
+import { configuredExtensionDatabases, findExtensionDatabases, runExtensionDatabaseMigrations } from "./extension-databases"
 import { startupDependencyBypassEnabled } from "./startup-flags"
 import { bootLogger } from "./boot-logger"
 import { runBootRestore } from "./dr-restore-boot"
 
 const DATABASE_URL = process.env.DATABASE_URL
-const HIVEMIND_DATABASE_URL = process.env.HIVEMIND_DATABASE_URL
 const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379"
 const APP_ROOT = join(import.meta.dir, "..")
 
@@ -55,30 +54,27 @@ if (!skipDependencyChecks && DATABASE_URL) {
   }
 }
 
-const hiveMindMigrationsDir = HIVEMIND_DATABASE_URL ? await findHiveMindMigrationsDir(APP_ROOT) : null
+const extensionDatabases = skipDependencyChecks
+  ? []
+  : configuredExtensionDatabases(await findExtensionDatabases(APP_ROOT), process.env)
 
-if (!skipDependencyChecks && HIVEMIND_DATABASE_URL && !hiveMindMigrationsDir) {
-  bootLogger.info("startup: HiveMind is not part of this build; skipping HiveMind migrations")
-}
-
-if (!skipDependencyChecks && HIVEMIND_DATABASE_URL && hiveMindMigrationsDir) {
+for (const { database, url } of extensionDatabases) {
   try {
-    await ensureDatabase(HIVEMIND_DATABASE_URL)
+    await ensureDatabase(url)
   } catch (err) {
-    bootLogger.warn("startup: could not ensure HiveMind database exists", { error: err })
+    bootLogger.warn("startup: could not ensure extension database exists", { database: database.name, error: err })
   }
 
-  const hiveMindClient = postgres(HIVEMIND_DATABASE_URL, { max: 1 })
+  const extensionClient = postgres(url, { max: 1 })
   try {
-    await runHiveMindMigrations(hiveMindClient, {
-      migrationsDir: hiveMindMigrationsDir,
-      logPrefix: "[startup:hivemind]",
+    await runExtensionDatabaseMigrations(extensionClient, database, {
+      logPrefix: `[startup:${database.name}]`,
       failOnError: false,
     })
   } catch (err) {
-    bootLogger.error("startup: HiveMind migration runner failed", { error: err })
+    bootLogger.error("startup: extension database migration runner failed", { database: database.name, error: err })
   } finally {
-    await hiveMindClient.end()
+    await extensionClient.end()
   }
 }
 

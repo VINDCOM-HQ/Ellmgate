@@ -107,15 +107,15 @@ describe("getSessionContextMetrics", () => {
     expect(metrics.context?.total).toBe(100)
   })
 
-  test("memoizes by message and provider array identity", () => {
-    const messages = [assistant("a1", { input: 10, output: 10, reasoning: 10, read: 10, write: 10 }, 0.25)]
-    const providers = [{ id: "openai", models: [] }]
+  test("reflects usage that a store updates inside the same message array", () => {
+    const pending = assistant("a1", { input: 0, output: 0, reasoning: 0, read: 0, write: 0 }, 0)
+    const finished = assistant("a1", { input: 300, output: 5, reasoning: 0, read: 0, write: 0 }, 0)
+    const messages = [user("u1"), pending]
+    const providers = [{ id: "openai", models: [{ id: "gpt-4.1", limits: { contextTokens: 1000 } }] }]
 
-    const one = getSessionContextMetrics(messages, providers)
-    const two = getSessionContextMetrics(messages, providers)
-    const three = getSessionContextMetrics([...messages], providers)
-
-    expect(two).toBe(one)
-    expect(three).not.toBe(one)
+    expect(getSessionContextMetrics(messages, providers).context).toBeUndefined()
+    messages.splice(1, 1, finished)
+    expect(getSessionContextMetrics(messages, providers).context?.total).toBe(300)
+    expect(getSessionContextMetrics(messages, providers).context?.usage).toBe(30)
   })
 })

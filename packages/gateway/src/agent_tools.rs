@@ -15,7 +15,11 @@ use crate::ratelimit::RateLimiter;
 use crate::routes::chat::key_tool_allowlist::{KeyToolAllowance, offered_tools};
 use crate::tool_approval::audit::ApprovalAuditSink;
 use crate::tool_approval::gate::{ApprovalChannel, TurnApprovals};
-use crate::web::request::{parse_fetch_request, parse_search_request};
+use crate::tool_policy::{CallerToolPolicy, GatewayTool, GatewayToolKind, ToolEffect};
+use crate::tool_policy_gate::{
+    ContentFetchGuard, GatedCall, PolicyHops, WebAccessCall, gate_call, web_access_block,
+};
+use crate::web::request::{FetchRequest, SearchRequest, parse_fetch_request, parse_search_request};
 use crate::web::{WebCaller, WebError};
 use ellmgate_gateway_api::web::WebFetchResponse;
 
@@ -55,6 +59,11 @@ pub struct AgentToolRegistry {
     persona_name: String,
     provider_id: Option<String>,
     model_id: Option<String>,
+    subagent: Option<crate::subagent_model::SubagentModelScope>,
+    tool_policy: Option<CallerToolPolicy>,
+    tools_unavailable: bool,
+    task_budget: crate::subagent_model::TaskCallBudget,
+    content_denial_audited: std::sync::atomic::AtomicBool,
 }
 
 impl AgentToolRegistry {
@@ -71,9 +80,30 @@ impl AgentToolRegistry {
             model_id,
         } = attribution;
         let AgentToolSources { mcp, declarative } = sources;
-        let managed_tools = managed_tools(admin.as_ref(), &auth, &persona_name).await;
+        let (fetched, tool_policy) = tokio::join!(
+            managed_tools(admin.as_ref(), &auth, &persona_name),
+            load_tool_policy(admin.as_ref(), &auth)
+        );
+        let tools_unavailable = fetched.failed || tool_policy.is_none();
+        let managed_tools = if tool_policy.is_some() {
+            fetched.tools
+        } else {
+            Vec::new()
+        };
         let managed_policy = ManagedToolPolicy::from_tools(&managed_tools);
-        let managed = managed_tools_to_definitions(managed_tools);
+        let managed = managed_tools_to_definitions(managed_tools)
+            .into_iter()
+            .filter(|tool| {
+                tool_policy
+                    .as_ref()
+                    .is_some_and(|policy| !policy.withholds(&managed_tool(&tool.function.name)))
+            })
+            .collect();
+        let (mcp, declarative) = if tool_policy.is_some() {
+            (mcp, declarative)
+        } else {
+            (None, None)
+        };
 
         Self {
             mcp,
@@ -88,7 +118,120 @@ impl AgentToolRegistry {
             persona_name,
             provider_id,
             model_id,
+            subagent: None,
+            tool_policy,
+            tools_unavailable,
+            task_budget: crate::subagent_model::TaskCallBudget::new(),
+            content_denial_audited: std::sync::atomic::AtomicBool::new(false),
         }
+    }
+
+    pub(crate) async fn count_session_policy_blocks(
+        &self,
+        session_id: uuid::Uuid,
+        added: u32,
+    ) -> Option<u32> {
+        let counted = crate::policy_block::count_session_blocks_outcome(
+            self.rate_limiter.redis(),
+            self.auth.tenant(),
+            session_id,
+            added,
+        )
+        .await;
+        match counted {
+            Ok(total) => Some(total),
+            Err(failure) => {
+                if failure.report {
+                    let event = crate::tool_approval::audit::block_count_unavailable_event(
+                        &self.auth,
+                        crate::tool_policy_gate::request_id(),
+                        Some(session_id),
+                    );
+                    if let Err(error) = self.admin.post_tool_approval_audit(event).await {
+                        warn!(
+                            error = %error,
+                            "an unavailable session block counter could not be audited"
+                        );
+                    }
+                }
+                None
+            }
+        }
+    }
+
+    pub(crate) async fn audit_repeated_block(
+        &self,
+        end: &crate::policy_block::TurnPolicyEnd,
+        repeated: crate::tool_approval::audit::RepeatedBlocks,
+    ) {
+        warn!(
+            refusal_class = %end.refusal_class,
+            blocks = repeated.blocks,
+            limit = repeated.limit,
+            "the organisation policy blocked this session repeatedly and it is now on hold"
+        );
+        let Some(audit) = self.persona.audit.as_ref() else {
+            return;
+        };
+        audit
+            .record(crate::tool_approval::audit::AuditEntry {
+                approval_id: uuid::Uuid::new_v4(),
+                outcome: crate::tool_approval::audit::AuditedOutcome::RepeatedBlock,
+                tool_name: end.tool_name.clone(),
+                server_name: end.server_name.clone(),
+                policy: Some(crate::tool_approval::audit::PolicyBlockDetail {
+                    refusal_class: crate::tool_policy::contract_refusal_class(&end.refusal_class)
+                        .to_string(),
+                    repeated: Some(repeated),
+                }),
+            })
+            .await;
+    }
+
+    #[must_use]
+    pub fn tools_unavailable(&self) -> bool {
+        self.tools_unavailable
+    }
+
+    #[must_use]
+    pub(crate) fn policy_block_settings(&self) -> crate::admin::PolicyBlockSettings {
+        self.tool_policy
+            .as_ref()
+            .map(CallerToolPolicy::settings)
+            .unwrap_or_default()
+    }
+
+    fn mcp_tool<'a>(&self, registry: &McpRegistry, wire_name: &'a str) -> GatewayTool<'a> {
+        GatewayTool {
+            name: wire_name,
+            kind: GatewayToolKind::Mcp,
+            effect: registry.tool_effect(wire_name),
+        }
+    }
+
+    fn withheld(&self, tool: &GatewayTool<'_>) -> bool {
+        self.tool_policy
+            .as_ref()
+            .is_none_or(|policy| policy.withholds(tool))
+    }
+
+    async fn gate(
+        &self,
+        tool: &GatewayTool<'_>,
+        server_name: &str,
+        arguments: &str,
+    ) -> anyhow::Result<GatedCall> {
+        let Some(policy) = self.tool_policy.as_ref() else {
+            return Err(anyhow::anyhow!("{}", not_offered_message(tool.name)));
+        };
+        gate_call(
+            policy,
+            tool,
+            server_name,
+            arguments,
+            self.persona.audit.as_deref(),
+        )
+        .await
     }
 
     pub fn is_empty(&self) -> bool {
@@ -121,7 +264,11 @@ impl AgentToolRegistry {
 
     #[must_use]
     pub fn approval_fingerprint(&self) -> String {
-        approval_fingerprint(self.persona.rules.as_ref(), &self.managed_policy)
+        approval_fingerprint(
+            self.persona.rules.as_ref(),
+            &self.managed_policy,
+            self.tool_policy.as_ref(),
+        )
     }
 
     pub fn enable_approvals(
@@ -131,6 +278,13 @@ impl AgentToolRegistry {
     ) {
         self.persona.approvals = approvals.map(Arc::new);
         self.persona.audit = Some(audit);
+    }
+
+    pub(crate) fn enable_subagent_model(
+        &mut self,
+        scope: crate::subagent_model::SubagentModelScope,
+    ) {
+        self.subagent = Some(scope);
     }
 
     pub(crate) fn restrict_to(&mut self, allowance: KeyToolAllowance) -> ToolNarrowing {
@@ -154,10 +308,20 @@ impl AgentToolRegistry {
     pub fn tool_definitions(&self) -> Vec<ToolDefinition> {
         let mut tools = self.managed.clone();
         if let Some(registry) = &self.mcp {
-            tools.extend(registry.tool_definitions());
+            tools.extend(
+                registry
+                    .tool_definitions()
+                    .into_iter()
+                    .filter(|tool| !self.withheld(&self.mcp_tool(registry, &tool.function.name))),
+            );
         }
         if let Some(registry) = &self.declarative {
-            tools.extend(registry.tool_definitions());
+            tools.extend(
+                registry
+                    .tool_definitions()
+                    .into_iter()
+                    .filter(|tool| !self.withheld(&plugin_tool(&tool.function.name))),
+            );
         }
         offered_tools(tools, self.allowance.as_ref())
     }
@@ -179,36 +343,48 @@ impl AgentToolRegistry {
             && let Some(spec) = registry.find_tool(wire_name)
         {
             let server_name = spec.server_name.clone();
+            let gated = self
+                .gate(&self.mcp_tool(registry, wire_name), &server_name, arguments)
+                .await?;
             self.persona
-                .authorise(
+                .authorise_with(
                     PersonaCall {
                         wire_name,
                         arguments,
                         server_name: &server_name,
                         session_offer: registry.offers_session_approval(wire_name),
+                        decided_by: &gated.rule_key,
                     },
+                    gated.gate,
                     channel,
                 )
                 .await?;
-            self.guard_web_arguments(arguments).await?;
+            self.guard_web_arguments(wire_name, &server_name, arguments)
+                .await?;
             return self.call_mcp_tool(registry, wire_name, arguments).await;
         }
 
         if let Some(registry) = &self.declarative
             && let Some(plugin_name) = registry.plugin_name(wire_name)
         {
+            let gated = self
+                .gate(&plugin_tool(wire_name), plugin_name, arguments)
+                .await?;
             self.persona
-                .authorise(
+                .authorise_with(
                     PersonaCall {
                         wire_name,
                         arguments,
                         server_name: plugin_name,
-                        session_offer: false,
+                        session_offer: true,
+                        decided_by: &gated.rule_key,
                     },
+                    gated.gate,
                     channel,
                 )
                 .await?;
-            self.guard_web_arguments(arguments).await?;
+            self.guard_web_arguments(wire_name, plugin_name, arguments)
+                .await?;
             let executor = crate::declarative::ReqwestExecutor::new();
             return registry.call_tool(wire_name, arguments, &executor).await;
         }
@@ -216,16 +392,31 @@ impl AgentToolRegistry {
         if !self.offers_managed_tool(wire_name) {
             return Err(anyhow::anyhow!("{}", not_offered_message(wire_name)));
         }
-        let policy = self.managed_policy.gate(wire_name, arguments)?;
+        let prepared = self
+            .prepared_web_call(wire_name, arguments)
+            .map_err(anyhow::Error::new)?;
+        let policy_arguments = prepared
+            .as_ref()
+            .map_or_else(|| arguments.to_string(), PreparedWebCall::policy_arguments);
+        let gated = self
+            .gate(
+                &managed_tool(wire_name),
+                MANAGED_TOOL_SERVER,
+                &policy_arguments,
+            )
+            .await?;
         self.persona
-            .authorise_with(PersonaCall::managed(wire_name, arguments), policy, channel)
+            .authorise_with(
+                PersonaCall::managed(wire_name, arguments).decided_by(&gated.rule_key),
+                gated.gate,
+                channel,
+            )
             .await?;
 
-        if self.runs_managed_web_tool(wire_name) {
+        if let Some(prepared) = prepared {
             return self
-                .call_web_tool(wire_name, arguments)
-                .await
-                .map_err(anyhow::Error::new);
+                .call_web_tool(wire_name, prepared, &gated.rule_key)
+                .await;
         }
 
         self.admin
@@ -273,15 +464,37 @@ impl AgentToolRegistry {
             .map_err(anyhow::Error::from)
     }
 
-    async fn guard_web_arguments(&self, arguments: &str) -> anyhow::Result<()> {
-        crate::web::tool_args::guard_tool_arguments(
+    async fn guard_web_arguments(
+        &self,
+        wire_name: &str,
+        server_name: &str,
+        arguments: &str,
+    ) -> anyhow::Result<()> {
+        let guarded = crate::web::tool_args::guard_tool_arguments(
             &self.admin,
             self.auth.tenant(),
             self.auth.user(),
             arguments,
         )
-        .await
-        .map_err(anyhow::Error::new)
+        .await;
+        match guarded {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                Err(web_access_block(error, &self.web_access_call(wire_name, server_name)).await)
+            }
+        }
+    }
+
+    fn web_access_call<'a>(
+        &'a self,
+        tool_name: &'a str,
+        server_name: &'a str,
+    ) -> WebAccessCall<'a> {
+        WebAccessCall {
+            tool_name,
+            server_name,
+            audit: self.persona.audit.as_deref(),
+        }
     }
 
     pub fn runs_managed_web_tool(&self, wire_name: &str) -> bool {
@@ -296,23 +509,63 @@ impl AgentToolRegistry {
         managed_tool_offered(&self.managed, name)
     }
 
-    async fn call_web_tool(&self, wire_name: &str, arguments: &str) -> Result<String, WebError> {
-        if !self.offers_managed_tool(wire_name) {
-            return Err(WebError::invalid("name", not_offered_message(wire_name)));
+    fn prepared_web_call(
+        &self,
+        wire_name: &str,
+        arguments: &str,
+    ) -> Result<Option<PreparedWebCall>, WebError> {
+        if !self.runs_managed_web_tool(wire_name) {
+            return Ok(None);
         }
-        let raw = if arguments.trim().is_empty() {
-            "{}"
-        } else {
-            arguments
-        };
+        PreparedWebCall::parse(wire_name, arguments).map(Some)
+    }
+
+    async fn call_web_tool(
+        &self,
+        wire_name: &str,
+        prepared: PreparedWebCall,
+        rule_key: &str,
+    ) -> anyhow::Result<String> {
         let service = crate::web::service();
-        if wire_name == WEB_SEARCH_TOOL {
-            let request = parse_search_request(raw.as_bytes())?;
-            return Ok(service.search(&self.web_caller(), request).await?.text);
+        let Some(policy) = self.tool_policy.as_ref() else {
+            return Err(anyhow::anyhow!("{}", not_offered_message(WEB_FETCH_TOOL)));
+        };
+        let request = match prepared {
+            PreparedWebCall::Search(request) => {
+                let content = ContentFetchGuard::new(
+                    policy,
+                    MANAGED_TOOL_SERVER,
+                    self.persona.audit.as_deref(),
+                    &self.content_denial_audited,
+                );
+                return match service.search(&self.web_caller(), request, &content).await {
+                    Ok(response) => Ok(response.text),
+                    Err(error) => Err(web_access_block(
+                        error,
+                        &self.web_access_call(wire_name, MANAGED_TOOL_SERVER),
+                    )
+                    .await),
+                };
+            }
+            PreparedWebCall::Fetch(request) => request,
+        };
+        let hops = PolicyHops::new(
+            policy,
+            rule_key.to_string(),
+            MANAGED_TOOL_SERVER,
+            self.persona.audit.as_deref(),
+        );
+        match service.fetch(&self.web_caller(), request, &hops).await {
+            Ok(response) => Ok(render_fetch_for_model(&response)),
+            Err(error) => match hops.refusal() {
+                Some(refusal) => Err(anyhow::Error::new(refusal)),
+                None => Err(web_access_block(
+                    error,
+                    &self.web_access_call(wire_name, MANAGED_TOOL_SERVER),
+                )
+                .await),
+            },
         }
-        let request = parse_fetch_request(raw.as_bytes())?;
-        let response = service.fetch(&self.web_caller(), request).await?;
-        Ok(render_fetch_for_model(&response))
     }
 
     fn web_caller(&self) -> WebCaller<'_> {
@@ -333,31 +586,114 @@ impl AgentToolRegistry {
         if !self.offers_managed_tool(TASK_TOOL) {
             return Err(anyhow::anyhow!("{}", not_offered_message(TASK_TOOL)));
         }
-        let policy = self.managed_policy.gate(TASK_TOOL, arguments)?;
-        self.persona
-            .authorise_with(PersonaCall::managed(TASK_TOOL, arguments), policy, channel)
+        let gated = self
+            .gate(&managed_tool(TASK_TOOL), MANAGED_TOOL_SERVER, arguments)
             .await?;
-        self.admin
-            .call_agent_tool_task_stream(
-                &self.auth,
-                arguments,
-                self.persona_name.as_str(),
-                self.provider_id.as_deref(),
-                self.model_id.as_deref(),
-                delta_tx,
+        self.persona
+            .authorise_with(
+                PersonaCall::managed(TASK_TOOL, arguments).decided_by(&gated.rule_key),
+                gated.gate,
+                channel,
             )
+            .await?;
+        let _running = self
+            .task_budget
+            .admit()
+            .map_err(gateway_tool_error_to_anyhow)?;
+        self.rate_limiter
+            .check_request(self.auth.tenant(), self.auth.user())
             .await
-            .map_err(gateway_tool_error_to_anyhow)
+            .map_err(gateway_tool_error_to_anyhow)?;
+        crate::subagent_model::run_task(
+            crate::subagent_model::TaskCall {
+                scope: self.subagent.as_ref(),
+                admin: &self.admin,
+                auth: &self.auth,
+                persona_name: self.persona_name.as_str(),
+                arguments,
+            },
+            delta_tx,
+        )
+        .await
+        .map_err(gateway_tool_error_to_anyhow)
     }
 }
 
-fn approval_fingerprint(persona: Option<&PersonaToolRules>, policy: &ManagedToolPolicy) -> String {
+fn approval_fingerprint(
+    persona: Option<&PersonaToolRules>,
+    policy: &ManagedToolPolicy,
+    tool_policy: Option<&CallerToolPolicy>,
+) -> String {
     let persona = persona.cloned().unwrap_or_default().fingerprint();
     let mut hasher = Sha256::new();
     hasher.update(persona.as_bytes());
     hasher.update([0x1f]);
     hasher.update(policy.fingerprint().as_bytes());
+    hasher.update([0x1f]);
+    hasher.update(
+        tool_policy
+            .map(CallerToolPolicy::fingerprint)
+            .unwrap_or_default()
+            .as_bytes(),
+    );
     hex::encode(hasher.finalize())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PreparedWebCall {
+    Search(SearchRequest),
+    Fetch(FetchRequest),
+}
+
+impl PreparedWebCall {
+    pub(crate) fn parse(wire_name: &str, arguments: &str) -> Result<Self, WebError> {
+        let raw = if arguments.trim().is_empty() {
+            "{}"
+        } else {
+            arguments
+        };
+        if wire_name == WEB_SEARCH_TOOL {
+            return parse_search_request(raw.as_bytes()).map(Self::Search);
+        }
+        parse_fetch_request(raw.as_bytes()).map(Self::Fetch)
+    }
+
+    #[must_use]
+    pub(crate) fn policy_arguments(&self) -> String {
+        match self {
+            Self::Search(request) => serde_json::json!({ "query": request.query }).to_string(),
+            Self::Fetch(request) => serde_json::json!({ "url": request.url.as_str() }).to_string(),
+        }
+    }
+}
+
+fn managed_tool(name: &str) -> GatewayTool<'_> {
+    GatewayTool {
+        name,
+        kind: GatewayToolKind::of_managed(name),
+        effect: ToolEffect::Unknown,
+    }
+}
+
+fn plugin_tool(name: &str) -> GatewayTool<'_> {
+    GatewayTool {
+        name,
+        kind: GatewayToolKind::Plugin,
+        effect: ToolEffect::Unknown,
+    }
+}
+
+async fn load_tool_policy(admin: &dyn AdminClient, auth: &AuthContext) -> Option<CallerToolPolicy> {
+    match admin.fetch_tool_policy(auth).await {
+        Ok(policy) => Some(CallerToolPolicy::new(policy)),
+        Err(error) => {
+            warn!(
+                error = %error,
+                "the organisation's tool policy could not be loaded; this turn runs without gateway tools"
+            );
+            None
+        }
+    }
 }
 
 fn authorise_listed(allowance: Option<&KeyToolAllowance>, wire_name: &str) -> anyhow::Result<()> {
@@ -409,17 +745,32 @@ pub(crate) async fn managed_tools(
     admin: &dyn AdminClient,
     auth: &AuthContext,
     persona_name: &str,
-) -> Vec<ManagedAgentTool> {
+) -> FetchedManagedTools {
     if !crate::delegation_scope::managed_tools_allowed(auth.delegation()) {
-        return Vec::new();
+        return FetchedManagedTools::default();
     }
     match admin.fetch_agent_tools(auth, persona_name).await {
-        Ok(tools) => tools,
+        Ok(tools) => FetchedManagedTools {
+            tools,
+            failed: false,
+        },
         Err(error) => {
-            warn!(error = %error, "managed agent tools fetch failed, continuing without them");
-            Vec::new()
+            warn!(
+                error = %error,
+                "managed agent tools fetch failed; this turn runs without them and the person is told"
+            );
+            FetchedManagedTools {
+                tools: Vec::new(),
+                failed: true,
+            }
         }
     }
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct FetchedManagedTools {
+    pub(crate) tools: Vec<ManagedAgentTool>,
+    pub(crate) failed: bool,
 }
 
 fn managed_tools_to_definitions(tools: Vec<ManagedAgentTool>) -> Vec<ToolDefinition> {
@@ -451,7 +802,7 @@ fn tool_preference_enabled(tool_name: &str, preferences: &HashMap<String, bool>)
 #[path = "agent_tools_persona.rs"]
 mod persona;
 
-pub(crate) use persona::{PersonaApproval, PersonaCall};
+pub(crate) use persona::{MANAGED_TOOL_SERVER, PersonaApproval, PersonaCall};
 
 #[cfg(test)]
 #[path = "agent_tools_bot_tests.rs"]

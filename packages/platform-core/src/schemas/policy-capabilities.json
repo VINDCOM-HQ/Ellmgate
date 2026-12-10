@@ -1,0 +1,476 @@
+{
+  "permissionPrefix": "capability:",
+  "legacyPermissionPrefix": "bash:",
+  "capabilities": [
+    { "id": "file_delete", "label": "File Deletion", "description": "rm, Remove-Item, del, rd /s, git rm, deleting in a patch" },
+    { "id": "file_write", "label": "File Changes", "description": "> redirection, cp, mv, Set-Content, Out-File, copy, move, file edits" },
+    { "id": "file_permission", "label": "File Permissions", "description": "chmod, chown, Set-Acl, icacls, attrib" },
+    { "id": "network_outbound", "label": "Network Access", "description": "curl, wget, ssh, git push, Invoke-WebRequest, web fetch" },
+    { "id": "network_listen", "label": "Network Listen", "description": "nc -l, http.server, HttpListener" },
+    { "id": "process_control", "label": "Process Control", "description": "kill, pkill, Stop-Process, taskkill" },
+    { "id": "package_install", "label": "Package Install", "description": "npm/pip/apt/brew install, Install-Module, winget" },
+    { "id": "system_admin", "label": "System Admin", "description": "systemctl, launchctl, Start-Service, sc, schtasks, reg" },
+    { "id": "privilege_escalation", "label": "Privilege Escalation", "description": "sudo, su, doas, run0, pkexec, runas, Start-Process -Verb RunAs, privileged containers" },
+    { "id": "arbitrary_code", "label": "Arbitrary Code", "description": "python -c, node -e, Invoke-Expression, eval" },
+    { "id": "container_exec", "label": "Container Exec", "description": "docker exec/run, kubectl exec" },
+    { "id": "git_destructive", "label": "Git Destructive", "description": "push --force, reset --hard, clean -f" },
+    { "id": "destructive_io", "label": "Destructive I/O", "description": "dd, mkfs, diskutil erase, Format-Volume, diskpart" },
+    { "id": "disk_write_bulk", "label": "Bulk Disk Write", "description": "truncate, fallocate, tee overwrite, fsutil file createnew" }
+  ],
+  "presets": [
+    {
+      "id": "read_only",
+      "label": "Read-Only Mode",
+      "description": "Block file changes, deletions, permission changes, installs and disk writes in every shell and tool",
+      "capabilities": ["file_write", "file_delete", "file_permission", "destructive_io", "disk_write_bulk", "package_install"]
+    },
+    {
+      "id": "block_destructive",
+      "label": "Block Destructive",
+      "description": "Block file deletion, destructive I/O, bulk disk writes and destructive git operations",
+      "capabilities": ["file_delete", "destructive_io", "git_destructive", "disk_write_bulk"]
+    },
+    {
+      "id": "block_network",
+      "label": "Block Network",
+      "description": "Block all outbound network access and listening, including web fetches",
+      "capabilities": ["network_outbound", "network_listen"]
+    },
+    {
+      "id": "sandbox",
+      "label": "Maximum Restriction",
+      "description": "Maximum restriction: block destructive, network, admin and code execution",
+      "capabilities": [
+        "file_delete",
+        "network_outbound",
+        "network_listen",
+        "system_admin",
+        "privilege_escalation",
+        "arbitrary_code",
+        "container_exec",
+        "destructive_io",
+        "disk_write_bulk"
+      ]
+    }
+  ],
+  "editPresets": [
+    {
+      "id": "require_approval",
+      "label": "Require Approval for All Edits",
+      "description": "Every file change or deletion, by a tool or in any shell, needs the user's approval",
+      "capabilities": ["file_write", "file_delete"],
+      "action": "ask"
+    },
+    {
+      "id": "read_only",
+      "label": "Read-Only Agent",
+      "description": "Block every file change and deletion, by a tool or in any shell; the agent can only read",
+      "capabilities": ["file_write", "file_delete"],
+      "action": "deny"
+    }
+  ],
+  "sensitiveFiles": [
+    { "id": "env", "label": ".env Files", "pathPattern": "*.env", "description": "Environment variables and secrets" },
+    { "id": "key", "label": "Key Files", "pathPattern": "*.key", "description": "Private key material" },
+    { "id": "pem", "label": "PEM/Certs", "pathPattern": "*.pem", "description": "Certificates and private keys" },
+    { "id": "sql", "label": "SQL Files", "pathPattern": "*.sql", "description": "Database migrations and schemas" },
+    { "id": "lock", "label": "Lock Files", "pathPattern": "*.lock", "description": "Package lock files (npm, yarn)" },
+    { "id": "github", "label": "CI/CD", "pathPattern": "*.github/*", "description": "GitHub Actions workflows" },
+    { "id": "docker", "label": "Dockerfiles", "pathPattern": "*Dockerfile*", "description": "Container build definitions" },
+    { "id": "config", "label": "Config Files", "pathPattern": "*.config.*", "description": "Application config files" }
+  ],
+  "controlGroups": [
+    { "id": "execution", "label": "Execution", "description": "What the agent may run" },
+    { "id": "files", "label": "Files", "description": "What the agent may change or delete" },
+    { "id": "network", "label": "Network", "description": "What the agent may reach" },
+    { "id": "system", "label": "System", "description": "What the agent may change on the machine" }
+  ],
+  "surfaces": [
+    {
+      "id": "engine",
+      "label": "Desktop, TUI, VS Code",
+      "description": "Apps that run the Ellmgate engine on the person's machine (and bot hosts, which run the same engine)"
+    },
+    {
+      "id": "gateway",
+      "label": "WebUI and integrations",
+      "description": "Web chat, the console assistant and integration keys, whose tools run on the gateway: web search, web fetch, MCP and plugin tools and the task helper"
+    }
+  ],
+  "engineOnlyTools": [
+    "bash",
+    "read",
+    "write",
+    "edit",
+    "multiedit",
+    "patch",
+    "apply_patch",
+    "office_write",
+    "glob",
+    "grep",
+    "list",
+    "lsp",
+    "codesearch",
+    "external_directory",
+    "todoread",
+    "todowrite",
+    "skill",
+    "recall",
+    "remember",
+    "session_search",
+    "question",
+    "teammate",
+    "doom_loop",
+    "plan_enter",
+    "plan_exit",
+    "spec_enter",
+    "spec_exit",
+    "harness_enter",
+    "harness_exit"
+  ],
+  "gatewayCapabilities": ["network_outbound"],
+  "executionClasses": [
+    { "id": "interpreter", "label": "Interpreters", "description": "python, node, perl, ruby, php, bun, deno, awk and others in any mode, including versioned names such as python3.12" },
+    { "id": "inline_code", "label": "Inline code", "description": "python -c, node -e, code read from stdin, /dev/stdin or a heredoc, a REPL, python -m, preloaded modules" },
+    { "id": "script_committed", "label": "Committed scripts", "description": "A script committed to Git before the session started and unchanged since" },
+    { "id": "script_session_written", "label": "Scripts written in the session", "description": "A script a tool or a shell command wrote in this session" },
+    { "id": "script_other", "label": "Other scripts", "description": "A script that is uncommitted, changed, committed during the session, unreadable or outside Git" },
+    { "id": "project_runner", "label": "Project runners", "description": "Build and test tools that run repository code: npm run, make, cargo build and test, pytest, ./gradlew, go test, dotnet test" },
+    { "id": "package_manager", "label": "Package managers", "description": "Installing or running packages: npm install, pip install, npx, bunx, uvx, pnpm dlx" },
+    { "id": "unknown", "label": "Unknown programs", "description": "A program the engine does not know, including a shell function called by name" },
+    { "id": "relocated", "label": "Path-like and relocated programs", "description": "A program named by path (./ls), one PATH finds outside the trusted system folders, or one written in this session" },
+    { "id": "opaque", "label": "Commands that cannot be checked", "description": "Dynamic program names, eval of a variable, text piped into a shell, file associations, encoded commands that do not decode" },
+    { "id": "code_loading", "label": "Code loading", "description": "Code-loading environment assignments (GIT_PAGER, LESSOPEN, LD_PRELOAD, NODE_OPTIONS, BASH_ENV, PATH), function and alias definitions, hash -p, repository git config that runs code" },
+    { "id": "detached", "label": "Background launches", "description": "&, nohup, setsid, disown, tmux, screen, systemd-run, at, batch, start, Start-Job" }
+  ],
+  "closure": {
+    "denied": ["inline_code", "script_session_written", "script_other", "package_manager", "unknown", "opaque", "code_loading"],
+    "approval": ["relocated"],
+    "allowed": ["script_committed"],
+    "conditional": [
+      { "class": "project_runner", "allowedWhen": "the session has written nothing (empty write ledger, no unknown write) and the Git working tree is clean" }
+    ],
+    "description": "When a control denies a set of capabilities, any command whose effects cannot be shown to stay outside that set is denied, never asked. A program found outside the trusted system folders (for example a toolchain in the home folder) needs the person's approval every time instead, unless the administrator lists it as a trusted program. An ask control asks for the whole set instead, every time."
+  },
+  "controlParams": [
+    {
+      "id": "trustedPrograms",
+      "kind": "trusted_programs",
+      "label": "Trusted programs",
+      "description": "Programs the closure rule lets through: a program name and the glob its resolved path must match. These are the administrator's responsibility."
+    },
+    {
+      "id": "readOnlyTools",
+      "kind": "tool_names",
+      "label": "Read-only MCP and plugin tools",
+      "description": "MCP and plugin tools the administrator marks as read-only. A server's own read-only hint is not trusted."
+    },
+    {
+      "id": "groups",
+      "kind": "sensitive_file_groups",
+      "label": "File groups",
+      "description": "The sensitive file groups to protect against writes and deletes."
+    }
+  ],
+  "controls": [
+    {
+      "id": "no_shell",
+      "version": 1,
+      "label": "No command line",
+      "group": "execution",
+      "surfaces": ["engine"],
+      "kind": "tool_off",
+      "action": "deny",
+      "capabilities": [],
+      "classes": [],
+      "tools": ["bash"],
+      "includes": [],
+      "params": [],
+      "description": "The agent cannot run commands; the file tools remain.",
+      "covers": [
+        "The shell tool is not offered to the model",
+        "A shell call that still arrives is refused before it runs",
+        "File tools (read, search, edit) stay available unless another control removes them"
+      ]
+    },
+    {
+      "id": "read_only",
+      "version": 2,
+      "label": "Read-Only",
+      "group": "execution",
+      "surfaces": ["engine", "gateway"],
+      "kind": "allow_list",
+      "action": "deny",
+      "capabilities": [
+        "file_delete",
+        "file_write",
+        "file_permission",
+        "network_outbound",
+        "network_listen",
+        "process_control",
+        "package_install",
+        "system_admin",
+        "privilege_escalation",
+        "arbitrary_code",
+        "container_exec",
+        "git_destructive",
+        "destructive_io",
+        "disk_write_bulk"
+      ],
+      "classes": [
+        "interpreter",
+        "inline_code",
+        "script_committed",
+        "script_session_written",
+        "script_other",
+        "project_runner",
+        "package_manager",
+        "unknown",
+        "relocated",
+        "opaque",
+        "code_loading",
+        "detached"
+      ],
+      "tools": ["write", "edit", "apply_patch", "office_write"],
+      "includes": [],
+      "params": ["readOnlyTools"],
+      "description": "The agent can only read: tools and commands outside the read-only allow-list are refused.",
+      "covers": [
+        "Tools: read, glob, grep, list, todo, session search and recall, question, mode switch and subagents; web search and web fetch unless No network is also on",
+        "write, edit, apply_patch and office_write are refused",
+        "MCP and plugin tools are refused unless the administrator marks them read-only",
+        "A command runs only if every program in it is on the read-only list with its argument limits, with no write redirection, background launch, function or alias definition, code-loading environment assignment or anything the engine cannot check",
+        "Interpreters, scripts (committed or not), build and test runners, package managers, compilers, containers, unknown and relocated programs are refused in every form"
+      ]
+    },
+    {
+      "id": "no_delete",
+      "version": 1,
+      "label": "No file deletion",
+      "group": "files",
+      "surfaces": ["engine"],
+      "kind": "capability_deny",
+      "action": "deny",
+      "capabilities": ["file_delete"],
+      "classes": [],
+      "tools": [],
+      "includes": [],
+      "params": ["trustedPrograms"],
+      "description": "Deleting files is refused by any tool, shell, language or script.",
+      "covers": [
+        "rm, Remove-Item, del, rd /s, git rm, find -delete, deleting in a patch",
+        "Commands whose effect cannot be checked are refused (closure rule)",
+        "Committed scripts and clean-tree project runners may still run"
+      ]
+    },
+    {
+      "id": "block_destructive",
+      "version": 1,
+      "label": "Block destructive",
+      "group": "files",
+      "surfaces": ["engine"],
+      "kind": "capability_deny",
+      "action": "deny",
+      "capabilities": ["file_delete", "destructive_io", "git_destructive", "disk_write_bulk"],
+      "classes": [],
+      "tools": [],
+      "includes": [],
+      "params": ["trustedPrograms"],
+      "description": "Deleting files, destructive disk operations, bulk disk writes and destructive git operations are refused.",
+      "covers": [
+        "File deletion in every shell and tool",
+        "dd, mkfs, diskpart, Format-Volume and other destructive disk operations",
+        "truncate, fallocate, tee overwrite and other bulk disk writes",
+        "git push --force, reset --hard, clean -f",
+        "Commands whose effect cannot be checked are refused (closure rule)"
+      ]
+    },
+    {
+      "id": "block_network",
+      "version": 1,
+      "label": "No network",
+      "group": "network",
+      "surfaces": ["engine", "gateway"],
+      "kind": "capability_deny",
+      "action": "deny",
+      "capabilities": ["network_outbound", "network_listen"],
+      "classes": [],
+      "tools": ["webfetch", "websearch"],
+      "includes": [],
+      "params": ["trustedPrograms"],
+      "description": "Network access and listening are refused, including web search and web fetch.",
+      "covers": [
+        "curl, wget, ssh, git push and fetch, Invoke-WebRequest, package downloads",
+        "nc -l, http.server, HttpListener",
+        "The web search and web fetch tools",
+        "Commands whose effect cannot be checked are refused (closure rule)"
+      ]
+    },
+    {
+      "id": "no_package_install",
+      "version": 1,
+      "label": "No package installs",
+      "group": "execution",
+      "surfaces": ["engine"],
+      "kind": "capability_deny",
+      "action": "deny",
+      "capabilities": ["package_install"],
+      "classes": ["package_manager"],
+      "tools": [],
+      "includes": [],
+      "params": ["trustedPrograms"],
+      "description": "Installing packages is refused, including running packages with npx, bunx or uvx.",
+      "covers": [
+        "npm, pnpm, yarn, bun, pip, uv, cargo, go, gem, brew, apt, winget, choco and Install-Module installs",
+        "npx, bunx, pnpx, uvx, pnpm dlx, yarn dlx, npm exec",
+        "Commands whose effect cannot be checked are refused (closure rule)"
+      ]
+    },
+    {
+      "id": "no_code_execution",
+      "version": 1,
+      "label": "No interpreters or scripts",
+      "group": "execution",
+      "surfaces": ["engine"],
+      "kind": "capability_deny",
+      "action": "deny",
+      "capabilities": ["arbitrary_code", "container_exec"],
+      "classes": [
+        "interpreter",
+        "inline_code",
+        "script_committed",
+        "script_session_written",
+        "script_other",
+        "project_runner",
+        "package_manager",
+        "unknown",
+        "opaque",
+        "code_loading"
+      ],
+      "tools": [],
+      "includes": [],
+      "params": ["trustedPrograms"],
+      "description": "Interpreters, scripts, build and test runners, containers and programs the engine does not know are refused.",
+      "covers": [
+        "python, node, perl, ruby, bun, deno and other interpreters in every mode",
+        "Every script, committed or not",
+        "npm run, make, cargo build and test, pytest, ./gradlew and other project runners",
+        "docker run and exec, kubectl exec",
+        "Unknown, relocated and unanalysable programs"
+      ]
+    },
+    {
+      "id": "no_system_admin",
+      "version": 1,
+      "label": "No system admin",
+      "group": "system",
+      "surfaces": ["engine"],
+      "kind": "capability_deny",
+      "action": "deny",
+      "capabilities": ["system_admin", "privilege_escalation", "process_control"],
+      "classes": [],
+      "tools": [],
+      "includes": [],
+      "params": ["trustedPrograms"],
+      "description": "System administration, raised privileges and stopping processes are refused.",
+      "covers": [
+        "systemctl, launchctl, Start-Service, sc, schtasks, reg, netsh",
+        "sudo, su, doas, run0, pkexec, runas, Start-Process -Verb RunAs, privileged containers",
+        "kill, pkill, taskkill, Stop-Process",
+        "Commands whose effect cannot be checked are refused (closure rule)"
+      ]
+    },
+    {
+      "id": "no_containers",
+      "version": 1,
+      "label": "No containers",
+      "group": "execution",
+      "surfaces": ["engine"],
+      "kind": "capability_deny",
+      "action": "deny",
+      "capabilities": ["container_exec"],
+      "classes": [],
+      "tools": [],
+      "includes": [],
+      "params": ["trustedPrograms"],
+      "description": "Running and entering containers is refused.",
+      "covers": [
+        "docker and podman run, exec, build and compose up; kubectl exec, run, debug and attach",
+        "Commands whose effect cannot be checked are refused (closure rule)"
+      ]
+    },
+    {
+      "id": "approve_edits",
+      "version": 1,
+      "label": "Approval for every edit",
+      "group": "files",
+      "surfaces": ["engine"],
+      "kind": "capability_ask",
+      "action": "ask",
+      "capabilities": ["file_write", "file_delete"],
+      "classes": [],
+      "tools": [],
+      "includes": [],
+      "params": [],
+      "description": "Every file change or deletion needs the person's approval, and the approval is never remembered.",
+      "covers": [
+        "write, edit, apply_patch and office_write",
+        "Shell writes and deletes in every shell",
+        "Commands whose effect cannot be checked also need approval, every time"
+      ]
+    },
+    {
+      "id": "protect_sensitive_files",
+      "version": 1,
+      "label": "Protect sensitive files",
+      "group": "files",
+      "surfaces": ["engine"],
+      "kind": "path_deny",
+      "action": "deny",
+      "capabilities": [],
+      "classes": [],
+      "tools": [],
+      "includes": [],
+      "params": ["groups"],
+      "description": "Writing or deleting the chosen file groups is refused by any tool or shell.",
+      "covers": [
+        "Write and delete intents on the chosen groups, by a tool or in any shell",
+        "Reading the files is not affected"
+      ]
+    },
+    {
+      "id": "maximum_restriction",
+      "version": 1,
+      "label": "Maximum restriction",
+      "group": "execution",
+      "surfaces": ["engine", "gateway"],
+      "kind": "bundle",
+      "action": "deny",
+      "capabilities": [],
+      "classes": [],
+      "tools": [],
+      "includes": [
+        "no_delete",
+        "block_destructive",
+        "block_network",
+        "no_package_install",
+        "no_code_execution",
+        "no_system_admin",
+        "no_containers"
+      ],
+      "params": ["trustedPrograms"],
+      "description": "Every deny control at once. It does not turn the OS sandbox on; that is a separate policy.",
+      "covers": [
+        "No file deletion, Block destructive, No network, No package installs, No interpreters or scripts, No system admin and No containers",
+        "The OS sandbox stays a separate policy"
+      ]
+    }
+  ],
+  "policyBlock": {
+    "onBlock": ["end_turn", "continue"],
+    "default": "end_turn",
+    "perTurnLimit": { "default": 2, "min": 1, "max": 10 },
+    "perSessionLimit": { "default": 5, "min": 1, "max": 10 }
+  },
+  "backgroundProcesses": { "perSessionCap": 8 }
+}

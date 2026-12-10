@@ -4,12 +4,15 @@ import { agentPersonaTable, policyTable, toolPermissionTable } from "#schema"
 import { ManagedConfigV2 } from "@vindcom/platform-core/config/managed-config-v2"
 import type { AppDefaultAgents } from "@vindcom/platform-core/schemas/app-default-agents"
 import { Policy } from "@vindcom/platform-core/schemas/policy"
+import type { PolicyCaller, ScopedToolPermissionRow } from "#lib/server/policy-scope.ts"
+import { PolicyBlock } from "@vindcom/platform-core/schemas/policy-block"
 import {
-  callerToolRules,
-  type PolicyCaller,
-  type ScopedPolicyRow,
-  type ScopedToolPermissionRow,
-} from "#lib/server/policy-scope.ts"
+  gatewayToolPolicy,
+  resolveCallerPolicy,
+  type CallerPolicyRow,
+  type ResolvedCallerPolicy,
+} from "#lib/server/caller-tool-policy.ts"
+import type { GatewayCatalogueApi } from "@vindcom/platform-core/internal-api/gateway-catalogue"
 import { resolveDbUserIdForTenant } from "#lib/server/gateway-user.ts"
 import {
   parseActingRoleIdsHeader,
@@ -38,25 +41,40 @@ function actionOf(value: unknown): Policy.Action {
   return parsed.success ? parsed.data : "deny"
 }
 
-export function orderedGatewayRules(
-  toolPermissions: readonly ScopedToolPermissionRow[],
-  policies: readonly ScopedPolicyRow[],
-  caller: PolicyCaller,
-): GatewayToolRule[] {
-  return callerToolRules(toolPermissions, policies, caller).map((rule) => ({
+function gatewayRulesOf(resolved: ResolvedCallerPolicy): GatewayToolRule[] {
+  return resolved.toolPermissions.map((rule) => ({
+    ruleId: rule.ruleId,
     permission: rule.permission,
     pattern: rule.pattern,
     action: actionOf(rule.action),
-    intent: "intent" in rule ? rule.intent : undefined,
+    intent: rule.intent,
   }))
 }
 
-export async function loadGatewayToolRules(tenantId: string, caller: PolicyCaller): Promise<GatewayToolRule[]> {
+export function orderedGatewayRules(
+  toolPermissions: readonly ScopedToolPermissionRow[],
+  policies: readonly CallerPolicyRow[],
+  caller: PolicyCaller,
+): GatewayToolRule[] {
+  return gatewayRulesOf(resolveCallerPolicy({ toolPermissions, policies, policyBlock: PolicyBlock.DEFAULTS }, caller))
+}
+
+export type GatewayToolAccess = {
+  readonly rules: GatewayToolRule[]
+  readonly policy: GatewayCatalogueApi.ToolPolicy
+}
+
+export async function loadGatewayToolAccess(tenantId: string, caller: PolicyCaller): Promise<GatewayToolAccess> {
   const [toolPermissions, policies] = await Promise.all([
     db().select().from(toolPermissionTable).where(eq(toolPermissionTable.tenantId, tenantId)),
     db().select().from(policyTable).where(eq(policyTable.tenantId, tenantId)),
   ])
-  return orderedGatewayRules(toolPermissions, policies, caller)
+  const resolved = resolveCallerPolicy({ toolPermissions, policies, policyBlock: PolicyBlock.DEFAULTS }, caller)
+  return { rules: gatewayRulesOf(resolved), policy: gatewayToolPolicy(resolved) }
+}
+
+export async function loadGatewayToolRules(tenantId: string, caller: PolicyCaller): Promise<GatewayToolRule[]> {
+  return (await loadGatewayToolAccess(tenantId, caller)).rules
 }
 
 async function callerRoleIds(request: Request, tenantId: string, userId: string): Promise<string[]> {

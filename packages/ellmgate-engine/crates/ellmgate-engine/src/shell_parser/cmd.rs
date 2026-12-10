@@ -159,6 +159,7 @@ pub fn parse(command: &str) -> NormalisedCommand {
     NormalisedCommand {
         intents,
         raw: command.to_string(),
+        ..NormalisedCommand::default()
     }
 }
 

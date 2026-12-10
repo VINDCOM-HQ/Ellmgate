@@ -9,7 +9,7 @@ import { Page } from "@vindcom/platform-core/http/page"
 import { ApiError, createdResponse, handleError, parseBody, parseInput } from "#lib/server/api-utils.ts"
 import { paginate, pageResponse } from "#lib/server/paginate.ts"
 import { resolveActorUserId } from "#lib/server/actor-user.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { canonicalConsoleUrl } from "#lib/server/enrollment/console-origin.ts"
 import { createEnrollmentToken, toTokenInfo } from "#lib/server/enrollment/token-service.ts"
 import { deviceCountsByToken } from "#lib/server/enrollment/token-lifecycle.ts"
@@ -72,17 +72,13 @@ export const POST: RequestHandler = async ({ request }) => {
           now: new Date(nowMs()),
         })
 
-        await auditLog(auth, request, 201, {
+        await recordConsoleChange(auth, request, 201, {
           action: "enrollment_token_create",
           resource: "enrollment_token",
           resourceId: created.row.id,
-          details: {
-            tokenClass: created.row.tokenClass,
-            maxActivations: created.row.maxActivations,
-            hourlyCap: created.row.hourlyCap,
-            expiresAt: created.row.expiresAt?.toISOString() ?? null,
-            makRequirement: created.row.makRequirement,
-          },
+          before: null,
+          after: created.row,
+          details: { tokenClass: created.row.tokenClass },
         })
 
         const data: EnrollmentToken.Created = {

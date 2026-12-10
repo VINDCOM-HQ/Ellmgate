@@ -1,0 +1,13 @@
+{
+  "event": "turn.finished",
+  "data": {
+    "finishReason": "policy_block_limit",
+    "refusalClass": "network_outbound",
+    "policyHold": {
+      "class": "network_outbound",
+      "heldAt": "2026-12-09T10:15:00Z",
+      "reason": "session_limit",
+      "acknowledgementRequired": true
+    }
+  }
+}

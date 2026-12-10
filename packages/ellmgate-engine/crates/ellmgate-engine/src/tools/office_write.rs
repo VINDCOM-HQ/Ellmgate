@@ -1,11 +1,11 @@
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Write};
 
 use lopdf::content::{Content, Operation};
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream, dictionary};
 use regex::Regex;
 use serde_json::Value;
 use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipArchive, ZipWriter};
+use zip::{CompressionMethod, ZipWriter};
 
 use ellmgate_engine_api::tool_metadata::OfficeWriteMetadata;
 
@@ -124,19 +124,36 @@ fn entry_set(entries: &mut ZipEntries, name: &str, content: Vec<u8>) {
 }
 
 fn read_zip_entries(data: &[u8]) -> anyhow::Result<ZipEntries> {
-    let mut archive = ZipArchive::new(Cursor::new(data))?;
-    let mut entries = ZipEntries::new();
-    for index in 0..archive.len() {
-        let mut file = archive.by_index(index)?;
-        let name = file.name()?.into_owned();
-        if name.ends_with('/') {
-            continue;
-        }
-        let mut buffer = Vec::new();
-        file.read_to_end(&mut buffer)?;
-        entries.push((name, buffer));
+    ellmgate_office::package::Package::open_with(data, &ellmgate_office::package::Limits::default())
+        .map(ellmgate_office::package::Package::into_parts)
+        .map_err(|error| anyhow::anyhow!("{error}"))
+}
+
+const MIB: u64 = 1024 * 1024;
+
+fn read_capped(path: &std::path::Path, max_bytes: u64) -> anyhow::Result<Vec<u8>> {
+    let too_large = |size: u64| {
+        anyhow::anyhow!(
+            "{} is {} MiB; Office and PDF files over {} MiB are not edited.",
+            path.display(),
+            size / MIB,
+            max_bytes / MIB
+        )
+    };
+    let size = std::fs::metadata(path)?.len();
+    if size > max_bytes {
+        return Err(too_large(size));
     }
-    Ok(entries)
+    let bytes = crate::tools::path_guard::read_file(path)?;
+    let read = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    if read > max_bytes {
+        return Err(too_large(read));
+    }
+    Ok(bytes)
+}
+
+fn read_office_input(path: &std::path::Path) -> anyhow::Result<Vec<u8>> {
+    read_capped(path, super::read::MAX_OFFICE_BYTES)
 }
 
 fn write_zip_entries(entries: &ZipEntries) -> anyhow::Result<Vec<u8>> {
@@ -155,42 +172,6 @@ fn write_file(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn civil_from_days(days: i64) -> (i64, i64, i64) {
-    let z = days + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let day_of_era = z - era * 146_097;
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let year = year_of_era + era * 400;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month_position = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * month_position + 2) / 5 + 1;
-    let month = if month_position < 10 {
-        month_position + 3
-    } else {
-        month_position - 9
-    };
-    let year = if month <= 2 { year + 1 } else { year };
-    (year, month, day)
-}
-
-fn now_w3cdtf() -> String {
-    let elapsed = std::time::Duration::from_millis(crate::clock::now_ms());
-    let seconds = elapsed.as_secs();
-    let millis = elapsed.subsec_millis();
-    let (year, month, day) = civil_from_days((seconds / 86_400) as i64);
-    let time_of_day = seconds % 86_400;
-    format!(
-        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{millis:03}Z",
-        time_of_day / 3600,
-        (time_of_day % 3600) / 60,
-        time_of_day % 60
-    )
-}
-
-mod docx;
-use docx::*;
-
 mod xlsx;
 use xlsx::*;
 
@@ -205,6 +186,151 @@ use pdf_write::*;
 
 mod pdf_edit;
 pub use pdf_edit::*;
+
+mod pdf_basic;
+
+const MAX_FINDINGS_SHOWN: usize = 40;
+
+fn library_result(written: &ellmgate_office::Written, display: &str) -> String {
+    let mut output = format!("Wrote {display}: {}.", written.summary);
+    if written.findings.is_empty() {
+        output.push_str(
+            "
+Checks: no findings.",
+        );
+        return output;
+    }
+    output.push_str(
+        "
+Checks (fix these and write the file again):",
+    );
+    for finding in written.findings.iter().take(MAX_FINDINGS_SHOWN) {
+        output.push_str(&format!(
+            "
+- {finding}"
+        ));
+    }
+    let hidden = written.findings.len().saturating_sub(MAX_FINDINGS_SHOWN);
+    if hidden > 0 {
+        output.push_str(&format!(
+            "
+- and {hidden} more of the same kinds"
+        ));
+    }
+    output
+}
+
+const MAX_ASSET_BYTES: u64 = 50 * 1024 * 1024;
+
+pub(crate) struct EngineAssets<'a> {
+    cwd: &'a str,
+}
+
+pub(crate) fn workspace_assets(cwd: &str) -> EngineAssets<'_> {
+    EngineAssets { cwd }
+}
+
+impl ellmgate_office::Assets for EngineAssets<'_> {
+    fn load(&self, reference: &str) -> ellmgate_office::Result<Vec<u8>> {
+        let refuse = |detail: String| {
+            ellmgate_office::OfficeError::Invalid(format!("{reference}: {detail}"))
+        };
+        let lower = reference.trim().to_ascii_lowercase();
+        if lower.contains("://") || lower.starts_with("data:") {
+            return Err(refuse(String::from(
+                "images must be files in the workspace; web addresses are not fetched",
+            )));
+        }
+        let path = crate::tools::path_guard::resolve_from(self.cwd, reference).map_err(refuse)?;
+        let meta = std::fs::metadata(&path).map_err(|_| refuse(String::from("no such file")))?;
+        if !meta.is_file() {
+            return Err(refuse(String::from("is not a file")));
+        }
+        if meta.len() > MAX_ASSET_BYTES {
+            return Err(refuse(String::from("is larger than 50 MiB")));
+        }
+        crate::tools::path_guard::read_file(&path).map_err(|error| refuse(error.to_string()))
+    }
+}
+
+fn create_with_library(
+    path: &std::path::Path,
+    format: ellmgate_office::Format,
+    spec: &Value,
+    display: &str,
+    cwd: &str,
+) -> anyhow::Result<String> {
+    let assets = EngineAssets { cwd };
+    let written = ellmgate_office::create(format, spec, &assets)
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+    write_file(path, &written.bytes)?;
+    Ok(library_result(&written, display))
+}
+
+fn is_basic_pdf_spec(spec: &Value) -> bool {
+    spec.get("pages").is_some() && spec.get("content").is_none() && spec.get("paragraphs").is_none()
+}
+
+fn create_pdf(
+    path: &std::path::Path,
+    spec: &Value,
+    display: &str,
+    cwd: &str,
+) -> anyhow::Result<String> {
+    let assets = EngineAssets { cwd };
+    if is_basic_pdf_spec(spec) {
+        write_pdf(path, spec)?;
+        stamp_file(path, true)?;
+        return Ok(format!("Wrote {display} with the basic PDF writer."));
+    }
+    if let Some(rendered) = crate::office_render_seam::hooks().pdf_from_flow(spec, &assets) {
+        let written = rendered.map_err(|error| anyhow::anyhow!("{error}"))?;
+        write_file(path, &written.bytes)?;
+        return Ok(library_result(&written, display));
+    }
+    let input =
+        ellmgate_office::render_input(spec, &assets).map_err(|error| anyhow::anyhow!("{error}"))?;
+    let layout = pdf_basic::basic_layout(&input.data);
+    write_pdf(path, &pdf_basic::basic_spec(&input.data, &layout))?;
+    stamp_file(path, true)?;
+    Ok(basic_pdf_result(display, &layout, &input.findings))
+}
+
+fn basic_pdf_result(
+    display: &str,
+    layout: &pdf_basic::BasicLayout,
+    findings: &[ellmgate_office::Finding],
+) -> String {
+    let mut output =
+        format!("Wrote {display} with the basic PDF writer: text, headings, lists and tables.");
+    if !layout.omitted.is_empty() {
+        let omitted: Vec<&str> = layout.omitted.iter().copied().collect();
+        output.push_str(&format!(
+            "
+Left out: {}. They {}; write a .docx to keep them.",
+            omitted.join(", "),
+            crate::office_render_seam::ENTERPRISE_RENDER_REQUIRED
+        ));
+    }
+    for finding in findings.iter().take(MAX_FINDINGS_SHOWN) {
+        output.push_str(&format!(
+            "
+- {finding}"
+        ));
+    }
+    output
+}
+
+fn stamp_file(path: &std::path::Path, pdf: bool) -> anyhow::Result<()> {
+    let bytes = crate::tools::path_guard::read_file(path)?;
+    let stamped = if pdf {
+        ellmgate_office::provenance::stamp_pdf(&bytes)
+    } else {
+        ellmgate_office::provenance::stamp(&bytes)
+    }
+    .map_err(|error| anyhow::anyhow!("{error}"))?;
+    write_file(path, &stamped)
+}
 
 fn extension_with_dot(path: &std::path::Path) -> String {
     path.extension()
@@ -268,22 +394,62 @@ pub fn execute(args: &Value, ctx: &ToolContext) -> anyhow::Result<ToolResult> {
     match (format, is_edit) {
         ("docx", true) => {
             require_existing()?;
-            edit_docx(&path, spec)?;
+            let original = read_office_input(&path)?;
+            let assets = EngineAssets { cwd: &ctx.cwd };
+            let written =
+                ellmgate_office::edit(ellmgate_office::Format::Docx, &original, spec, &assets)
+                    .map_err(|error| anyhow::anyhow!("{error}"))?;
+            write_file(&path, &written.bytes)?;
+            return Ok(ToolResult {
+                title: relative_to(&ctx.worktree, &path),
+                output: library_result(&written, &relative_to(&ctx.worktree, &path)),
+                metadata: Some(super::ToolMetadata::OfficeWrite(OfficeWriteMetadata {
+                    file_path: filepath_display.clone(),
+                    existed: exists,
+                })),
+            });
         }
-        ("docx", false) => write_docx(&path, spec)?,
         ("xlsx", true) => {
             require_existing()?;
             edit_xlsx(&path, spec)?;
+            stamp_file(&path, false)?;
         }
-        ("xlsx", false) => write_xlsx(&path, spec)?,
+        ("xlsx", false) | ("docx", false) | ("pptx", false) => {
+            let library_format = match format {
+                "xlsx" => ellmgate_office::Format::Xlsx,
+                "docx" => ellmgate_office::Format::Docx,
+                _ => ellmgate_office::Format::Pptx,
+            };
+            let output = create_with_library(
+                &path,
+                library_format,
+                spec,
+                &relative_to(&ctx.worktree, &path),
+                &ctx.cwd,
+            )?;
+            return Ok(ToolResult {
+                title: relative_to(&ctx.worktree, &path),
+                output,
+                metadata: Some(super::ToolMetadata::OfficeWrite(OfficeWriteMetadata {
+                    file_path: filepath_display.clone(),
+                    existed: exists,
+                })),
+            });
+        }
         ("pptx", true) => {
             require_existing()?;
             edit_pptx(&path, spec)?;
+            stamp_file(&path, false)?;
         }
-        ("pptx", false) => write_pptx(&path, spec)?,
         ("pdf", true) => {
             require_existing()?;
             let output_files = edit_pdf(&path, spec)?;
+            for output in &output_files {
+                let written = resolve_path(&ctx.cwd, output);
+                if written.exists() {
+                    stamp_file(&written, true)?;
+                }
+            }
             return Ok(ToolResult {
                 title: relative_to(&ctx.worktree, &path),
                 output: format!(
@@ -296,7 +462,17 @@ pub fn execute(args: &Value, ctx: &ToolContext) -> anyhow::Result<ToolResult> {
                 })),
             });
         }
-        ("pdf", false) => write_pdf(&path, spec)?,
+        ("pdf", false) => {
+            let output = create_pdf(&path, spec, &relative_to(&ctx.worktree, &path), &ctx.cwd)?;
+            return Ok(ToolResult {
+                title: relative_to(&ctx.worktree, &path),
+                output,
+                metadata: Some(super::ToolMetadata::OfficeWrite(OfficeWriteMetadata {
+                    file_path: filepath_display.clone(),
+                    existed: exists,
+                })),
+            });
+        }
         (other, _) => {
             return Err(anyhow::anyhow!("Unsupported office format: {other}"));
         }
@@ -396,18 +572,109 @@ mod tests {
                 ]
             }
         });
-        execute(&args, &ctx).unwrap();
+        let result = execute(&args, &ctx).unwrap();
+        assert!(
+            result.output.contains("1 sheet: People (A1:B3)"),
+            "{}",
+            result.output
+        );
+        assert!(
+            result.output.contains("Checks: no findings."),
+            "{}",
+            result.output
+        );
         let bytes = std::fs::read(&target).unwrap();
         let names = entry_names(&bytes);
         assert!(names.contains(&String::from("xl/workbook.xml")));
         assert!(names.contains(&String::from("xl/worksheets/sheet1.xml")));
-        assert!(names.contains(&String::from("xl/sharedStrings.xml")));
-        let shared = entry_text(&bytes, "xl/sharedStrings.xml");
-        assert!(shared.contains("<t>Alice</t>"));
-        assert!(shared.contains("<t>Name</t>"));
-        let sheet = entry_text(&bytes, "xl/worksheets/sheet1.xml");
-        assert!(sheet.contains(r#"<c r="B2"><v>30</v></c>"#));
-        assert!(sheet.contains(r#"<c r="A2" t="s">"#));
+        let view = ellmgate_office::read_view(
+            ellmgate_office::Format::Xlsx,
+            &bytes,
+            &ellmgate_office::ReadOptions::default(),
+        )
+        .unwrap();
+        assert!(view.contains("row 2  A2 \"Alice\" | B2 30"), "{view}");
+        assert!(view.contains("B3 TRUE"), "{view}");
+    }
+
+    #[test]
+    fn xlsx_formula_errors_and_unsafe_formulas_are_reported() {
+        let dir = temp_dir("xlsx-checks");
+        let target = dir.join("model.xlsx");
+        let ctx = ctx_for(&dir);
+        let checked = json!({
+            "filePath": target.to_string_lossy(),
+            "spec": { "format": "xlsx", "sheets": [
+                { "name": "Calc", "rows": [["Value", 4], ["Ratio", "=B1/0"], ["Total", "=B1*2"]] }
+            ] }
+        });
+        let result = execute(&checked, &ctx).unwrap();
+        assert!(
+            result.output.contains("2 formulas (all evaluated)"),
+            "{}",
+            result.output
+        );
+        assert!(
+            result.output.contains("- Calc!B2: gives #DIV/0!"),
+            "{}",
+            result.output
+        );
+
+        let unsafe_formula = json!({
+            "filePath": dir.join("bad.xlsx").to_string_lossy(),
+            "spec": { "format": "xlsx", "sheets": [
+                { "name": "S", "rows": [["x", "=WEBSERVICE(\"https://example.com\")"]] }
+            ] }
+        });
+        let error = execute(&unsafe_formula, &ctx).unwrap_err().to_string();
+        assert!(
+            error.contains("S!B1") && error.contains("WEBSERVICE"),
+            "{error}"
+        );
+        assert!(!dir.join("bad.xlsx").exists());
+    }
+
+    #[test]
+    fn word_documents_are_written_through_the_library_with_project_images() {
+        let dir = temp_dir("docx-library");
+        let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13];
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&64u32.to_be_bytes());
+        png.extend_from_slice(&32u32.to_be_bytes());
+        png.extend_from_slice(&[8, 6, 0, 0, 0, 0, 0, 0, 0]);
+        std::fs::write(dir.join("logo.png"), &png).unwrap();
+        let target = dir.join("report.docx");
+        let ctx = ctx_for(&dir);
+        let args = json!({
+            "filePath": target.to_string_lossy(),
+            "spec": { "format": "docx", "content": [
+                "# Summary\n\nExposure fell **4%**.",
+                { "type": "image", "path": "logo.png", "alt": "Logo" }
+            ] }
+        });
+        let result = execute(&args, &ctx).unwrap();
+        assert!(
+            result
+                .output
+                .contains("Word document: 3 blocks, 1 heading, 1 image"),
+            "{}",
+            result.output
+        );
+        assert!(
+            result.output.contains("Checks: no findings."),
+            "{}",
+            result.output
+        );
+        let bytes = std::fs::read(&target).unwrap();
+        assert!(entry_names(&bytes).contains(&String::from("word/media/image1.png")));
+
+        let missing = json!({
+            "filePath": dir.join("broken.docx").to_string_lossy(),
+            "spec": { "format": "docx", "content": [{ "type": "image", "path": "absent.png", "alt": "x" }] }
+        });
+        let error = execute(&missing, &ctx).unwrap_err().to_string();
+        assert!(error.contains("absent.png"), "{error}");
+        assert!(!dir.join("broken.docx").exists());
     }
 
     #[test]
@@ -499,6 +766,7 @@ mod tests {
         let bytes = std::fs::read(&target).unwrap();
         let names = entry_names(&bytes);
         assert!(names.contains(&String::from("xl/worksheets/sheet2.xml")));
+        assert!(entry_text(&bytes, "docProps/custom.xml").contains("Ellmgate.Generated"));
         let workbook = entry_text(&bytes, "xl/workbook.xml");
         assert!(workbook.contains(r#"name="Two""#));
         let shared = entry_text(&bytes, "xl/sharedStrings.xml");
@@ -534,10 +802,20 @@ mod tests {
         let bytes = std::fs::read(&target).unwrap();
         let names = entry_names(&bytes);
         assert!(names.contains(&String::from("ppt/slides/slide2.xml")));
-        let presentation = entry_text(&bytes, "ppt/presentation.xml");
-        assert!(presentation.contains(r#"r:id="rId3""#));
+        assert!(entry_text(&bytes, "docProps/custom.xml").contains("Ellmgate.Generated"));
         let slide = entry_text(&bytes, "ppt/slides/slide2.xml");
         assert!(slide.contains("Second"));
+        let view = ellmgate_office::read_view(
+            ellmgate_office::Format::Pptx,
+            &bytes,
+            &ellmgate_office::ReadOptions::default(),
+        )
+        .unwrap();
+        assert!(
+            view.starts_with("PowerPoint presentation, 2 slides"),
+            "{view}"
+        );
+        assert!(view.contains("First") && view.contains("Second"), "{view}");
     }
 
     #[test]
@@ -598,7 +876,7 @@ mod tests {
         });
         let result = execute(&args, &ctx).unwrap();
         assert_eq!(result.metadata_json().get("existed"), Some(&json!(false)));
-        assert!(result.output.contains("written successfully"));
+        assert!(result.output.contains("with the basic PDF writer"));
         let bytes = std::fs::read(&target).unwrap();
         assert!(bytes.starts_with(b"%PDF-"));
         let doc = Document::load_mem(&bytes).unwrap();
@@ -606,6 +884,53 @@ mod tests {
         let info_id = doc.trailer.get(b"Info").unwrap().as_reference().unwrap();
         let info = doc.get_dictionary(info_id).unwrap();
         assert!(info.get(b"Title").is_ok());
+        assert_eq!(
+            info.get(b"Ellmgate.Generated").unwrap().as_str().unwrap(),
+            b"true"
+        );
+    }
+
+    #[test]
+    fn a_flow_pdf_without_the_enterprise_renderer_uses_the_basic_writer_and_says_what_it_left_out()
+    {
+        let dir = temp_dir("pdf-flow-basic");
+        let target = dir.join("flow.pdf");
+        let ctx = ctx_for(&dir);
+        let args = json!({
+            "filePath": target.to_string_lossy(),
+            "spec": {
+                "format": "pdf",
+                "properties": { "title": "Review" },
+                "content": [
+                    "# Summary\n\nExposure fell.",
+                    { "type": "chart", "chart": { "type": "column", "categories": ["Q1"], "series": [{ "name": "A", "values": [1] }] } }
+                ]
+            }
+        });
+        let result = execute(&args, &ctx).unwrap();
+        assert!(
+            result.output.contains("basic PDF writer"),
+            "{}",
+            result.output
+        );
+        assert!(
+            result.output.contains("Left out: charts"),
+            "{}",
+            result.output
+        );
+        assert!(
+            result.output.contains("Enterprise document rendering"),
+            "{}",
+            result.output
+        );
+        let bytes = std::fs::read(&target).unwrap();
+        let text = ellmgate_office::read_view(
+            ellmgate_office::Format::Pdf,
+            &bytes,
+            &ellmgate_office::ReadOptions::default(),
+        )
+        .unwrap();
+        assert!(text.contains("Exposure fell."), "{text}");
     }
 
     #[test]
@@ -735,5 +1060,61 @@ mod tests {
         let bytes = std::fs::read(&target).unwrap();
         assert!(bytes.starts_with(b"%PDF-"));
         assert_eq!(Document::load_mem(&bytes).unwrap().get_pages().len(), 1);
+    }
+
+    fn high_ratio_package(part: &str) -> Vec<u8> {
+        let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        writer.start_file("[Content_Types].xml", options).unwrap();
+        writer.write_all(b"<Types/>").unwrap();
+        writer.start_file(part, options).unwrap();
+        writer.write_all(&vec![b'a'; 8 * 1024 * 1024]).unwrap();
+        writer.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn editing_a_high_ratio_package_is_refused_and_leaves_the_file_alone() {
+        let dir = temp_dir("bomb");
+        for (format, file, part, operation) in [
+            (
+                "xlsx",
+                "bomb.xlsx",
+                "xl/sharedStrings.xml",
+                json!({ "type": "replaceText", "find": "a", "replace": "b" }),
+            ),
+            (
+                "pptx",
+                "bomb.pptx",
+                "ppt/slides/slide1.xml",
+                json!({ "type": "replaceText", "find": "a", "replace": "b" }),
+            ),
+        ] {
+            let target = dir.join(file);
+            let original = high_ratio_package(part);
+            assert!(original.len() < 200 * 1024, "{}", original.len());
+            std::fs::write(&target, &original).unwrap();
+            let args = json!({
+                "filePath": target.to_string_lossy(),
+                "spec": { "format": format, "mode": "edit", "operations": [operation] }
+            });
+            let error = execute(&args, &ctx_for(&dir)).unwrap_err().to_string();
+            assert!(error.contains("expands"), "{format}: {error}");
+            assert_eq!(std::fs::read(&target).unwrap(), original);
+        }
+    }
+
+    #[test]
+    fn edit_inputs_over_the_size_limit_are_not_read() {
+        let dir = temp_dir("oversize");
+        let target = dir.join("big.xlsx");
+        std::fs::write(&target, vec![0u8; 3 * 1024 * 1024]).unwrap();
+        let error = read_capped(&target, 2 * 1024 * 1024)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("are not edited"), "{error}");
+        assert_eq!(
+            read_capped(&target, 4 * 1024 * 1024).unwrap().len(),
+            3 * 1024 * 1024
+        );
     }
 }

@@ -50,6 +50,7 @@ export async function sequenceHistory(
             sequence: sql<string>`${sequence}`,
             eventId: sql<string>`${details} ->> 'eventId'`,
             occurredAt: sql<string>`${details} ->> 'occurredAt'`,
+            hash: sql<string | null>`${details} -> 'deviceRecord' ->> 'hash'`,
           })
           .from(auditTrailTable)
           .where(and(device, inArray(sequence, [...sequences])))
@@ -61,6 +62,7 @@ export async function sequenceHistory(
         sequence: Number(row.sequence),
         eventId: Number(row.eventId),
         occurredAt: String(row.occurredAt),
+        hash: row.hash ?? null,
       }),
     ),
   }

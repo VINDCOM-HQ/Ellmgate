@@ -53,10 +53,17 @@ mock.module("#lib/server/auth.ts", () => ({
   requireRole: access.requireRole,
 }))
 const audited: Array<{ path: string; status: number }> = []
+const auditDetails: Array<Record<string, unknown> | undefined> = []
 mock.module("#lib/server/audit.ts", () => ({
   ...actualAudit,
-  auditLog: async (_auth: unknown, request: Request, status: number) => {
+  auditLog: async (
+    _auth: unknown,
+    request: Request,
+    status: number,
+    options?: { details?: Record<string, unknown> },
+  ) => {
     audited.push({ path: new URL(request.url).pathname, status })
+    auditDetails.push(options?.details)
   },
 }))
 mock.module("#lib/server/config-publisher.ts", () => ({
@@ -143,11 +150,17 @@ describe("PATCH /api/v1/models/[id] input modalities override", () => {
     access.signIn(adminPrincipal())
     fake.writes.length = 0
     audited.length = 0
+    auditDetails.length = 0
     const response = await patchOptions({ inputModalities: ["text", "image"], reasoning: false })
     expect(response.status).toBe(200)
     const update = fake.writes.find((write) => write.op === "update")
     expect(update?.values).toEqual({ modelOptions: { inputModalities: ["text", "image"], reasoning: false } })
     expect(audited).toEqual([{ path: `/api/v1/models/${HOME_ID}`, status: 200 }])
+    const change = auditDetails[0]?.change as { fields: string[]; masked: string[] } | undefined
+    expect(change?.fields.length ?? 0).toBeGreaterThan(0)
+    expect(change?.fields.every((field) => field.startsWith("modelOptions"))).toBe(true)
+    expect(change?.masked).toEqual([])
+    expect(JSON.stringify(auditDetails[0])).not.toContain("inputModalities\":[")
   })
 
   it.each([[["smell"]], [[]], ["image"], [["text", "text", "image", "pdf", "audio", "video"]]])(

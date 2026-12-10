@@ -8,6 +8,8 @@ LOGDIR_HELPER=/usr/libexec/ellmgate/ellmgate-logdir
 SELINUX_MODULE=/usr/share/selinux/packages/ellmgate_logdir.pp
 MARKER="$LOGS/.ellmgate-machine-logs"
 
+@ELLMGATE_MACHINE_SERVICES@
+
 relabel_log_folders() {
   restorecon "$LOGS" "$MARKER" "$LOGDIR_HELPER" || printf 'ellmgate: restorecon could not label %s, %s and %s\n' "$LOGS" "$MARKER" "$LOGDIR_HELPER" >&2
   for entry in "$LOGS"/*; do
@@ -40,3 +42,4 @@ fi
 if [ -n "${ELLMGATE_TOKEN_FILE:-}" ]; then
   "$HELPER" redeem "$CLI" "$ELLMGATE_TOKEN_FILE"
 fi
+start_ellmgate_machine_services

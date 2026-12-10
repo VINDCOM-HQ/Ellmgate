@@ -49,7 +49,7 @@ export function useProjectAutoselect(deps: {
   return createMemo(() => {
     if (route.dir || !pending()) return false
     if (!deps.pageReady() || !deps.layoutReady()) return true
-    return panes.projects.list().length > 0 || Boolean(servers.projects.last())
+    return Boolean(startupDestination(panes.projects.list(), servers.projects.last(), synced.data.path.homePath))
   })
 }
 

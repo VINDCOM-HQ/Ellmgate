@@ -181,6 +181,21 @@
   [data-component="glyph"] {
     color: var(--destructive);
   }
+
+  [data-slot="part-error-detail"] {
+    margin-top: 6px;
+
+    [data-component="glyph"] {
+      color: var(--muted-foreground);
+    }
+  }
+
+  [data-slot="part-error-detail-text"] {
+    color: var(--muted-foreground);
+    font-size: var(--type-sm);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 }
 
 [data-component="lint-list"] {

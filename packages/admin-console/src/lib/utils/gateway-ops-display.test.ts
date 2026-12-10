@@ -92,7 +92,7 @@ describe("gateway-ops-display hardening", () => {
     expect(GATEWAY_OPS_INCOMPLETENESS_COPY.budgetGovernancePartial).not.toContain("remain blocked")
     expect(GATEWAY_OPS_INCOMPLETENESS_COPY.ceGuardrailPartial).toContain("read-only (environment-configured)")
     expect(GATEWAY_OPS_INCOMPLETENESS_COPY.failoverPartial).toContain("read-only (environment-configured)")
-    expect(GATEWAY_OPS_CE_COPY.enterpriseOnly).toContain("HiveMind")
+    expect(GATEWAY_OPS_CE_COPY.enterpriseOnly).toContain("knowledge wiki")
     expect(GATEWAY_OPS_CE_COPY.companion).toContain("does not replace")
   })
 

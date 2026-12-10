@@ -19,7 +19,7 @@
         {
           "surface": "tui",
           "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_1.rs",
-          "name": "shift_tab_cycles_only_the_primary_agents_the_console_allows"
+          "name": "tab_and_shift_tab_cycle_only_the_primary_agents_the_console_allows"
         },
         {
           "surface": "desktop",
@@ -73,7 +73,7 @@
         {
           "surface": "tui",
           "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_1.rs",
-          "name": "shift_tab_cycles_only_the_primary_agents_the_console_allows"
+          "name": "tab_and_shift_tab_cycle_only_the_primary_agents_the_console_allows"
         },
         {
           "surface": "desktop",
@@ -103,7 +103,7 @@
         {
           "surface": "tui",
           "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_1.rs",
-          "name": "shift_tab_cycles_only_the_primary_agents_the_console_allows"
+          "name": "tab_and_shift_tab_cycle_only_the_primary_agents_the_console_allows"
         },
         {
           "surface": "tui",
@@ -197,7 +197,7 @@
         {
           "surface": "tui",
           "test": "packages/ellmgate-tui/crates/ellmgate-app-core/src/state/tests/part_1.rs",
-          "name": "shift_tab_cycles_only_the_primary_agents_the_console_allows"
+          "name": "tab_and_shift_tab_cycle_only_the_primary_agents_the_console_allows"
         },
         {
           "surface": "desktop",

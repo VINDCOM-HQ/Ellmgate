@@ -3,7 +3,7 @@ import { z } from "zod"
 import { EnrollmentToken } from "@vindcom/platform-core/schemas/enrollment-token"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
 import { ApiError, handleError, parseInput } from "#lib/server/api-utils.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { listActivations } from "#lib/server/enrollment/activation-read.ts"
 import { toTokenInfo } from "#lib/server/enrollment/token-service.ts"
 import {
@@ -54,10 +54,12 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
     const id = parseInput(TokenId, params.id)
     const outcome = await deleteEnrollmentToken({ tenantId: auth.tenantId, id, now: new Date(nowMs()) })
     if (outcome.kind !== "deleted") throw refusalFor(outcome)
-    await auditLog(auth, request, 204, {
+    await recordConsoleChange(auth, request, 204, {
       action: "enrollment_token_delete",
       resource: "enrollment_token",
       resourceId: id,
+      before: outcome.row,
+      after: null,
       details: { tokenClass: outcome.row.tokenClass, revoked: outcome.row.revoked },
     })
     return new Response(null, { status: 204, headers: NO_STORE })

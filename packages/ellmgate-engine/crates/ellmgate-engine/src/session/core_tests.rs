@@ -436,6 +436,38 @@ fn session_deletion_removes_the_session_its_children_and_every_dependent_record(
 }
 
 #[test]
+fn session_deletion_forgets_the_policy_block_and_elevated_state_of_the_whole_tree() {
+    let root = std::env::temp_dir().join(format!(
+        "ellmgate-session-forget-{}",
+        crate::id_mint::scratch_token()
+    ));
+    let state = AppState {
+        client: reqwest::Client::new(),
+        storage: crate::storage::Storage::at(root.clone()),
+    };
+    let parent = "ses_forget_tree_parent";
+    let child = "ses_forget_tree_child";
+    crate::store::test_support::seed_session(&state.storage, "", &json!({ "id": parent }));
+    crate::store::test_support::seed_session(
+        &state.storage,
+        "",
+        &json!({ "id": child, "parentId": parent }),
+    );
+    for id in [parent, child] {
+        crate::policy_block::seed_for_test(id);
+        crate::elevated_execution::mark_announced_for_test(id);
+    }
+    let workspace = crate::store::workspace_of("");
+    remove_session(&state, "", &workspace, parent);
+    for id in [parent, child] {
+        assert!(!crate::policy_block::holds_state_for_test(id), "{id}");
+        assert!(!crate::elevated_execution::announced_for_test(id), "{id}");
+    }
+    drop(state);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn streamed_part_updates_are_written_at_most_every_hundred_milliseconds_and_always_at_the_end() {
     let part = json!({ "id": format!("bk_stream_{}", crate::id_mint::scratch_token()) });
     assert!(persist_now(&part, true));

@@ -9,6 +9,7 @@ export function ApprovalActions(props: {
   onDecide: (response: Decision, message?: string) => void
   disabled?: boolean
   allowAlways?: boolean
+  alwaysLabel?: string
   askReason?: boolean
 }) {
   const i18n = useKitStrings()
@@ -41,7 +42,7 @@ export function ApprovalActions(props: {
           </Show>
           <Show when={props.allowAlways ?? true}>
             <Button look="outlined" size="sm" disabled={props.disabled} onClick={() => props.onDecide("allow_always")}>
-              {i18n.t("kit.permit.always")}
+              {props.alwaysLabel ?? i18n.t("kit.permit.always")}
             </Button>
           </Show>
           <Button look="filled" size="sm" disabled={props.disabled} onClick={() => props.onDecide("allow_once")}>

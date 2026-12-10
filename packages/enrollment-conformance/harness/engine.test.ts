@@ -37,6 +37,10 @@ describe("Engine.profileEnvironment", () => {
     expect(Engine.profileEnvironment({ ...base, platform: "win32" }).ELLMGATE_TEST_HOME).toBe(join(base.root, "home"))
   })
 
+  it("lets the debug engine treat the harness as the administrator who enrols the device", () => {
+    expect(Engine.profileEnvironment({ ...base, platform: "linux" }).ELLMGATE_TEST_ASSUME_ADMINISTRATOR).toBe("1")
+  })
+
   it("points the engine at the console and the recording proxy and sets the local password", () => {
     const env = Engine.profileEnvironment({ ...base, platform: "linux" })
     expect(env.ELLMGATE_ADMIN_CONSOLE_URL).toBe(base.consoleUrl)

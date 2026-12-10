@@ -4,6 +4,7 @@ import {
   ownerOf,
   pickStartupProject,
   startupDestination,
+  newChatDirectory,
   expandedWorkspaceDirs,
   moveWorkspace,
   orderWithCreated,
@@ -114,13 +115,31 @@ describe("pickStartupProject", () => {
 })
 
 describe("startupDestination", () => {
-  test("starts the app in a new chat in the start-up project, not in a remembered session", () => {
+  test("starts the app in a new chat in the home folder, not in the last project or session", () => {
     const list = [{ worktree: "/a" }, { worktree: "/b" }]
-    expect(startupDestination(list, "/b", "/home")).toEqual({ directory: "/b", newSession: true })
+    expect(startupDestination(list, "/b", "/home")).toEqual({ directory: "/home", newSession: true })
+    expect(startupDestination([], "/b", "/home")).toEqual({ directory: "/home", newSession: true })
     expect(startupDestination([], undefined, "/home")).toEqual({ directory: "/home", newSession: true })
+  })
+
+  test("falls back to the start-up project in a new session when the home folder is unknown", () => {
+    const list = [{ worktree: "/a" }, { worktree: "/b" }]
+    expect(startupDestination(list, "/b", "")).toEqual({ directory: "/b", newSession: true })
   })
 
   test("has no destination when there is no project and no home folder", () => {
     expect(startupDestination([], undefined, "")).toBeUndefined()
+  })
+})
+
+describe("newChatDirectory", () => {
+  test("starts a new chat in the home folder even after a project was used", () => {
+    expect(newChatDirectory("/home", "/projects/app")).toBe("/home")
+    expect(newChatDirectory("/home", undefined)).toBe("/home")
+  })
+
+  test("uses the last folder only when the home folder is unknown", () => {
+    expect(newChatDirectory("", "/projects/app")).toBe("/projects/app")
+    expect(newChatDirectory(undefined, undefined)).toBeUndefined()
   })
 })

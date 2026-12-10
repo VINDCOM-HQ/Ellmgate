@@ -18,9 +18,7 @@ fn turn() -> Vec<TurnEvent> {
         TurnEvent::Delta(TextDelta {
             content: String::from("hi"),
         }),
-        TurnEvent::Done(TurnFinished {
-            finish_reason: TurnFinishReason::Stop,
-        }),
+        TurnEvent::Done(TurnFinished::with_reason(TurnFinishReason::Stop)),
     ]
 }
 

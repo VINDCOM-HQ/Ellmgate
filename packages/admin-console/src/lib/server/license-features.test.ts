@@ -95,6 +95,6 @@ describe("web threat feeds entitlement", () => {
   })
 
   it("stays on for an Enterprise licence issued before the flag existed", () => {
-    expect(License.hasFeature(License.featuresForTier("enterprise", { hiveMind: true }), "webThreatFeeds")).toBe(true)
+    expect(License.hasFeature(License.featuresForTier("enterprise", { advisor: true }), "webThreatFeeds")).toBe(true)
   })
 })

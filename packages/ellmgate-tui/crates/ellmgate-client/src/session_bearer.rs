@@ -80,6 +80,21 @@ impl SessionBearerError {
         }
     }
 
+    pub fn audit_code(&self) -> &'static str {
+        match self {
+            Self::Invalid => "sign_in_rejected",
+            Self::UntrustedConsole => "untrusted_console",
+            Self::IdentityMismatch => "identity_changed",
+            Self::DeploymentMismatch { .. } => "deployment_mismatch",
+            Self::EnrollmentRevoked => "enrollment_revoked",
+            Self::EnrolledDeviceRequired => "enrolled_device_required",
+            Self::SessionExpired => "session_expired",
+            Self::ReauthenticationRequired => "reauthentication_required",
+            Self::StorageUnavailable => "keystore_unavailable",
+            Self::RequestFailed => "engine_unavailable",
+        }
+    }
+
     pub fn requires_sign_in(&self) -> bool {
         matches!(self, Self::SessionExpired | Self::ReauthenticationRequired)
     }

@@ -43,6 +43,7 @@ async fn console(status: StatusCode, body: serde_json::Value) -> Option<HttpAdmi
     });
     Some(HttpAdminClient {
         outbox: None,
+        audit_outbox: None,
         deployment_tenant: None,
         base_url: format!("http://{addr}"),
         service_token: SecretString::from("gateway-service-token"),

@@ -31,7 +31,7 @@ fn bang_only_enters_shell_mode_at_the_start_of_an_empty_composer() {
 }
 
 #[test]
-fn shift_tab_with_a_draft_cycles_mode_and_keeps_the_draft_and_focus() {
+fn tab_with_a_draft_cycles_the_agent_and_keeps_the_draft_and_focus() {
     let mut app = AppState::new();
     open(&mut app, "ses_1");
     app.agents = vec![
@@ -43,14 +43,14 @@ fn shift_tab_with_a_draft_cycles_mode_and_keeps_the_draft_and_focus() {
     for ch in "hi".chars() {
         app.apply(key(KeyCode::Char(ch)));
     }
-    app.apply(key(KeyCode::BackTab));
+    app.apply(key(KeyCode::Tab));
     assert_eq!(app.selected_agent.as_deref(), Some("plan"));
     assert_eq!(app.focus, Focus::Composer);
     assert_eq!(app.composer.lines().join(""), "hi");
 }
 
 #[test]
-fn tab_while_busy_with_an_empty_composer_stays_in_the_composer() {
+fn tab_while_busy_with_an_empty_composer_switches_agent_and_stays_in_the_composer() {
     let mut app = AppState::new();
     open(&mut app, "ses_1");
     app.agents = vec![
@@ -62,7 +62,7 @@ fn tab_while_busy_with_an_empty_composer_stays_in_the_composer() {
     app.busy.insert(String::from("ses_1"));
     app.apply(key(KeyCode::Tab));
     assert_eq!(app.focus, Focus::Composer);
-    assert_eq!(app.selected_agent.as_deref(), Some("build"));
+    assert_eq!(app.selected_agent.as_deref(), Some("plan"));
 }
 
 #[test]
@@ -700,4 +700,35 @@ fn providers_load_does_not_override_an_existing_model_selection() {
         app.selected_model,
         Some((String::from("anthropic"), String::from("claude-x")))
     );
+}
+
+#[test]
+fn the_first_tab_moves_on_from_the_console_default_agent() {
+    let mut app = AppState::new();
+    open(&mut app, "ses_1");
+    let mut plan = agent("plan", "primary", false);
+    plan.is_default = Some(true);
+    app.agents = vec![
+        agent("build", "primary", false),
+        plan,
+        agent("review", "primary", false),
+    ];
+    app.focus = Focus::Composer;
+    app.selected_agent = None;
+    app.apply(key(KeyCode::Tab));
+    assert_eq!(app.selected_agent.as_deref(), Some("review"));
+}
+
+#[test]
+fn tab_with_a_single_agent_says_there_is_no_other_and_keeps_it() {
+    let mut app = AppState::new();
+    open(&mut app, "ses_1");
+    app.agents = vec![
+        agent("build", "primary", false),
+        agent("worker", "subagent", false),
+    ];
+    app.focus = Focus::Composer;
+    app.selected_agent = Some("build".into());
+    app.apply(key(KeyCode::Tab));
+    assert_eq!(app.selected_agent.as_deref(), Some("build"));
 }

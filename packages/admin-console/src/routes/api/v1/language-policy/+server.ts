@@ -1,6 +1,6 @@
 import { LanguagePolicy } from "@vindcom/platform-core/schemas/language-policy"
 import { requireAuth, requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { handleError, parseBody } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { loadLanguagePolicy, saveLanguagePolicy, type StoredLanguagePolicy } from "#lib/server/language-policy.ts"
@@ -28,8 +28,10 @@ export const PATCH: RequestHandler = async ({ request }) => {
     const auth = await requireRole(request, "manage_ai")
     const update = await parseBody(request, LanguagePolicy.Update)
     const change = await saveLanguagePolicy(auth.tenantId, update)
-    await auditLog(auth, request, 200, {
-      details: { section: "language-policy", before: change.before, after: change.after.policy },
+    await recordConsoleChange(auth, request, 200, {
+      before: change.before,
+      after: change.after.policy,
+      details: { section: "language-policy" },
     })
     void ConfigPublisher.publishConfigChanged(auth.tenantId, "language-policy")
     return Response.json({ data: toView(change.after) }, { headers: NO_STORE })

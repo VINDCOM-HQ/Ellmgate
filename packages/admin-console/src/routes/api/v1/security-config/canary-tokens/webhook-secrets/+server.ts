@@ -5,7 +5,7 @@ import { loadSecurityPolicies } from "#lib/server/enterprise/loaders/security-po
 import { createCanaryWebhookSealer } from "#lib/server/enterprise/hosts/canary-webhook-sealer.ts"
 import { CANARY_NO_STORE } from "#lib/server/canary-token-http.ts"
 import { resolveActorUserId } from "#lib/server/actor-user.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import type { RequestHandler } from "./$types"
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -18,9 +18,10 @@ export const POST: RequestHandler = async ({ request }) => {
       createCanaryWebhookSealer(),
       await resolveActorUserId(auth),
     )
-    await auditLog(auth, request, 201, {
+    await recordConsoleChange(auth, request, 201, {
       action: "canary_token.webhook_secret_rotate",
       resource: "canary_settings",
+      fields: ["webhookSecret"],
       details: { rotatedAt: rotation.rotatedAt },
     })
     return Response.json({ data: rotation }, { status: 201, headers: CANARY_NO_STORE })

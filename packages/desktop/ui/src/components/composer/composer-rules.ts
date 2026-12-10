@@ -5,7 +5,7 @@ export type PopoverTrigger = { kind: "at"; query: string } | { kind: "slash"; qu
 
 export function detectPopoverTrigger(text: string, caret: number): PopoverTrigger | undefined {
   const mention = /@(\S*)$/.exec(text.slice(0, caret))
-  if (mention) return { kind: "at", query: mention[1] }
+  if (mention) return { kind: "at", query: mention[1].replaceAll("\\", "/") }
   const command = /^\/(\S*)$/.exec(text)
   if (command) return { kind: "slash", query: command[1] }
   return undefined
@@ -35,16 +35,17 @@ export function historyKeyAllowed(input: HistoryKeyInput): boolean {
   return atEnd || (input.browsing && atStart)
 }
 
-export type WorkspaceLabel = { path: string; chatOnly: boolean; name: string }
+export type WorkspaceLabel = { path: string; chatOnly: boolean; resolving: boolean; name: string }
 
 const stripTrailingSlashes = (value: string) => value.replace(/\/+$/, "")
 
 export function workspaceLabel(directory: string | undefined, home: string | undefined): WorkspaceLabel {
   const raw = directory ?? ""
   const path = raw.length > 1 ? stripTrailingSlashes(raw) : raw
-  const chatOnly = path === "" || path === "/" || path === stripTrailingSlashes(home ?? "")
+  const resolving = path === ""
+  const chatOnly = !resolving && (path === "/" || path === stripTrailingSlashes(home ?? ""))
   const name = path.split("/").filter(Boolean).pop() ?? path
-  return { path, chatOnly, name }
+  return { path, chatOnly, resolving, name }
 }
 
 export function orderedTabPaths<Tab>(
@@ -88,4 +89,10 @@ export function countComments(items: readonly { comment?: string }[]): number {
 
 export function textOnlyPrompt(text: string): DraftParts {
   return [{ type: "text", content: text, start: 0, end: text.length }]
+}
+
+export type PrimaryAction = { kind: "stop"; type: "button" } | { kind: "send"; type: "submit" }
+
+export function primaryAction(input: { working: boolean }): PrimaryAction {
+  return input.working ? { kind: "stop", type: "button" } : { kind: "send", type: "submit" }
 }

@@ -15,7 +15,10 @@ import {
 import { isGatewayToolTenantEnabled } from "./execute"
 import { buildTaskToolDefinition } from "./task-tool-definition"
 import type { PolicyCaller } from "#lib/server/policy-scope.ts"
-import { loadGatewayToolRules, personaPermissionOf, resolveCallerPersona, type CallerPersona } from "./caller-policy"
+import { loadGatewayToolAccess, personaPermissionOf, resolveCallerPersona, type CallerPersona } from "./caller-policy"
+import type { GatewayCatalogueApi } from "@vindcom/platform-core/internal-api/gateway-catalogue"
+import type { PolicySurface } from "@vindcom/platform-core/schemas/policy-surface"
+import { gatewayToolWithheld } from "#lib/server/caller-tool-policy.ts"
 
 export interface GatewayAgentToolsResponse {
   tools: Array<{
@@ -25,7 +28,7 @@ export interface GatewayAgentToolsResponse {
       description: string
       parameters: Record<string, unknown>
     }
-    policyRules: Array<Pick<GatewayToolRule, "permission" | "pattern" | "action">>
+    policyRules: Array<Pick<GatewayToolRule, "ruleId" | "permission" | "pattern" | "action">>
   }>
 }
 
@@ -44,8 +47,26 @@ function toWireTool(
   }
 }
 
-export function gatewayToolOffered(toolId: string, caller: CallerPersona, rules: readonly GatewayToolRule[]): boolean {
+const MANAGED_TOOL_KINDS: Readonly<Record<string, PolicySurface.ToolKind>> = {
+  websearch: "web_search",
+  webfetch: "web_fetch",
+  task: "task",
+}
+
+function withheldByControls(toolId: string, policy: GatewayCatalogueApi.ToolPolicy | undefined): boolean {
+  const kind = MANAGED_TOOL_KINDS[toolId]
+  if (policy === undefined || kind === undefined) return false
+  return gatewayToolWithheld(policy, { name: toolId, kind })
+}
+
+export function gatewayToolOffered(
+  toolId: string,
+  caller: CallerPersona,
+  rules: readonly GatewayToolRule[],
+  policy?: GatewayCatalogueApi.ToolPolicy,
+): boolean {
   if (caller.kind === "unavailable") return false
+  if (withheldByControls(toolId, policy)) return false
   return isGatewayToolPermitted(toolId, personaPermissionOf(caller)) && isGatewayToolAllowedByPolicy(toolId, rules)
 }
 
@@ -77,19 +98,20 @@ export async function resolveGatewayAgentTools(input: {
   personaName?: string
   caller: PolicyCaller
 }): Promise<GatewayAgentToolsResponse> {
-  const [caller, rules] = await Promise.all([
+  const [caller, access] = await Promise.all([
     resolveCallerPersona(input.tenantId, input.personaName),
-    loadGatewayToolRules(input.tenantId, input.caller),
+    loadGatewayToolAccess(input.tenantId, input.caller),
   ])
+  const { rules, policy } = access
 
   const enabledTools: GatewayAgentToolDefinition[] = []
   for (const tool of GATEWAY_AGENT_TOOL_CATALOG) {
-    if (!gatewayToolOffered(tool.name, caller, rules)) continue
+    if (!gatewayToolOffered(tool.name, caller, rules, policy)) continue
     if (!(await isGatewayToolTenantEnabled(tool.name, input.tenantId))) continue
     enabledTools.push(tool)
   }
 
-  if (delegates(caller) && gatewayToolOffered("task", caller, rules)) {
+  if (delegates(caller) && gatewayToolOffered("task", caller, rules, policy)) {
     const task = await subagentTaskTool(input.tenantId)
     if (task) enabledTools.push(task)
   }

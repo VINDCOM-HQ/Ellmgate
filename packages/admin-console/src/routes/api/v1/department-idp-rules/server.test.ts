@@ -223,11 +223,15 @@ describe("PATCH and DELETE /api/v1/department-idp-rules/[id]", () => {
         status: 200,
         options: {
           forceLog: true,
+          resource: "department-idp-rules",
+          resourceId: HOME_RULE_ID,
+          action: "update",
+          route: undefined,
           details: {
             resource: "department_idp_rule",
             action: "update",
             ruleId: HOME_RULE_ID,
-            fields: ["enabled", "priority"],
+            change: { v: 1, fields: ["priority", "enabled"], masked: [] },
           },
         },
       },
@@ -249,11 +253,16 @@ describe("PATCH and DELETE /api/v1/department-idp-rules/[id]", () => {
         status: 204,
         options: {
           forceLog: true,
+          resource: "department-idp-rules",
+          resourceId: HOME_RULE_ID,
+          action: "delete",
+          route: undefined,
           details: {
             resource: "department_idp_rule",
             action: "delete",
             ruleId: HOME_RULE_ID,
             idpGroupId: "home-group",
+            change: expect.objectContaining({ v: 1, masked: [] }),
           },
         },
       },

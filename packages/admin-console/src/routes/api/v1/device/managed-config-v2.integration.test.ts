@@ -184,7 +184,13 @@ describe.skipIf(!available)("managed config v2 on bootstrap, config GET and HEAD
     expect(body.mcpServers).toEqual([
       expect.objectContaining({ name: "tickets", transport: "http", url: "https://mcp.example.test/tickets" }),
     ])
-    expect(body.toolPermissions).toContainEqual({ permission: "bash", pattern: "git push *", action: "ask" })
+    expect(body.toolPermissions).toContainEqual({
+      ruleId: expect.any(String),
+      permission: "bash",
+      pattern: "git push *",
+      action: "ask",
+    })
+    expect(new Set(body.toolPermissions.map((rule) => rule.ruleId)).size).toBe(body.toolPermissions.length)
     expect(body.toolPermissions.some((rule) => rule.pattern === "*" && rule.permission === "bash")).toBe(false)
     expect(body.extensions).toEqual({})
   })

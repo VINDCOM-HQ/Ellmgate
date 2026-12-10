@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { AssistantApi } from "@vindcom/platform-core/assistant/assistant-api"
 import { allTranscriptPages } from "#lib/console-pages.ts"
-import { consoleFetch, readConsoleData, type ConsoleFetch } from "#lib/console-fetch.ts"
+import { consoleApiError, consoleFetch, readConsoleData, type ConsoleFetch } from "#lib/console-fetch.ts"
 
 export const ASSISTANT_EVENTS_PATH = `${AssistantApi.BASE_PATH}/events`
 
@@ -37,6 +37,26 @@ export function createAssistantClient(
       ),
     session: async (sessionId: string): Promise<AssistantApi.Session> =>
       readConsoleData(await fetchConsole(sessionPath(sessionId)), AssistantApi.Session, "Session not found"),
+    sessions: async (): Promise<AssistantApi.Session[]> =>
+      readConsoleData(
+        await fetchConsole(`${AssistantApi.BASE_PATH}/sessions`),
+        z.array(AssistantApi.Session),
+        "Could not load the conversation.",
+      ),
+    clearSession: async (sessionId: string): Promise<void> => {
+      const response = await fetchConsole(`${sessionPath(sessionId)}/messages`, { method: "DELETE" })
+      if (!response.ok) throw await consoleApiError(response, "Could not clear the conversation.")
+    },
+    deleteSession: async (sessionId: string): Promise<void> => {
+      const response = await fetchConsole(sessionPath(sessionId), { method: "DELETE" })
+      if (!response.ok) throw await consoleApiError(response, "Could not delete the conversation.")
+    },
+    renameSession: async (sessionId: string, title: string): Promise<AssistantApi.Session> =>
+      readConsoleData(
+        await fetchConsole(sessionPath(sessionId), jsonInit("PATCH", { title })),
+        AssistantApi.Session,
+        "Could not rename the conversation.",
+      ),
     createSession: async (body: AssistantApi.CreateSessionBody): Promise<AssistantApi.Session> =>
       readConsoleData(
         await fetchConsole(`${AssistantApi.BASE_PATH}/sessions`, jsonInit("POST", body, newKey())),

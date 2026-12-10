@@ -76,7 +76,12 @@ async fn ask_reply_always_and_check_persisted(
     let decision = handle.await.expect("ask task panicked");
 
     let approved = approved_snapshot(&session_id);
-    let post_action = evaluate(permission, pattern, &[&approved]);
+    assert!(
+        approved
+            .iter()
+            .all(|entry| entry.get("pattern").and_then(Value::as_str) != Some("*"))
+    );
+    let post_action = evaluate(permission, "another target", &[&approved]);
     (decision, post_action)
 }
 
@@ -109,7 +114,7 @@ async fn reply_always_on_bash_capability_does_not_persist_blanket_star() {
 }
 
 #[tokio::test]
-async fn reply_always_on_bash_capability_persists_scoped_pattern() {
+async fn reply_always_on_bash_capability_persists_only_the_exact_command() {
     let scoped = "rm -rf /tmp/scoped-*";
     let (decision, post_action) = ask_reply_always_and_check_persisted(
         "bash-scoped",
@@ -120,11 +125,11 @@ async fn reply_always_on_bash_capability_persists_scoped_pattern() {
     )
     .await;
     assert!(matches!(decision, Decision::Allowed));
-    assert_eq!(post_action, "allow");
+    assert_eq!(post_action, "ask");
 }
 
 #[tokio::test]
-async fn reply_always_on_ordinary_permission_persists_blanket_star() {
+async fn reply_always_on_ordinary_permission_persists_only_the_exact_target() {
     let (decision, post_action) = ask_reply_always_and_check_persisted(
         "edit-ordinary",
         "edit",
@@ -134,7 +139,7 @@ async fn reply_always_on_ordinary_permission_persists_blanket_star() {
     )
     .await;
     assert!(matches!(decision, Decision::Allowed));
-    assert_eq!(post_action, "allow");
+    assert_eq!(post_action, "ask");
 }
 
 #[tokio::test]
@@ -161,15 +166,41 @@ async fn allow_on_audited_permission_emits_enterprise_allowed_event() {
 }
 
 #[tokio::test]
-async fn allow_on_non_audited_permission_emits_no_allowed_event() {
-    let session_id = "audit-allow-read";
+async fn allow_on_read_glob_grep_and_list_emits_an_allowed_event() {
+    for permission in ["read", "glob", "grep", "list"] {
+        let session_id = format!("audit-allow-{permission}");
+        let mut receiver = crate::event_hub::subscribe();
+        let ruleset = vec![json!({ "permission": permission, "action": "allow", "pattern": "*" })];
+        let decision = ask_with_metadata(
+            "/tmp/audit-test",
+            &session_id,
+            permission,
+            &[String::from("some/file.ts")],
+            &[],
+            &ruleset,
+            false,
+        )
+        .await;
+        assert!(matches!(decision, Decision::Allowed));
+        let event =
+            recv_matching(&mut receiver, &session_id, "enterprise.permission.allowed").await;
+        assert!(
+            event.is_some(),
+            "an allowed {permission} decision must be audited"
+        );
+    }
+}
+
+#[tokio::test]
+async fn allow_on_an_unlisted_permission_emits_no_allowed_event() {
+    let session_id = "audit-allow-todowrite";
     let mut receiver = crate::event_hub::subscribe();
-    let ruleset = vec![json!({ "permission": "read", "action": "allow", "pattern": "*" })];
+    let ruleset = vec![json!({ "permission": "todowrite", "action": "allow", "pattern": "*" })];
     let decision = ask_with_metadata(
         "/tmp/audit-test",
         session_id,
-        "read",
-        &[String::from("some/file.ts")],
+        "todowrite",
+        &[String::from("*")],
         &[],
         &ruleset,
         false,
@@ -179,7 +210,7 @@ async fn allow_on_non_audited_permission_emits_no_allowed_event() {
     let event = recv_matching(&mut receiver, session_id, "enterprise.permission.allowed").await;
     assert!(
         event.is_none(),
-        "read is not an audited permission and should stay silent"
+        "a permission outside the audited list stays silent"
     );
 }
 

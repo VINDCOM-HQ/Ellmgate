@@ -92,7 +92,12 @@ describe("PATCH /api/v1/agents-md/assignments/users/[userId]", () => {
     const response = await put(OWN_USER, { templateId: OWN_TEMPLATE })
     expect(response.status).toBe(200)
     expect(response.headers.get("cache-control")).toBe("no-store")
-    expect(harness.audits[0]?.details).toMatchObject({ entity: "user-assignment", before: null })
+    expect(harness.audits[0]?.details).toEqual({
+      section: "agents-md",
+      entity: "user-assignment",
+      change: { v: 1, fields: ["templateId", "templateName"], masked: [] },
+    })
+    expect(JSON.stringify(harness.audits[0]?.details)).not.toContain("ada@example.test")
     expect(harness.published).toEqual([{ tenantId: TENANT, source: "agents-md" }])
   })
 })
@@ -115,6 +120,7 @@ describe("DELETE /api/v1/agents-md/assignments/users/[userId]", () => {
     expect(await response.text()).toBe("")
     expect(response.headers.get("cache-control")).toBe("no-store")
     expect(harness.audits).toHaveLength(1)
+    expect(harness.audits[0]?.details?.change).toEqual({ v: 1, fields: ["templateId", "templateName"], masked: [] })
     expect(harness.published).toHaveLength(1)
   })
 

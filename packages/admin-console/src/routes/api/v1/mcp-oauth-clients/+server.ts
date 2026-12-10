@@ -3,7 +3,7 @@ import { z } from "zod"
 import { db } from "#db"
 import { mcpClientRegistrationModes, mcpOauthClientTable } from "#schema"
 import { requireRole, validateCsrf } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { sealMcpOauthClientSecret, summariseMcpOauthClient } from "#lib/server/mcp-oauth-client.ts"
 import { isPubliclyReachableHttpsUrl, resolveGatewayOauthRedirectUri } from "#lib/server/mcp-oauth-client-provision.ts"
@@ -183,11 +183,13 @@ export const POST: RequestHandler = async ({ request }) => {
 
       if (!created) throw new ApiError(500, "The OAuth application could not be created")
 
-      await auditLog(auth, request, 201, {
+      await recordConsoleChange(auth, request, 201, {
+        resourceId: created.id,
+        before: null,
+        after: created,
         details: {
           operation: "mcp.oauth_client.create",
           registrationMode: body.registrationMode,
-          issuer: body.issuer,
           clientSecretStored: clientSecretEnc !== null,
         },
       })

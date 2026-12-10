@@ -252,7 +252,12 @@ impl Transcript {
         let error_blocks: Vec<Vec<Line<'static>>> = self
             .messages
             .iter()
-            .map(|entry| render::error_lines(entry, theme, self.cache.width))
+            .map(|entry| {
+                render::error_lines(entry, theme, self.cache.width)
+                    .into_iter()
+                    .chain(render::policy_stop_lines(entry, theme, self.cache.width))
+                    .collect()
+            })
             .collect();
         let visible_count = match ctx.revert_message_id {
             Some(id) => self

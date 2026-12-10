@@ -9,7 +9,6 @@ pub struct MachinePolicy {
     pub expected_deployment_id: Option<String>,
     pub pinned_keys: Vec<PublicKey>,
     pub allow_user_enrollment: bool,
-    pub(crate) allow_user_unenroll: bool,
     pub(crate) proxy_url: Option<String>,
     pub(crate) proxy_bypass: Vec<String>,
     pub(crate) trusted_ca_certificates: Vec<String>,
@@ -42,7 +41,6 @@ impl From<EnrollmentPolicy> for MachinePolicy {
                 })
                 .unwrap_or_default(),
             allow_user_enrollment: policy.allow_user_enrollment,
-            allow_user_unenroll: policy.allow_user_unenroll,
             proxy_url: policy.proxy_url.map(String::from),
             proxy_bypass: policy.proxy_bypass.map(Vec::from).unwrap_or_default(),
             trusted_ca_certificates: policy
@@ -60,12 +58,11 @@ pub(crate) fn parse_policy(bytes: &[u8]) -> Option<MachinePolicy> {
 }
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
-const POLICY_VALUES: [(&str, &str); 8] = [
+const POLICY_VALUES: [(&str, &str); 7] = [
     ("ConsoleUrl", "consoleUrl"),
     ("ExpectedDeploymentId", "expectedDeploymentId"),
     ("PinnedKeys", "pinnedKeys"),
     ("AllowUserEnrollment", "allowUserEnrollment"),
-    ("AllowUserUnenroll", "allowUserUnenroll"),
     ("ProxyUrl", "proxyUrl"),
     ("ProxyBypass", "proxyBypass"),
     ("TrustedCaCertificates", "trustedCaCertificates"),
@@ -87,9 +84,7 @@ pub(crate) fn policy_document(
             ("pinnedKeys" | "proxyBypass" | "trustedCaCertificates", PolicyValue::Text(text)) => {
                 serde_json::from_str(text).ok()?
             }
-            ("allowUserEnrollment" | "allowUserUnenroll", PolicyValue::Number(flag)) => {
-                Value::Bool(*flag != 0)
-            }
+            ("allowUserEnrollment", PolicyValue::Number(flag)) => Value::Bool(*flag != 0),
             ("consoleUrl" | "expectedDeploymentId" | "proxyUrl", PolicyValue::Text(text)) => {
                 Value::String(text.clone())
             }
@@ -240,7 +235,6 @@ mod tests {
         );
         assert_eq!(policy.pinned_keys.len(), 1);
         assert!(!policy.allow_user_enrollment);
-        assert!(policy.allow_user_unenroll);
         assert!(policy.applies_to(&AdminConsole::parse("https://console.example.com").expect("c")));
         assert!(!policy.applies_to(&AdminConsole::parse("https://other.example.com").expect("c")));
     }
@@ -306,7 +300,7 @@ mod tests {
         ]);
         let document = policy_document(&values).expect("document");
         assert_eq!(document["allowUserEnrollment"], json!(false));
-        assert_eq!(document["allowUserUnenroll"], json!(true));
+        assert!(document.get("allowUserUnenroll").is_none());
         let policy = parse_policy(document.to_string().as_bytes()).expect("policy");
         assert_eq!(policy.pinned_keys.len(), 1);
         assert!(!policy.allow_user_enrollment);

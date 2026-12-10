@@ -194,7 +194,7 @@ describe("/api/v1/identity-provider", () => {
     expect(stepUps).toEqual([])
   })
 
-  it("stores a distinct WebUI client id, shows it and audits the change with old and new values", async () => {
+  it("stores a distinct WebUI client id, shows it and audits the change by field name", async () => {
     await put(BASE)
     audits.length = 0
     const res = await put({ ...BASE, webuiClientId: "webui-spa" })
@@ -202,7 +202,14 @@ describe("/api/v1/identity-provider", () => {
     expect((await res.json()).data.webuiClientId).toBe("webui-spa")
     expect(storedRow?.webuiClientId).toBe("webui-spa")
     const change = audits.find((options) => options?.action === "identity_provider_webui_client_change")
-    expect(change?.details).toEqual({ webuiClientIdBefore: null, webuiClientIdAfter: "webui-spa" })
+    expect(change).toEqual(
+      expect.objectContaining({
+        resource: "identity_provider",
+        forceLog: true,
+        details: { change: { v: 1, fields: ["webuiClientId"], masked: [] } },
+      }),
+    )
+    expect(JSON.stringify(audits)).not.toContain("webui-spa")
     audits.length = 0
     await put({ ...BASE, webuiClientId: "webui-spa" })
     expect(audits.some((options) => options?.action === "identity_provider_webui_client_change")).toBe(false)
@@ -293,6 +300,46 @@ describe("/api/v1/identity-provider", () => {
     expect(storedRow?.adminClientSecretEnc).not.toBe("shh")
     expect(refreshed).toBe(1)
     expect(published).toBe(1)
+  })
+
+  it("records the changed provider fields by name and masks a changed client secret", async () => {
+    await put({ ...BASE, adminClientSecret: "shh" })
+    audits.length = 0
+    expect((await put({ ...BASE, adminClientId: "app-a2", adminClientSecret: "rotated" })).status).toBe(200)
+    expect(audits).toHaveLength(1)
+    expect(audits[0]).toEqual(
+      expect.objectContaining({
+        forceLog: true,
+        details: { change: { v: 1, fields: ["adminClientId", "adminClientSecret"], masked: ["adminClientSecret"] } },
+      }),
+    )
+    expect(JSON.stringify(audits)).not.toContain("rotated")
+    expect(JSON.stringify(audits)).not.toContain("app-a2")
+  })
+
+  it("records the removed provider row by field name on delete", async () => {
+    storedRow = {
+      singleton: true,
+      provider: "entra",
+      adminClientId: "app-a",
+      adminClientSecretEnc: "enc",
+      enabled: true,
+    }
+    const res = await DELETE({
+      request: new Request("http://localhost/api/v1/identity-provider", { method: "DELETE" }),
+    } as never)
+    expect(res.status).toBe(204)
+    expect(audits[0]).toEqual(
+      expect.objectContaining({
+        details: {
+          change: {
+            v: 1,
+            fields: ["singleton", "provider", "adminClientId", "adminClientSecret", "enabled"],
+            masked: ["adminClientSecret"],
+          },
+        },
+      }),
+    )
   })
 
   it("preserves the existing secret when adminClientSecret is omitted", async () => {

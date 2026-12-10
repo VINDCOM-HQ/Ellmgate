@@ -180,6 +180,27 @@ pub(in crate::enrollment) fn plan_with(
     }))
 }
 
+pub(in crate::enrollment) fn live_key_thumbprint_with(
+    store: &SecureStore,
+    console: &AdminConsole,
+) -> Option<String> {
+    let (enrollment_id, public_key) = match load_device_key(store, console) {
+        Ok(Some(device)) => (device.enrollment_id, device.key.public_key()),
+        Ok(None) => super::managed_user_key::live_key(store, console)?,
+        Err(_) => return None,
+    };
+    match load_revoked(store, console) {
+        Ok(Some(marker)) if marker.enrollment_id.as_ref() == enrollment_id => None,
+        Ok(_) => thumbprint(&public_key),
+        Err(_) => None,
+    }
+}
+
+pub(crate) fn live_key_thumbprint(console: &AdminConsole) -> Option<String> {
+    let store = crate::config_trust::trust_store().ok()?;
+    live_key_thumbprint_with(&store, console)
+}
+
 fn now_seconds() -> u64 {
     crate::clock::now_ms() / 1000
 }

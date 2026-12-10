@@ -8,7 +8,7 @@ use ellmgate_engine_api::catalog::{
     AgentMode, AgentProfile, ProviderInfo, SlashCommand, SlashCommandSource,
 };
 use ellmgate_engine_api::message::SessionMessage;
-use ellmgate_engine_api::session::{AgentSession, Checkpoint};
+use ellmgate_engine_api::session::{AgentSession, BackgroundProcess, Checkpoint};
 use ellmgate_tui_core::config::{AuthConfig, IdpType};
 use ellmgate_tui_core::enterprise::{EnterpriseAuth, NoOpEnterpriseAuth};
 use ellmgate_tui_core::state::{AuthState, ConfigState};
@@ -55,6 +55,7 @@ pub enum ListKind {
     KillAgents,
     Drafts,
     StatusConfig,
+    BackgroundProcesses,
 }
 
 const STATUS_ITEMS: &[(&str, &str)] = &[
@@ -265,6 +266,8 @@ pub enum Focus {
 mod agents_md_notice;
 mod attachment_notice;
 mod auth;
+mod background_processes;
+pub use background_processes::{BACKGROUND_PROCESS_ALREADY_ENDED, NO_BACKGROUND_PROCESSES};
 mod budget_notice;
 mod command_usage;
 mod commands_run;
@@ -274,6 +277,11 @@ pub use local_sign_in::RESUMING_SIGN_IN;
 mod composer;
 mod device_sign_in;
 mod dialogs;
+mod elevated_banner;
+pub use elevated_banner::{
+    BannerTone, ELEVATED_ALLOW_TEXT, ELEVATED_APPROVE_TEXT, ELEVATED_BANNER_TITLE,
+    ELEVATED_REFUSE_TEXT, ElevatedBanner, elevated_banner_for,
+};
 mod engine_reuse;
 mod local_data_notice;
 mod local_sign_in;
@@ -282,7 +290,17 @@ mod mentions;
 mod model_availability;
 mod overlay;
 mod permission;
+pub use permission::{
+    PermissionOption, SESSION_CONFIRM_NOTE, options_for, session_confirm_heading,
+    session_option_label, session_patterns,
+};
 mod pickers;
+mod policy_hold;
+pub use policy_hold::{
+    CONTINUE_PROMPT, HoldChoice, POLICY_HOLD_LABEL, POLICY_HOLD_TITLE, POLICY_STOP_TITLE,
+    PolicyHoldView, RETRY_PROMPT, SEND_PAUSED_NOTICE,
+};
+mod policy_stop;
 mod product_tagline;
 mod questions;
 mod security_notice;
@@ -392,7 +410,27 @@ pub enum AppEvent {
     SessionDiff(String, Vec<(String, u64, u64)>),
     LiveBusyChecked(String, bool),
     SessionExport(SessionExportEvent),
-    ApprovalAlwaysNotPermitted(String),
+    SessionApprovalRefused(String),
+    PolicyHoldRefused(String),
+    SessionRefreshed(AgentSession),
+    PolicyHoldAcknowledged {
+        session_id: String,
+        retry: bool,
+    },
+    PolicyHoldAcknowledgeFailed(String),
+    EngineUpdateRequired,
+    BackgroundProcesses {
+        session_id: String,
+        processes: Vec<BackgroundProcess>,
+    },
+    BackgroundProcessesFailed(String),
+    BackgroundProcessStopped {
+        session_id: String,
+    },
+    BackgroundProcessStopFailed {
+        session_id: String,
+        gone: bool,
+    },
 }
 
 pub enum Effect {
@@ -538,6 +576,20 @@ pub enum Effect {
     ResumeLocalSignIn,
     SubmitLocalSignIn(ellmgate_tui_core::local_sign_in::LocalStep),
     RefreshTokens,
+    RefreshSession {
+        session_id: String,
+    },
+    AcknowledgePolicyHold {
+        session_id: String,
+        retry: bool,
+    },
+    LoadBackgroundProcesses {
+        session_id: String,
+    },
+    StopBackgroundProcess {
+        session_id: String,
+        process_id: String,
+    },
 }
 
 pub struct AppState {
@@ -660,6 +712,12 @@ pub struct AppState {
     pub runtime_started: bool,
     pub session_export_policy: Option<ellmgate_client::SessionExportPolicy>,
     last_answered_permission: Option<ApprovalRequest>,
+    policy_hold_choice: HoldChoice,
+    policy_hold_hidden: Option<String>,
+    policy_hold_acknowledging: Option<String>,
+    policy_hold_refused: Option<String>,
+    policy_stop_dismissed: Option<String>,
+    execution: Option<ellmgate_engine_api::settings::ExecutionStatus>,
     startup: startup::StartupState,
 }
 

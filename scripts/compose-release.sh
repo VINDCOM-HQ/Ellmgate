@@ -20,10 +20,23 @@ for arg in "${args[@]}"; do
   fi
 done
 files=(-f "${root}/docker-compose.yml" -f "${root}/docker-compose.release.yml")
-if [[ -f "${root}/ee/deploy/compose.enterprise.yml" ]]; then
-  files+=(-f "${root}/ee/deploy/compose.enterprise.yml")
+add_overlay() {
+  local overlay="$1"
+  files+=(-f "$overlay")
+  local release="${overlay%.yml}.release.yml"
+  if [[ -f "$release" ]]; then
+    files+=(-f "$release")
+  fi
+}
+enterprise_overlay="${root}/ee/deploy/compose.enterprise.yml"
+if [[ -f "$enterprise_overlay" ]]; then
+  add_overlay "$enterprise_overlay"
 fi
-if [[ -f "${root}/ee/deploy/compose.hivemind.yml" ]]; then
-  files+=(-f "${root}/ee/deploy/compose.hivemind.yml" -f "${root}/ee/deploy/compose.hivemind.release.yml")
-fi
+for overlay in "${enterprise_overlay%/*}"/compose.*.yml; do
+  [[ -f "$overlay" ]] || continue
+  case "${overlay##*/}" in
+    compose.enterprise.yml | *.release.yml) continue ;;
+  esac
+  add_overlay "$overlay"
+done
 exec "${compose[@]}" "${files[@]}" "${args[@]}" "${no_build[@]}"

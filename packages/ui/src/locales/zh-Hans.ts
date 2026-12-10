@@ -37,6 +37,8 @@ export const strings = {
   "kit.tool.refusal.policy": "已被策略阻止",
   "kit.tool.refusal.rejected": "已被你拒绝",
   "kit.tool.refusal.dismissed": "已关闭",
+  "kit.tool.refusal.organisation": "已被你所在组织的策略阻止",
+  "kit.tool.refusal.detailLabel": "策略详情",
   "kit.tool.refusal.reason": "原因：{{reason}}",
   "kit.tool.refusal.yourReason": "你的原因：{{reason}}",
   "kit.count.file.one": "{{count}} 个文件",

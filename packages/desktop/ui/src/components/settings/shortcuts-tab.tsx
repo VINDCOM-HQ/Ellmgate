@@ -15,10 +15,13 @@ import {
   conflictingTitles,
   hasAnyIds,
   hasOverrides,
+  idsInSection,
   isClearingKey,
+  nonEmptySections,
   resolveKeybind,
   searchEntries,
   sectionLabelKey,
+  type KeybindSection,
 } from "@/components/settings/keybinds"
 
 const isMacPlatform = () => typeof navigator === "object" && /(Mac|iPod|iPhone|iPad)/.test(navigator.platform)
@@ -91,6 +94,8 @@ export const ShortcutsTab: Component = () => {
   })
 
   const sections = createMemo(() => searchEntries(catalog.entries(), filter(), (id) => registry.keybind(id) || ""))
+  const visibleSections = createMemo(() => nonEmptySections(sections()))
+  const idsIn = (section: KeybindSection) => idsInSection(sections(), section)
 
   const resetAll = () => {
     recorder.stop()
@@ -113,10 +118,10 @@ export const ShortcutsTab: Component = () => {
       actions={resetButton}
       toolbar={<SettingsSearch value={filter()} placeholder={t("preferences.keys.filter")} onInput={setFilter} />}
     >
-      <For each={sections().filter((group) => group.ids.length > 0)}>
-        {(group) => (
-          <SettingsGroup heading={t(sectionLabelKey(group.section))}>
-            <For each={group.ids}>
+      <For each={visibleSections()}>
+        {(section) => (
+          <SettingsGroup heading={t(sectionLabelKey(section))}>
+            <For each={idsIn(section)}>
               {(id) => (
                 <ShortcutRow
                   id={id}

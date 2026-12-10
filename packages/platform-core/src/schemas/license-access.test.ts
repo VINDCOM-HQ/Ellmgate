@@ -126,15 +126,31 @@ describe("license-access", () => {
     expect(isFeatureRouteLocked(ctx, "/license")).toBe(false)
   })
 
-  it("enterprise tier includes hiveMind by default", () => {
-    expect(License.DEFAULT_FEATURES.enterprise.hiveMind).toBe(true)
-    expect(License.DEFAULT_FEATURES.community.hiveMind).toBe(false)
-    expect(License.UNLICENSED_FEATURES.hiveMind).toBe(false)
+  it("enterprise tier includes every Enterprise navigation feature by default", () => {
+    for (const route of License.ENTERPRISE_NAV_ROUTES) {
+      expect(`${route.href}:${License.DEFAULT_FEATURES.enterprise[route.feature]}`).toBe(`${route.href}:true`)
+      expect(`${route.href}:${License.DEFAULT_FEATURES.community[route.feature]}`).toBe(`${route.href}:false`)
+      expect(`${route.href}:${License.UNLICENSED_FEATURES[route.feature]}`).toBe(`${route.href}:false`)
+    }
   })
 
-  it("findNavRouteFeature maps hive mind (wiki) to enterprise feature", () => {
-    expect(findNavRouteFeature("/wiki")).toBe("hiveMind")
-    expect(findNavRouteFeature("/wiki/review")).toBe("hiveMind")
+  it("findNavRouteFeature maps every Enterprise route and its sub-pages to its feature", () => {
+    for (const route of License.ENTERPRISE_NAV_ROUTES) {
+      expect(findNavRouteFeature(route.href)).toBe(route.feature)
+      expect(findNavRouteFeature(`${route.href}/review`)).toBe(route.feature)
+    }
+  })
+
+  it("enterpriseNavRouteFor and featureLabelOf answer from the catalogue", () => {
+    for (const route of License.ENTERPRISE_NAV_ROUTES) {
+      expect(License.enterpriseNavRouteFor(`${route.href}/x`)?.feature).toBe(route.feature)
+      expect(License.featureLabelOf(route.feature)).toBe(
+        License.FEATURE_CATALOG.find((entry) => entry.key === route.feature)?.label ?? "",
+      )
+      expect(License.featureFlagKeyOf(route.feature)).toBe(route.feature)
+    }
+    expect(License.enterpriseNavRouteFor("/models")).toBeNull()
+    expect(License.featureFlagKeyOf("notAFeature")).toBeNull()
   })
 
   it("findNavRouteFeature gates the identity provider page on oidcSso and leaves settings ungated", () => {

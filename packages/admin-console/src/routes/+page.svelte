@@ -13,6 +13,7 @@
   import ModelsByProviderCard from "#lib/components/ModelsByProviderCard.svelte"
   import RecentActivityFeed from "#lib/components/RecentActivityFeed.svelte"
   import GatewayReachabilityNotice from "#lib/components/GatewayReachabilityNotice.svelte"
+  import FleetUpdateNotice from "#lib/components/fleet/FleetUpdateNotice.svelte"
   import {
     Monitor, Users, Shield, FileCheck, BarChart3, DollarSign,
     ArrowRight, Cpu, Zap, ScrollText, Eye, Plus, Settings,
@@ -306,6 +307,7 @@
 
 <div class="space-y-8">
   <GatewayReachabilityNotice />
+  <FleetUpdateNotice />
   <div class="flex items-start justify-between gap-4">
     <div>
       <h1 class="text-2xl font-semibold text-[var(--ellmgate-text)]">Dashboard</h1>

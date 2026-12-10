@@ -445,53 +445,39 @@ pub(super) fn draw_permission_modal(
                 lines.push(Line::from(Span::styled(pattern.clone(), theme.dim)));
             }
             lines.push(Line::from(""));
-            lines.push(permission_option_line(
-                selected == 0,
-                "y",
-                "allow once",
-                theme,
-            ));
-            lines.push(permission_option_line(
-                selected == 1,
-                "a",
-                "allow for this session",
-                theme,
-            ));
-            lines.push(permission_option_line(
-                selected == 2,
-                "d",
-                "reject with reason",
-                theme,
-            ));
-            lines.push(permission_option_line(selected == 3, "n", "reject", theme));
+            let options = crate::state::options_for(request);
+            for (index, option) in options.iter().enumerate() {
+                lines.push(permission_option_line(
+                    selected == index,
+                    option.key_hint(),
+                    option.label(request),
+                    theme,
+                ));
+            }
+            let shortcuts: Vec<&str> = options.iter().map(|option| option.key_hint()).collect();
             lines.push(Line::from(Span::styled(
-                "\u{2191}\u{2193} select \u{b7} Enter confirm \u{b7} y/a/d/n shortcuts",
+                format!(
+                    "\u{2191}\u{2193} select \u{b7} Enter confirm \u{b7} {} shortcuts",
+                    shortcuts.join("/")
+                ),
                 theme.dim,
             )));
         }
         PermissionStage::ConfirmAlways => {
-            let blanket = request.always_patterns.is_empty()
-                || request.always_patterns.iter().any(|p| p == "*");
-            if blanket {
+            lines.push(Line::from(Span::styled(
+                crate::state::session_confirm_heading(request),
+                theme.tool_err,
+            )));
+            for pattern in crate::state::session_patterns(request).iter().take(5) {
                 lines.push(Line::from(Span::styled(
-                    format!(
-                        "Allow '{}' for the rest of this session:",
-                        request.permission
-                    ),
-                    theme.tool_err,
+                    format!("  {pattern}"),
+                    theme.accent,
                 )));
-            } else {
-                lines.push(Line::from(Span::styled(
-                    "Allow the following for the rest of this session:",
-                    theme.tool_err,
-                )));
-                for pattern in request.always_patterns.iter().take(5) {
-                    lines.push(Line::from(Span::styled(
-                        format!("  {pattern}"),
-                        theme.accent,
-                    )));
-                }
             }
+            lines.push(Line::from(Span::styled(
+                crate::state::SESSION_CONFIRM_NOTE,
+                theme.dim,
+            )));
             lines.push(Line::from(""));
             lines.push(permission_option_line(
                 selected == 0,
@@ -555,7 +541,10 @@ pub(super) fn pane_block(title: String, focused: bool, theme: &Theme) -> Block<'
 }
 
 pub(super) fn draw_header(frame: &mut ratatui::Frame, area: Rect, app: &AppState, theme: &Theme) {
-    let agent = app.current_agent().unwrap_or("build");
+    let agent = app
+        .current_agent()
+        .or_else(|| app.default_agent())
+        .unwrap_or("build");
     let conn = match app.conn {
         ConnState::Connected => None,
         ConnState::Connecting => Some(("engine connecting\u{2026}", theme.conn_warn)),

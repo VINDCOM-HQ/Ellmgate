@@ -51,6 +51,24 @@ describe("loadPackageDotenv", () => {
     )
   })
 
+  it.each(["1", "true", " TRUE "])(
+    "reads no package file when ADMIN_CONSOLE_DOTENV_DISABLED is %p, as in CI",
+    (flag) => {
+      const root = packageRoot({ ".env": "GATEWAY_PUBLIC_URL=https://retired.example\nREDIS_URL=redis://file\n" })
+      expect(loadPackageDotenv("development", root, { ADMIN_CONSOLE_DOTENV_DISABLED: flag, EXTRA: "shell" })).toEqual({
+        ADMIN_CONSOLE_DOTENV_DISABLED: flag,
+        EXTRA: "shell",
+      })
+    },
+  )
+
+  it("still reads the package files when ADMIN_CONSOLE_DOTENV_DISABLED is any other value", () => {
+    const root = packageRoot({ ".env": "REDIS_URL=redis://file\n" })
+    expect(loadPackageDotenv("development", root, { ADMIN_CONSOLE_DOTENV_DISABLED: "0" }).REDIS_URL).toBe(
+      "redis://file",
+    )
+  })
+
   it("keeps dollar signs literal, matching what server.js hydrates into process.env", () => {
     const root = packageRoot({ ".env": "DB_PASSWORD=pa$word${HOME}\n" })
     expect(loadPackageDotenv("production", root, {}).DB_PASSWORD).toBe("pa$word${HOME}")

@@ -5,7 +5,7 @@ import { z } from "zod"
 import { requireRole } from "#lib/server/auth.ts"
 import { requireAnyPermission } from "#lib/server/department-auth.ts"
 import { FLEET_VIEW_PERMISSIONS } from "#lib/access-permissions.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { handleError, parseInput, ApiError, apiErrorResponse } from "#lib/server/api-utils.ts"
 import { isIntegrationAgentType } from "#lib/server/integration-service-user.ts"
 import type { RequestHandler } from "./$types"
@@ -82,16 +82,18 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
           isNull(agentRegistrationTable.revokedAt),
         ),
       )
-      .returning({ id: agentRegistrationTable.id })
+      .returning()
 
     if (!deleted) {
       return apiErrorResponse({ status: 404, message: "Agent not found" })
     }
 
-    await auditLog(auth, request, 204, {
+    await recordConsoleChange(auth, request, 204, {
       action: "cleanup",
       resource: "agent_registration",
       resourceId: agentId,
+      before: deleted,
+      after: null,
       details: { userId: existing.userId, agentType: existing.agentType },
     })
     return new Response(null, { status: 204 })

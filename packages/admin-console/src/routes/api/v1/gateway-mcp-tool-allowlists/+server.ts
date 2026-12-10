@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import {
   listGatewayMcpToolAllowlistEntriesForAdmin,
@@ -47,6 +47,10 @@ export const POST: RequestHandler = async ({ request }) => {
     const auth = await requireRole(request, "manage_ai")
     const body = await parseBody(request, createSchema)
     return await createdOnce("gateway-mcp-tool-allowlists", request, auth, body, async () => {
+      const prior = await listGatewayMcpToolAllowlistEntriesForAdmin({
+        tenantId: auth.tenantId,
+        integrationAccessKeyId: body.integrationAccessKeyId,
+      })
       const result = await upsertGatewayMcpToolAllowlistEntry({
         tenantId: auth.tenantId,
         integrationAccessKeyId: body.integrationAccessKeyId,
@@ -58,7 +62,8 @@ export const POST: RequestHandler = async ({ request }) => {
       if (!result.ok) {
         throw gatewayStoreRefusal(result.reasonCode)
       }
-      await auditLog(auth, request, 201)
+      const before = prior.ok ? (prior.entries.find((entry) => entry.id === result.entry.id) ?? null) : null
+      await recordConsoleChange(auth, request, 201, { resourceId: result.entry.id, before, after: result.entry })
       return createdResponse(request, result.entry.id, { data: result.entry })
     })
   } catch (e) {

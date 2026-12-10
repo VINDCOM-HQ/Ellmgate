@@ -10,7 +10,11 @@ import { hydratePackageDotenvFromDisk } from "./scripts/hydrate-package-dotenv.m
 import { resolveBrandingPaths, seedBrandingFromDefaults } from "./scripts/seed-branding.mjs"
 import { runMigrationChains } from "./scripts/run-migrations.ts"
 import { consoleMigrationChains } from "./scripts/enterprise-console-migrations.ts"
-import { findHiveMindMigrationsDir, runHiveMindMigrations } from "./scripts/run-hivemind-migrations.ts"
+import {
+  configuredExtensionDatabases,
+  findExtensionDatabases,
+  runExtensionDatabaseMigrations,
+} from "./scripts/extension-databases.ts"
 import { bootLogger } from "./scripts/boot-logger.ts"
 import { labelBodylessMachineApiRequest } from "./scripts/machine-api-request.ts"
 
@@ -21,7 +25,6 @@ const { handler } = await import("./build/handler.js")
 const PORT = parseInt(process.env.PORT || "3000", 10)
 const HOST = process.env.HOST || "0.0.0.0"
 const DATABASE_URL = process.env.DATABASE_URL
-const HIVEMIND_DATABASE_URL = process.env.HIVEMIND_DATABASE_URL
 const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379"
 
 const TLS_CERT = process.env.TLS_CERT || ""
@@ -74,22 +77,17 @@ if (DATABASE_URL) {
   bootLogger.warn("startup: DATABASE_URL not set, skipping migrations")
 }
 
-const hiveMindMigrationsDir = HIVEMIND_DATABASE_URL ? await findHiveMindMigrationsDir(__dirname) : null
-if (HIVEMIND_DATABASE_URL && !hiveMindMigrationsDir) {
-  bootLogger.info("startup: HiveMind is not part of this build; skipping HiveMind migrations")
-}
-if (HIVEMIND_DATABASE_URL && hiveMindMigrationsDir) {
-  const hiveMindClient = postgres(HIVEMIND_DATABASE_URL, { max: 1 })
+for (const { database, url } of configuredExtensionDatabases(await findExtensionDatabases(__dirname), process.env)) {
+  const extensionClient = postgres(url, { max: 1 })
   try {
-    await runHiveMindMigrations(hiveMindClient, {
-      migrationsDir: hiveMindMigrationsDir,
-      logPrefix: "[startup:hivemind]",
+    await runExtensionDatabaseMigrations(extensionClient, database, {
+      logPrefix: `[startup:${database.name}]`,
       failOnError: false,
     })
   } catch (err) {
-    bootLogger.error("startup: HiveMind migration runner failed", { error: err })
+    bootLogger.error("startup: extension database migration runner failed", { database: database.name, error: err })
   } finally {
-    await hiveMindClient.end()
+    await extensionClient.end()
   }
 }
 

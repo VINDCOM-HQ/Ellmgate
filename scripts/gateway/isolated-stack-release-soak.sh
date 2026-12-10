@@ -6,7 +6,7 @@ PROJECT_NAME="${COMPOSE_PROJECT_NAME:-gwrs-lite}"
 if [[ "$PROJECT_NAME" == "ellmgate" || "$PROJECT_NAME" == "gwci-lite" ]]; then
   PROJECT_NAME="gwrs-lite"
 fi
-GATEWAY_IMAGE="${GATEWAY_IMAGE:-localhost/vindcomofficial/ellmgate-gateway:latest}"
+GATEWAY_IMAGE="${GATEWAY_IMAGE:-localhost/ellmgate-gateway:latest}"
 ITERATIONS="${SOAK_ITERATIONS:-50}"
 GATEWAY_PORT="${GATEWAY_PORT:-18787}"
 PG_PASS="${POSTGRES_PASSWORD:-gwrs-local-dummy-pg-password-32chars}"

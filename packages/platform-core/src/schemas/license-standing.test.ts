@@ -24,7 +24,10 @@ describe("the licence standing schemas", () => {
 
   it("carry no feature catalogue or console route, so a client that reads them bundles neither", () => {
     expect(standingSource).not.toMatch(/import .*["']\.\/license["']/)
-    for (const marker of ["href", "feature", "hiveMind", "/wiki"]) expect(standingSource).not.toContain(marker)
+    for (const marker of ["href", "feature", ...License.ENTERPRISE_NAV_ROUTES.map((route) => route.href)]) {
+      expect(standingSource).not.toContain(marker)
+    }
+    for (const entry of License.FEATURE_CATALOG) expect(standingSource).not.toContain(entry.key)
   })
 })
 

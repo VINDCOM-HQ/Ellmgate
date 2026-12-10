@@ -23,9 +23,7 @@ import { ToolApprovalPrompts } from "@/components/tool-approval-prompt"
 import { composerPlaceholderForChat } from "@/utils/composer-placeholder"
 import { readChatThreadTopInsetPx } from "@/utils/chat-thread-layout"
 import { firstNameFromEnterpriseUser, heroHeadlineForChat } from "@/utils/hero-headline"
-import { personaProjectSectionForAgent } from "@/utils/persona-project-section"
 import { validateStagedFiles } from "@/utils/prompt-attachments"
-import { usePersonaProjects } from "@/hooks/use-persona-projects"
 import { HeroBackdrop } from "@/components/hero-backdrop"
 import { WEBUI_CHAT_MESSAGES_ID, messagesScrollSig, type WebuiHealth } from "@/app-helpers"
 import { SidebarLogoMark } from "@/components/sidebar-logo-mark"
@@ -36,6 +34,7 @@ import { ChatMessageRow } from "@/components/chat-message-row"
 import { useComposerCatalogue } from "@/hooks/use-composer-catalogue"
 import { useSessionList } from "@/hooks/use-session-list"
 import { useSidebarLayout } from "@/hooks/use-sidebar-layout"
+import { policyChoicePrompt, type PolicyChoice } from "@/utils/policy-turn-notice"
 import { usePromptSend } from "@/hooks/use-prompt-send"
 import { AppSidebar } from "@/components/app-sidebar"
 
@@ -84,18 +83,12 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
     enterpriseHost,
     extensionToolsSection,
     extensionIndicator,
-    composerPrefsScope,
     extensionSidebarLinks,
     navigateToRoute,
   } = catalogue
 
   const health = (): WebuiHealth => ({ state: "ok", version: "gateway" })
   const retryHealth = async (): Promise<void> => {}
-
-  const personaProjects = usePersonaProjects(
-    () => enterpriseRequired.state.user.email,
-    () => chatAgents.selection(),
-  )
 
   const healthOfflineDetail = createMemo(() => {
     const h = health()
@@ -106,15 +99,8 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
   const [pendingAttachments, setPendingAttachments] = createSignal<File[]>([])
   const [assistantFeedback, setAssistantFeedback] = createSignal<Record<string, "up" | "down">>({})
   const layout = useSidebarLayout({ chat, health })
-  const {
-    detailsPopoverOpen,
-    setDetailsPopoverOpen,
-    userProfileOpen,
-    setUserProfileOpen,
-    collapsedProjectsOpen,
-    setCollapsedProjectsOpen,
-    toggleSidebarCollapsed,
-  } = layout
+  const { detailsPopoverOpen, setDetailsPopoverOpen, userProfileOpen, setUserProfileOpen, toggleSidebarCollapsed } =
+    layout
 
   let attachmentFileInputEl: HTMLInputElement | undefined
 
@@ -166,7 +152,7 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
     onCleanup(() => document.removeEventListener("keydown", onKey))
   })
 
-  const sessionList = useSessionList({ chat, models, composerPrefsScope })
+  const sessionList = useSessionList({ chat, models })
   const {
     sessionListSafe,
     setOpenRowMenuId,
@@ -183,8 +169,6 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
     if (r.state === "errored") return undefined
     return (r.latest ?? r()) as ChatAgentOption[] | undefined
   })
-
-  const personaProjectLabels = createMemo(() => personaProjectSectionForAgent(chatAgents.selection(), agentListSafe()))
 
   const [heroLineVarietySalt, setHeroLineVarietySalt] = createSignal(0)
   let lastHeroAgentKey = "__init__"
@@ -308,6 +292,13 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
     })
   }
 
+  async function onPolicyChoice(choice: PolicyChoice) {
+    const sessionId = chat.selectedSessionId()
+    if (!sessionId || chat.sending()) return
+    if (!(await chat.acknowledgePolicyHoldIfHeld(sessionId))) return
+    await sendPromptText(policyChoicePrompt(choice))
+  }
+
   const [voiceNoteOpen, setVoiceNoteOpen] = createSignal(false)
   const [liveVoiceOpen, setLiveVoiceOpen] = createSignal(false)
 
@@ -389,8 +380,6 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
           onAddFiles={() => attachmentFileInputEl?.click()}
           styleChoice={composerStyle}
           setStyleChoice={persistComposerStyle}
-          projects={personaProjects.projects()}
-          onCreateProject={(name) => personaProjects.addProject(name)}
         />
         <AgentPicker agents={chatAgents} variant="composer" />
         <ComposerToolsMenu
@@ -438,6 +427,11 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
       compactionNotice={chat.compactionNotice}
       budgetNotice={chat.budgetNotice}
       attachmentNotice={chat.attachmentNotice}
+      policyNotice={chat.policyNotice}
+      policyStop={chat.policyStop}
+      policyBusy={chat.acknowledgingPolicyHold}
+      onPolicyChoice={(choice) => void onPolicyChoice(choice)}
+      toolsNotice={chat.toolsNotice}
       composerHint={mcpComposerHint}
       sealedUnavailableCount={chat.sealedUnavailableSessionCount}
       onPurgeUnavailable={() => void chat.purgeUnavailableSessions()}
@@ -459,11 +453,10 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
   )
 
   createEffect(() => {
-    if (!detailsPopoverOpen() && !collapsedProjectsOpen() && !userProfileOpen()) return
+    if (!detailsPopoverOpen() && !userProfileOpen()) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setDetailsPopoverOpen(false)
-        setCollapsedProjectsOpen(false)
         setUserProfileOpen(false)
       }
     }
@@ -481,8 +474,6 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
         chat={chat}
         sessions={sessionList}
         layout={layout}
-        personaProjects={personaProjects}
-        personaProjectLabels={personaProjectLabels}
         health={health}
         serverUrl={serverUrl}
         sidebarBrand={sidebarBrand}

@@ -1,4 +1,3 @@
-use std::io::Read;
 use std::process::{Child, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -19,6 +18,14 @@ pub struct ShellRun<'a> {
     pub web_policy_directory: Option<&'a str>,
     pub timeout: Option<Duration>,
     pub cancel: Option<&'a tokio_util::sync::CancellationToken>,
+    pub stop_session: Option<&'a str>,
+    pub background_owner: Option<BackgroundOwner<'a>>,
+}
+
+#[derive(Clone, Copy)]
+pub struct BackgroundOwner<'a> {
+    pub session_id: &'a str,
+    pub description: &'a str,
 }
 
 #[derive(Debug)]
@@ -27,6 +34,7 @@ pub enum RunError {
     PolicyDenied(String),
     SandboxBlocked(String),
     Spawn(String),
+    Elevated(String),
 }
 
 impl std::fmt::Display for RunError {
@@ -34,7 +42,8 @@ impl std::fmt::Display for RunError {
         match self {
             RunError::Refused(message)
             | RunError::PolicyDenied(message)
-            | RunError::SandboxBlocked(message) => formatter.write_str(message),
+            | RunError::SandboxBlocked(message)
+            | RunError::Elevated(message) => formatter.write_str(message),
             RunError::Spawn(message) => write!(formatter, "Error executing command: {message}"),
         }
     }
@@ -63,6 +72,7 @@ impl RunError {
     pub fn into_tool_error(self) -> anyhow::Error {
         match self {
             RunError::PolicyDenied(message) => crate::tool_refusal::policy_denied(message),
+            RunError::Elevated(_) => crate::tool_refusal::elevated_refused(),
             other => anyhow::Error::new(other),
         }
     }
@@ -77,6 +87,7 @@ pub struct ShellOutcome {
     pub cancelled: bool,
     pub probed_cwd: Option<String>,
     pub egress_note: String,
+    pub background_note: String,
 }
 
 pub fn network_egress_note(events: &[EgressEvent]) -> String {
@@ -168,15 +179,7 @@ fn managed_network_env(launch_env: &[(String, String)]) -> Vec<(String, String)>
     crate::network_proxy::tool_env(netproxy_in_front(launch_env))
 }
 
-fn read_stream<R: Read + Send + 'static>(stream: Option<R>) -> thread::JoinHandle<Vec<u8>> {
-    thread::spawn(move || {
-        let mut buffer = Vec::new();
-        if let Some(mut stream) = stream {
-            let _ = stream.read_to_end(&mut buffer);
-        }
-        buffer
-    })
-}
+const OUTPUT_GRACE_AFTER_KILL: Duration = Duration::from_secs(1);
 
 enum Ending {
     Exited(Option<i32>),
@@ -184,17 +187,21 @@ enum Ending {
     Cancelled,
 }
 
-fn wait(child: &mut Child, request: &ShellRun) -> Ending {
+fn wait(
+    child: &mut Child,
+    request: &ShellRun,
+    containment: &super::process_tree::Containment,
+) -> Ending {
     let deadline = request.timeout.map(|timeout| Instant::now() + timeout);
     loop {
         match child.try_wait() {
             Ok(Some(status)) => return Ending::Exited(status.code()),
             Ok(None) => {
                 let expired = deadline.is_some_and(|deadline| Instant::now() >= deadline);
-                let cancelled = request.cancel.is_some_and(|token| token.is_cancelled());
+                let cancelled = request.cancel.is_some_and(|token| token.is_cancelled())
+                    || request.stop_session.is_some_and(crate::abort::turn_stopped);
                 if expired || cancelled {
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    super::process_tree::end_contained(child, containment);
                     return if cancelled {
                         Ending::Cancelled
                     } else {
@@ -209,6 +216,11 @@ fn wait(child: &mut Child, request: &ShellRun) -> Ending {
 }
 
 pub fn run(request: &ShellRun) -> Result<ShellOutcome, RunError> {
+    if crate::elevated_execution::refuses_now() {
+        return Err(RunError::Elevated(
+            crate::tool_refusal::elevated_person_text(),
+        ));
+    }
     shell_invocation::validate_command(request.shell, request.command).map_err(refused)?;
     let policy = request
         .web_policy_directory
@@ -254,6 +266,10 @@ pub fn run(request: &ShellRun) -> Result<ShellOutcome, RunError> {
             (command, None)
         }
     };
+    super::process_tree::own_group(&mut command);
+    if crate::elevated_execution::escalation_denied() {
+        super::process_tree::no_new_privileges(&mut command);
+    }
     let mut child = command
         .current_dir(request.cwd)
         .stdin(Stdio::null())
@@ -261,11 +277,23 @@ pub fn run(request: &ShellRun) -> Result<ShellOutcome, RunError> {
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| RunError::Spawn(error.to_string()))?;
-    let out_handle = read_stream(child.stdout.take());
-    let err_handle = read_stream(child.stderr.take());
-    let ending = wait(&mut child, request);
-    let mut stdout = String::from_utf8_lossy(&out_handle.join().unwrap_or_default()).into_owned();
-    let stderr = String::from_utf8_lossy(&err_handle.join().unwrap_or_default()).into_owned();
+    let containment = super::process_tree::contain(&child);
+    let out_capture = super::process_tree::capture(child.stdout.take());
+    let err_capture = super::process_tree::capture(child.stderr.take());
+    let ending = wait(&mut child, request, &containment);
+    let survivors = match ending {
+        Ending::Exited(_) => super::process_tree::left_running(containment),
+        Ending::TimedOut | Ending::Cancelled => None,
+    };
+    let grace = match (&ending, &survivors) {
+        (Ending::Exited(_), None) => None,
+        _ => Some(OUTPUT_GRACE_AFTER_KILL),
+    };
+    let mut stdout = String::from_utf8_lossy(&out_capture.collect(grace)).into_owned();
+    let stderr = String::from_utf8_lossy(&err_capture.collect(grace)).into_owned();
+    let background_note = survivors
+        .map(|survivors| record_background(request.background_owner, survivors))
+        .unwrap_or_default();
     if prepared.as_ref().is_some_and(|prepared| prepared.sandboxed) {
         let code = match &ending {
             Ending::Exited(code) => *code,
@@ -292,7 +320,18 @@ pub fn run(request: &ShellRun) -> Result<ShellOutcome, RunError> {
         cancelled: matches!(ending, Ending::Cancelled),
         probed_cwd,
         egress_note,
+        background_note,
     })
+}
+
+fn record_background(
+    owner: Option<BackgroundOwner<'_>>,
+    survivors: super::process_tree::Survivors,
+) -> String {
+    let Some(owner) = owner else {
+        return crate::background_processes::stop_unowned(&survivors).note();
+    };
+    crate::background_processes::record(owner.session_id, owner.description, survivors).note()
 }
 
 pub fn audit_shell_execution(
@@ -306,7 +345,9 @@ pub fn audit_shell_execution(
         Ok(ran) if ran.timed_out => ("timed_out", ran.exit_code),
         Ok(ran) => ("ran", ran.exit_code),
         Err(RunError::SandboxBlocked(_)) => ("blocked", None),
-        Err(RunError::Refused(_) | RunError::PolicyDenied(_)) => ("refused", None),
+        Err(RunError::Refused(_) | RunError::PolicyDenied(_) | RunError::Elevated(_)) => {
+            ("refused", None)
+        }
         Err(RunError::Spawn(_)) => ("failed", None),
     };
     crate::event_hub::publish(

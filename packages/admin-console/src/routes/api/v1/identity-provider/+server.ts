@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm"
 import { Encryption } from "@vindcom/platform-core/security/encryption"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, handleError } from "#lib/server/api-utils.ts"
 import { IdentityProviderStore } from "#lib/server/identity-provider-store.ts"
 import { requireIdentityProviderLicence } from "#lib/server/identity-provider-licence.ts"
@@ -130,16 +130,19 @@ export const PATCH: RequestHandler = async ({ request }) => {
 
     await IdentityProviderStore.refresh()
     await ConfigPublisher.publishIdentityProviderChanged()
-    await auditLog(auth, request, 200)
+    const stored = await currentRow()
+    await recordConsoleChange(auth, request, 200, { resourceKey: "singleton", before: existing, after: stored })
     if (webuiClientIdBefore !== values.webuiClientId) {
-      await auditLog(auth, request, 200, {
+      await recordConsoleChange(auth, request, 200, {
         action: "identity_provider_webui_client_change",
         resource: "identity_provider",
-        details: { webuiClientIdBefore, webuiClientIdAfter: values.webuiClientId },
+        resourceKey: "singleton",
+        before: { webuiClientId: webuiClientIdBefore },
+        after: { webuiClientId: values.webuiClientId },
       })
     }
 
-    return Response.json({ data: maskedView(await currentRow()) })
+    return Response.json({ data: maskedView(stored) })
   } catch (e) {
     return handleError(e)
   }
@@ -148,10 +151,11 @@ export const PATCH: RequestHandler = async ({ request }) => {
 export const DELETE: RequestHandler = async ({ request }) => {
   try {
     const auth = await requireRole(request, "manage_platform")
+    const existing = await currentRow()
     await db().delete(identityProviderTable).where(eq(identityProviderTable.singleton, true))
     await IdentityProviderStore.refresh()
     await ConfigPublisher.publishIdentityProviderChanged()
-    await auditLog(auth, request, 204)
+    await recordConsoleChange(auth, request, 204, { resourceKey: "singleton", before: existing, after: null })
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })
   } catch (e) {
     return handleError(e)

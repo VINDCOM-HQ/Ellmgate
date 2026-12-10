@@ -395,3 +395,37 @@ fn an_in_project_symlink_to_a_dotenv_file_is_checked_as_the_dotenv_file() {
     let (_, patterns, _) = super::permission_request("read", &canonical, &ctx).unwrap_or_default();
     assert!(patterns[0].ends_with("/.env"), "{patterns:?}");
 }
+
+#[test]
+fn office_write_images_outside_the_project_ask_before_they_are_read() {
+    let (root, ctx) = project("office-image");
+    let outside = root.parent().unwrap().join("logo.png");
+    let args = json!({
+        "filePath": "out.docx",
+        "spec": { "format": "docx", "content": [
+            "Intro",
+            { "type": "image", "path": outside.to_string_lossy(), "alt": "Logo" }
+        ] }
+    });
+    let checked = check("office_write", args, &ctx);
+    assert_eq!(
+        checked
+            .request
+            .map(|(permission, _, _)| permission)
+            .as_deref(),
+        Some("external_directory")
+    );
+
+    let markdown = json!({
+        "filePath": "out.docx",
+        "spec": { "format": "docx", "content": [format!("![Logo]({})", outside.to_string_lossy().replace('\\', "/"))] }
+    });
+    let checked = check("office_write", markdown, &ctx);
+    assert!(checked.request.is_some());
+
+    let inside = json!({
+        "filePath": "out.docx",
+        "spec": { "format": "docx", "content": [{ "type": "image", "path": "logo.png", "alt": "Logo" }] }
+    });
+    assert!(check("office_write", inside, &ctx).request.is_none());
+}

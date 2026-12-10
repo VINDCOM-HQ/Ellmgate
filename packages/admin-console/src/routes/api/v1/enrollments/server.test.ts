@@ -147,7 +147,11 @@ describe("POST /api/v1/enrollments", () => {
     const required = await (await post({ ...BULK, makRequirement: "required" })).json()
     expect(required.data.makRequirement).toBe("required")
     expect(inserted[1]?.makRequirement).toBe("required")
-    expect(audits[1]).toMatchObject({ details: { makRequirement: "required" } })
+    expect(audits[1]).toMatchObject({ details: { tokenClass: "bulk" } })
+    const change = (audits[1]?.details as { change: { fields: string[]; masked: string[] } }).change
+    expect(change.fields).toEqual(expect.arrayContaining(["makRequirement", "maxActivations", "enrollmentKey"]))
+    expect(change.masked).toEqual(expect.arrayContaining(["enrollmentKey"]))
+    expect(JSON.stringify(audits[1])).not.toContain("required")
     expect((await post({ ...BULK, makRequirement: "sometimes" })).status).toBe(400)
   })
 

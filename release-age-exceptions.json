@@ -47,6 +47,41 @@
   },
   {
     "kind": "crate",
+    "name": "serde",
+    "version": "1.0.230",
+    "advisory": "UPSTREAM-YANKED",
+    "reason": "1.0.229 was yanked. 1.0.230 is the live replacement and turns 14 days old on 2026-12-22"
+  },
+  {
+    "kind": "crate",
+    "name": "serde_core",
+    "version": "1.0.230",
+    "advisory": "UPSTREAM-YANKED",
+    "reason": "1.0.229 was yanked. 1.0.230 is the live replacement and turns 14 days old on 2026-12-22"
+  },
+  {
+    "kind": "crate",
+    "name": "serde_derive",
+    "version": "1.0.230",
+    "advisory": "UPSTREAM-YANKED",
+    "reason": "1.0.229 was yanked. 1.0.230 is the live replacement and turns 14 days old on 2026-12-22"
+  },
+  {
+    "kind": "crate",
+    "name": "ecdsa",
+    "version": "0.17.1",
+    "advisory": "UPSTREAM-YANKED",
+    "reason": "0.17.0 was yanked. 0.17.1 is the live replacement and turns 14 days old on 2026-12-23"
+  },
+  {
+    "kind": "crate",
+    "name": "serde_json",
+    "version": "1.0.157",
+    "advisory": "RUSTSEC-2026-0649",
+    "reason": "serde_json 1.0.156 and earlier are affected by RUSTSEC-2026-0649 and RUSTSEC-2026-0650, and 1.0.155 and earlier by RUSTSEC-2026-0659; 1.0.157 is the fix for all three and turns 14 days old on 2026-12-21"
+  },
+  {
+    "kind": "crate",
     "name": "pin-project-lite",
     "version": "0.2.19",
     "advisory": "UPSTREAM-YANKED",

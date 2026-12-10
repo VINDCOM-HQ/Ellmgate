@@ -87,13 +87,16 @@ fn a_configured_console_without_an_enrolment_asks_for_the_enrol_command() {
         BuildKind::Release,
     );
     assert!(
-        text.contains("ellmgate-tui enroll http://127.0.0.1:5000 --token-stdin"),
+        text.contains(
+            "Ask your IT administrator to enrol this device with the admin console at http://127.0.0.1:5000."
+        ),
         "{text}"
     );
+    assert!(!text.contains("ellmgate-tui enroll"), "{text}");
 }
 
 #[test]
-fn an_enrolment_with_another_console_names_it_and_gives_the_unenrol_steps() {
+fn an_enrolment_with_another_console_names_it_and_sends_the_move_to_it() {
     let mismatch = status(EnrollmentState::Mismatch, Some("https://old.example"));
     let found = cause(Some("enrolled_device_required"), Some(&mismatch));
     assert_eq!(
@@ -107,12 +110,12 @@ fn an_enrolment_with_another_console_names_it_and_gives_the_unenrol_steps() {
         let text = message(&found, build);
         assert!(text.contains("enrolled with a different admin console (https://old.example)"));
         assert!(text.contains("enrollment status"), "{text}");
-        assert!(text.contains("unenroll --yes"), "{text}");
-        assert!(text.contains("unenroll --machine --yes"), "{text}");
         assert!(
-            text.contains("enroll <console-url> --token-stdin"),
+            text.contains("Only your IT administrator can move this device"),
             "{text}"
         );
+        assert!(!text.contains("unenroll"), "{text}");
+        assert!(!text.contains(" enroll "), "{text}");
     }
 }
 
@@ -153,7 +156,13 @@ fn a_revoked_enrolment_asks_for_a_new_token() {
         cause(Some("enrollment_revoked"), None),
         Cause::Revoked { console: None }
     );
-    assert!(message(&found, BuildKind::Release).contains("was revoked"));
+    let text = message(&found, BuildKind::Release);
+    assert!(text.contains("was revoked"), "{text}");
+    assert!(
+        text.contains("Ask your IT administrator to enrol this device again."),
+        "{text}"
+    );
+    assert!(!text.contains("unenroll"), "{text}");
 }
 
 #[test]
@@ -219,10 +228,22 @@ fn development_guidance_explains_the_env_file_and_a_local_console() {
     );
     assert!(
         text.contains(
-            "bun run --cwd packages/ellmgate-tui dev -- enroll http://127.0.0.1:5000 --token-stdin"
+            "From an administrator shell, enrol this device: bun run --cwd packages/ellmgate-tui dev -- enroll http://127.0.0.1:5000 --token-stdin"
         ),
         "{text}"
     );
+}
+
+#[test]
+fn release_guidance_never_tells_a_person_to_enrol_or_unenrol_the_device() {
+    for found in all_causes() {
+        let text = message(&found, BuildKind::Release);
+        assert!(!text.contains("ellmgate-tui enroll "), "{found:?}: {text}");
+        assert!(!text.contains("unenroll"), "{found:?}: {text}");
+    }
+    assert!(message(&Cause::NoConsole, BuildKind::Release).contains(
+        "Enrolment needs administrator rights. Ask your IT administrator to enrol this device."
+    ));
 }
 
 #[test]
@@ -270,7 +291,10 @@ fn an_enrolment_that_does_not_cover_the_console_in_use_is_not_called_unenrolled(
     );
     let text = message(&found, BuildKind::Development);
     assert!(text.contains("(https://internal.example)"), "{text}");
-    assert!(text.contains("unenroll --yes"), "{text}");
+    assert!(
+        text.contains("Only your IT administrator can move this device"),
+        "{text}"
+    );
     assert!(text.contains("ELLMGATE_ADMIN_CONSOLE_URL"), "{text}");
 }
 
@@ -290,11 +314,11 @@ fn an_enrolment_with_another_console_than_the_one_in_use_gives_the_move_steps() 
             text.contains("set to use now at http://127.0.0.1:5000"),
             "{text}"
         );
-        assert!(text.contains("unenroll --yes"), "{text}");
         assert!(
-            text.contains("enroll <console-url> --token-stdin"),
+            text.contains("Only your IT administrator can move this device"),
             "{text}"
         );
+        assert!(!text.contains("unenroll"), "{text}");
     }
 }
 
@@ -331,12 +355,17 @@ fn a_set_aside_trust_store_asks_to_enrol_with_the_console_in_use() {
     assert!(text.contains("was set aside"), "{text}");
     assert!(!text.contains("not enrolled"), "{text}");
     assert!(
-        text.contains("ellmgate-tui enroll http://127.0.0.1:5000 --token-stdin"),
+        text.contains(
+            "Ask your IT administrator to enrol this device with the admin console again."
+        ),
         "{text}"
     );
     assert!(
-        message(&Cause::TrustSetAside { console: None }, BuildKind::Release)
-            .contains("enroll <console-url> --token-stdin")
+        message(
+            &Cause::TrustSetAside { console: None },
+            BuildKind::Development
+        )
+        .contains("enroll <console-url> --token-stdin")
     );
 }
 

@@ -64,7 +64,13 @@ const HELP_ROWS: &[(&str, &str)] = &[
     ("Tab", "accept a completion; switch pane outside the prompt"),
     ("i", "focus the prompt from the session list or transcript"),
     ("j / k", "move the selection or scroll"),
-    ("y / a / n", "permission: allow once / always / reject"),
+    ("y / n", "permission: allow once / reject"),
+    (
+        "a",
+        "permission: allow this exact command for this session, when offered",
+    ),
+    ("r / c", "organisation policy: retry / continue without it"),
+    ("Ctrl+O", "background processes: list and stop them"),
     ("Space", "toggle a multi-select question option"),
     (
         "Mouse drag",

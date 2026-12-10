@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm"
 import { db } from "#db"
 import { managedSkillTable } from "#schema"
 import { requireAuth, requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { isUniqueViolation, skillNameConflictResponse, skillNameTaken } from "#lib/server/skill-name-conflict.ts"
@@ -46,7 +46,7 @@ export const POST: RequestHandler = async ({ request }) => {
         })
         .returning()
 
-      await auditLog(auth, request, 201)
+      await recordConsoleChange(auth, request, 201, { resourceId: skill.id, before: null, after: skill })
       ConfigPublisher.publishConfigChanged(auth.tenantId, "skills")
       return createdResponse(request, skill.id, { data: skill })
     })

@@ -4,12 +4,13 @@ use super::evaluate::policy_refusal;
 use super::outcome::{Outcome, Verdict};
 use crate::device_policy::PolicyMode;
 
-const BROWSER_ROUTES: [&str; 13] = [
+const BROWSER_ROUTES: [&str; 14] = [
     "/v1/chat/completions",
     "/api/v1/sessions",
     "/api/v1/folders",
     "/api/v1/shares",
     "/api/v1/share-audience",
+    "/api/v1/share-policy",
     "/api/v1/sealed-content",
     "/api/v1/skills",
     "/api/v1/commands",
@@ -72,7 +73,7 @@ mod tests {
     use crate::device_assertion::outcome::Outcome;
     use crate::device_policy::PolicyMode;
 
-    const BROWSER: [&str; 21] = [
+    const BROWSER: [&str; 22] = [
         "/api/v1/sessions/s1/turns",
         "/v1/chat/completions",
         "/api/v1/sessions",
@@ -83,6 +84,7 @@ mod tests {
         "/api/v1/folders/f1",
         "/api/v1/shares/abc",
         "/api/v1/share-audience",
+        "/api/v1/share-policy",
         "/api/v1/sealed-content/purges",
         "/api/v1/skills",
         "/api/v1/commands",
@@ -96,7 +98,7 @@ mod tests {
         "/api/v1/client-events",
     ];
 
-    const ENGINE_ONLY: [&str; 26] = [
+    const ENGINE_ONLY: [&str; 27] = [
         "/api/v1/chat",
         "/v1/chat",
         "/v1/sessions",
@@ -120,6 +122,7 @@ mod tests {
         "/api/v1/sessions/../mcp-inventory",
         "/api/v1/sessions/%2e%2e/mcp-inventory",
         "/api/v1/sharesx",
+        "/api/v1/share-policyx",
         "/v1//sessions",
         "/api/v1/client-eventsx",
         "/api/v1/client-events/../mcp-inventory",

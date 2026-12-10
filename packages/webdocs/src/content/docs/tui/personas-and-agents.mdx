@@ -1,6 +1,6 @@
 ---
 title: "Personas & Agents"
-description: "Switching agents and organisation personas in ellmgate-tui: Shift+Tab, /mode, /agents, /plan, @ mentions and moving between subagent sessions."
+description: "Switching agents and organisation personas in ellmgate-tui: Tab, Shift+Tab, /mode, /agents, /plan, @ mentions and moving between subagent sessions."
 ---
 
 An agent decides how the model is instructed for a turn: its instructions, which tools it may use and, optionally, a fixed model. Your administrator's agents are called **personas** and appear in the TUI alongside the built-in agents. [Agents](/configure/agents) describes the built-in agents and what a persona can set; this page shows how to use them in the TUI.
@@ -17,12 +17,13 @@ The header at the top of the screen shows the current agent next to the model. `
 
 | How                           | Effect                                                             |
 | ----------------------------- | ------------------------------------------------------------------ |
-| **Shift+Tab** or `/mode`      | Next primary agent your organisation allows; your draft is kept    |
+| **Tab** or `/mode`            | Next primary agent your organisation allows; your draft is kept    |
+| **Shift+Tab**                 | Previous primary agent                                             |
 | `/agents`                     | Pick from the full list, with descriptions                         |
 | `/plan`                       | Turn plan mode on or off; the TUI says "plan mode" or "build mode" |
 | `ellmgate-tui --agent <name>` | Start with that agent                                              |
 
-**Shift+Tab** cycles only primary agents, skipping subagents and hidden ones. It works while a reply is running; the new agent applies to your next message. When your organisation allows only one, the TUI says "no other modes are available".
+**Tab** and **Shift+Tab** cycle only primary agents, skipping subagents and hidden ones, starting from your organisation's default agent until you pick one. When the `/` or `@` list is open, Tab accepts the highlighted item instead. They work while a reply is running; the new agent applies to your next message. When your organisation allows only one, the TUI says "no other modes are available".
 
 When an agent has a fixed model, switching to it selects that model.
 

@@ -9,7 +9,9 @@ Every Ellmgate install is managed. Your device is enrolled with one admin consol
 
 ## Enrolling this device
 
-Your administrator creates an enrolment token or link in the admin console (**System → Device enrolment**) and gives it to you. Nothing is trusted until you have compared the deployment fingerprint with the one your administrator shows.
+Only an administrator of the device can enrol or unenrol it. `ellmgate-tui enroll` and `ellmgate-tui unenroll` work only from an elevated administrator shell (Windows: **Run as administrator**, or SYSTEM) or as root (`sudo` on macOS and Linux). Run by anyone else, the engine refuses them with `Enrolment needs administrator rights. Ask your IT administrator to enrol this device.` (exit code 77) or `Unenrolling this device needs administrator rights. Ask your IT administrator.` (exit code 3), whatever the machine policy says. Release builds have no setting or flag that changes this. If you are not an administrator of the device, ask your IT administrator; `ellmgate-tui enrollment status` shows the enrolment to anyone.
+
+The administrator creates an enrolment token or link in the admin console (**System → Device enrolment**). Nothing is trusted until the deployment fingerprint has been compared with the one the admin console shows. Without `--machine`, the enrolment belongs to the account that runs the elevated command; enrol the whole machine with `--machine` (below) so every account on it is covered.
 
 ```sh
 ellmgate-tui enroll https://console.example.com --token-stdin --fingerprint 56e14d7e3cb7b2c63d511acf38704003
@@ -24,20 +26,20 @@ ellmgate-tui unenroll [--yes]
 - **Giving the token.** Installed builds never take a token or a link as a plain argument, because both are secrets. A token file holds one line of at most 4 KiB and must be private to you: owned by you with mode `0600` or `0400` on macOS and Linux; on Windows owned by you with no access for anyone but you, SYSTEM and Administrators. A link carries its token after `#token=`, so save it to a private file for `--link-file`, or pipe it to `--link-stdin`. At a terminal, `--token-stdin` and `--link-stdin` prompt you to paste the token or link and press Enter; nothing is echoed, and Ctrl-C cancels. When standard input is piped it carries the secret and cannot also answer the confirmation, so `--fingerprint` is then required and the TUI stops before contacting anything without it. For a single-device token, the admin console's token dialog shows the first command above with your console and deployment fingerprint filled in, once per system: `ellmgate-tui` is on the PATH only on Linux, so on Windows it gives `& "$env:ProgramFiles\Ellmgate\ellmgate-tui.exe" enroll …` for PowerShell and on macOS `"/Library/Application Support/ellmgate/bin/ellmgate-tui" enroll …`. Bulk tokens are for MDM machine enrolment only; do not use one with the TUI.
 - **Checking.** Before anything is sent, the TUI shows the console's host name in its plain ASCII (punycode) form, and warns you if what you typed contains other characters. After the console answers and its signed reply is verified, the TUI shows the 32-character deployment fingerprint. Nothing is saved until you confirm it or it matches `--fingerprint`. A declined or mismatched enrolment is withdrawn at the console.
 - **After enrolment** the device key is kept in protected local storage and the next start uses your deployment's configuration. Restart the TUI if it tells you to.
-- **Unenrolling** removes the enrolment record, device key, trust anchor, cached configuration, device credential and your sign-in for that console, then tells the console (a warning is printed if it cannot be reached). Your organisation can forbid users from unenrolling with the `AllowUserUnenroll` machine policy.
+- **Unenrolling**, from an elevated shell, removes the enrolment record, device key, trust anchor, cached configuration, device credential and the sign-in for that console, then tells the console (a warning is printed if it cannot be reached). The retired `AllowUserUnenroll` machine policy has no effect: nobody without administrator rights can unenrol.
 - **Machine enrolment.** `ellmgate-tui enroll --machine`, `unenroll --machine` and `enrollment status --machine` are for installers and IT, run as SYSTEM or root. The TUI hands them to the engine installed next to it. Machine enrolment needs `ExpectedDeploymentId` and `PinnedKeys` in machine policy; see [MDM Deployment](/admin-console/mdm-deployment#cli-contract).
 
-| Exit code | Meaning                                                          |
-| --------- | ---------------------------------------------------------------- |
-| 0         | Enrolled, unenrolled or status shown                             |
-| 1         | Declined or failed                                               |
-| 2         | Usage error, including piped input without `--fingerprint`       |
-| 3         | Your organisation's policy forbids it                            |
-| 4         | Token or token file rejected                                     |
-| 5         | Refused by the admin console, or its reply could not be verified |
-| 6         | Admin console unreachable or busy                                |
-| 7         | Console, policy or fingerprint mismatch                          |
-| 77        | Administrator rights needed                                      |
+| Exit code | Meaning                                                                               |
+| --------- | ------------------------------------------------------------------------------------- |
+| 0         | Enrolled, unenrolled or status shown                                                  |
+| 1         | Declined or failed                                                                    |
+| 2         | Usage error, including piped input without `--fingerprint`                            |
+| 3         | Your organisation's policy forbids it, or an unenrolment without administrator rights |
+| 4         | Token or token file rejected                                                          |
+| 5         | Refused by the admin console, or its reply could not be verified                      |
+| 6         | Admin console unreachable or busy                                                     |
+| 7         | Console, policy or fingerprint mismatch                                               |
+| 77        | Administrator rights needed                                                           |
 
 ---
 
@@ -78,14 +80,14 @@ When your sign-in lapses, or your organisation's idle or absolute timeout is rea
 
 ## Licence and account blocks
 
-| Message                                                                                          | Meaning                                                   |
-| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| This deployment is not activated. An administrator must activate a licence in the Admin Console. | No licence is active. Your administrator activates one.   |
-| This deployment's licence has expired. An administrator must renew it in the Admin Console.      | Your administrator renews the licence.                    |
-| This deployment's licence is suspended. Contact your administrator.                              | Ask your administrator.                                   |
-| No AI models are configured for your account. Contact your administrator.                        | Your role has no models yet.                              |
-| Your account has been suspended by your organisation.                                            | Ask your administrator.                                   |
-| This device's registration was revoked. Ask your administrator to enrol it again.                | The device was removed in the admin console. Enrol again. |
+| Message                                                                                          | Meaning                                                                                   |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| This deployment is not activated. An administrator must activate a licence in the Admin Console. | No licence is active. Your administrator activates one.                                   |
+| This deployment's licence has expired. An administrator must renew it in the Admin Console.      | Your administrator renews the licence.                                                    |
+| This deployment's licence is suspended. Contact your administrator.                              | Ask your administrator.                                                                   |
+| No AI models are configured for your account. Contact your administrator.                        | Your role has no models yet.                                                              |
+| Your account has been suspended by your organisation.                                            | Ask your administrator.                                                                   |
+| This device's registration was revoked. Ask your administrator to enrol it again.                | The device was removed in the admin console. Ask your IT administrator to enrol it again. |
 
 When you reach a usage limit your administrator set, the status line shows **LIMIT REACHED**, with the time it resets, and your message stays in the prompt box.
 

@@ -1,0 +1,22 @@
+{
+  "id": "bk_03",
+  "sessionId": "sn_01",
+  "messageId": "mg_01",
+  "order": 5,
+  "type": "tool_call",
+  "callId": "call_5",
+  "toolName": "bash",
+  "executor": "engine",
+  "progress": {
+    "status": "failed",
+    "input": {
+      "command": "rm -rf build"
+    },
+    "errorMessage": "Blocked by your organisation's policy.",
+    "failure": "permission_denied",
+    "refusalSource": "organisation",
+    "policyDetail": "Your organisation's policy does not allow running commands \"rm *\".",
+    "startedAt": "2024-11-14T02:06:41.000Z",
+    "endedAt": "2024-11-14T02:06:41.010Z"
+  }
+}

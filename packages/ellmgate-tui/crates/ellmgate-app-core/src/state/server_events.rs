@@ -249,6 +249,7 @@ impl AppState {
                     self.toast(notice);
                 }
             }
+            EngineEvent::SessionPolicyBlocked(blocked) => self.note_policy_blocked(blocked),
             EngineEvent::SessionOpened(opened) => self.upsert_session(opened.session.clone()),
             EngineEvent::SessionChanged(changed) => self.apply_session_changed(&changed.session),
             EngineEvent::SessionRemoved(removed) => self.remove_session(&removed.session.id),

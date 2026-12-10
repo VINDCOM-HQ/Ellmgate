@@ -17,6 +17,7 @@ const DEVICE_CERT_VERSION: &str = "device-cert-v1";
 const USER_KEY_VERSION: &str = "user-key-v1";
 const REVOCATION_V2_VERSION: &str = "revocation-v2";
 const MACHINE_ATTESTATION_VERSION: &str = "machine-attestation-v1";
+const AGENT_POLICY_VERSION: &str = "agent-policy-v1";
 const DEVICE_CERT_MAX_LIFETIME_SECONDS: u64 = 3600;
 const CLOCK_SKEW_SECONDS: u64 = 120;
 const MAX_HEADER_LEN: usize = 16_384;
@@ -154,6 +155,36 @@ pub(in crate::enrollment) fn verify_machine_attestation_response(
             MACHINE_ATTESTATION_VERSION,
         );
     bound.then_some(response)
+}
+
+pub(in crate::enrollment) struct AgentPolicyContext<'a> {
+    pub(in crate::enrollment) anchor: &'a TrustAnchor,
+    pub(in crate::enrollment) proof_nonce: &'a str,
+    pub(in crate::enrollment) device_thumbprint: &'a str,
+    pub(in crate::enrollment) enrollment_id: &'a str,
+    pub(in crate::enrollment) now_seconds: u64,
+}
+
+pub(in crate::enrollment) fn verify_agent_policy(
+    header: Option<&str>,
+    raw_body: &str,
+    context: &AgentPolicyContext<'_>,
+) -> bool {
+    let expected = Expected {
+        typ: BoundTyp::AgentPolicy,
+        raw_body,
+        nonce: context.proof_nonce,
+        audience: context.device_thumbprint,
+        now_seconds: context.now_seconds,
+    };
+    serde_json::from_str::<Value>(raw_body).is_ok_and(|body| body.is_object())
+        && anchored(
+            header,
+            context.anchor,
+            &expected,
+            context.enrollment_id,
+            AGENT_POLICY_VERSION,
+        )
 }
 
 fn is_b64url(value: &str) -> bool {

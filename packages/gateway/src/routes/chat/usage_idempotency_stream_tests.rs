@@ -67,6 +67,7 @@ pub(super) fn harness(
             trace: None,
         },
         attachments_omitted: 0,
+        tools_unavailable: false,
         attachment_count: 0,
         attachment_bytes: 0,
         tools: None,

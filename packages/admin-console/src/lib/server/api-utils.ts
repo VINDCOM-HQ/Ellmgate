@@ -10,6 +10,8 @@ export function apiErrorResponse(init: ErrorInit, headers?: HeadersInit): Respon
   return errorResponse({ ...init, requestId: init.requestId ?? currentRequestId() }, headers)
 }
 
+export const NO_STORE_HEADERS: Readonly<Record<string, string>> = { "Cache-Control": "no-store" }
+
 export function createdLocation(request: Request, id: string): string {
   return `${new URL(request.url).pathname.replace(/\/+$/, "")}/${encodeURIComponent(id)}`
 }

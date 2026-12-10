@@ -14,13 +14,15 @@ pub(crate) const QUEUE_MISSING: &str = "audit_queue_missing";
 pub(crate) const QUEUE_UNREADABLE: &str = "audit_queue_unreadable";
 pub(crate) const QUEUE_UNSEALED: &str = "audit_queue_unsealed";
 pub(crate) const EVENTS_DROPPED: &str = "audit_events_dropped";
-pub(crate) const SINK_EVENTS_DROPPED: &str = "audit_sink_events_dropped";
 pub(crate) const OS_LOG_RECORDS_DROPPED: &str = "os_log_records_dropped";
 pub(crate) const OS_LOG_UNREACHABLE: &str = "os_log_unreachable";
 pub(crate) const OS_LOG_SPOOL_TAMPERED: &str = "os_log_spool_tampered";
 pub(crate) const OS_LOG_SPOOL_UNVERIFIABLE: &str = "os_log_spool_unverifiable";
 pub(crate) const OS_LOG_SPOOL_UNREADABLE: &str = "os_log_spool_unreadable";
 pub(crate) const OS_LOG_CALLER_REJECTED: &str = "os_log_caller_rejected";
+pub(crate) const OS_LOG_ENTITLEMENT_TAMPERED: &str = "os_log_entitlement_tampered";
+pub(crate) const OS_LOG_ENTITLEMENT_UNVERIFIABLE: &str = "os_log_entitlement_unverifiable";
+pub(crate) const OS_LOG_ENTITLEMENT_UNREADABLE: &str = "os_log_entitlement_unreadable";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Tamper {
@@ -54,10 +56,27 @@ impl Sealer {
 
     pub(crate) fn entry_mac(&self, entry: &Entry) -> String {
         let event = serde_json::to_string(&entry.event).unwrap_or_default();
+        let record = entry
+            .record
+            .as_deref()
+            .map(|line| {
+                format!(
+                    "
+record
+{line}"
+                )
+            })
+            .unwrap_or_default();
+        let routed = if entry.routed {
+            "
+routed"
+        } else {
+            ""
+        };
         mac(
             &self.key,
             &format!(
-                "entry\n{}\n{}\n{}\n{event}",
+                "entry\n{}\n{}\n{}\n{event}{record}{routed}",
                 entry.device_id, entry.agent_type, entry.sequence
             ),
         )
@@ -81,9 +100,30 @@ impl Sealer {
                 )
             })
             .collect();
+        let heads: String = state
+            .heads
+            .iter()
+            .map(|(device, hash)| format!("{device}={hash}\n"))
+            .collect();
+        let heads = if heads.is_empty() {
+            heads
+        } else {
+            format!("--heads\n{heads}")
+        };
+        let reports = if state.reports.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "--reports\n{}\n",
+                serde_json::to_string(&state.reports).unwrap_or_default()
+            )
+        };
         mac(
             &self.key,
-            &format!("state\n{}\n{devices}--\n{pending}", state.sequence_floor),
+            &format!(
+                "state\n{}\n{devices}--\n{pending}{heads}{reports}",
+                state.sequence_floor
+            ),
         )
     }
 

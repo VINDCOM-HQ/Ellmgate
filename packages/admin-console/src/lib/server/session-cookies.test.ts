@@ -119,7 +119,7 @@ describe("establishBrowserSession regenerates the session at login (ASVS V7)", (
     expect(freshId).not.toBe(prior.id)
     expect(await SessionStore.get(prior.id)).toBeNull()
     expect(await SessionStore.get(freshId)).not.toBeNull()
-    expect(testState.wipedAuthSessions).toContain(prior.id)
+    expect(testState.wipedAuthSessions).toEqual([])
   })
 
   it("the old session ID returns 401 after login", async () => {

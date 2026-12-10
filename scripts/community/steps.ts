@@ -128,13 +128,13 @@ export function bunTestSpecs(root: string, env: Record<string, string>): Command
     argv: ["bun", "run", "test:unit"],
     env,
   }
-  const hiveMindAbsence: CommandSpec = {
-    name: "bun test HiveMind absence guard",
+  const enterpriseFeatureAbsence: CommandSpec = {
+    name: "bun test Enterprise feature absence guard",
     cwd: join(root, "scripts"),
-    argv: ["bun", "test", "./community/hivemind-absence.test.ts"],
+    argv: ["bun", "test", "./community/enterprise-feature-absence.test.ts"],
     env,
   }
-  return [adminConsole, ...packages, app, hiveMindAbsence]
+  return [adminConsole, ...packages, app, enterpriseFeatureAbsence]
 }
 
 export type RustTarget = {

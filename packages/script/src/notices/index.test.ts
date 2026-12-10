@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { createScratchDir, removeScratchDir, type ScratchDir } from "@vindcom/platform-core/testing/scratch-dir"
-import { generateNotices, readNoticesConfig, staleOutputs, vendoredSections } from "./index"
+import { communityCatalogue, generateNotices, readNoticesConfig, staleOutputs, vendoredSections } from "./index"
 
 let dir: ScratchDir | undefined
 let root = ""
@@ -61,7 +61,7 @@ describe("vendored entries", () => {
   it("refuses credits for files that no longer exist", async () => {
     const config = await readNoticesConfig(root)
     const stale = { ...config, vendored: { icons: { title: "Icon set", paths: ["assets/gone.svg"] } } }
-    expect(() => vendoredSections(root, stale, ["icons"])).toThrow("assets/gone.svg")
+    expect(() => vendoredSections(root, communityCatalogue(stale), ["icons"])).toThrow("assets/gone.svg")
   })
 
   it("refuses an artefact that names an unknown vendored entry", async () => {
@@ -151,5 +151,35 @@ describe("Enterprise artefacts", () => {
   it("refuses an unknown vendored entry", async () => {
     await withEnterprise({ ...ENTERPRISE, artefacts: [{ ...ENTERPRISE.artefacts[0], vendored: ["missing"] }] })
     expect(generateNotices(root)).rejects.toThrow("missing")
+  })
+
+  const FONTS = { fonts: { title: "Embedded fonts", paths: ["corp/fonts/a.ttf"] } }
+
+  it("carries Enterprise vendored entries with their text from the Enterprise root", async () => {
+    await withEnterprise({
+      ...ENTERPRISE,
+      vendored: FONTS,
+      artefacts: [{ ...ENTERPRISE.artefacts[0], vendored: ["icons", "fonts"] }],
+    })
+    await put("corp/fonts/a.ttf", "font")
+    await put("corp/release/notices/vendored/fonts.txt", "OFL terms\n")
+    const outputs = await generateNotices(root)
+    expect(outputs[2]?.content).toContain("Files:\n  corp/fonts/a.ttf\n\nOFL terms")
+    expect(outputs[2]?.content).toContain("ISC terms")
+    expect(outputs[0]?.content).not.toContain("OFL terms")
+    expect(outputs[1]?.content).not.toContain("OFL terms")
+  })
+
+  it("refuses Enterprise vendored text that is missing", async () => {
+    await withEnterprise({ ...ENTERPRISE, vendored: FONTS, artefacts: [{ ...ENTERPRISE.artefacts[0], vendored: ["fonts"] }] })
+    await put("corp/fonts/a.ttf", "font")
+    expect(generateNotices(root)).rejects.toThrow("corp/release/notices/vendored/fonts.txt")
+  })
+
+  it("refuses an Enterprise vendored entry outside the Enterprise root or reusing a Community id", async () => {
+    await withEnterprise({ ...ENTERPRISE, vendored: { fonts: { title: "Fonts", paths: ["assets/icons.svg"] } } })
+    expect(generateNotices(root)).rejects.toThrow("outside corp/")
+    await withEnterprise({ ...ENTERPRISE, vendored: { icons: { title: "Icons", paths: ["corp/fonts/a.ttf"] } } })
+    expect(generateNotices(root)).rejects.toThrow("icons is already a Community vendored entry")
   })
 })

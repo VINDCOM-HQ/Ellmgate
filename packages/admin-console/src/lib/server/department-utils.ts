@@ -366,13 +366,14 @@ export async function getIdpRule(tenantId: string, ruleId: string) {
   return rule ?? null
 }
 
-export async function createIdpRule(tenantId: string, input: Department.IdpRuleCreate) {
+export async function createIdpRule(tenantId: string, input: Department.IdpRuleCreate, id?: string) {
   const department = await getDepartmentById(tenantId, input.departmentId)
   if (!department) throw validationError("departmentId", "Department not found")
 
   const [created] = await db()
     .insert(departmentIdpRuleTable)
     .values({
+      ...(id === undefined ? {} : { id }),
       tenantId,
       departmentId: input.departmentId,
       idpGroupId: input.idpGroupId,

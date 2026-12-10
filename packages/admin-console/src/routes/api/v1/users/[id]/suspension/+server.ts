@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { handleError, parseInput } from "#lib/server/api-utils.ts"
 import { restoreUser, suspendUser, type SuspensionChange } from "#lib/server/user-suspension.ts"
 import { AdminTargetAuthority } from "#lib/server/admin-target-authority.ts"
@@ -27,13 +27,13 @@ export const POST: RequestHandler = async ({ request, params }) => {
       await AdminTargetAuthority.enforce(auth, request, userId, "suspend")
       return suspendUser(auth, userId)
     })
-    await auditLog(auth, request, 200, {
+    await recordConsoleChange(auth, request, 200, {
       action: "user.suspend",
       resource: "user",
       resourceId: change.userId,
+      before: { suspendedAt: change.previouslySuspendedAt },
+      after: { suspendedAt: change.suspendedAt, suspendedBy: change.suspendedBy },
       details: {
-        before: { suspendedAt: change.previouslySuspendedAt?.toISOString() ?? null },
-        after: { suspendedAt: change.suspendedAt?.toISOString() ?? null, suspendedBy: change.suspendedBy },
         sessionsRevoked: change.sessionsRevoked,
         userKeysRevoked: change.userKeysRevoked,
         credentialVersion: change.credentialVersion,
@@ -54,14 +54,12 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
       await AdminTargetAuthority.enforce(auth, request, userId, "restore")
       return restoreUser(auth, userId)
     })
-    await auditLog(auth, request, 204, {
+    await recordConsoleChange(auth, request, 204, {
       action: "user.restore",
       resource: "user",
       resourceId: change.userId,
-      details: {
-        before: { suspendedAt: change.previouslySuspendedAt?.toISOString() ?? null },
-        after: { suspendedAt: null },
-      },
+      before: { suspendedAt: change.previouslySuspendedAt },
+      after: { suspendedAt: null },
     })
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })
   } catch (e) {

@@ -35,18 +35,18 @@
 
 .dark .console-assistant-chat {
   --ca-bg: var(--ellmgate-sidebar);
-  --ca-composer-bg: rgb(255 255 255 / 0.04);
-  --ca-header-border: rgb(255 255 255 / 0.06);
-  --ca-text: #eef3f7;
-  --ca-text-weak: #9bb0c7;
-  --ca-text-weaker: #7a8fa8;
-  --ca-border: rgb(255 255 255 / 0.06);
-  --ca-code-inline-bg: rgb(255 255 255 / 0.08);
-  --ca-send-idle-bg: rgb(255 255 255 / 0.06);
-  --ca-chip-bg: rgb(255 255 255 / 0.04);
-  --ca-chip-hover: rgb(255 255 255 / 0.06);
+  --ca-composer-bg: color-mix(in srgb, var(--ellmgate-text) 4%, transparent);
+  --ca-header-border: color-mix(in srgb, var(--ellmgate-text) 6%, transparent);
+  --ca-text: var(--ellmgate-text);
+  --ca-text-weak: var(--ellmgate-text-secondary);
+  --ca-text-weaker: color-mix(in srgb, var(--ellmgate-text-secondary) 70%, transparent);
+  --ca-border: var(--ellmgate-border);
+  --ca-code-inline-bg: color-mix(in srgb, var(--ellmgate-text) 8%, transparent);
+  --ca-send-idle-bg: color-mix(in srgb, var(--ellmgate-text) 6%, transparent);
+  --ca-chip-bg: color-mix(in srgb, var(--ellmgate-text) 4%, transparent);
+  --ca-chip-hover: color-mix(in srgb, var(--ellmgate-text) 8%, transparent);
   --ca-selection-bg: color-mix(in srgb, var(--ellmgate-primary) 20%, transparent);
-  --ca-resize-grip: rgb(255 255 255 / 0.14);
+  --ca-resize-grip: color-mix(in srgb, var(--ellmgate-text) 14%, transparent);
   background-color: var(--ca-bg);
 }
 
@@ -56,6 +56,7 @@
 
 .console-assistant-launcher {
   --ca-launcher-peek: 7px;
+  --ca-launcher-peek-out: 1.35rem;
   position: fixed;
   right: 0;
   top: auto;
@@ -77,6 +78,7 @@
     -4px 0 12px -4px color-mix(in srgb, var(--ellmgate-primary) 45%, transparent),
     0 2px 6px rgb(0 0 0 / 0.15);
   transform: translateX(calc(100% - var(--ca-launcher-peek)));
+  animation: console-assistant-launcher-peek 1.15s cubic-bezier(0.45, 0, 0.55, 1) 2;
   transition:
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.18s ease,
@@ -84,8 +86,20 @@
     background 0.15s ease;
 }
 
+@keyframes console-assistant-launcher-peek {
+  0%,
+  100% {
+    transform: translateX(calc(100% - var(--ca-launcher-peek)));
+  }
+
+  42% {
+    transform: translateX(calc(100% - var(--ca-launcher-peek-out)));
+  }
+}
+
 .console-assistant-launcher:hover,
 .console-assistant-launcher:focus-visible {
+  animation: none;
   transform: translateX(0);
   background: var(--ellmgate-primary-light, var(--ellmgate-primary));
   box-shadow:
@@ -97,6 +111,7 @@
   pointer-events: none;
   opacity: 0;
   transform: translateX(100%);
+  animation: none;
 }
 
 .console-assistant-resize-handle {
@@ -203,34 +218,196 @@
   background-clip: padding-box;
 }
 
-.console-assistant-messages--with-pinned {
-  padding-top: 0.5rem;
-}
-
 .console-assistant-messages--header-inline {
   padding-top: 0.75rem;
 }
 
-.console-assistant-user-pinned {
-  position: relative;
-  z-index: 5;
-  flex-shrink: 0;
-  padding: 0.75rem var(--ca-close-gutter) 0.75rem 1rem;
-  background-color: var(--ellmgate-sidebar);
+.console-assistant-messages--under-bar {
+  padding-top: 0.5rem;
 }
 
-.console-assistant-user-pinned-inner {
-  width: 100%;
-  overflow-wrap: anywhere;
+.console-assistant-thread {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.console-assistant-thread-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border: 0;
+  padding: 0;
+  background: color-mix(in srgb, var(--ellmgate-sidebar) 72%, transparent);
+  cursor: pointer;
+}
+
+.console-assistant-session-bar {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.75rem var(--ca-close-gutter) 0 1rem;
+}
+
+.console-assistant-session-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--ca-border);
+  border-radius: 0.375rem;
+  background: var(--ca-chip-bg);
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--ca-text);
+  cursor: pointer;
+}
+
+.console-assistant-session-btn:focus-visible,
+.console-assistant-session-pick:focus-visible,
+.console-assistant-close-float:focus-visible,
+.console-assistant-summarize-btn:focus-visible,
+.console-assistant-composer-input:focus-visible,
+.console-assistant-resize-handle:focus-visible {
+  outline: 2px solid var(--ca-focus-ring);
+  outline-offset: 2px;
+}
+
+.console-assistant-session-btn:hover:not(:disabled) {
+  background: var(--ca-chip-hover);
+}
+
+.console-assistant-session-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.console-assistant-session-btn--quiet-danger {
+  color: var(--ellmgate-error);
+}
+
+.console-assistant-session-btn--text,
+.console-assistant-session-btn--commit {
+  width: auto;
+  padding: 0.3rem 0.7rem;
+}
+
+.console-assistant-session-btn--commit {
+  border-color: transparent;
+  background: var(--destructive);
+  color: var(--destructive-foreground);
+}
+
+.console-assistant-session-btn--commit:hover:not(:disabled) {
+  background: var(--destructive);
+  filter: brightness(1.1);
+}
+
+.console-assistant-session-confirm {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ca-text-weak);
+}
+
+.console-assistant-session-list {
+  display: flex;
+  max-height: 14rem;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 0.25rem;
+  overflow-y: auto;
+  padding: 0.5rem 1rem 0.25rem;
+}
+
+.console-assistant-session-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.console-assistant-session-pick {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
   border: 1px solid var(--ca-border);
   border-radius: 0.75rem;
-  background: var(--ca-composer-bg);
-  padding: 0.75rem 1rem;
-  font-size: var(--ca-font-size);
-  line-height: 1.55;
+  background: var(--ca-chip-bg);
+  padding: 0.45rem 0.7rem;
+  font-family: inherit;
   color: var(--ca-text);
-  box-shadow: var(--ca-composer-shadow);
-  white-space: pre-wrap;
+  text-align: left;
+  cursor: pointer;
+}
+
+.console-assistant-session-pick:hover:not(:disabled) {
+  background: var(--ca-chip-hover);
+}
+
+.console-assistant-session-pick[aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--ellmgate-primary) 45%, var(--ca-border));
+}
+
+.console-assistant-session-pick:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.console-assistant-session-rename {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+}
+
+.console-assistant-session-rename-input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--ca-border);
+  border-radius: 0.375rem;
+  background: var(--ca-composer-bg);
+  padding: 0.45rem 0.7rem;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ca-text);
+}
+
+.console-assistant-session-rename-input:focus-visible {
+  outline: 2px solid var(--ca-focus-ring);
+  outline-offset: 2px;
+}
+
+.console-assistant-session-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.console-assistant-session-when {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--ca-text-weaker);
+}
+
+.console-assistant-session-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ca-text-weak);
 }
 
 .console-assistant-empty {
@@ -295,7 +472,7 @@
 }
 
 .console-assistant-message--user {
-  justify-content: stretch;
+  justify-content: flex-end;
 }
 
 .console-assistant-message--assistant {
@@ -303,7 +480,8 @@
 }
 
 .console-assistant-user-bubble {
-  width: 100%;
+  width: fit-content;
+  max-width: min(100%, 32rem);
   min-width: 0;
   overflow-wrap: anywhere;
   border: 1px solid var(--ca-border);
@@ -362,17 +540,21 @@
     animation: none;
     opacity: 0.75;
   }
+
+  .console-assistant-launcher {
+    animation: none;
+  }
 }
 
 .console-assistant-error {
   font-size: 13px;
   line-height: 1.5;
-  color: #ef4444;
+  color: var(--ellmgate-error);
 }
 
 .console-assistant-composer {
   padding: 0.75rem 1rem 1rem;
-  background-color: var(--ellmgate-sidebar);
+  background-color: var(--ca-bg);
 }
 
 .console-assistant-composer-shell {
@@ -532,11 +714,11 @@
 }
 
 .console-assistant-context-usage--warning {
-  color: #d97706;
+  color: var(--ellmgate-warning);
 }
 
 .console-assistant-context-ring-progress--warning {
-  stroke: #d97706;
+  stroke: var(--ellmgate-warning);
 }
 
 .console-assistant-summarize-btn {

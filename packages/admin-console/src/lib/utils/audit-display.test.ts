@@ -18,7 +18,90 @@ describe("audit-display", () => {
     expect(auditActionLabel("gateway.tool_approval.unavailable")).toBe(
       "Tool call refused: approval needs a client that can ask",
     )
+    expect(auditActionLabel("gateway.tool_approval.policy_denied")).toBe("Tool call blocked by organisation policy")
+    expect(auditActionLabel("gateway.tool_approval.block_count_unavailable")).toBe(
+      "Session block limit not applying: block counter unavailable",
+    )
     expect(auditActionLabel("gateway.chat.success")).toBeUndefined()
+  })
+
+  it.each([
+    ["oidc.token_grant", "Tokens issued to a client"],
+    ["session_export.gateway_view", "Shared chat audience viewed in the web app"],
+    ["session_export.gateway_update", "Shared chat audience changed in the web app"],
+    ["gateway.session.download", "Chat downloaded from the web app"],
+    ["gateway.session.delete", "Chat deleted in the web app"],
+    ["audit_trail.fingerprint_key_rotated", "Audit fingerprint key rotated"],
+    ["audit_trail.fingerprint_lookup", "Audit fingerprints computed for a lookup"],
+    ["gateway.audit.dropped", "Gateway audit events dropped before recording"],
+    ["agent.audit.chain_break", "Device audit record chain broken"],
+    ["agent.audit.key_changed", "Device audit signing key changed"],
+    ["agent.audit.record_invalid", "Device audit record failed verification"],
+    ["agent.audit.report_gap", "Device OS log report does not continue the chain"],
+    ["agent.audit.report_unverified", "Device OS log report was not signed by the device key"],
+    ["agent.audit.os_log_report", "Device reported audit records kept in its OS log"],
+  ])("labels %s", (action, label) => {
+    expect(auditActionLabel(action)).toBe(label)
+    expect(
+      formatAuditTitle({
+        id: "1",
+        actorId: "c3fd92b2-0000-4000-8000-000000000001",
+        action,
+        resource: "x",
+        createdAt: "2026-12-01T00:00:00Z",
+      }),
+    ).toBe(label)
+  })
+
+  it("shows the dropped count of a gateway audit drop summary as a security event", () => {
+    const entry = {
+      id: "1",
+      actorId: "00000000-0000-0000-0000-000000000000",
+      action: "gateway.audit.dropped",
+      resource: "gateway_audit_outbox",
+      details: { dropped: 3, entries: [{ kind: "chat_outcome", reason: "outbox_full", dropped: 3 }] },
+      createdAt: "2026-12-01T00:00:00Z",
+    }
+    expect(formatAuditDetail(entry)).toStartWith("3 events dropped")
+    expect(auditVisualKind(entry)).toBe("security")
+  })
+
+  it("marks device audit chain findings as security events and leaves OS log reports plain", () => {
+    const base = {
+      id: "1",
+      actorId: "c3fd92b2-0000-4000-8000-000000000001",
+      resource: "agent_audit",
+      createdAt: "2026-12-09T00:00:00Z",
+    }
+    for (const action of [
+      "agent.audit.chain_break",
+      "agent.audit.key_changed",
+      "agent.audit.record_invalid",
+      "agent.audit.report_gap",
+      "agent.audit.report_unverified",
+    ]) {
+      expect(auditVisualKind({ ...base, action })).toBe("security")
+    }
+    expect(auditVisualKind({ ...base, action: "agent.audit.os_log_report" })).toBe("default")
+  })
+
+  it("shows the record count of an OS log report and the expected sequence of a report gap", () => {
+    const base = {
+      id: "1",
+      actorId: "c3fd92b2-0000-4000-8000-000000000001",
+      resource: "agent_audit",
+      createdAt: "2026-12-09T00:00:00Z",
+    }
+    expect(formatAuditDetail({ ...base, action: "agent.audit.os_log_report", details: { records: 5 } })).toBe(
+      "5 records in the OS log",
+    )
+    expect(
+      formatAuditDetail({
+        ...base,
+        action: "agent.audit.report_gap",
+        details: { expectedSequence: 10, firstSequence: 12 },
+      }),
+    ).toBe("expected sequence 10, reported from 12")
   })
 
   it("uses the tool approval label as the activity title", () => {

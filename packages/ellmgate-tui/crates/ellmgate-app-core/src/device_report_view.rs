@@ -54,6 +54,10 @@ fn source_label(category: &str) -> Option<String> {
         "browser_extension" => "browser extensions",
         "model_file" => "model files",
         "sdk_package" => "SDK packages",
+        "ai_agent" => "AI agents",
+        "mcp_server" => "MCP servers",
+        "agent_plugin" => "agent plugins",
+        "api_key" => "AI API keys",
         other => return plain_text(other, NAME_LIMIT),
     };
     Some(known.to_string())

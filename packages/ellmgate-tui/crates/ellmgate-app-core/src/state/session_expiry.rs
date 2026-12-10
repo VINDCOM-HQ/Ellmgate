@@ -67,11 +67,15 @@ impl AppState {
     }
 
     pub(crate) fn send_is_held(&self) -> bool {
-        self.session_expiry.is_some() || self.model_availability.is_some()
+        self.session_expiry.is_some()
+            || self.model_availability.is_some()
+            || self.current_session_held()
+            || self.config_state == ConfigState::EngineUpdateRequired
     }
 
     pub(crate) fn report_unsent(&mut self, connection_toast: &str, connection_notice: &str) {
-        if self.send_is_held() {
+        let refused_by_hold = self.take_hold_refusal();
+        if refused_by_hold || self.send_is_held() {
             self.toast(SEND_HELD_NOTICE);
             return;
         }

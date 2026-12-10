@@ -19,7 +19,10 @@ const HANDLERS: readonly Handler[] = routeInventory().flatMap((gate) =>
   gate.kind === "permission" ? gate.handlers.map((handler) => ({ ...handler, file: gate.file })) : [],
 )
 
-const isWrite = (handler: Handler): boolean => handler.method !== "GET"
+const READ_ONLY_LOOKUP_POSTS: readonly string[] = ["api/v1/audit-trail/fingerprints/+server.ts"]
+
+const isWrite = (handler: Handler): boolean =>
+  handler.method !== "GET" && !(handler.method === "POST" && READ_ONLY_LOOKUP_POSTS.includes(handler.file))
 
 const READS_COUNTED_FOR_READERS: readonly string[] = [
   "api/v1/security-config/canary-tokens/email-recipients/+server.ts",
@@ -89,10 +92,9 @@ describe("built-in role reach over the route permission map", () => {
       .map((handler) => handler.file)
     expect(unread.sort()).toEqual(
       [
+        "api/v1/assistant/doc-sources/+server.ts",
+        "api/v1/audit-trail/fingerprint-keys/+server.ts",
         "api/v1/chargeback-exports/+server.ts",
-        "api/v1/hivemind/abac-policies/+server.ts",
-        "api/v1/hivemind/abac-policies/[id]/+server.ts",
-        "api/v1/hivemind/jobs/[jobId]/+server.ts",
         "api/v1/mcp-servers/[id]/tool-calls/+server.ts",
         "api/v1/observability/alerts/[id]/+server.ts",
         "api/v1/observability/sessions/[sessionId]/messages/+server.ts",
@@ -158,13 +160,17 @@ describe("built-in role reach over the route permission map", () => {
     ["Device Administrator", "manage_devices", ["manage_devices"]],
     ["AI Administrator", "manage_ai", ["manage_ai"]],
     ["Usage & Billing Administrator", "manage_usage", ["manage_usage", "manage_departments", "export_chargeback"]],
-    ["Knowledge Administrator", "manage_knowledge", ["manage_knowledge"]],
   ] as const)("keeps the %s to its own area", (name, area, allowed) => {
     expect(writesOutside(name, allowed)).toEqual([])
     expect(writesRefusedWithin(name, area)).toEqual([])
     expect(
       HANDLERS.filter(isWrite).filter((handler) => handler.requirements.flat().includes(area)).length,
     ).toBeGreaterThan(0)
+  })
+
+  it("gives the Knowledge Administrator no Community write, since its area is served by an Enterprise extension", () => {
+    expect(writesOutside("Knowledge Administrator", ["manage_knowledge"])).toEqual([])
+    expect(writesRefusedWithin("Knowledge Administrator", "manage_knowledge")).toEqual([])
   })
 
   it("only lets role managers write roles, and only the Global Administrator holds manage_admin_roles", () => {

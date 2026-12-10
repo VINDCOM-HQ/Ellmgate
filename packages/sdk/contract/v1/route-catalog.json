@@ -731,6 +731,79 @@
     },
     {
       "method": "POST",
+      "path": "/api/v1/sessions/{sessionId}/policy-hold/acknowledgement",
+      "axumPath": "/api/v1/sessions/:sessionId/policy-hold/acknowledgement",
+      "operationId": "acknowledgePolicyHold",
+      "tag": "Sessions",
+      "idParams": [
+        {
+          "name": "sessionId",
+          "kind": "session"
+        }
+      ],
+      "expiry": "locked",
+      "action": "user_action",
+      "storage": "guarded",
+      "needsSignedInSession": false,
+      "bodyLimitBytes": null,
+      "revokeApprovalsAfter": false,
+      "contract": "public",
+      "workspaceScoped": true,
+      "botWorker": false,
+      "idempotencyKey": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sessions/{sessionId}/background-processes",
+      "axumPath": "/api/v1/sessions/:sessionId/background-processes",
+      "operationId": "listBackgroundProcesses",
+      "tag": "Sessions",
+      "idParams": [
+        {
+          "name": "sessionId",
+          "kind": "session"
+        }
+      ],
+      "expiry": "locked",
+      "action": "read",
+      "storage": "guarded",
+      "needsSignedInSession": false,
+      "bodyLimitBytes": null,
+      "revokeApprovalsAfter": false,
+      "contract": "public",
+      "workspaceScoped": true,
+      "botWorker": false,
+      "idempotencyKey": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/sessions/{sessionId}/background-processes/{processId}",
+      "axumPath": "/api/v1/sessions/:sessionId/background-processes/:processId",
+      "operationId": "stopBackgroundProcess",
+      "tag": "Sessions",
+      "idParams": [
+        {
+          "name": "sessionId",
+          "kind": "session"
+        },
+        {
+          "name": "processId",
+          "kind": "background_process"
+        }
+      ],
+      "expiry": "locked",
+      "action": "user_action",
+      "storage": "guarded",
+      "needsSignedInSession": false,
+      "bodyLimitBytes": null,
+      "revokeApprovalsAfter": false,
+      "contract": "public",
+      "workspaceScoped": true,
+      "botWorker": false,
+      "idempotencyKey": false
+    },
+    {
+      "method": "POST",
       "path": "/api/v1/sessions/{sessionId}/rewind",
       "axumPath": "/api/v1/sessions/:sessionId/rewind",
       "operationId": "rewindSession",

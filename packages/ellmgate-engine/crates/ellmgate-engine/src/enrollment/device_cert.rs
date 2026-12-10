@@ -1,5 +1,5 @@
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
 
 use super::anchor::TrustAnchor;
 use super::protocol::{DeviceSigningKey, new_nonce};
@@ -26,20 +26,83 @@ struct Held {
     value: String,
 }
 
-fn cache() -> &'static Mutex<Option<Cached>> {
-    static CACHE: OnceLock<Mutex<Option<Cached>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(None))
+struct CertState {
+    cache: Mutex<Option<Cached>>,
+    held: Mutex<Option<Held>>,
+    session: AtomicU64,
 }
 
-static SESSION: AtomicU64 = AtomicU64::new(0);
+impl CertState {
+    const fn new() -> Self {
+        Self {
+            cache: Mutex::new(None),
+            held: Mutex::new(None),
+            session: AtomicU64::new(0),
+        }
+    }
+}
+
+#[cfg(not(test))]
+fn state() -> &'static CertState {
+    static STATE: CertState = CertState::new();
+    &STATE
+}
+
+#[cfg(test)]
+mod test_scope {
+    use std::cell::Cell;
+
+    use super::CertState;
+
+    thread_local! {
+        static SCOPED: Cell<Option<&'static CertState>> = const { Cell::new(None) };
+    }
+
+    pub(super) fn state() -> &'static CertState {
+        SCOPED.with(|cell| {
+            cell.get().unwrap_or_else(|| {
+                let fresh: &'static CertState = Box::leak(Box::new(CertState::new()));
+                cell.set(Some(fresh));
+                fresh
+            })
+        })
+    }
+
+    struct Entered(Option<&'static CertState>);
+
+    impl Drop for Entered {
+        fn drop(&mut self) {
+            SCOPED.with(|cell| cell.set(self.0));
+        }
+    }
+
+    pub(crate) fn carried<F, T>(work: F) -> impl FnOnce() -> T + Send + 'static
+    where
+        F: FnOnce() -> T + Send + 'static,
+    {
+        let scoped = state();
+        move || {
+            let _entered = Entered(SCOPED.with(|cell| cell.replace(Some(scoped))));
+            work()
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) use test_scope::carried;
+#[cfg(test)]
+use test_scope::state;
+
+fn cache() -> &'static Mutex<Option<Cached>> {
+    &state().cache
+}
 
 pub(crate) fn session() -> u64 {
-    SESSION.load(Ordering::SeqCst)
+    state().session.load(Ordering::SeqCst)
 }
 
 fn held() -> &'static Mutex<Option<Held>> {
-    static HELD: Mutex<Option<Held>> = Mutex::new(None);
-    &HELD
+    &state().held
 }
 
 pub(crate) fn hold(console_url: &str, user_key_id: &str, value: String) {
@@ -118,7 +181,7 @@ pub(crate) fn accept(value: &str, inputs: &CertInputs<'_>) -> bool {
 }
 
 pub(crate) fn forget() {
-    SESSION.fetch_add(1, Ordering::SeqCst);
+    state().session.fetch_add(1, Ordering::SeqCst);
     if let Ok(mut slot) = cache().lock() {
         *slot = None;
     }

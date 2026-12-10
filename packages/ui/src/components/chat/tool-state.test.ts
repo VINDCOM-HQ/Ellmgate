@@ -67,4 +67,22 @@ describe("tool call progress fields", () => {
     expect(toolStateTitle(running)).toBe("r")
     expect(toolStateTitle(queued)).toBeUndefined()
   })
+
+  it("passes the refusal source and policy detail through for a refused call", () => {
+    const refused: ToolCallProgress = {
+      ...failed,
+      errorMessage: "Blocked by your organisation's policy.",
+      failure: "policy_denied",
+      refusalSource: "organisation",
+      policyDetail: "Web access to example.test is not allowed.",
+    }
+    expect(toolStateFailure(refused)).toEqual({
+      message: "Blocked by your organisation's policy.",
+      failure: "policy_denied",
+      refusalSource: "organisation",
+      policyDetail: "Web access to example.test is not allowed.",
+    })
+    const rejected: ToolCallProgress = { ...failed, failure: "permission_rejected", feedback: "use B" }
+    expect(toolStateFailure(rejected)).toEqual({ message: "boom", failure: "permission_rejected", feedback: "use B" })
+  })
 })

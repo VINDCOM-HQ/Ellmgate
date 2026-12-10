@@ -131,7 +131,7 @@ describe("bootstrap and config endpoints", () => {
   test("the ETag is derived from the same packs the body returns", async () => {
     const builder = await Bun.file(new URL("./agent-config/managed-config-builder.ts", import.meta.url)).text()
     expect(builder).toMatch(
-      /computeConfigETag\(\s*tenantId,\s*extras\.webPacks,\s*agentsMdSubjectDigest\(agentsMd\),\s*extras\.enterprise\.etagParts,?\s*\)/,
+      /computeConfigETag\(\s*tenantId,\s*extras\.webPacks,\s*agentsMdSubjectDigest\(agentsMd\),\s*extras\.enterprise\.etagParts,\s*callerEtagPart\(auditRecording\.etagPart,\s*elevatedExecutionPart\),?\s*\)/,
     )
   })
 

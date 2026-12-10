@@ -44,6 +44,10 @@ describe("sendBlockedText", () => {
     expect(sendBlockedText("config_pending", t)).toBe("t:compose.wait.pending")
   })
 
+  test("says the working folder is still opening", () => {
+    expect(sendBlockedText("folder_resolving", t)).toBe("t:compose.wait.folder")
+  })
+
   test("is empty when sending is allowed", () => {
     expect(sendBlockedText(undefined, t)).toBeUndefined()
   })

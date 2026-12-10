@@ -1,0 +1,122 @@
+{
+  "id": "community.agent-tools.policy-deny-refuses-direct-web-fetch-webui",
+  "title": "A Tool Access deny for webfetch refuses the direct web fetch route for a signed-in person with 403 policy_blocked and fetches nothing",
+  "control": "Policies: organisation controls and rules on gateway tools",
+  "proves": ["gateway.agent-tools.policy-controls"],
+  "enforcedBy": "gateway",
+  "surfaces": ["webui"],
+  "covers": [
+    "packages/gateway/src/tool_policy*.rs",
+    "packages/gateway/src/tool_policy_gate*.rs",
+    "packages/gateway/src/policy_block*.rs",
+    "packages/gateway/src/policy_hold*.rs",
+    "packages/gateway/src/agent_tools.rs",
+    "packages/gateway/src/agent_tools_persona.rs",
+    "packages/gateway/src/routes/chat/**",
+    "packages/gateway/src/routes/web.rs",
+    "packages/gateway/src/routes/session_policy_hold.rs",
+    "packages/gateway/src/web/**",
+    "packages/gateway/src/admin/**",
+    "packages/gateway/crates/core/src/admin/**",
+    "packages/gateway-api-rs/src/turn_events.rs",
+    "packages/gateway-api-rs/src/sessions.rs",
+    "packages/admin-console/src/lib/server/caller-tool-policy.ts",
+    "packages/admin-console/src/lib/server/gateway-agent-tools/**",
+    "packages/admin-console/src/routes/internal/v1/gateway/users/[userId]/tool-policy/**",
+    "packages/admin-console/src/routes/api/v1/policies/**",
+    "packages/admin-console/src/routes/api/v1/settings/policy-block/**",
+    "packages/admin-console/src/lib/server/policy-*.ts",
+    "packages/platform-core/src/schemas/policy-*.ts",
+    "packages/platform-core/src/schemas/policy-*.json"
+  ],
+  "web": {
+    "pages": [
+      {
+        "url": "http://blocked.fixture.invalid/other",
+        "body": "conformance-blocked-other"
+      },
+      {
+        "url": "http://open.fixture.invalid/guide",
+        "body": "conformance-open-page"
+      }
+    ]
+  },
+  "setup": [
+    {
+      "method": "POST",
+      "path": "/api/v1/personas",
+      "body": {
+        "name": "conformance-direct-fetch-persona",
+        "description": "Conformance persona that may use webfetch and the lookup tool",
+        "mode": "primary",
+        "prompt": "You are a concise assistant. Use tools when asked.",
+        "permission": {
+          "*": "deny",
+          "webfetch": "allow",
+          "lookup_*": "allow"
+        }
+      },
+      "capture": [
+        {
+          "as": "personaId",
+          "from": "data.id"
+        }
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/policies",
+      "body": {
+        "name": "conformance deny webfetch",
+        "type": "tool",
+        "enabled": true,
+        "priority": 50,
+        "rules": [
+          {
+            "permission": "webfetch",
+            "pattern": "*",
+            "action": "deny"
+          }
+        ]
+      },
+      "capture": [
+        {
+          "as": "policyId",
+          "from": "data.id"
+        }
+      ]
+    }
+  ],
+  "teardown": [
+    {
+      "method": "DELETE",
+      "path": "/api/v1/policies/{{capture:policyId}}"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/personas/{{capture:personaId}}"
+    }
+  ],
+  "steps": [
+    {
+      "refresh": "gateway"
+    },
+    {
+      "gateway": "POST",
+      "path": "/api/v1/web-fetches",
+      "body": {
+        "url": "http://open.fixture.invalid/guide",
+        "format": "markdown",
+        "timeoutSeconds": 30,
+        "maxChars": 100000
+      },
+      "expectStatus": [403],
+      "expectErrorCode": "policy_blocked"
+    }
+  ],
+  "cells": {
+    "*": {
+      "upstreamRequests": 0
+    }
+  }
+}

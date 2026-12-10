@@ -67,6 +67,16 @@ impl AppState {
                 Some(Effect::MemoryForget { id })
             }
             ConfirmAction::RevokeMcpCredential { name } => self.revoke_mcp_credential(name),
+            ConfirmAction::StopBackgroundProcess {
+                session_id,
+                process_id,
+            } => {
+                self.toast("stopping the process");
+                Some(Effect::StopBackgroundProcess {
+                    session_id,
+                    process_id,
+                })
+            }
         }
     }
 }

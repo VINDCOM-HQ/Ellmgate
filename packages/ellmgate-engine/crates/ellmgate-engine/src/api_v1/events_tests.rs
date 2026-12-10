@@ -44,12 +44,55 @@ fn sample(kind: EventKind) -> Value {
         }),
         EventKind::WorktreeCreationFailed => json!({ "reason": "populate_failed" }),
         EventKind::SessionBudgetWarned => budget_properties(),
+        EventKind::PolicyBlocked => policy_blocked_properties(),
         EventKind::TurnFailed => json!({
             "sessionId": "sn_1",
             "error": { "name": "TurnFailed", "data": { "message": "boom" } }
         }),
         _ => json!({}),
     }
+}
+
+fn policy_blocked_properties() -> Value {
+    json!({
+        "sessionId": "sn_1",
+        "messageId": "mg_1",
+        "hold": {
+            "class": "file_delete",
+            "at": 1_700_000_000_000u64,
+            "reason": "policy_blocked",
+            "acknowledgementRequired": false,
+        },
+    })
+}
+
+#[test]
+fn a_policy_block_frames_with_its_hold_and_no_rule() {
+    let framed = frame(
+        EventKind::PolicyBlocked,
+        Some(String::from("/work")),
+        &policy_blocked_properties(),
+    )
+    .expect("the policy block frames");
+    assert_eq!(framed.event, "session.policy_blocked");
+    let Ok(Some(EngineEvent::SessionPolicyBlocked(event))) = framed.decode() else {
+        panic!("the frame decodes as a policy block");
+    };
+    assert_eq!(event.session_id, "sn_1");
+    assert_eq!(event.message_id.as_deref(), Some("mg_1"));
+    assert_eq!(
+        event.hold.class,
+        ellmgate_engine_api::block::RefusalClass::FileDelete
+    );
+    assert!(!event.hold.acknowledgement_required);
+    assert!(
+        frame(
+            EventKind::PolicyBlocked,
+            None,
+            &json!({ "sessionId": "sn_1" })
+        )
+        .is_none()
+    );
 }
 
 fn budget_properties() -> Value {

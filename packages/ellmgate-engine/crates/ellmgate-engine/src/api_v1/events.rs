@@ -6,12 +6,12 @@ use ellmgate_engine_api::event_data::{
     MessageChangedEvent, MessageDeletedEvent, ProvisioningChangedEvent, QuestionAnsweredEvent,
     QuestionDismissedEvent, QuestionRequestedEvent, SecretFinding, SessionActivityChangedEvent,
     SessionAttachmentsOmittedEvent, SessionBudgetWarnedEvent, SessionDlpRedactedEvent,
-    SessionEnvelope, SessionExpiryReason, SessionPlanChangedEvent, SessionRef,
-    SessionSecretDetectedEvent, SessionTurnFailedEvent, SettingsChangedEvent, SignInExpiredCode,
-    SignInExpiredEvent, StreamOpenedEvent, StreamResyncRequiredEvent, TerminalDeletedEvent,
-    TerminalEnvelope, TerminalExitedEvent, UsageStatusChangedEvent, WorkspaceChangedEvent,
-    WorkspaceFileChangedEvent, WorkspaceInstructionsSyncedEvent, WorktreeCreatedEvent,
-    WorktreeCreationFailedEvent,
+    SessionEnvelope, SessionExpiryReason, SessionPlanChangedEvent, SessionPolicyBlockedEvent,
+    SessionRef, SessionSecretDetectedEvent, SessionTurnFailedEvent, SettingsChangedEvent,
+    SignInExpiredCode, SignInExpiredEvent, StreamOpenedEvent, StreamResyncRequiredEvent,
+    TerminalDeletedEvent, TerminalEnvelope, TerminalExitedEvent, UsageStatusChangedEvent,
+    WorkspaceChangedEvent, WorkspaceFileChangedEvent, WorkspaceInstructionsSyncedEvent,
+    WorktreeCreatedEvent, WorktreeCreationFailedEvent,
 };
 use ellmgate_engine_api::session::{SessionActivity, SessionBusy, SessionIdle, SessionRetrying};
 use ellmgate_engine_api::{EngineEvent, EventFrame, Timestamp};
@@ -370,9 +370,21 @@ fn budget_warned(properties: &Value) -> Option<EngineEvent> {
     }))
 }
 
+fn policy_blocked(properties: &Value) -> Option<EngineEvent> {
+    let hold = crate::policy_block::hold_from(properties.get("hold")?)?;
+    Some(EngineEvent::SessionPolicyBlocked(
+        SessionPolicyBlockedEvent {
+            session_id: Some(session_id(properties)).filter(|id| !id.is_empty())?,
+            message_id: opt_text(properties, "messageId").filter(|id| !id.is_empty()),
+            hold,
+        },
+    ))
+}
+
 fn notice_events(kind: EventKind, properties: &Value) -> Option<EngineEvent> {
     match kind {
         EventKind::SessionBudgetWarned => budget_warned(properties),
+        EventKind::PolicyBlocked => policy_blocked(properties),
         _ => None,
     }
 }

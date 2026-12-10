@@ -191,6 +191,46 @@ describe("nativeGatewayFrameToDelta", () => {
     }
   })
 
+  it("carries the finish reason and the refusal class of a finished turn", () => {
+    expect(frame("turn.finished", { finishReason: "stop", refusalClass: null, policyHold: null })).toEqual({
+      type: "done",
+      finishReason: "stop",
+      refusalClass: null,
+      policyHold: null,
+    })
+    expect(
+      frame("turn.finished", { finishReason: "policy_blocked", refusalClass: "network_outbound", policyHold: null }),
+    ).toEqual({
+      type: "done",
+      finishReason: "policy_blocked",
+      refusalClass: "network_outbound",
+      policyHold: null,
+    })
+    expect(frame("turn.finished", { finishReason: "policy_block_limit", refusalClass: null, policyHold: null })).toEqual({
+      type: "done",
+      finishReason: "policy_block_limit",
+      refusalClass: null,
+      policyHold: null,
+    })
+  })
+
+  it("carries the session hold when the session limit paused the chat", () => {
+    const policyHold = {
+      class: "network_outbound",
+      heldAt: "2026-12-09T10:15:00Z",
+      reason: "session_limit",
+      acknowledgementRequired: true,
+    }
+    expect(
+      frame("turn.finished", { finishReason: "policy_block_limit", refusalClass: "network_outbound", policyHold }),
+    ).toEqual({
+      type: "done",
+      finishReason: "policy_block_limit",
+      refusalClass: "network_outbound",
+      policyHold,
+    })
+  })
+
   it("carries usage, retry and tool call frames through", () => {
     expect(frame("turn.usage.reported", { promptTokens: 10, completionTokens: 2, cacheReadTokens: 4 })).toEqual({
       type: "usage",

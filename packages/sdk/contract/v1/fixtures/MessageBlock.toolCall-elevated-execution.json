@@ -1,0 +1,22 @@
+{
+  "id": "bk_01jcz8k3m5n6p7q8r9s0t00012",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00002",
+  "order": 12,
+  "type": "tool_call",
+  "callId": "tc_01jcz8k3m5n6p7q8r9s0t00012",
+  "toolName": "read",
+  "executor": "engine",
+  "progress": {
+    "status": "failed",
+    "input": {
+      "filePath": "/home/dev/notes.txt"
+    },
+    "errorMessage": "Ellmgate is running with administrator rights (Run as administrator, sudo or a service account). Your organisation does not allow the agent to run commands or use files with those rights. Close Ellmgate and start it normally. If this machine must run elevated, ask your administrator to allow it for this device.",
+    "failure": "permission_denied",
+    "refusalSource": "organisation",
+    "refusalClass": "elevated_execution",
+    "startedAt": "2024-11-14T02:06:42.000Z",
+    "endedAt": "2024-11-14T02:06:42.005Z"
+  }
+}

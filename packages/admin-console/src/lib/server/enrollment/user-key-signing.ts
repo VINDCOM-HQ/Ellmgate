@@ -1,3 +1,4 @@
+import { ShadowAiAgent } from "@vindcom/platform-core/schemas/shadow-ai-agent"
 import { nowMs } from "@vindcom/admin-console-core/clock"
 import { ConfigSignature } from "@vindcom/platform-core/security/config-signature"
 import { EnrollmentProtocol } from "@vindcom/platform-core/enrollment/protocol"
@@ -17,6 +18,7 @@ export type UserKeySigner = {
   readonly signRegistration: (input: BoundSignInput & { readonly userKeyId: string }) => Promise<string>
   readonly signRevocationV2: (input: BoundSignInput & { readonly userKeyId: string }) => Promise<string>
   readonly signMachineAttestation: (input: BoundSignInput & { readonly enrollmentId: string }) => Promise<string>
+  readonly signAgentPolicy: (input: BoundSignInput & { readonly enrollmentId: string }) => Promise<string>
   readonly signDeviceCert: (input: {
     readonly subject: string
     readonly rawBody: string
@@ -58,6 +60,7 @@ export function userKeySigner(
       bound("revocation", UserKeyProtocol.REVOCATION_VERSION_LABEL_V2, input.userKeyId, input),
     signMachineAttestation: (input) =>
       bound("enrollment", UserKeyProtocol.RESPONSE_VERSION_LABEL_MACHINE_ATTESTATION, input.enrollmentId, input),
+    signAgentPolicy: (input) => bound("agent_policy", ShadowAiAgent.POLICY_VERSION_LABEL, input.enrollmentId, input),
     signDeviceCert: (input) =>
       ConfigSignature.sign({
         privateKey: material.privateKey,

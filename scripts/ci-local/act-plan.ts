@@ -20,7 +20,26 @@ export const JOB_ENV: Readonly<Record<string, string>> = {
   CARGO_INCREMENTAL: "0",
 }
 
-export const GITHUB_REMOTE = "https://github.com/VINDCOM-HQ/ellmgate-internal.git"
+export type GithubRepository = { readonly owner: string; readonly name: string }
+
+const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,99})$/
+const GITHUB_REMOTE_FORMS = [
+  /^https:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/,
+  /^git@github\.com:([^/]+)\/([^/]+?)(?:\.git)?$/,
+  /^ssh:\/\/git@github\.com\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/,
+]
+
+export function githubRepository(remote: string): GithubRepository | null {
+  const trimmed = remote.trim()
+  const match = GITHUB_REMOTE_FORMS.map((form) => form.exec(trimmed)).find((found) => found !== null)
+  if (!match) return null
+  const [owner, name] = [match[1] ?? "", match[2] ?? ""]
+  return GITHUB_NAME.test(owner) && GITHUB_NAME.test(name) ? { owner, name } : null
+}
+
+export function githubRemote(repository: GithubRepository): string {
+  return `https://github.com/${repository.owner}/${repository.name}.git`
+}
 
 export type Revision = { readonly branch: string; readonly sha: string }
 
@@ -137,18 +156,25 @@ export function containerLauncher(plan: LauncherPlan, args: readonly string[]): 
   ]
 }
 
-const REPOSITORY = {
-  full_name: "VINDCOM-HQ/ellmgate-internal",
-  name: "ellmgate-internal",
-  owner: { login: "VINDCOM-HQ" },
-  default_branch: "main",
-  fork: false,
-  private: true,
+function repositoryPayload(repository: GithubRepository): Record<string, unknown> {
+  return {
+    full_name: `${repository.owner}/${repository.name}`,
+    name: repository.name,
+    owner: { login: repository.owner },
+    default_branch: "main",
+    fork: false,
+  }
 }
 
-export function eventPayload(event: EventName, base: Revision, head: Revision): Record<string, unknown> {
+export function eventPayload(
+  event: EventName,
+  base: Revision,
+  head: Revision,
+  repository: GithubRepository,
+): Record<string, unknown> {
+  const described = repositoryPayload(repository)
   if (event === "push") {
-    return { ref: `refs/heads/${head.branch}`, before: base.sha, after: head.sha, repository: REPOSITORY }
+    return { ref: `refs/heads/${head.branch}`, before: base.sha, after: head.sha, repository: described }
   }
   return {
     action: "synchronize",
@@ -157,9 +183,9 @@ export function eventPayload(event: EventName, base: Revision, head: Revision): 
       number: 0,
       draft: false,
       labels: [],
-      base: { ref: base.branch, sha: base.sha, repo: REPOSITORY },
-      head: { ref: head.branch, sha: head.sha, repo: REPOSITORY },
+      base: { ref: base.branch, sha: base.sha, repo: described },
+      head: { ref: head.branch, sha: head.sha, repo: described },
     },
-    repository: REPOSITORY,
+    repository: described,
   }
 }

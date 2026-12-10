@@ -102,24 +102,34 @@ describe("ToolApprovalPrompt", () => {
     expect(view.host.querySelector('[data-testid="tool-approval-arguments"]')?.textContent?.trim()).toBe("{}")
   })
 
-  it("offers allow once, always allow and deny without a reason field", () => {
+  it("offers allow once, allow for this session and deny without a reason field", () => {
     const view = mount([APPROVAL])
     expect(view.buttons().map((candidate) => candidate.textContent?.trim())).toEqual([
       "Deny",
-      "Always allow",
+      "Allow for this session",
       "Allow this time",
     ])
   })
 
-  it("hides always allow when the session approval is not offered", () => {
+  it("says allow for this session covers only this exact call", () => {
+    const view = mount([APPROVAL])
+    expect(prompt.APPROVAL_SESSION_HINT).toBe(
+      "Allow for this session covers only this exact call (this tool with these same arguments) for the rest of this chat.",
+    )
+    expect(view.host.textContent).toContain(prompt.APPROVAL_SESSION_HINT)
+    const hidden = mount([{ ...APPROVAL, id: "a2", sessionApproval: false }])
+    expect(hidden.host.textContent).not.toContain(prompt.APPROVAL_SESSION_HINT)
+  })
+
+  it("hides allow for this session when the session approval is not offered", () => {
     const view = mount([{ ...APPROVAL, sessionApproval: false }])
-    expect(view.button("Always allow")).toBeUndefined()
+    expect(view.button("Allow for this session")).toBeUndefined()
     expect(view.buttons().map((candidate) => candidate.textContent?.trim())).toEqual(["Deny", "Allow this time"])
   })
 
   for (const [label, decision] of [
     ["Allow this time", "allow_once"],
-    ["Always allow", "allow_always"],
+    ["Allow for this session", "allow_always"],
     ["Deny", "deny"],
   ] as const) {
     it(`sends ${decision} for ${label} and disables the answers while it is sent`, async () => {
@@ -145,12 +155,12 @@ describe("ToolApprovalPrompt", () => {
 
   it("explains an every-time policy and keeps allow once and deny", async () => {
     const view = mount([APPROVAL])
-    view.button("Always allow")?.click()
+    view.button("Allow for this session")?.click()
     await view.decider.settle({ ok: false, code: "allow_always_not_permitted" })
     expect(view.host.querySelector('[data-testid="tool-approval-always-refused"]')?.textContent?.trim()).toBe(
       prompt.APPROVAL_ALWAYS_REFUSED_TEXT,
     )
-    expect(view.button("Always allow")).toBeUndefined()
+    expect(view.button("Allow for this session")).toBeUndefined()
     expect(view.buttons().map((candidate) => candidate.disabled)).toEqual([false, false])
     view.button("Allow this time")?.click()
     expect(view.decider.calls.map((call) => call.decision)).toEqual(["allow_always", "allow_once"])

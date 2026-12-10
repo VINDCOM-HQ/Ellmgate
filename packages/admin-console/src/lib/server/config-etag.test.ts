@@ -9,6 +9,7 @@ let mockManagedSkillUpdatedAt = new Date("2025-01-01T00:00:00.000Z")
 let mockSessionExportPolicyUpdatedAt = new Date("2025-01-01T00:00:00.000Z")
 let mockNetworkProxyUpdatedAt = new Date("2025-01-01T00:00:00.000Z")
 let mockLoggingUpdatedAt = new Date("2025-01-01T00:00:00.000Z")
+let mockDocumentSettingsUpdatedAt = new Date("2025-01-01T00:00:00.000Z")
 
 type MockSandboxRow = {
   id: string
@@ -86,6 +87,7 @@ mock.module("#db", () => {
     sessionExportPolicyTable: unknown
     networkProxySettingsTable: unknown
     loggingSettingsTable: unknown
+    documentSettingsTable: unknown
   }
   const fixedTs = new Date("2025-01-01T00:00:00.000Z")
   const { getTableName } = require("drizzle-orm") as typeof import("drizzle-orm")
@@ -123,7 +125,9 @@ mock.module("#db", () => {
                             ? mockNetworkProxyUpdatedAt
                             : table === schema.loggingSettingsTable
                               ? mockLoggingUpdatedAt
-                              : fixedTs,
+                              : table === schema.documentSettingsTable
+                                ? mockDocumentSettingsUpdatedAt
+                                : fixedTs,
             providerId: "openai",
             modelId: "gpt-test",
           },
@@ -226,13 +230,15 @@ describe("buildConfigETagInput — pure assembly contract", () => {
 describe("buildConfigETagInput — Enterprise agent config sections", () => {
   test("Community input carries no Enterprise element", () => {
     expect(buildConfigETagInput([1], "", 0, DIGEST)).not.toContainEqual(expect.stringMatching(/^enterprise:/))
-    expect(buildConfigETagInput([1], "", 0, DIGEST)).not.toContainEqual(expect.stringMatching(/^hivemind:/))
+    expect(buildConfigETagInput([1], "", 0, DIGEST)).not.toContainEqual(expect.stringMatching(/^exampleextension:/i))
   })
 
   test("each collector etag part is a discrete element", () => {
-    expect(buildConfigETagInput([1], "", 0, DIGEST, ["hiveMind:enabled"])).toContain("enterprise:hiveMind:enabled")
-    expect(buildConfigETagInput([1], "", 0, DIGEST, ["hiveMind:enabled"])).not.toEqual(
-      buildConfigETagInput([1], "", 0, DIGEST, ["hiveMind:shadow"]),
+    expect(buildConfigETagInput([1], "", 0, DIGEST, ["exampleExtension:enabled"])).toContain(
+      "enterprise:exampleExtension:enabled",
+    )
+    expect(buildConfigETagInput([1], "", 0, DIGEST, ["exampleExtension:enabled"])).not.toEqual(
+      buildConfigETagInput([1], "", 0, DIGEST, ["exampleExtension:shadow"]),
     )
   })
 
@@ -242,11 +248,11 @@ describe("buildConfigETagInput — Enterprise agent config sections", () => {
     mockDeclarativePluginUpdatedAt = new Date("2025-01-01T00:00:00.000Z")
     mockEnterpriseEtagParts = []
     const community = await computeConfigETag("tenant-1")
-    mockEnterpriseEtagParts = ["hiveMind:enabled"]
+    mockEnterpriseEtagParts = ["exampleExtension:enabled"]
     const enterprise = await computeConfigETag("tenant-1")
     expect(enterprise).not.toBe(community)
     expect(await computeConfigETag("tenant-1", undefined, "", [])).toBe(community)
-    expect(await computeConfigETag("tenant-1", undefined, "", ["hiveMind:enabled"])).toBe(enterprise)
+    expect(await computeConfigETag("tenant-1", undefined, "", ["exampleExtension:enabled"])).toBe(enterprise)
     mockEnterpriseEtagParts = []
   })
 })
@@ -539,6 +545,15 @@ describe("computeConfigETag — session export and network settings", () => {
     mockLoggingUpdatedAt = new Date("2025-08-01T00:00:00.000Z")
     const after = await memoryPolicyEtagFor(new Date("2025-01-01T00:00:00.000Z"))
     mockLoggingUpdatedAt = new Date("2025-01-01T00:00:00.000Z")
+    expect(after).not.toBe(before)
+  })
+
+  test("saving the page previews switch changes the ETag", async () => {
+    resetPackMocks()
+    const before = await memoryPolicyEtagFor(new Date("2025-01-01T00:00:00.000Z"))
+    mockDocumentSettingsUpdatedAt = new Date("2025-08-01T00:00:00.000Z")
+    const after = await memoryPolicyEtagFor(new Date("2025-01-01T00:00:00.000Z"))
+    mockDocumentSettingsUpdatedAt = new Date("2025-01-01T00:00:00.000Z")
     expect(after).not.toBe(before)
   })
 })

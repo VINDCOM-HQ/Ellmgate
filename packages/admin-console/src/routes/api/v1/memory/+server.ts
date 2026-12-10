@@ -1,10 +1,9 @@
 import { requireRole } from "#lib/server/auth.ts"
-import { auditLog } from "#lib/server/audit.ts"
+import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { handleError, parseBody } from "#lib/server/api-utils.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { withNoStore } from "#lib/server/gateway-tenant-directory.ts"
 import { loadMemoryConfig, saveMemoryConfig } from "#lib/server/memory-config-store.ts"
-import { buildMemoryConfigAuditDetails } from "#lib/server/memory-config-audit.ts"
 import { MemoryConfig } from "@vindcom/platform-core/schemas/memory-config"
 import { z } from "zod"
 import type { RequestHandler } from "./$types"
@@ -31,8 +30,10 @@ export const PATCH: RequestHandler = async ({ request }) => {
     const { confirmGatewayRetention, ...update } = await parseBody(request, MemoryUpdateRequest)
     const gatewayRetentionConfirmed = confirmGatewayRetention === true
     const change = await saveMemoryConfig(auth.tenantId, update, { gatewayRetentionConfirmed })
-    await auditLog(auth, request, 200, {
-      details: { ...buildMemoryConfigAuditDetails(change.before, change.after), gatewayRetentionConfirmed },
+    await recordConsoleChange(auth, request, 200, {
+      before: change.before,
+      after: change.after,
+      details: { section: "memory", gatewayRetentionConfirmed },
     })
     void ConfigPublisher.publishConfigChanged(auth.tenantId, "memory")
     return Response.json({ data: change.after }, { headers: NO_STORE })

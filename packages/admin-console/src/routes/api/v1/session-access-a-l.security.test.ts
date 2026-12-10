@@ -26,11 +26,8 @@ const PRE_SESSION_CSRF_EXEMPT = [
 const ENTERPRISE_DELEGATED = ["/api/v1/bot-hosts", "/api/v1/evals", "/api/v1/eval-config"]
 const EDITION_GATED_BEFORE_PARAMS: ReadonlySet<string> = new Set([
   "POST /api/v1/bot-host-discord-links/[linkId]/revocation",
-  "GET /api/v1/hivemind/abac-policies/[id]",
-  "PATCH /api/v1/hivemind/abac-policies/[id]",
-  "POST /api/v1/hivemind/abac-policies/[id]/revocation",
-  "POST /api/v1/hivemind/abac-policies/[id]/suspension",
-  "GET /api/v1/hivemind/jobs/[jobId]",
+  "GET /api/v1/console-changes/[id]",
+  "POST /api/v1/console-changes/[id]/restorations",
 ])
 
 const MEMBER_READABLE: ReadonlySet<string> = new Set([

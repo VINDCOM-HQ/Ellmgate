@@ -4,8 +4,12 @@ use crate::agents::{
     AgentRole, DefaultAgents, DefaultEffort, EffortLevel, ModelStrategy, RoutingConditionType,
     RoutingOperator,
 };
-use crate::managed_config::{FORMAT_VERSION, LicenseBlockedReason};
-use crate::permissions::{IntentKind, PermissionAction};
+use crate::elevated_execution::{BOUND_SUBJECT_MAX_LEN, ElevatedMode, PrivilegeEscalation};
+use crate::managed_config::{ENGINE_CONTRACT, FORMAT_VERSION, LicenseBlockedReason};
+use crate::permissions::{
+    IntentKind, OnBlock, POLICY_BLOCK_LIMIT_MAX, POLICY_BLOCK_LIMIT_MIN, PermissionAction,
+};
+use crate::rule_id::RULE_ID_PATTERN;
 use crate::sections::McpTransport;
 
 pub const SCHEMA_FILE_NAME: &str = "config.v2.schema.json";
@@ -55,9 +59,14 @@ pub(crate) fn closed(properties: &[(&str, Value)], required: &[&str]) -> Value {
     })
 }
 
+fn rule_id() -> Value {
+    json!({ "type": "string", "pattern": RULE_ID_PATTERN })
+}
+
 fn policy_rule() -> Value {
     closed(
         &[
+            ("ruleId", rule_id()),
             ("permission", filled()),
             ("pattern", filled()),
             ("intent", one_of(&IntentKind::ALL)),
@@ -67,8 +76,74 @@ fn policy_rule() -> Value {
             ("urlPattern", text()),
             ("envPattern", text()),
             ("action", one_of(&PermissionAction::ALL)),
+            ("onBlock", one_of(&OnBlock::ALL)),
         ],
         &["permission", "pattern", "action"],
+    )
+}
+
+fn policy_control() -> Value {
+    closed(
+        &[
+            ("id", filled()),
+            ("version", count(1)),
+            ("params", json!({ "type": "object" })),
+            ("onBlock", one_of(&OnBlock::ALL)),
+        ],
+        &["id", "version"],
+    )
+}
+
+fn policy_block() -> Value {
+    let limit = json!({
+        "type": "integer",
+        "minimum": POLICY_BLOCK_LIMIT_MIN,
+        "maximum": POLICY_BLOCK_LIMIT_MAX,
+    });
+    closed(
+        &[
+            ("default", one_of(&OnBlock::ALL)),
+            ("allowPolicyOverride", flag()),
+            ("perTurnLimit", limit.clone()),
+            ("perSessionLimit", limit),
+        ],
+        &[
+            "default",
+            "allowPolicyOverride",
+            "perTurnLimit",
+            "perSessionLimit",
+        ],
+    )
+}
+
+fn elevated_execution() -> Value {
+    let binding = closed(
+        &[
+            (
+                "subject",
+                json!({
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": BOUND_SUBJECT_MAX_LEN,
+                }),
+            ),
+            (
+                "deviceKeyThumbprint",
+                json!({
+                    "type": ["string", "null"],
+                    "pattern": "^[A-Za-z0-9_-]{43}$",
+                }),
+            ),
+        ],
+        &["subject", "deviceKeyThumbprint"],
+    );
+    closed(
+        &[
+            ("mode", one_of(&ElevatedMode::ALL)),
+            ("privilegeEscalation", one_of(&PrivilegeEscalation::ALL)),
+            ("boundTo", binding),
+        ],
+        &["mode", "privilegeEscalation", "boundTo"],
     )
 }
 
@@ -211,6 +286,9 @@ fn declarative_plugin() -> Value {
 fn definitions() -> Value {
     let core = json!({
         "PolicyRule": policy_rule(),
+        "PolicyControl": policy_control(),
+        "PolicyBlock": policy_block(),
+        "ElevatedExecution": elevated_execution(),
         "ModelRef": closed(&[("providerId", filled()), ("modelId", filled())], &["providerId", "modelId"]),
         "RoutingRule": routing_rule(),
         "Persona": persona(),
@@ -235,8 +313,13 @@ fn top_level() -> Vec<(&'static str, Value)> {
     vec![
         ("formatVersion", json!({ "const": FORMAT_VERSION })),
         ("version", filled()),
+        (
+            "requiredEngineContract",
+            json!({ "type": "integer", "minimum": 1, "maximum": ENGINE_CONTRACT }),
+        ),
         ("licenseBlockedReason", one_of(&LicenseBlockedReason::ALL)),
         ("toolPermissions", list(reference("PolicyRule"))),
+        ("controls", list(reference("PolicyControl"))),
         ("approvedModels", list(reference("ApprovedModel"))),
         ("providerDefaults", list(reference("ProviderDefault"))),
         ("enabledProviders", list(text())),
@@ -269,7 +352,12 @@ fn top_level() -> Vec<(&'static str, Value)> {
         ),
         ("networkProxy", reference("NetworkProxy")),
         ("trustedCaCertificates", list(text())),
+        ("policyBlock", reference("PolicyBlock")),
+        ("elevatedExecution", reference("ElevatedExecution")),
         ("logging", reference("Logging")),
+        ("documents", reference("Documents")),
+        ("auditFingerprint", reference("AuditFingerprint")),
+        ("auditRecording", reference("AuditRecording")),
         ("extensions", reference("Extensions")),
     ]
 }

@@ -106,7 +106,11 @@ describe("PATCH /api/v1/agents-md/assignments/roles", () => {
     expect(response.status).toBe(200)
     expect(replaced).toEqual([{ tenantId: TENANT, assignments }])
     expect((await response.json()).data.map((row: { priority: number }) => row.priority)).toEqual([0, 1])
-    expect(harness.audits[0]?.details).toMatchObject({ entity: "role-assignments", before: [] })
+    expect(harness.audits[0]?.details).toEqual({
+      section: "agents-md",
+      entity: "role-assignments",
+      change: { v: 1, fields: ["assignments"], masked: [] },
+    })
     expect(harness.published).toEqual([{ tenantId: TENANT, source: "agents-md" }])
   })
 

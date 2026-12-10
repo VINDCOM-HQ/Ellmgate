@@ -1,185 +1,135 @@
 import { and, eq } from "drizzle-orm"
-import { generateText, streamText, type LanguageModel } from "ai"
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import { isTaskDelegationAllowed } from "@vindcom/platform-core/agent-persona/task-permission"
+import { ApiError } from "@vindcom/platform-core/http/api-error"
+import type { GatewayCatalogueApi } from "@vindcom/platform-core/internal-api/gateway-catalogue"
 import { db } from "#db"
 import { agentPersonaTable, llmConfigTable } from "#schema"
-import { readTenantField } from "#lib/server/secret-fields.ts"
-import { readProviderBaseUrl } from "#lib/embedding-model-utils.ts"
-import type { GatewayAgentToolContext } from "./execute"
 import { buildTaskToolDefinition } from "./task-tool-definition"
 import { parseTaskToolArguments, type TaskToolArgs } from "./task-args"
 
 export { buildTaskToolDefinition }
 export { parseTaskToolArguments, taskArgsSchema, type TaskToolArgs } from "./task-args"
 
-type ResolvedSubagentTask = {
-  args: TaskToolArgs
-  subagentPrompt: string
-  model: LanguageModel
+type PersonaPermission = Record<string, string | Record<string, string>> | null
+
+export interface CallerPersonaRow {
+  permission: PersonaPermission
+  mode: string | null
 }
 
-function buildSubagentModel(provider: {
-  id: string
+export interface SubagentPersonaRow {
+  prompt: string
+  mode: string | null
+}
+
+export interface SubagentModelRow {
+  allowedRoleIds: string[]
+}
+
+export interface SubagentTaskStore {
+  callerPersona(tenantId: string, name: string): Promise<CallerPersonaRow | null>
+  enabledSubagent(tenantId: string, name: string): Promise<SubagentPersonaRow | null>
+  enabledModel(tenantId: string, providerId: string, modelId: string): Promise<SubagentModelRow | null>
+}
+
+export interface SubagentTaskScope {
+  tenantId: string
+  roleIds: readonly string[]
+  callerPersonaName: string
+  providerId: string
   modelId: string
-  apiConfig: Record<string, unknown>
-}): LanguageModel {
-  const baseURL = readProviderBaseUrl(provider.apiConfig)
-  if (!baseURL) {
-    throw new Error(`Provider ${provider.id} has no base URL configured`)
-  }
-  const apiKey = typeof provider.apiConfig.apiKey === "string" ? provider.apiConfig.apiKey : undefined
-  const sdkProvider = createOpenAICompatible({
-    name: provider.id,
-    baseURL,
-    headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
-  })
-  return sdkProvider(provider.modelId)
 }
 
-async function resolveProviderForModel(
-  tenantId: string,
-  roleIds: string[],
-  providerId: string,
-  modelId: string,
-): Promise<{ id: string; modelId: string; apiConfig: Record<string, unknown> }> {
-  const [llmConfig] = await db()
-    .select()
-    .from(llmConfigTable)
-    .where(
-      and(
-        eq(llmConfigTable.tenantId, tenantId),
-        eq(llmConfigTable.providerId, providerId),
-        eq(llmConfigTable.modelId, modelId),
-        eq(llmConfigTable.enabled, true),
-      ),
-    )
-    .limit(1)
+const SUBAGENT_UNAVAILABLE = "Unknown or unavailable sub-agent"
 
-  if (!llmConfig) {
-    throw new Error(`Model ${providerId}/${modelId} is not available`)
-  }
-
-  const allowedRoles = (llmConfig.allowedRoleIds ?? []) as string[]
-  if (allowedRoles.length > 0 && !allowedRoles.some((rid) => roleIds.includes(rid))) {
-    throw new Error(`You do not have access to model ${providerId}/${modelId}`)
-  }
-
-  const apiConfig = await readTenantField<Record<string, unknown>>(
-    llmConfig.providerConfigEnc,
-    tenantId,
-    {},
-    "llm_config.provider_config",
-  )
-
-  if (!apiConfig.apiKey && !apiConfig.baseUrl && !apiConfig.baseURL) {
-    throw new Error(`Provider ${providerId} has no credentials configured`)
-  }
-
-  return { id: providerId, modelId, apiConfig }
+export const databaseSubagentTaskStore: SubagentTaskStore = {
+  async callerPersona(tenantId, name) {
+    const [row] = await db()
+      .select({ permission: agentPersonaTable.permission, mode: agentPersonaTable.mode })
+      .from(agentPersonaTable)
+      .where(and(eq(agentPersonaTable.tenantId, tenantId), eq(agentPersonaTable.name, name)))
+      .limit(1)
+    return row ? { permission: (row.permission ?? null) as PersonaPermission, mode: row.mode ?? null } : null
+  },
+  async enabledSubagent(tenantId, name) {
+    const [row] = await db()
+      .select({ prompt: agentPersonaTable.prompt, mode: agentPersonaTable.mode })
+      .from(agentPersonaTable)
+      .where(
+        and(
+          eq(agentPersonaTable.tenantId, tenantId),
+          eq(agentPersonaTable.name, name),
+          eq(agentPersonaTable.enabled, true),
+        ),
+      )
+      .limit(1)
+    return row ? { prompt: row.prompt, mode: row.mode ?? null } : null
+  },
+  async enabledModel(tenantId, providerId, modelId) {
+    const [row] = await db()
+      .select({ allowedRoleIds: llmConfigTable.allowedRoleIds })
+      .from(llmConfigTable)
+      .where(
+        and(
+          eq(llmConfigTable.tenantId, tenantId),
+          eq(llmConfigTable.providerId, providerId),
+          eq(llmConfigTable.modelId, modelId),
+          eq(llmConfigTable.enabled, true),
+        ),
+      )
+      .limit(1)
+    return row ? { allowedRoleIds: (row.allowedRoleIds ?? []) as string[] } : null
+  },
 }
 
-async function resolveSubagentTask(ctx: GatewayAgentToolContext, rawArguments: string): Promise<ResolvedSubagentTask> {
-  if (!ctx.providerId || !ctx.modelId) {
-    throw new Error("Model context is required for sub-agent tasks")
-  }
-  if (!ctx.callerPersonaName) {
-    throw new Error("Caller persona is required for sub-agent tasks")
-  }
-
-  const args = parseTaskToolArguments(rawArguments)
-
-  const [caller] = await db()
-    .select({ permission: agentPersonaTable.permission, mode: agentPersonaTable.mode })
-    .from(agentPersonaTable)
-    .where(and(eq(agentPersonaTable.tenantId, ctx.tenantId), eq(agentPersonaTable.name, ctx.callerPersonaName)))
-    .limit(1)
-
-  if (!caller) {
-    throw new Error("Caller persona not found")
-  }
-
-  if (caller.mode === "subagent") {
-    throw new Error("Sub-agents cannot delegate to other sub-agents")
-  }
-
-  const callerPermission = (caller.permission ?? null) as Record<string, string | Record<string, string>> | null
-  if (!isTaskDelegationAllowed(callerPermission, args.subagent_type)) {
-    throw new Error(`You do not have permission to delegate to "${args.subagent_type}"`)
-  }
-
-  const [subagent] = await db()
-    .select({
-      prompt: agentPersonaTable.prompt,
-      mode: agentPersonaTable.mode,
-      enabled: agentPersonaTable.enabled,
-    })
-    .from(agentPersonaTable)
-    .where(
-      and(
-        eq(agentPersonaTable.tenantId, ctx.tenantId),
-        eq(agentPersonaTable.name, args.subagent_type),
-        eq(agentPersonaTable.enabled, true),
-      ),
-    )
-    .limit(1)
-
-  if (!subagent || subagent.mode === "primary") {
-    throw new Error(`Unknown or unavailable sub-agent: ${args.subagent_type}`)
-  }
-
-  const provider = await resolveProviderForModel(ctx.tenantId, ctx.roleIds, ctx.providerId, ctx.modelId)
-  const model = buildSubagentModel(provider)
-
-  return { args, subagentPrompt: subagent.prompt, model }
-}
-
-function taskUserContent(args: TaskToolArgs): string {
+export function taskUserContent(args: TaskToolArgs): string {
   return `[Task: ${args.description}]\n\n${args.prompt}`
 }
 
-export async function executeSubagentTask(ctx: GatewayAgentToolContext, rawArguments: string): Promise<string> {
-  const { args, subagentPrompt, model } = await resolveSubagentTask(ctx, rawArguments)
-
-  const result = await generateText({
-    model,
-    system: subagentPrompt,
-    messages: [{ role: "user", content: taskUserContent(args) }],
-  })
-
-  const text = result.text.trim()
-  if (!text) {
-    throw new Error("Sub-agent returned an empty response")
+async function requireDelegation(store: SubagentTaskStore, scope: SubagentTaskScope, subagentType: string) {
+  const caller = await store.callerPersona(scope.tenantId, scope.callerPersonaName)
+  if (!caller) {
+    throw new ApiError(403, "Caller persona not found", "forbidden")
   }
-
-  return text
+  if (caller.mode === "subagent") {
+    throw new ApiError(403, "Sub-agents cannot delegate to other sub-agents", "forbidden")
+  }
+  if (!isTaskDelegationAllowed(caller.permission, subagentType)) {
+    throw new ApiError(403, "Delegation to this sub-agent is not permitted", "forbidden")
+  }
 }
 
-export async function executeSubagentTaskStreaming(
-  ctx: GatewayAgentToolContext,
+async function requireSubagent(store: SubagentTaskStore, tenantId: string, subagentType: string) {
+  const subagent = await store.enabledSubagent(tenantId, subagentType)
+  if (!subagent || subagent.mode === "primary") {
+    throw new ApiError(404, SUBAGENT_UNAVAILABLE, "not_found")
+  }
+  return subagent
+}
+
+async function requireModelAccess(store: SubagentTaskStore, scope: SubagentTaskScope) {
+  const model = await store.enabledModel(scope.tenantId, scope.providerId, scope.modelId)
+  if (!model) {
+    throw new ApiError(403, "The model is not available", "forbidden")
+  }
+  const allowed = model.allowedRoleIds
+  if (allowed.length > 0 && !allowed.some((roleId) => scope.roleIds.includes(roleId))) {
+    throw new ApiError(403, "The model is not available", "forbidden")
+  }
+}
+
+export async function resolveSubagentTaskPlan(
+  scope: SubagentTaskScope,
   rawArguments: string,
-  onDelta: (chunk: string) => void,
-): Promise<string> {
-  const { args, subagentPrompt, model } = await resolveSubagentTask(ctx, rawArguments)
-
-  const result = streamText({
-    model,
-    system: subagentPrompt,
-    messages: [{ role: "user", content: taskUserContent(args) }],
-  })
-
-  let text = ""
-  for await (const chunk of result.textStream) {
-    text += chunk
-    if (chunk.length > 0) {
-      onDelta(chunk)
-    }
+  store: SubagentTaskStore = databaseSubagentTaskStore,
+): Promise<GatewayCatalogueApi.AgentTaskPlan> {
+  const args = parseTaskToolArguments(rawArguments)
+  await requireDelegation(store, scope, args.subagent_type)
+  const subagent = await requireSubagent(store, scope.tenantId, args.subagent_type)
+  await requireModelAccess(store, scope)
+  return {
+    subagentType: args.subagent_type,
+    systemPrompt: subagent.prompt,
+    userContent: taskUserContent(args),
   }
-
-  const trimmed = text.trim()
-  if (!trimmed) {
-    throw new Error("Sub-agent returned an empty response")
-  }
-
-  return trimmed
 }

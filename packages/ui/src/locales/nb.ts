@@ -37,6 +37,8 @@ export const strings = {
   "kit.tool.refusal.policy": "Blokkert av retningslinjer",
   "kit.tool.refusal.rejected": "Avvist av deg",
   "kit.tool.refusal.dismissed": "Lukket",
+  "kit.tool.refusal.organisation": "Blokkert av organisasjonens retningslinjer",
+  "kit.tool.refusal.detailLabel": "Detaljer om retningslinjene",
   "kit.tool.refusal.reason": "Årsak: {{reason}}",
   "kit.tool.refusal.yourReason": "Din årsak: {{reason}}",
   "kit.count.file.one": "{{count}} fil",

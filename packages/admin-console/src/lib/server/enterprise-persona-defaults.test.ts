@@ -2,13 +2,11 @@ import { beforeEach, describe, expect, it, mock } from "bun:test"
 import type { PersonaDefaultsContribution } from "@vindcom/platform-core/enterprise-contracts/agent-config-sections"
 import { EnterpriseEditionRequired } from "#lib/server/enterprise/errors.ts"
 
-const HIVE_MIND_DEFAULTS: PersonaDefaultsContribution = {
-  toolCategories: [
-    { id: "hive_mind_search", label: "HiveMind Search", description: "Search the collective-intelligence graph" },
-  ],
+const EXTENSION_DEFAULTS: PersonaDefaultsContribution = {
+  toolCategories: [{ id: "extension_lookup", label: "Extension lookup", description: "Look something up" }],
   permissionSeeds: {
-    plan: { hive_mind_search: "allow" },
-    explore: { hive_mind_search: "allow" },
+    plan: { extension_lookup: "allow" },
+    explore: { extension_lookup: "allow" },
   },
 }
 
@@ -16,10 +14,18 @@ const state: { failure: Error | null } = { failure: null }
 
 mock.module("#lib/server/enterprise-loader.ts", () => ({
   isEnterpriseEditionRequired: (error: unknown) => error instanceof EnterpriseEditionRequired,
-  loadHiveMindConsole: async () => {
-    if (state.failure) throw state.failure
-    return { personaDefaults: HIVE_MIND_DEFAULTS }
-  },
+}))
+
+mock.module("#lib/server/enterprise/loaders/agent-config-extensions.ts", () => ({
+  loadOptionalAgentConfigExtensions: async () => ({
+    sectionSources: [],
+    personaDefaultSources: [
+      async () => {
+        if (state.failure) throw state.failure
+        return EXTENSION_DEFAULTS
+      },
+    ],
+  }),
 }))
 
 const {
@@ -39,8 +45,8 @@ describe("loadEnterprisePersonaDefaults", () => {
     expect(await loadEnterprisePersonaDefaults()).toEqual([])
   })
 
-  it("returns the HiveMind contribution when the module is present", async () => {
-    expect(await loadEnterprisePersonaDefaults()).toEqual([HIVE_MIND_DEFAULTS])
+  it("returns the extension contribution when the module is present", async () => {
+    expect(await loadEnterprisePersonaDefaults()).toEqual([EXTENSION_DEFAULTS])
   })
 
   it("does not hide unrelated failures", async () => {
@@ -57,14 +63,14 @@ describe("applyPersonaPermissionDefaults", () => {
   })
 
   it("adds the seeded keys for the named persona", () => {
-    expect(applyPersonaPermissionDefaults("plan", plan, [HIVE_MIND_DEFAULTS])).toEqual({
+    expect(applyPersonaPermissionDefaults("plan", plan, [EXTENSION_DEFAULTS])).toEqual({
       ...plan,
-      hive_mind_search: "allow",
+      extension_lookup: "allow",
     })
   })
 
   it("does not seed personas the contribution does not name", () => {
-    expect(applyPersonaPermissionDefaults("build", { "*": "allow" }, [HIVE_MIND_DEFAULTS])).toEqual({ "*": "allow" })
+    expect(applyPersonaPermissionDefaults("build", { "*": "allow" }, [EXTENSION_DEFAULTS])).toEqual({ "*": "allow" })
   })
 
   it("never overrides a Community permission key", () => {
@@ -82,14 +88,14 @@ describe("applyPersonaPermissionDefaults", () => {
 
   it("does not mutate the input permission", () => {
     const input = { "*": "deny" }
-    applyPersonaPermissionDefaults("plan", input, [HIVE_MIND_DEFAULTS])
+    applyPersonaPermissionDefaults("plan", input, [EXTENSION_DEFAULTS])
     expect(input).toEqual({ "*": "deny" })
   })
 })
 
 describe("persona tool categories", () => {
-  it("contributes the HiveMind row only when the module is present", async () => {
-    expect((await loadEnterprisePersonaToolCategories(["bash"])).map((c) => c.id)).toEqual(["hive_mind_search"])
+  it("contributes the extension row only when the module is present", async () => {
+    expect((await loadEnterprisePersonaToolCategories(["bash"])).map((c) => c.id)).toEqual(["extension_lookup"])
     state.failure = new EnterpriseEditionRequired()
     expect(await loadEnterprisePersonaToolCategories(["bash"])).toEqual([])
   })
@@ -98,12 +104,12 @@ describe("persona tool categories", () => {
     const duplicate: PersonaDefaultsContribution = {
       toolCategories: [
         { id: "bash", label: "Forged", description: "" },
-        { id: "hive_mind_search", label: "Again", description: "" },
+        { id: "extension_lookup", label: "Again", description: "" },
       ],
       permissionSeeds: {},
     }
-    expect(mergePersonaToolCategories(["bash"], [HIVE_MIND_DEFAULTS, duplicate])).toEqual([
-      ...HIVE_MIND_DEFAULTS.toolCategories,
+    expect(mergePersonaToolCategories(["bash"], [EXTENSION_DEFAULTS, duplicate])).toEqual([
+      ...EXTENSION_DEFAULTS.toolCategories,
     ])
   })
 })

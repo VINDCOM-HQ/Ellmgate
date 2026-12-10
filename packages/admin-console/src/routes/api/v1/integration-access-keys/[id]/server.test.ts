@@ -156,6 +156,7 @@ describe("PATCH /api/v1/integration-access-keys/:id", () => {
   beforeEach(() => {
     seedRow()
     updateSet = null
+    auditCalls.length = 0
     hostnameUpdate.mockClear()
     userUpdate.mockClear()
   })
@@ -181,6 +182,14 @@ describe("PATCH /api/v1/integration-access-keys/:id", () => {
     })
     expect(hostnameUpdate).toHaveBeenCalledWith(AGENT, "new-n8n")
     expect(userUpdate).not.toHaveBeenCalled()
+    expect(auditCalls).toEqual([
+      expect.objectContaining({
+        resourceId: KEY,
+        forceLog: true,
+        details: { change: { v: 1, fields: ["label"], masked: [] } },
+      }),
+    ])
+    expect(JSON.stringify(auditCalls)).not.toContain("new-n8n")
   })
 
   it("keeps the plant canary tokens switch when the body leaves it out and asks no licence", async () => {
@@ -214,12 +223,15 @@ describe("PATCH /api/v1/integration-access-keys/:id", () => {
     expect(res.status).toBe(200)
     expect(licenceChecks).toEqual(["basicSecretScanning"])
     expect(updateSet).toMatchObject({ plantCanaryTokens: false })
-    expect(auditCalls).toContainEqual({
-      action: "integration_access_key.canary_planting_changed",
-      resource: "integration_access_key",
-      resourceId: KEY,
-      details: { plantCanaryTokens: { before: true, after: false } },
-    })
+    expect(auditCalls).toContainEqual(
+      expect.objectContaining({
+        action: "integration_access_key.canary_planting_changed",
+        resource: "integration_access_key",
+        resourceId: KEY,
+        forceLog: true,
+        details: { change: { v: 1, fields: ["plantCanaryTokens"], masked: ["plantCanaryTokens"] } },
+      }),
+    )
   })
 
   it("writes no canary audit row when the switch does not change", async () => {
@@ -340,6 +352,9 @@ describe("DELETE /api/v1/integration-access-keys/:id", () => {
     expect(await res.text()).toBe("")
     expect(res.headers.get("cache-control")).toBe("no-store")
     expect(updateSet).toMatchObject({ revoked: true, rotationReceiptTokenEnc: null })
+    expect(auditCalls.at(-1)).toEqual(
+      expect.objectContaining({ resourceId: KEY, details: { change: { v: 1, fields: ["revoked"], masked: [] } } }),
+    )
   })
 
   it("answers 204 without writing again for a key that is already revoked", async () => {
