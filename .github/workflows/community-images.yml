@@ -62,6 +62,13 @@ on:
       webui-digest:
         description: "Pushed manifest digest of the WebUI image (sha256:...)"
         value: ${{ jobs.digests.outputs.webui }}
+    secrets:
+      DOCKERHUB_COMMUNITY_USERNAME:
+        description: "Docker Hub user that pushes the Community images"
+        required: false
+      DOCKERHUB_COMMUNITY_TOKEN:
+        description: "Docker Hub access token for that user"
+        required: false
 
 concurrency:
   group: community-images-${{ github.ref }}-${{ inputs.latest && 'release' || 'manual' }}

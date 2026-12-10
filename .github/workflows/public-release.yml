@@ -133,6 +133,9 @@ jobs:
       push: true
       tag: ${{ needs.resolve.outputs.version }}
       latest: true
+    secrets:
+      DOCKERHUB_COMMUNITY_USERNAME: ${{ secrets.DOCKERHUB_COMMUNITY_USERNAME }}
+      DOCKERHUB_COMMUNITY_TOKEN: ${{ secrets.DOCKERHUB_COMMUNITY_TOKEN }}
 
   release:
     name: Publish the GitHub release
